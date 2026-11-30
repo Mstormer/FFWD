@@ -27,19 +27,24 @@ To build it yourself:
 
 ## Keys
 
+Every command has a row in Settings (⌘,), where you can change its key, add more rows or restore the defaults. Only the system items (Settings, Hide, Quit, Minimize) keep their fixed keys.
+
 | Key | Action |
 | --- | --- |
 | Space | Play / pause |
-| ← / → | Seek 5 s (Shift 1 s, Option 30 s) |
+| ← / → | Skip back / forward 5 s (Shift 1 s, Option 30 s, Shift+Page Up/Down 10 min) |
 | `,` / `.` | Step one frame back / forward |
-| `[` / `]` | Slower / faster; ⌫ resets to 1×; 1–4 set the speed |
+| `[` / `]` | Slower / faster by one step; 1–4 set 1×–4×; ⌫ is normal speed |
 | ↑ / ↓ | Volume (past 100% raises the Mac's own volume); M mutes |
-| F | Full screen |
+| F or ⌃⌘F | Full screen |
 | I | File info |
 | `\` or L | Show / hide the playlist (↑/↓ switch videos while it shows, ⌥↑/⌥↓ set the volume) |
-| ⌥R | Open the most recent video |
+| C | Show / hide subtitles |
+| V | Show / hide the controls |
+| ⌘O, ⇧⌘O, ⌥R | Open, add a subtitle file, open the most recent video |
+| ? | This list, in Flick Help (every key above, one ruled row each) |
 
-Settings (⌘,) holds a shortcut table you can edit. Defaults: V controller, A −0.1×, S +0.2×, Z −10 s, X +10 s, D reset speed, R 2×.
+Also set in Settings by default: A and S change the speed by 0.1× and 0.2×, Z and X skip 10 s, D resets the speed (and goes back), R jumps to 2× (and back).
 
 ## How it plays
 

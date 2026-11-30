@@ -2,15 +2,49 @@ import AppKit
 
 /// Menu bar, following the HIG order: Flick, File, Edit-less (no text editing), View, Playback, Window, Help.
 /// Every player command lives here, so each one has a visible shortcut and works with Full Keyboard Access.
-/// Player actions are sent to the first responder (the key PlayerView); items disable themselves when no
-/// player window is key, so single-key shortcuts never fire while typing in Settings.
+/// The Flick and Window menus are the system's and keep their keys. Every other command is a row of the
+/// Settings shortcut table (`Shortcuts`): its key, its wording and its place in the menu come from there, and
+/// the menu is rebuilt when the table or the playlist state changes. Player commands go to the first responder
+/// (the key PlayerView); items without ⌘ disable themselves when no player window is key, so single-key
+/// shortcuts never fire while typing in Settings.
 enum MainMenu {
-    static let shortcutsTag = 900          // items generated from the Settings shortcut table
-    static let previousVideoTag = 801, nextVideoTag = 802, volumeUpTag = 803, volumeDownTag = 804
+    static weak var app: AppDelegate?
+    private static var playlist = false, playlistVisible = false
+    private static var rebuildPending = false
     static func key(_ scalar: Int) -> String { String(Character(UnicodeScalar(scalar)!)) }
 
+    /// A table row as the command it means now (the playlist swaps the volume and video keys).
+    private struct Entry { let row: Shortcut; let action: ShortcutAction }
+    private static var entries: [Entry] {
+        Shortcuts.shared.items.map { Entry(row: $0, action: Shortcuts.effective($0.action, playlist: playlist, visible: playlistVisible)) }
+    }
+
+    /// The menu follows the table: any change to it rebuilds the menu.
+    private static let followsTable: NSObjectProtocol = NotificationCenter.default.addObserver(forName: Shortcuts.changed, object: nil, queue: .main) { _ in scheduleRebuild() }
+
     static func build(_ app: AppDelegate) -> NSMenu {
+        self.app = app
+        _ = followsTable
+        let all = entries
         let main = NSMenu()
+        /// The rows for these commands, in the order given (ties keep table order).
+        func rows(_ actions: ShortcutAction..., sorted: ((Entry, Entry) -> Bool)? = nil) -> [Entry] {
+            let r = all.filter { actions.contains($0.action) && !($0.row.action.isPlaylistOnly && !playlist) }
+            return sorted.map { r.sorted(by: $0) } ?? r
+        }
+        func add(_ m: NSMenu, _ list: [Entry]) {
+            for e in list { m.addItem(commandItem(e, app)) }
+        }
+        /// A separator between groups, only when both sides have items.
+        func group(_ m: NSMenu, _ groups: [() -> Void]) {
+            for g in groups {
+                var sep: NSMenuItem?
+                if let last = m.items.last, !last.isSeparatorItem { sep = .separator(); m.addItem(sep!) }
+                let before = m.items.count
+                g()
+                if m.items.count == before, let sep { m.removeItem(sep) }
+            }
+        }
 
         // Flick
         let appMenu = submenu(main, "Flick")
@@ -29,70 +63,48 @@ enum MainMenu {
 
         // File
         let file = submenu(main, "File")
-        file.addItem(withTitle: "Open…", action: #selector(AppDelegate.openDocument(_:)), keyEquivalent: "o").target = app
-        let recentItem = file.addItem(withTitle: "Open Recent", action: nil, keyEquivalent: "")
-        let recent = NSMenu(title: "Open Recent")
-        recent.delegate = app
-        recentItem.submenu = recent
-        item(file, "Open Most Recent", #selector(AppDelegate.openMostRecent(_:)), "r", [.option]).target = app
-        file.addItem(.separator())
-        item(file, "Add Subtitle File…", #selector(PlayerView.addSubtitleFile(_:)), "o", [.shift, .command])
-        file.addItem(.separator())
-        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        group(file, [
+            { add(file, rows(.openFile))
+              let recentItem = file.addItem(withTitle: "Open Recent", action: nil, keyEquivalent: "")
+              let recent = NSMenu(title: "Open Recent")
+              recent.delegate = app
+              recentItem.submenu = recent
+              add(file, rows(.openMostRecent)) },
+            { add(file, rows(.addSubtitleFile)) },
+            { add(file, rows(.closeWindow)) },
+        ])
 
         // View
         let view = submenu(main, "View")
-        item(view, "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.control, .command])
-        view.addItem(.separator())
-        item(view, "Hide Controls", #selector(PlayerView.toggleControllerVisibility(_:)), "", [])
-        item(view, "Show Playlist", #selector(PlayerView.togglePlaylist(_:)), "\\", [])
-        item(view, "Show Info", #selector(PlayerView.toggleInfo(_:)), "i", [])
-        let subsItem = view.addItem(withTitle: "Subtitles", action: nil, keyEquivalent: "")
-        let subs = NSMenu(title: "Subtitles")
-        subs.delegate = app
-        subsItem.submenu = subs
+        group(view, [
+            { add(view, rows(.toggleFullScreen)) },
+            { add(view, rows(.toggleController, .togglePlaylist, .toggleInfo))
+              let subsItem = view.addItem(withTitle: "Subtitles", action: nil, keyEquivalent: "")
+              let subs = NSMenu(title: "Subtitles")
+              subs.delegate = app
+              subsItem.submenu = subs
+              add(view, rows(.toggleSubtitles)) },
+        ])
 
         // Playback (app-specific: between View and Window)
         let pb = submenu(main, "Playback")
-        item(pb, "Play", #selector(PlayerView.togglePlay), " ", [])
-        pb.addItem(.separator())
-        let left = key(NSLeftArrowFunctionKey), right = key(NSRightArrowFunctionKey)
-        for (title, k, mods, by) in [("Skip Forward 5 Seconds", right, NSEvent.ModifierFlags(), 5.0),
-                                     ("Skip Back 5 Seconds", left, [], -5),
-                                     ("Skip Forward 1 Second", right, [.shift], 1),
-                                     ("Skip Back 1 Second", left, [.shift], -1),
-                                     ("Skip Forward 30 Seconds", right, [.option], 30),
-                                     ("Skip Back 30 Seconds", left, [.option], -30),
-                                     ("Skip Forward 10 Minutes", key(NSPageUpFunctionKey), [.shift], 600),
-                                     ("Skip Back 10 Minutes", key(NSPageDownFunctionKey), [.shift], -600)] {
-            item(pb, title, #selector(PlayerView.menuSkip(_:)), k, mods).representedObject = by
-        }
-        item(pb, "Next Frame", #selector(PlayerView.nextFrame(_:)), ".", [])
-        item(pb, "Previous Frame", #selector(PlayerView.previousFrame(_:)), ",", [])
-        pb.addItem(.separator())
-        let speedItem = pb.addItem(withTitle: "Speed", action: nil, keyEquivalent: "")
+        let speedItem = NSMenuItem(title: "Speed", action: nil, keyEquivalent: "")
         let speed = NSMenu(title: "Speed")
         speedItem.submenu = speed
-        item(speed, "Faster", #selector(PlayerView.faster), "]", [])
-        item(speed, "Slower", #selector(PlayerView.slower), "[", [])
-        item(speed, "Normal Speed", #selector(PlayerView.normalSpeed), "\u{7f}", [])
-        speed.addItem(.separator())
-        for r in 1...4 { item(speed, "\(r)×", #selector(PlayerView.setSpeedFromMenu(_:)), "\(r)", []).tag = r }
-        pb.addItem(.separator())
-        item(pb, "Previous Video", #selector(PlayerView.previousVideo(_:)), "", []).tag = previousVideoTag
-        item(pb, "Next Video", #selector(PlayerView.nextVideo(_:)), "", []).tag = nextVideoTag
-        pb.addItem(.separator())
-        item(pb, "Volume Up", #selector(PlayerView.volumeUp(_:)), key(NSUpArrowFunctionKey), []).tag = volumeUpTag
-        item(pb, "Volume Down", #selector(PlayerView.volumeDown(_:)), key(NSDownArrowFunctionKey), []).tag = volumeDownTag
-        item(pb, "Mute", #selector(PlayerView.toggleMute(_:)), "m", [])
-        pb.addItem(.separator())
-        pb.addItem(withTitle: "Clear Playback Cache", action: #selector(AppDelegate.clearPlaybackCache(_:)), keyEquivalent: "").target = app
-        pb.addItem(.separator())
-        let custom = pb.addItem(withTitle: "Your Shortcuts", action: nil, keyEquivalent: "")
-        custom.isEnabled = false
-        custom.tag = shortcutsTag - 1
-        refreshShortcuts(pb)
-        NotificationCenter.default.addObserver(forName: Shortcuts.changed, object: nil, queue: .main) { _ in refreshShortcuts(pb) }
+        group(speed, [
+            { add(speed, rows(.stepFaster, .stepSlower)) },
+            { add(speed, rows(.setSpeed) { $0.row.value < $1.row.value }) },
+            { add(speed, rows(.slower, .faster, .resetSpeed, .preferredSpeed)) },
+        ])
+        group(pb, [
+            { add(pb, rows(.playPause)) },
+            { add(pb, rows(.advance, .rewind) { ($0.row.value, $0.action == .rewind ? 1 : 0) < ($1.row.value, $1.action == .rewind ? 1 : 0) }) },
+            { add(pb, rows(.nextFrame, .previousFrame)) },
+            { if !speed.items.isEmpty { pb.addItem(speedItem) } },
+            { add(pb, rows(.previousVideo, .nextVideo)) },
+            { add(pb, rows(.volumeUp, .volumeDown, .mute)) },
+            { pb.addItem(withTitle: "Clear Playback Cache", action: #selector(AppDelegate.clearPlaybackCache(_:)), keyEquivalent: "").target = app },
+        ])
 
         // Window
         let win = submenu(main, "Window")
@@ -104,55 +116,53 @@ enum MainMenu {
 
         // Help
         let help = submenu(main, "Help")
-        help.addItem(withTitle: "Flick Help", action: #selector(AppDelegate.showHelp(_:)), keyEquivalent: "?").target = app
+        let helpRows = rows(.showHelp)
+        if helpRows.isEmpty { help.addItem(withTitle: "Flick Help", action: #selector(AppDelegate.showHelp(_:)), keyEquivalent: "").target = app }
+        add(help, helpRows)
+        // ⌘? is the system's key for Help; a hidden item keeps it working beside the table's own key
+        let std = item(help, "Flick Help", #selector(AppDelegate.showHelp(_:)), "?", [.command])
+        std.target = app; std.isHidden = true
         help.addItem(.separator())
         help.addItem(withTitle: "Open-Source Licenses", action: #selector(AppDelegate.showLicenses(_:)), keyEquivalent: "").target = app
         NSApp.helpMenu = help
         return main
     }
 
-    /// With the playlist showing, ↑/↓ are Previous/Next Video and volume is ⌥↑/⌥↓; with it hidden it's the
-    /// other way round; a single video has ↑/↓ for volume only. Set whenever this changes or a player window
-    /// becomes key, so the menu always shows the live keys.
-    static func setPlaylistMode(_ playlist: Bool, visible: Bool) {
-        guard let pb = NSApp.mainMenu?.items.first(where: { $0.submenu?.title == "Playback" })?.submenu else { return }
-        let up = key(NSUpArrowFunctionKey), down = key(NSDownArrowFunctionKey)
-        let switchMods: NSEvent.ModifierFlags = visible ? [] : [.option]
-        for (tag, k) in [(previousVideoTag, up), (nextVideoTag, down)] {
-            guard let i = pb.item(withTag: tag) else { continue }
-            i.keyEquivalent = playlist ? k : ""
-            i.keyEquivalentModifierMask = switchMods
+    /// One menu item for a table row: key, wording and target all come from the row.
+    private static func commandItem(_ e: Entry, _ app: AppDelegate) -> NSMenuItem {
+        let a = e.action
+        let title = Shortcuts.title(a, e.row.value, key: e.row.key)
+        let sel: Selector
+        var target: AnyObject?
+        switch a {
+        case .closeWindow: sel = #selector(NSWindow.performClose(_:))
+        case .toggleFullScreen: sel = #selector(NSWindow.toggleFullScreen(_:))
+        case .addSubtitleFile: sel = #selector(PlayerView.addSubtitleFile(_:))
+        case .openFile, .openMostRecent, .showHelp: sel = #selector(AppDelegate.performCommand(_:)); target = app
+        default: sel = #selector(PlayerView.performShortcutItem(_:))
         }
-        for (tag, k) in [(volumeUpTag, up), (volumeDownTag, down)] {
-            guard let i = pb.item(withTag: tag) else { continue }
-            i.keyEquivalent = k
-            i.keyEquivalentModifierMask = playlist && visible ? [.option] : []
-        }
+        let i = NSMenuItem(title: title, action: sel, keyEquivalent: e.row.key)
+        i.keyEquivalentModifierMask = NSEvent.ModifierFlags(rawValue: e.row.modifiers)
+        i.representedObject = Command(a, e.row.value)
+        i.target = target
+        return i
     }
 
-    /// The Settings shortcut table, shown as real menu items so its keys are discoverable and searchable.
-    static func refreshShortcuts(_ pb: NSMenu) {
-        for i in pb.items where i.tag == shortcutsTag { pb.removeItem(i) }
-        for (n, s) in Shortcuts.shared.items.enumerated() where !s.key.isEmpty {
-            let title: String
-            switch s.action {
-            case .slower: title = String(format: "Decrease Speed by %g×", s.value)
-            case .faster: title = String(format: "Increase Speed by %g×", s.value)
-            case .rewind: title = String(format: "Rewind %g Seconds", s.value)
-            case .advance: title = String(format: "Advance %g Seconds", s.value)
-            case .preferredSpeed: title = String(format: "Preferred Speed (%g×)", s.value)
-            case .resetSpeed: title = "Reset Speed"
-            case .toggleController: title = "Show/Hide Controls"
-            case .toggleSubtitles: title = "Show/Hide Subtitles"
-            case .playPause: title = "Play/Pause"
-            case .mute: title = "Mute/Unmute"
-            }
-            let i = NSMenuItem(title: title, action: #selector(PlayerView.performShortcutItem(_:)), keyEquivalent: s.key)
-            i.keyEquivalentModifierMask = NSEvent.ModifierFlags(rawValue: s.modifiers)
-            i.representedObject = n
-            i.tag = shortcutsTag
-            i.indentationLevel = 1
-            pb.addItem(i)
+    /// Set whenever the playlist or its visibility changes or a player window becomes key; the menu is
+    /// rebuilt only if that changes which keys mean what.
+    static func setPlaylistMode(_ playlist: Bool, visible: Bool) {
+        guard playlist != self.playlist || visible != playlistVisible else { return }
+        self.playlist = playlist; playlistVisible = visible
+        scheduleRebuild()
+    }
+
+    /// After the current event, so a menu action never replaces the menu it was started from.
+    static func scheduleRebuild() {
+        guard !rebuildPending else { return }
+        rebuildPending = true
+        DispatchQueue.main.async {
+            rebuildPending = false
+            if let app { NSApp.mainMenu = build(app) }
         }
     }
 
@@ -169,6 +179,11 @@ enum MainMenu {
         host.submenu = m
         return m
     }
+}
+
+extension ShortcutAction {
+    /// Previous/Next Video mean nothing without a playlist (the menu leaves them out).
+    var isPlaylistOnly: Bool { self == .previousVideo || self == .nextVideo }
 }
 
 // MARK: - Open Recent, Subtitles (dynamic menus), Help
@@ -209,7 +224,7 @@ extension AppDelegate: NSMenuDelegate {
 
     @objc func clearRecents(_ s: Any?) { NSDocumentController.shared.clearRecentDocuments(s) }
 
-    /// ⌥R: the most recently opened video that isn't already on screen (or the newest one, if all are).
+    /// The most recently opened video that isn't already on screen (or the newest one, if all are).
     @objc func openMostRecent(_ s: Any?) {
         let urls = NSDocumentController.shared.recentDocumentURLs.filter { FileManager.default.fileExists(atPath: $0.path) }
         let openPaths = Set(windows.map { $0.url.standardizedFileURL.path })
@@ -217,8 +232,26 @@ extension AppDelegate: NSMenuDelegate {
         open(u)
     }
 
+    /// Table rows for the app-level commands (they work with no video open).
+    @objc func performCommand(_ s: NSMenuItem) {
+        guard let c = s.representedObject as? Command else { return }
+        performApp(c.action)
+    }
+
+    func performApp(_ a: ShortcutAction) {
+        switch a {
+        case .openFile: openDocument(nil)
+        case .openMostRecent: openMostRecent(nil)
+        case .showHelp: showHelp(nil)
+        default: break
+        }
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(openMostRecent(_:)) { return !NSDocumentController.shared.recentDocumentURLs.isEmpty }
+        // keys without ⌘ only count while a player has the keyboard, never while typing in Settings
+        if !item.keyEquivalent.isEmpty, !item.keyEquivalentModifierMask.contains(.command),
+           let w = NSApp.keyWindow, !(w.firstResponder is PlayerView) { return false }
+        if let c = item.representedObject as? Command, c.action == .openMostRecent { return !NSDocumentController.shared.recentDocumentURLs.isEmpty }
         return true
     }
 
@@ -228,14 +261,15 @@ extension AppDelegate: NSMenuDelegate {
     }
 }
 
-/// A plain list of every shortcut, generated from the menu bar so it can't drift out of date.
+/// A list of every shortcut, one ruled row each, generated from the menu bar so it can't drift out of date.
 final class HelpWindow: NSWindowController {
     static let shared = HelpWindow()
 
     private init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 560), styleMask: [.titled, .closable, .resizable],
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 560), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "Flick Help"
+        w.minSize = NSSize(width: 380, height: 300)
         super.init(window: w)
         w.center()
     }
@@ -244,67 +278,134 @@ final class HelpWindow: NSWindowController {
     /// The LGPL notice and full license text, in the app's Resources.
     static var licenses: URL? { Bundle.main.url(forResource: "Licenses", withExtension: "txt") }
 
+    private static let inset: CGFloat = 24
+
     func show() {
-        let text = NSMutableAttributedString()
-        let h = [NSAttributedString.Key.font: NSFont.systemFont(ofSize: 15, weight: .semibold)]
-        let b = [NSAttributedString.Key.font: NSFont.systemFont(ofSize: 13)]
-        let k = [NSAttributedString.Key.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.secondaryLabelColor]
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 0
+        stack.edgeInsets = NSEdgeInsets(top: 8, left: Self.inset, bottom: 20, right: Self.inset)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        let h = [NSAttributedString.Key.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .foregroundColor: NSColor.labelColor]
+        let b = [NSAttributedString.Key.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor]
+        let k = [NSAttributedString.Key.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.labelColor]
+        let note = [NSAttributedString.Key.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor]
+
+        /// Every arranged view spans the stack's width inside its insets.
+        func full(_ v: NSView) {
+            stack.addArrangedSubview(v)
+            v.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -2 * Self.inset).isActive = true
+        }
+        func heading(_ t: String) {
+            let l = NSTextField(labelWithAttributedString: NSAttributedString(string: t, attributes: h))
+            if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(22, after: last) }
+            full(l)
+            stack.setCustomSpacing(6, after: l)
+        }
+        func rule() {
+            let r = NSBox(); r.boxType = .separator
+            full(r)
+        }
+        /// A title on the left, its keys (or a note) on the right, a rule under the row.
+        func row(_ title: String, _ right: NSAttributedString) {
+            let t = NSTextField(labelWithAttributedString: NSAttributedString(string: title, attributes: b))
+            let r = NSTextField(labelWithAttributedString: right)
+            t.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            t.lineBreakMode = .byTruncatingTail
+            r.setContentHuggingPriority(.required, for: .horizontal)
+            r.setContentCompressionResistancePriority(.required, for: .horizontal)
+            let pair = NSStackView(views: [t, r])
+            pair.orientation = .horizontal
+            pair.distribution = .fill
+            pair.edgeInsets = NSEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
+            full(pair)
+            rule()
+        }
+        func paragraph(_ a: NSAttributedString) {
+            let l = NSTextField(wrappingLabelWithString: "")
+            l.attributedStringValue = a
+            l.isSelectable = true
+            l.allowsEditingTextAttributes = true      // lets the license link be clicked
+            full(l)
+        }
+
+        /// One row per command: a command with two keys shows both, side by side.
         func walk(_ m: NSMenu) {
-            for i in m.items {
-                if let s = i.submenu, !["Services", "Open Recent", "Subtitles"].contains(s.title) { walk(s); continue }
-                guard !i.keyEquivalent.isEmpty, i.action != nil else { continue }
-                text.append(NSAttributedString(string: i.title + "\t", attributes: b))
-                text.append(keycaps(label(i), k))
-                text.append(NSAttributedString(string: "\n", attributes: k))
+            var rowsHere: [(title: String, keys: [String])] = []
+            func collect(_ m: NSMenu) {
+                for i in m.items {
+                    if let sub = i.submenu, !["Services", "Open Recent", "Subtitles"].contains(sub.title) { collect(sub); continue }
+                    guard !i.keyEquivalent.isEmpty, i.action != nil, !i.isHidden else { continue }
+                    if let n = rowsHere.firstIndex(where: { $0.title == i.title }) { rowsHere[n].keys.append(label(i)) }
+                    else { rowsHere.append((i.title, [label(i)])) }
+                }
+            }
+            collect(m)
+            for r in rowsHere {
+                let caps = NSMutableAttributedString()
+                for (n, key) in r.keys.enumerated() {
+                    if n > 0 { caps.append(NSAttributedString(string: "  or  ", attributes: note)) }
+                    caps.append(keycaps(key, k))
+                }
+                row(r.title, caps)
             }
         }
         for top in NSApp.mainMenu?.items ?? [] where top.submenu != nil {
-            let start = text.length
+            let before = stack.arrangedSubviews.count
+            heading(top.submenu!.title)
+            let headerCount = stack.arrangedSubviews.count
             walk(top.submenu!)
-            if text.length > start {
-                text.insert(NSAttributedString(string: "\n" + (top.submenu!.title) + "\n", attributes: h), at: start)
+            if stack.arrangedSubviews.count == headerCount {                    // nothing with a key in this menu
+                stack.arrangedSubviews[before...].forEach { stack.removeArrangedSubview($0); $0.removeFromSuperview() }
             }
         }
-        text.append(NSAttributedString(string: "\nGestures\n", attributes: h))
-        text.append(NSAttributedString(string: "Swipe left or right with two fingers\t", attributes: b))
-        text.append(NSAttributedString(string: "Seek (right goes forward)\n", attributes: k))
-        text.append(NSAttributedString(string: "Swipe up or down with two fingers\t", attributes: b))
-        text.append(NSAttributedString(string: "Volume (up is louder)\n", attributes: k))
-        text.append(NSAttributedString(string: "Double-click the video\t", attributes: b))
-        text.append(NSAttributedString(string: "Full screen\n", attributes: k))
-        text.append(NSAttributedString(string: "Pinch in or spread out\t", attributes: b))
-        text.append(NSAttributedString(string: "Window size\n", attributes: k))
-        text.append(NSAttributedString(string: "Drop files or a folder on the window\t", attributes: b))
-        text.append(NSAttributedString(string: "Playlist\n", attributes: k))
-        text.append(NSAttributedString(string: "\nPlaylists\n", attributes: h))
-        text.append(NSAttributedString(string: "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. "
-            + "\\ shows or hides the list. While it shows, ↑ and ↓ move through it and ⌥↑ ⌥↓ set the volume; while it's hidden, ↑ ↓ are volume and ⌥↑ ⌥↓ switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, switching shows only the name until you press Play.\n", attributes: b))
+        heading("Gestures")
+        for (g, d) in [("Swipe left or right with two fingers", "Seek (right goes forward)"),
+                       ("Swipe up or down with two fingers", "Volume (up is louder)"),
+                       ("Double-click the video", "Full screen"),
+                       ("Pinch in or spread out", "Window size"),
+                       ("Drop files or a folder on the window", "Playlist")] {
+            row(g, NSAttributedString(string: d, attributes: note))
+        }
 
-        text.append(NSAttributedString(string: "\nOpen-Source Software\n", attributes: h))
-        text.append(NSAttributedString(string: "Flick is free software under the GNU General Public License version 3; its source is at "
-            + "github.com/Mstormer/Flick. ", attributes: b))
-        text.append(NSAttributedString(string: "AVI, VOB, MPEG and transport streams, FLV, RealMedia, Ogg, WMV and other formats macOS can't play (DivX, "
+        heading("Playlists")
+        let up = shortcutLabel(.volumeUp), down = shortcutLabel(.volumeDown), prev = shortcutLabel(.previousVideo), next = shortcutLabel(.nextVideo)
+        paragraph(NSAttributedString(string: "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. "
+            + "While the list shows, \(up) \(down) move through it and \(prev) \(next) set the volume; while it's hidden, \(up) \(down) are volume and "
+            + "\(prev) \(next) switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, "
+            + "switching shows only the name until you press Play. Every key here can be changed in Settings.", attributes: b))
+
+        heading("Open-Source Software")
+        let text = NSMutableAttributedString(string: "Flick is free software under the GNU General Public License version 3; its source is at "
+            + "github.com/Mstormer/Flick. "
+            + "AVI, VOB, MPEG and transport streams, FLV, RealMedia, Ogg, WMV and other formats macOS can't play (DivX, "
             + "MPEG-1/2, VC-1, DV, Opus, DTS, TrueHD, Vorbis, WMA…), sound-only files, and damaged MP4/MKV files are read and decoded with "
             + "libavformat, libavcodec, libavutil, libswscale and libswresample from the FFmpeg project (version 9.0.2, unmodified), licensed under the GNU Lesser "
             + "General Public License version 2.1 or later. They are separate libraries inside Flick.app/Contents/Frameworks "
-            + "and can be replaced with your own build. ", attributes: b))
+            + "and can be replaced with your own build. ", attributes: b)
         var link: [NSAttributedString.Key: Any] = b
         if let u = Self.licenses { link[.link] = u }
         text.append(NSAttributedString(string: "License text and source", attributes: link))
-        text.append(NSAttributedString(string: "\n", attributes: b))
-        let para = NSMutableParagraphStyle()
-        para.tabStops = [NSTextTab(textAlignment: .right, location: 400)]
-        para.paragraphSpacing = 3
-        text.addAttribute(.paragraphStyle, value: para, range: NSRange(location: 0, length: text.length))
+        paragraph(text)
 
-        let scroll = NSTextView.scrollableTextView()
-        let tv = scroll.documentView as! NSTextView
-        tv.isEditable = false
-        tv.textContainerInset = NSSize(width: 16, height: 12)
-        tv.textStorage?.setAttributedString(text)
-        tv.textColor = nil
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        scroll.documentView = stack
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+        ])
         window?.contentView = scroll
         showWindow(nil)
+    }
+
+    /// The key of the first table row for a command, as plain text ("↑", "⌥↑").
+    private func shortcutLabel(_ a: ShortcutAction) -> String {
+        Shortcuts.shared.items.first { $0.action == a && !$0.key.isEmpty }?.label ?? "(no key)"
     }
 
     /// A shortcut as keycaps: every modifier and the key on a faint plate of its own.
@@ -326,7 +427,7 @@ final class HelpWindow: NSWindowController {
     /// "⌃⌥⇧⌘" order, as the HIG lists modifiers.
     private func label(_ i: NSMenuItem) -> String {
         let s = i.keyEquivalentModifierMask.glyphs
-        let names: [String: String] = [" ": "Space", MainMenu.key(NSLeftArrowFunctionKey): "←", MainMenu.key(NSRightArrowFunctionKey): "→",
+        let names: [String: String] = [" ": "Space", "\u{7f}": "⌫", MainMenu.key(NSLeftArrowFunctionKey): "←", MainMenu.key(NSRightArrowFunctionKey): "→",
                                        MainMenu.key(NSUpArrowFunctionKey): "↑", MainMenu.key(NSDownArrowFunctionKey): "↓",
                                        MainMenu.key(NSPageUpFunctionKey): "Page Up", MainMenu.key(NSPageDownFunctionKey): "Page Down"]
         let key = i.keyEquivalent

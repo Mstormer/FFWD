@@ -1082,8 +1082,8 @@ final class PlayerView: NSView {
         controls.setCaptions(available: usable, on: captionChoice != nil)
     }
     @objc func performShortcutItem(_ s: NSMenuItem) {
-        guard let i = s.representedObject as? Int, Shortcuts.shared.items.indices.contains(i) else { return }
-        perform(Shortcuts.shared.items[i])
+        guard let c = s.representedObject as? Command else { return }
+        perform(Shortcut(action: c.action, key: "", modifiers: 0, value: c.value))
     }
     @objc func toggleControllerVisibility(_ s: Any?) {
         perform(Shortcut(action: .toggleController, key: "", modifiers: 0, value: 0))
@@ -1092,6 +1092,27 @@ final class PlayerView: NSView {
     /// Titles follow state; items without ⌘ only fire for the key player window (so typing elsewhere is safe).
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if !item.keyEquivalent.isEmpty, !item.keyEquivalentModifierMask.contains(.command), window != NSApp.keyWindow { return false }
+        if let c = item.representedObject as? Command {
+            switch c.action {
+            case .playPause:
+                item.title = pendingURL != nil || !playingOrResuming ? "Play" : "Pause"
+                return pendingURL != nil || backend != nil
+            case .mute: item.title = backend?.isMuted == true ? "Unmute" : "Mute"
+            case .toggleController: item.title = controlsHiddenByUser ? "Show Controls" : "Hide Controls"; return true
+            case .nextVideo, .previousVideo: return playlistCount() > 1
+            case .togglePlaylist:
+                item.title = playlistVisible() ? "Hide Playlist" : "Show Playlist"
+                return playlistCount() > 1
+            case .toggleInfo:
+                item.title = infoPanel.isHidden ? "Show Info" : "Hide Info"
+                return loadedURL != nil
+            case .nextFrame, .previousFrame: return index != nil
+            case .setSpeed: item.state = abs(rate - Float(c.value)) < 0.001 ? .on : .off
+            case .resetSpeed: item.state = rate == 1 ? .on : .off
+            default: break
+            }
+            return backend != nil
+        }
         switch item.action {
         case #selector(togglePlay) where pendingURL != nil:
             item.title = "Play"
@@ -1144,6 +1165,21 @@ final class PlayerView: NSView {
         case .playPause: togglePlay()
         case .mute: toggleMute(nil)
         case .toggleSubtitles: toggleSubtitles(nil)
+        case .stepFaster: faster()
+        case .stepSlower: slower()
+        case .setSpeed: setRate(v)
+        case .nextFrame: stepFrame(1)
+        case .previousFrame: stepFrame(-1)
+        case .togglePlaylist: onTogglePlaylist?()
+        case .toggleInfo: toggleInfo(nil)
+        case .toggleFullScreen: window?.toggleFullScreen(nil)
+        case .closeWindow: window?.performClose(nil)
+        case .addSubtitleFile: addSubtitleFile(nil)
+        case .previousVideo: onSwitch?(-1)
+        case .nextVideo: onSwitch?(1)
+        case .volumeUp: changeVolume(0.05)
+        case .volumeDown: changeVolume(-0.05)
+        case .openFile, .openMostRecent, .showHelp: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
         }
     }
 
@@ -1151,39 +1187,21 @@ final class PlayerView: NSView {
     /// them (Previous/Next Video and Volume share them, depending on whether the playlist shows).
     override func performKeyEquivalent(with e: NSEvent) -> Bool {
         guard window?.firstResponder === self, (123...126).contains(e.keyCode),
-              e.modifierFlags.intersection([.command, .control]).isEmpty else { return super.performKeyEquivalent(with: e) }
+              e.modifierFlags.intersection([.command, .control]).isEmpty, Shortcuts.shared.match(e) != nil else { return super.performKeyEquivalent(with: e) }
         keyDown(with: e)
         return true
     }
 
+    /// Every key is a row of the Settings table; the playlist decides whether the volume keys mean volume or
+    /// Previous/Next Video (see `Shortcuts.effective`). Esc leaves full screen and isn't configurable.
     override func keyDown(with e: NSEvent) {
-        if let sc = Shortcuts.shared.match(e) { perform(sc); return }
-        let shift = e.modifierFlags.contains(.shift)
-        let alt = e.modifierFlags.contains(.option)
-        switch e.keyCode {
-        case 123: skip(shift ? -1 : alt ? -30 : -5)
-        case 124: skip(shift ? 1 : alt ? 30 : 5)
-        // while the list is showing, up/down move through it (Option: volume); hidden, the other way round
-        case 126: if playlistCount() > 1 && playlistVisible() != alt { onSwitch?(-1) } else { changeVolume(0.05) }
-        case 125: if playlistCount() > 1 && playlistVisible() != alt { onSwitch?(1) } else { changeVolume(-0.05) }
-        case 49: togglePlay()
-        case 116 where shift: skip(600)
-        case 121 where shift: skip(-600)
-        case 53: if window?.styleMask.contains(.fullScreen) == true { window?.toggleFullScreen(nil) }
-        default:
-            switch e.charactersIgnoringModifiers {
-            case ",": stepFrame(-1)
-            case ".": stepFrame(1)
-            case "f": window?.toggleFullScreen(nil)
-            case "i": toggleInfo(nil)
-            case "\\", "l": onTogglePlaylist?()
-            case "]": faster()
-            case "[": slower()
-            case "\u{7f}": normalSpeed()
-            case let c? where Int(c).map({ (1...4).contains($0) }) == true: setRate(Float(Int(c)!))
-            default: super.keyDown(with: e)
-            }
+        if var sc = Shortcuts.shared.match(e) {
+            sc.action = Shortcuts.effective(sc.action, playlist: playlistCount() > 1, visible: playlistVisible())
+            perform(sc)
+            return
         }
+        if e.keyCode == 53 { if window?.styleMask.contains(.fullScreen) == true { window?.toggleFullScreen(nil) } }
+        else { super.keyDown(with: e) }
     }
 
     override func mouseDown(with e: NSEvent) {
