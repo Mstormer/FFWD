@@ -4,25 +4,33 @@ set -e
 cd "${0:A:h}"
 APP=build/Flick.app
 FF=Vendor/ffmpeg
+LAME=Vendor/lame
 # FLICK_SIGN_IDENTITY="Developer ID Application: …" signs for distribution (hardened runtime, secure timestamp, Tools/Flick.entitlements);
 # without it the build is ad-hoc signed for this Mac only. Tools/notarize.sh then notarizes it (see SECURITY.md).
 if [[ -n $FLICK_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime --timestamp -s "$FLICK_SIGN_IDENTITY"); else SIGN=(codesign --force -s -); fi
 [[ -f $FF/lib/libavcodec.dylib ]] || Tools/build-ffmpeg.sh
+[[ -f $LAME/lib/libmp3lame.0.dylib ]] || Tools/build-lame.sh
 rm -rf $APP; mkdir -p $APP/Contents/{MacOS,Resources,Frameworks}
 swiftc -O -swift-version 5 -target arm64-apple-macos14 -o $APP/Contents/MacOS/Flick Player/*.swift \
-  -I Player/CFFmpeg -Xcc -I$FF/include -L $FF/lib -Xlinker -rpath -Xlinker @executable_path/../Frameworks
+  -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include -L $FF/lib -L $LAME/lib -Xlinker -rpath -Xlinker @executable_path/../Frameworks
 # the LGPL FFmpeg libraries, as separate dylibs (users may replace them with their own build)
 for l in libavformat.63 libavcodec.63 libavutil.61 libswscale.10 libswresample.7; do
   cp -L $FF/lib/$l.dylib $APP/Contents/Frameworks/
   strip -x $APP/Contents/Frameworks/$l.dylib
   "${SIGN[@]}" $APP/Contents/Frameworks/$l.dylib
 done
+# the LGPL LAME MP3 encoder, a separate dylib for the same reason
+cp -L $LAME/lib/libmp3lame.0.dylib $APP/Contents/Frameworks/
+strip -x $APP/Contents/Frameworks/libmp3lame.0.dylib
+"${SIGN[@]}" $APP/Contents/Frameworks/libmp3lame.0.dylib
 # the license notice carries the exact FFmpeg build configuration (with local paths made relative)
 # (the tree of the version build-ffmpeg.sh builds: an older extracted tree would add its own, stale line)
 VER=$(sed -n 's/^VER=//p' Tools/build-ffmpeg.sh)
 CONF=$(sed -n 's/^#define FFMPEG_CONFIGURATION "\(.*\)"$/\1/p' Vendor/src/ffmpeg-$VER/config.h | sed "s#$PWD/##g")
 [[ -n $CONF ]] || { echo "no FFmpeg build configuration found" >&2; exit 1; }
 CONF="$CONF" awk '{ gsub("@FFMPEG_CONFIGURATION@", ENVIRON["CONF"]); print }' Player/Licenses.txt > $APP/Contents/Resources/Licenses.txt
+LAMEVER=$(sed -n 's/^VER=//p' Tools/build-lame.sh)
+{ printf '\n------------------------------------------------------------------------------\nLAME: GNU Library General Public License version 2 (COPYING)\n------------------------------------------------------------------------------\n\n'; cat Vendor/src/lame-$LAMEVER/COPYING; } >> $APP/Contents/Resources/Licenses.txt
 { printf '\n------------------------------------------------------------------------------\nFlick: GNU General Public License version 3\n\n'; cat LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 cp Player/Credits.html $APP/Contents/Resources/                 # shown in the About box
 [[ -f Player/AppIcon.icns ]] && cp Player/AppIcon.icns $APP/Contents/Resources/
@@ -34,11 +42,16 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.flick</string>
 <key>CFBundleExecutable</key><string>Flick</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.2.11</string>
-<key>CFBundleVersion</key><string>13</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string>
+<key>CFBundleVersion</key><string>14</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Flick records sound from the microphone when you start an audio recording.</string>
+<key>CFBundleURLTypes</key><array><dict>
+  <key>CFBundleURLName</key><string>com.amplifyinteractions.flick</string>
+  <key>CFBundleURLSchemes</key><array><string>flick</string></array>
+</dict></array>
 <key>CFBundleDocumentTypes</key><array><dict>
   <key>CFBundleTypeName</key><string>Video</string>
   <key>CFBundleTypeRole</key><string>Viewer</string>

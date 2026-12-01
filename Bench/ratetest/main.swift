@@ -3,8 +3,8 @@ import AVFoundation
 // Plays a file off screen, muted, changes the speed mid-playback and prints how the playback clock moved around the
 // change (clock seconds per wall second in 25 ms steps), to find a stall. Never takes focus.
 //   swiftc -O -swift-version 5 -target arm64-apple-macos14 -o Bench/ratetest/ratetest $(print -l Player/*.swift | grep -v /main.swift) \
-//     Bench/Park.swift Bench/ratetest/main.swift -I Player/CFFmpeg -Xcc -IVendor/ffmpeg/include -L Vendor/ffmpeg/lib \
-//     -Xlinker -rpath -Xlinker $PWD/Vendor/ffmpeg/lib
+//     Bench/Park.swift Bench/ratetest/main.swift -I Player/CFFmpeg -Xcc -IVendor/ffmpeg/include -Xcc -IVendor/lame/include -L Vendor/ffmpeg/lib -L Vendor/lame/lib \
+//     -Xlinker -rpath -Xlinker $PWD/Vendor/ffmpeg/lib -Xlinker -rpath -Xlinker $PWD/Vendor/lame/lib
 //   Bench/ratetest/ratetest file from to
 NSApplication.shared.setActivationPolicy(.prohibited)
 PlayerView.startMuted = true

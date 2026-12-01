@@ -1,0 +1,1186 @@
+import AppKit
+import AVFoundation
+import CLame
+import ScreenCaptureKit
+
+// Audio recording: File › New Audio Recording, `flick://record` (the Alfred "rec" workflow) or `--record`.
+// Sound is written as it arrives to a working file that survives a crash; trimming and splitting only change a
+// list of ranges over that file (`clips`), and Save writes those ranges out in the chosen format.
+
+enum RecorderError: LocalizedError {
+    case noInput, noPermission, noSystemAudio, export(String)
+    var errorDescription: String? {
+        switch self {
+        case .noInput: return "No microphone or other sound input was found."
+        case .noPermission: return "Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone."
+        case .noSystemAudio: return "Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again."
+        case .export(let why): return why
+        }
+    }
+}
+
+/// Where the sound comes from: the microphone in the app, generated tones in the test harnesses (a harness must
+/// never open the microphone: it would raise a permission prompt and record the room).
+protocol AudioCapture: AnyObject {
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws
+    func stop()
+    /// A source that fails after `start` returned (system audio starts in the background) says so here, on any thread.
+    var onFailure: ((Error) -> Void)? { get set }
+}
+
+/// What the recorder listens to: the Mac's current input, one microphone by its Core Audio UID, or everything the
+/// Mac is playing. Kept in the "recordingSource" default as "", "mic:<uid>" or "system", so `rec` uses the last choice.
+enum RecordingInput: Equatable {
+    case defaultMic, mic(uid: String), system
+
+    static var current: RecordingInput {
+        get {
+            let v = UserDefaults.standard.string(forKey: "recordingSource") ?? ""
+            return v == "system" ? .system : v.hasPrefix("mic:") ? .mic(uid: String(v.dropFirst(4))) : .defaultMic
+        }
+        set {
+            let v: String
+            switch newValue { case .defaultMic: v = ""; case .mic(let uid): v = "mic:" + uid; case .system: v = "system" }
+            UserDefaults.standard.set(v, forKey: "recordingSource")
+        }
+    }
+    /// The microphones and other sound inputs connected now (listing them asks for no permission).
+    static func microphones() -> [(name: String, uid: String)] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices.map { ($0.localizedName, $0.uniqueID) }
+    }
+    func makeCapture() -> AudioCapture {
+        switch self {
+        case .defaultMic: return MicCapture()
+        case .mic(let uid): return AVCaptureDevice(uniqueID: uid) != nil ? DeviceCapture(uid: uid) : MicCapture()     // gone: the default input
+        case .system: return SystemAudioCapture()
+        }
+    }
+    /// Sensitivity in decibels (−12 to +24, 0 = as the source delivers it), kept in "recordingGainDB".
+    static var gainDB: Double {
+        get { max(-12, min(24, UserDefaults.standard.double(forKey: "recordingGainDB"))) }
+        set { UserDefaults.standard.set(max(-12, min(24, newValue)), forKey: "recordingGainDB") }
+    }
+}
+
+final class MicCapture: AudioCapture {
+    private let engine = AVAudioEngine()
+    var onFailure: ((Error) -> Void)?
+    /// The input chosen in System Settings › Sound (a named microphone goes through `DeviceCapture`).
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+        let input = engine.inputNode
+        let f = input.outputFormat(forBus: 0)
+        guard f.sampleRate > 0, f.channelCount > 0 else { throw RecorderError.noInput }
+        input.installTap(onBus: 0, bufferSize: 4096, format: f) { b, _ in onBuffer(b) }
+        engine.prepare()
+        try engine.start()
+    }
+    /// No more sound arrives once the tap is gone; shutting the input down can take a second or more (a Bluetooth
+    /// microphone switching back), so that happens off the main thread and the window shows its buttons at once.
+    func stop() {
+        engine.inputNode.removeTap(onBus: 0)
+        DispatchQueue.global(qos: .userInitiated).async { [engine] in engine.stop() }
+    }
+}
+
+/// The sound in a sample buffer as a PCM buffer (capture sessions and ScreenCaptureKit both deliver sample buffers).
+private func pcmBuffer(_ sb: CMSampleBuffer) -> AVAudioPCMBuffer? {
+    guard sb.isValid, sb.numSamples > 0, let fd = sb.formatDescription else { return nil }
+    let format = AVAudioFormat(cmAudioFormatDescription: fd), n = AVAudioFrameCount(sb.numSamples)
+    guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n) else { return nil }
+    pcm.frameLength = n
+    return CMSampleBufferCopyPCMDataIntoAudioBufferList(sb, at: 0, frameCount: Int32(n), into: pcm.mutableAudioBufferList) == noErr ? pcm : nil
+}
+
+/// One named microphone, through a capture session (the way macOS offers to record from a chosen device; pointing
+/// AVAudioEngine's input at another device delivered nothing). Starting and stopping block, so both run off the main thread.
+final class DeviceCapture: NSObject, AudioCapture, AVCaptureAudioDataOutputSampleBufferDelegate {
+    var onFailure: ((Error) -> Void)?
+    private let uid: String, session = AVCaptureSession(), output = AVCaptureAudioDataOutput()
+    private let queue = DispatchQueue(label: "flick.microphone"), work = DispatchQueue(label: "flick.microphone.session")
+    private var onBuffer: ((AVAudioPCMBuffer) -> Void)?, watch: NSObjectProtocol?
+    init(uid: String) { self.uid = uid }
+
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+        guard let device = AVCaptureDevice(uniqueID: uid) else { throw RecorderError.noInput }
+        let input = try AVCaptureDeviceInput(device: device)
+        output.audioSettings = [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+                                AVLinearPCMIsNonInterleaved: true, AVLinearPCMIsBigEndianKey: false]
+        guard session.canAddInput(input), session.canAddOutput(output) else { throw RecorderError.noInput }
+        session.addInput(input); session.addOutput(output)
+        queue.sync { self.onBuffer = onBuffer }
+        output.setSampleBufferDelegate(self, queue: queue)
+        watch = NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] n in
+            self?.onFailure?((n.userInfo?[AVCaptureSessionErrorKey] as? Error) ?? RecorderError.noInput)
+        }
+        work.async { [session] in session.startRunning() }
+    }
+    func stop() {
+        queue.sync { onBuffer = nil }                    // nothing more is handed on once this returns
+        if let watch { NotificationCenter.default.removeObserver(watch) }
+        work.async { [session] in session.stopRunning() }
+    }
+    func captureOutput(_ o: AVCaptureOutput, didOutput sb: CMSampleBuffer, from c: AVCaptureConnection) {
+        if let pcm = pcmBuffer(sb) { onBuffer?(pcm) }
+    }
+}
+
+/// Everything the Mac is playing, through ScreenCaptureKit's audio capture (48 kHz stereo; macOS asks for the Screen &
+/// System Audio Recording permission the first time). A stream must be tied to a display, so a 2×2-pixel picture once
+/// a second comes along and is dropped. Starting is asynchronous: a refusal arrives through `onFailure`.
+final class SystemAudioCapture: NSObject, AudioCapture, SCStreamOutput, SCStreamDelegate {
+    var onFailure: ((Error) -> Void)?
+    private var stream: SCStream?, onBuffer: ((AVAudioPCMBuffer) -> Void)?, stopped = false      // main thread
+    private let queue = DispatchQueue(label: "flick.system-audio")
+
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+        self.onBuffer = onBuffer
+        Task { [self] in
+            do {
+                let content: SCShareableContent
+                do { content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) } catch { throw RecorderError.noSystemAudio }
+                guard let display = content.displays.first else { throw RecorderError.noInput }
+                let cfg = SCStreamConfiguration()
+                cfg.capturesAudio = true; cfg.sampleRate = 48000; cfg.channelCount = 2
+                cfg.width = 2; cfg.height = 2; cfg.minimumFrameInterval = CMTime(value: 1, timescale: 1); cfg.showsCursor = false
+                let s = SCStream(filter: SCContentFilter(display: display, excludingWindows: []), configuration: cfg, delegate: self)
+                try s.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
+                try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+                try await s.startCapture()
+                await MainActor.run { if stopped { s.stopCapture { _ in } } else { stream = s } }
+            } catch {
+                let denied = (error as NSError).domain == SCStreamErrorDomain && (error as NSError).code == SCStreamError.userDeclined.rawValue
+                onFailure?(denied ? RecorderError.noSystemAudio : error)
+            }
+        }
+    }
+    func stop() { stopped = true; stream?.stopCapture { _ in }; stream = nil }
+
+    func stream(_ s: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        if type == .audio, let pcm = pcmBuffer(sb) { onBuffer?(pcm) }
+    }
+    func stream(_ s: SCStream, didStopWithError error: Error) { onFailure?(error) }
+}
+
+/// What Save can write. M4A uses macOS's AAC encoder; Ogg holds Opus sound from macOS's Opus encoder, in pages
+/// written by `OggOpusWriter`; MP3 comes from the bundled LAME library (`MP3Writer`); WAV is the sound as recorded.
+enum ExportFormat: String, CaseIterable {
+    case m4a, mp3, ogg, wav
+    var title: String {
+        switch self {
+        case .m4a: return "M4A (AAC)"
+        case .mp3: return "MP3"
+        case .ogg: return "Ogg (Opus)"
+        case .wav: return "WAV"
+        }
+    }
+    static var usable: [ExportFormat] { allCases }
+
+    /// The compression choices of a format: kbit/s for each channel, smallest file first. WAV has none (it is the
+    /// sound exactly as recorded, 16-bit).
+    /// AAC takes at most two bits a sample below 44.1 kHz (a Bluetooth headset records at 16 or 24 kHz), so the list
+    /// is cut to what will really be written.
+    func levels(sampleRate: Double = 48000) -> [(name: String, perChannel: Int)] {
+        guard self == .m4a, sampleRate < 44100 else { return levels }
+        let cap = max(8, Int(sampleRate) * 2 / 1000)
+        let fit = levels.filter { $0.perChannel <= cap }
+        return fit.last?.perChannel == cap ? fit : fit + [("Best", cap)]
+    }
+    private var levels: [(name: String, perChannel: Int)] {
+        switch self {
+        case .m4a: return [("Low", 32), ("Medium", 64), ("High", 96), ("Best", 128)]
+        case .mp3: return [("Low", 48), ("Medium", 64), ("High", 96), ("Best", 160)]
+        case .ogg: return [("Low", 24), ("Medium", 32), ("High", 64), ("Best", 96)]
+        case .wav: return []
+        }
+    }
+    static let defaultLevel = 2                       // High
+    /// The level last chosen for this format ("recordingQuality.<format>"), High until one is. A shorter list uses its last.
+    var level: Int {
+        get { (UserDefaults.standard.object(forKey: "recordingQuality." + rawValue) as? Int) ?? ExportFormat.defaultLevel }
+        nonmutating set { UserDefaults.standard.set(newValue, forKey: "recordingQuality." + rawValue) }
+    }
+    /// "High (192 kbps)" for a recording with this many channels at this rate.
+    func levelTitles(channels: Int, sampleRate: Double = 48000) -> [String] {
+        levels(sampleRate: sampleRate).map { "\($0.name) (\($0.perChannel * max(1, channels)) kbps)" }
+    }
+}
+
+/// The kept parts of a recording, in order, as frame ranges of the working file. All positions the user sees are
+/// on the edited timeline (the clips laid end to end), as in QuickTime after a trim.
+enum ClipEdit {
+    static func length(_ clips: [Range<Int64>]) -> Int64 { clips.reduce(0) { $0 + Int64($1.count) } }
+
+    /// A cut at timeline position `t`, if it falls inside a clip (not on an edge).
+    static func split(_ clips: [Range<Int64>], at t: Int64) -> [Range<Int64>] {
+        var out: [Range<Int64>] = [], at: Int64 = 0
+        for c in clips {
+            let n = Int64(c.count)
+            if t > at, t < at + n { let cut = c.lowerBound + (t - at); out += [c.lowerBound..<cut, cut..<c.upperBound] } else { out.append(c) }
+            at += n
+        }
+        return out
+    }
+
+    /// Only the timeline range `r` stays (Trim).
+    static func keep(_ clips: [Range<Int64>], _ r: Range<Int64>) -> [Range<Int64>] { slice(clips, r) }
+
+    /// The timeline range `r` goes; what was before and after it stays (Delete).
+    static func delete(_ clips: [Range<Int64>], _ r: Range<Int64>) -> [Range<Int64>] {
+        slice(clips, 0..<max(0, r.lowerBound)) + slice(clips, r.upperBound..<max(r.upperBound, length(clips)))
+    }
+
+    private static func slice(_ clips: [Range<Int64>], _ r: Range<Int64>) -> [Range<Int64>] {
+        var out: [Range<Int64>] = [], at: Int64 = 0
+        for c in clips {
+            let n = Int64(c.count), lo = max(r.lowerBound, at), hi = min(r.upperBound, at + n)
+            if hi > lo { out.append((c.lowerBound + lo - at)..<(c.lowerBound + hi - at)) }
+            at += n
+        }
+        return out
+    }
+
+    /// Which clip a timeline position is in, and the timeline position where each clip starts.
+    static func starts(_ clips: [Range<Int64>]) -> [Int64] {
+        var at: Int64 = 0
+        return clips.map { c in defer { at += Int64(c.count) }; return at }
+    }
+}
+
+/// One recording: the working file, how loud each 1/100 s was (for the waveform) and the clips kept.
+final class Recording {
+    static let directory: URL = {
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Flick/Recordings")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }()
+    static let binsPerSecond = 100.0
+
+    /// 16-bit PCM in a CAF, in Application Support (a reboot doesn't clear it): plain PCM stays readable even if
+    /// the app dies while recording, which a compressed file would not.
+    let url: URL
+    private(set) var sampleRate = 48000.0
+    private(set) var channels = 1
+    var clips: [Range<Int64>] = []
+    var saved = false                              // nothing kept is unsaved
+
+    private var file: AVAudioFile?
+    private let lock = NSLock()                    // the capture thread appends, the main thread reads
+    private var _frames: Int64 = 0
+    private var _peaks: [Float] = []
+    private var binFill = 0.0, binPeak: Float = 0, finished = false
+    private var _gain: Float = 1
+    /// Sensitivity: every sample is multiplied by this before it is written (and limited to full scale).
+    var gain: Float { get { lock.lock(); defer { lock.unlock() }; return _gain } set { lock.lock(); _gain = newValue; lock.unlock() } }
+    private(set) var writeError: Error?
+
+    init(url: URL? = nil) {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        self.url = url ?? Recording.directory.appendingPathComponent("Recording \(f.string(from: Date())).caf")
+    }
+
+    var frames: Int64 { lock.lock(); defer { lock.unlock() }; return _frames }
+    var peaks: [Float] { lock.lock(); defer { lock.unlock() }; return _peaks }
+    var seconds: Double { Double(ClipEdit.length(clips)) / sampleRate }
+    var recordedSeconds: Double { Double(frames) / sampleRate }
+
+    /// Called on the capture thread for every buffer: straight to disk, so nothing is held in memory.
+    func append(_ b: AVAudioPCMBuffer) {
+        lock.lock(); defer { lock.unlock() }
+        guard !finished else { return }            // a late buffer after Stop must not reopen (and empty) the file
+        if _gain != 1, let ch = b.floatChannelData {
+            for c in 0..<Int(b.format.isInterleaved ? 1 : b.format.channelCount) {
+                let n = Int(b.frameLength) * (b.format.isInterleaved ? Int(b.format.channelCount) : 1)
+                for i in 0..<n { ch[c][i] = max(-1, min(1, ch[c][i] * _gain)) }
+            }
+        }
+        do {
+            if file == nil {
+                sampleRate = b.format.sampleRate; channels = Int(b.format.channelCount)
+                let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels,
+                                               AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+                file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: b.format.commonFormat, interleaved: b.format.isInterleaved)
+            }
+            try file?.write(from: b)
+        } catch { writeError = error; return }
+        _frames += Int64(b.frameLength)
+        guard let ch = b.floatChannelData else { return }
+        let perBin = sampleRate / Recording.binsPerSecond, n = Int(b.frameLength), chans = Int(b.format.channelCount)
+        for i in 0..<n {
+            var v: Float = 0
+            for c in 0..<chans { v = max(v, abs(ch[c][i])) }
+            binPeak = max(binPeak, v)
+            binFill += 1
+            if binFill >= perBin { _peaks.append(binPeak); binPeak = 0; binFill -= perBin }
+        }
+    }
+
+    /// Recording is over: the file is closed and the whole of it is the one clip.
+    func finish() {
+        lock.lock(); finished = true; file = nil; let n = _frames; lock.unlock()
+        clips = n > 0 ? [0..<n] : []
+    }
+
+    /// Writes the clips, joined, to `out` (or one file per clip, numbered, when `separately`). Off the main thread.
+    func export(to out: URL, format: ExportFormat, level: Int? = nil, separately: Bool = false) throws -> [URL] {
+        let levels = format.levels(sampleRate: sampleRate), perChannel = levels.isEmpty ? 0 : levels[max(0, min(levels.count - 1, level ?? ExportFormat.defaultLevel))].perChannel * 1000
+        guard !clips.isEmpty else { throw RecorderError.export("There is nothing to save.") }
+        let groups: [[Range<Int64>]] = separately && clips.count > 1 ? clips.map { [$0] } : [clips]
+        var written: [URL] = []
+        for (n, group) in groups.enumerated() {
+            let target = groups.count == 1 ? out : out.deletingPathExtension().appendingPathExtension("")
+                .deletingLastPathComponent().appendingPathComponent("\(out.deletingPathExtension().lastPathComponent) \(n + 1).\(out.pathExtension)")
+            if groups.count == 1 { try? FileManager.default.removeItem(at: target) }        // the save panel asked about this one
+            else if FileManager.default.fileExists(atPath: target.path) {                   // …but not about the numbered ones
+                throw RecorderError.export("“\(target.lastPathComponent)” is already in that folder. Choose another name or folder.")
+            }
+            let src = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
+            let write: (AVAudioPCMBuffer) throws -> Void, close: () throws -> Void
+            switch format {
+            case .m4a, .wav:
+                var settings: [String: Any] = format == .m4a
+                    ? [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels,
+                       AVEncoderBitRateKey: perChannel * Int(channels)]
+                    : [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels,
+                       AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+                var o: AVAudioFile?
+                do { o = try AVAudioFile(forWriting: target, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false) } catch {
+                    guard format == .m4a else { throw error }          // an unusual rate: let the encoder choose its own bit rate
+                    settings[AVEncoderBitRateKey] = nil
+                    try? FileManager.default.removeItem(at: target)
+                    o = try AVAudioFile(forWriting: target, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+                }
+                write = { try o?.write(from: $0) }
+                close = { o = nil }
+            case .ogg:
+                let enc = try OggOpusWriter(to: target, from: src.processingFormat, bitRate: perChannel * channels)
+                write = { try enc.write($0) }
+                close = { try enc.finish() }
+            case .mp3:
+                let enc = try MP3Writer(to: target, from: src.processingFormat, kbps: perChannel * channels / 1000)
+                write = { try enc.write($0) }
+                close = { try enc.finish() }
+            }
+            guard let buf = AVAudioPCMBuffer(pcmFormat: src.processingFormat, frameCapacity: 32768) else { throw RecorderError.export("Out of memory.") }
+            for c in group {
+                src.framePosition = c.lowerBound
+                var left = Int64(c.count)
+                while left > 0 {
+                    try src.read(into: buf, frameCount: AVAudioFrameCount(min(left, 32768)))
+                    guard buf.frameLength > 0 else { break }
+                    try write(buf)
+                    left -= Int64(buf.frameLength)
+                }
+            }
+            try close()
+            written.append(target)
+        }
+        return written
+    }
+}
+
+// MARK: - Window
+
+/// The recorder window: a waveform with a row of buttons under it. One recording per window, as in QuickTime.
+final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
+    static var all: [RecorderWindowController] = []
+    /// Tests put a tone generator here (and clear `usesMicrophone`); the app records the microphone.
+    static var makeCapture: () -> AudioCapture = { RecordingInput.current.makeCapture() }
+    static var usesMicrophone = true
+
+    enum State { case ready, recording, stopped }
+    private(set) var state = State.ready
+    let recording = Recording()
+    private var capture: AudioCapture?
+    let wave = WaveformView()
+    private let recordButton = NSButton(), playButton = NSButton(), saveButton = NSButton(title: "Save…", target: nil, action: nil)
+    private let trimButton = NSButton(title: "Trim", target: nil, action: nil), splitButton = NSButton(title: "Split", target: nil, action: nil)
+    private let deleteButton = NSButton(title: "Delete", target: nil, action: nil)
+    private let timeLabel = NSTextField(labelWithString: "0:00.0"), status = NSTextField(labelWithString: "")
+    private let sourcePopup = NSPopUpButton(), gainSlider = NSSlider(value: 0, minValue: -12, maxValue: 24, target: nil, action: nil)
+    private let gainLabel = NSTextField(labelWithString: ""), setup = NSStackView()
+    private var sources: [RecordingInput] = []
+    private var ticker: Timer?
+    private let edits = UndoManager()
+    let player = ClipPlayer()
+    private var startedAt = 0.0
+
+    init() {
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 230), styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                           backing: .buffered, defer: false)
+        win.title = "Audio Recording"
+        win.minSize = NSSize(width: 600, height: 190)
+        super.init(window: win)
+        win.delegate = self
+        win.isReleasedWhenClosed = false
+
+        func symbol(_ b: NSButton, _ name: String, _ label: String, _ sel: Selector, tint: NSColor? = nil) {
+            b.image = NSImage(systemSymbolName: name, accessibilityDescription: label)?.withSymbolConfiguration(.init(pointSize: 20, weight: .medium))
+            b.isBordered = false; b.contentTintColor = tint; b.target = self; b.action = sel
+            b.setAccessibilityLabel(label); b.toolTip = label
+            b.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        }
+        symbol(recordButton, "record.circle.fill", "Record", #selector(toggleRecord(_:)), tint: .systemRed)
+        symbol(playButton, "play.fill", "Play", #selector(togglePlay(_:)), tint: .labelColor)
+        for (b, sel, tip) in [(trimButton, #selector(trim(_:)), "Keep only the selection (⌘T)"), (splitButton, #selector(split(_:)), "Cut the clip at the playhead (⌘Y)"),
+                              (deleteButton, #selector(deleteSelection(_:)), "Remove the selection, or the clip under the playhead (⌫)"), (saveButton, #selector(saveDocument(_:)), "Save the recording (⌘S)")] {
+            b.target = self; b.action = sel; b.toolTip = tip; b.bezelStyle = .rounded
+        }
+        timeLabel.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
+        status.font = .systemFont(ofSize: 11); status.textColor = .secondaryLabelColor; status.lineBreakMode = .byTruncatingTail
+        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        // one row: transport and time at the left; at the right the source and sensitivity before and during a
+        // recording, and after it the three edits as a group, then Save, the one accented control
+        let row = NSStackView(views: [recordButton, playButton, timeLabel, spacer, setup, trimButton, splitButton, deleteButton, saveButton])
+        row.spacing = 8
+        row.setCustomSpacing(4, after: trimButton); row.setCustomSpacing(4, after: splitButton); row.setCustomSpacing(16, after: deleteButton)
+        saveButton.bezelColor = .controlAccentColor
+        // what to record and how sensitively: shown until the recording is over (the source is fixed once it runs)
+        let sourceLabel = NSTextField(labelWithString: "Source:"), sensLabel = NSTextField(labelWithString: "Sensitivity:")
+        for l in [sourceLabel, sensLabel, gainLabel] { l.font = .systemFont(ofSize: 12); l.textColor = .secondaryLabelColor }
+        sourcePopup.controlSize = .small; sourcePopup.font = .systemFont(ofSize: 11); sourcePopup.target = self; sourcePopup.action = #selector(sourceChanged(_:))
+        sourcePopup.setAccessibilityLabel("Source"); sourcePopup.toolTip = "What to record: a microphone, or the sound the Mac is playing"
+        sourcePopup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        gainSlider.controlSize = .small; gainSlider.target = self; gainSlider.action = #selector(gainChanged(_:)); gainSlider.doubleValue = RecordingInput.gainDB
+        gainSlider.setAccessibilityLabel("Sensitivity"); gainSlider.toolTip = "Makes the recording louder or quieter. Double-click the number to return to 0 dB."
+        gainSlider.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        gainLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        gainLabel.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        setup.setViews([sourceLabel, sourcePopup, sensLabel, gainSlider, gainLabel], in: .leading)
+        setup.spacing = 8; setup.setCustomSpacing(16, after: sourcePopup)
+        fillSources()
+        recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
+        let stack = NSStackView(views: [wave, row, status])
+        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
+        wave.setContentHuggingPriority(.init(1), for: .vertical)             // the waveform takes the spare height
+        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 12, right: 16)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let root = RecorderRoot(); root.owner = self
+        root.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: root.leadingAnchor), stack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: root.topAnchor), stack.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            wave.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32), row.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+
+            status.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor, constant: -32), wave.heightAnchor.constraint(greaterThanOrEqualToConstant: 90),
+        ])
+        win.contentView = root
+        win.initialFirstResponder = root
+        win.center()
+        wave.onSeek = { [weak self] t in self?.seek(to: t) }
+        wave.onSelect = { [weak self] _ in self?.refresh() }
+        player.onEnd = { [weak self] in self?.refresh() }
+        RecorderWindowController.all.append(self)
+        refresh()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    // MARK: state
+
+    private var hasAudio: Bool { !recording.clips.isEmpty }
+    /// Recording now, or recorded and not saved since the last edit.
+    var hasUnsavedAudio: Bool { state == .recording || (hasAudio && !recording.saved) }
+    private var rate: Double { recording.sampleRate }
+
+    /// The Source menu: the Mac's current input, each microphone connected now, then System Audio.
+    private func fillSources() {
+        let mics = RecordingInput.microphones()
+        sources = [.defaultMic] + mics.map { .mic(uid: $0.uid) } + [.system]
+        sourcePopup.removeAllItems()
+        sourcePopup.addItems(withTitles: ["Default Microphone"] + mics.map(\.name) + ["System Audio"])
+        for (i, item) in sourcePopup.itemArray.enumerated() { item.tag = i }          // the place in `sources`, whatever separators follow
+        sourcePopup.menu?.insertItem(.separator(), at: sources.count - 1)
+        if !mics.isEmpty { sourcePopup.menu?.insertItem(.separator(), at: 1) }
+        sourcePopup.selectItem(withTag: sources.firstIndex(of: RecordingInput.current) ?? 0)      // a microphone that is gone: the default
+    }
+    @objc private func sourceChanged(_ s: Any?) {
+        let i = sourcePopup.selectedTag()
+        if sources.indices.contains(i) { RecordingInput.current = sources[i] }
+    }
+    var sourceTitles: [String] { sourcePopup.itemArray.filter { !$0.isSeparatorItem }.map(\.title) }
+    @objc private func gainChanged(_ s: Any?) {
+        var db = gainSlider.doubleValue.rounded()
+        if NSApp.currentEvent?.clickCount == 2 { db = 0 }
+        setGain(db)
+    }
+    /// Takes effect at once, also in a recording that is running.
+    func setGain(_ db: Double) {
+        RecordingInput.gainDB = db
+        gainSlider.doubleValue = RecordingInput.gainDB
+        recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
+        refresh()
+    }
+
+    func refresh() {
+        let recordingNow = state == .recording
+        setup.isHidden = state == .stopped
+        sourcePopup.isEnabled = state == .ready
+        gainLabel.stringValue = gainSlider.doubleValue == 0 ? "0 dB" : String(format: "%+.0f dB", gainSlider.doubleValue)
+        recordButton.isHidden = state == .stopped
+        recordButton.image = NSImage(systemSymbolName: recordingNow ? "stop.circle.fill" : "record.circle.fill", accessibilityDescription: recordingNow ? "Stop" : "Record")?
+            .withSymbolConfiguration(.init(pointSize: 20, weight: .medium))
+        recordButton.toolTip = recordingNow ? "Stop (Space)" : "Record (Space)"
+        playButton.isHidden = state != .stopped
+        playButton.image = NSImage(systemSymbolName: player.isPlaying ? "pause.fill" : "play.fill", accessibilityDescription: player.isPlaying ? "Pause" : "Play")?
+            .withSymbolConfiguration(.init(pointSize: 18, weight: .medium))
+        for b in [trimButton, splitButton, deleteButton, saveButton] { b.isHidden = state != .stopped }
+        trimButton.isEnabled = wave.selection != nil
+        splitButton.isEnabled = canSplit
+        deleteButton.isEnabled = hasAudio
+        saveButton.isEnabled = hasAudio
+        wave.set(peaks: recording.peaks, clips: recording.clips, sampleRate: rate, live: state != .stopped)
+        if state == .stopped {
+            wave.playhead = playheadFrames
+            // the position leads; the length is the quieter figure
+            let t = NSMutableAttributedString(string: Self.clock(Double(playheadFrames) / rate), attributes: [.foregroundColor: NSColor.labelColor])
+            t.append(NSAttributedString(string: " / " + Self.clock(recording.seconds), attributes: [.foregroundColor: NSColor.secondaryLabelColor]))
+            t.addAttribute(.font, value: timeLabel.font as Any, range: NSRange(location: 0, length: t.length))
+            timeLabel.attributedStringValue = t
+            let n = recording.clips.count
+            status.stringValue = !hasAudio ? "Nothing left. Undo with ⌘Z." : wave.selection != nil ? "Trim keeps the selection, Delete removes it."
+                : n > 1 ? "\(n) clips. Drag to select a part, click to move the playhead." : "Drag to select a part, click to move the playhead. Split cuts at the playhead."
+        } else {
+            timeLabel.stringValue = Self.clock(recording.recordedSeconds)
+            timeLabel.textColor = recordingNow ? .systemRed : .labelColor          // (the prompt to start is drawn in the empty waveform)
+        }
+        status.isHidden = status.stringValue.isEmpty                // no empty band under the controls
+        window?.isDocumentEdited = hasAudio && !recording.saved
+    }
+
+    static func clock(_ s: Double) -> String { String(format: "%d:%04.1f", Int(s) / 60, s - Double(Int(s) / 60 * 60)) }
+
+    // MARK: recording
+
+    /// Starts at once (the Alfred "rec" workflow and `--record` call this); asks for the microphone the first time.
+    func startRecording() {
+        guard state == .ready else { return }
+        let begin = { [self] in
+            do {
+                let c = RecorderWindowController.makeCapture()
+                c.onFailure = { [weak self, weak c] e in DispatchQueue.main.async { if let self, let c, self.capture === c { self.captureFailed(e) } } }
+                try c.start { [recording] b in recording.append(b) }
+                capture = c
+                state = .recording
+                status.stringValue = "Recording. Press Space or click Stop."
+                ticker = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] _ in self?.refresh() }
+                refresh()
+            } catch { status.stringValue = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription; refresh() }
+        }
+        guard RecorderWindowController.usesMicrophone, RecordingInput.current != .system else { begin(); return }     // system audio asks in its own way
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: begin()
+        case .notDetermined:
+            status.stringValue = "Waiting for permission to use the microphone…"
+            AVCaptureDevice.requestAccess(for: .audio) { ok in
+                DispatchQueue.main.async { [self] in
+                    if ok { begin() } else { status.stringValue = RecorderError.noPermission.errorDescription!; refresh() }
+                }
+            }
+        default: status.stringValue = RecorderError.noPermission.errorDescription!; refresh()
+        }
+    }
+
+    /// The source gave up (no permission for system audio, a device that went away): what was recorded so far is kept.
+    private func captureFailed(_ e: Error) {
+        let why = (e as? LocalizedError)?.errorDescription ?? e.localizedDescription
+        if recording.frames > 0 { stopRecording(); status.stringValue = "The recording stopped: \(why)"; return }
+        capture?.stop(); capture = nil
+        ticker?.invalidate(); ticker = nil
+        state = .ready
+        status.stringValue = why
+        refresh()
+    }
+
+    func stopRecording() {
+        guard state == .recording else { return }
+        capture?.stop(); capture = nil
+        ticker?.invalidate(); ticker = nil
+        recording.finish()
+        state = .stopped
+        if let e = recording.writeError { status.stringValue = "The recording stopped early: \(e.localizedDescription)" }
+        player.load(recording)
+        refresh()
+        RecorderWindowController.warmSavePanel()
+    }
+
+    @objc func toggleRecord(_ s: Any?) { state == .recording ? stopRecording() : startRecording() }
+
+    // MARK: playing back
+
+    private var pausedAt: Int64 = 0
+    private var playheadFrames: Int64 { player.isPlaying ? player.position : pausedAt }
+
+    @objc func togglePlay(_ s: Any?) {
+        guard state == .stopped, hasAudio else { return }
+        if player.isPlaying { pausedAt = player.position; player.stop(); ticker?.invalidate(); ticker = nil }
+        else {
+            if pausedAt >= ClipEdit.length(recording.clips) { pausedAt = 0 }
+            let end = wave.selection.flatMap { $0.contains(pausedAt) ? $0.upperBound : nil }       // inside a selection: play just that
+            player.play(recording.clips, from: pausedAt, to: end)
+            ticker = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                if !self.player.isPlaying { self.pausedAt = self.player.position; self.ticker?.invalidate(); self.ticker = nil }
+                self.refresh()
+            }
+        }
+        refresh()
+    }
+
+    private func seek(to t: Int64) {
+        guard state == .stopped else { return }
+        let was = player.isPlaying
+        if was { player.stop() }
+        pausedAt = max(0, min(t, ClipEdit.length(recording.clips)))
+        if was { player.play(recording.clips, from: pausedAt, to: nil) }
+        refresh()
+    }
+
+    // MARK: editing
+
+    private func setClips(_ new: [Range<Int64>], _ name: String) {
+        let old = recording.clips
+        guard new != old else { return }
+        if player.isPlaying { player.stop() }
+        edits.groupsByEvent = false                 // one edit, one undo step (not one per pass of the run loop)
+        edits.beginUndoGrouping()
+        edits.registerUndo(withTarget: self) { $0.setClips(old, name) }
+        edits.setActionName(name)
+        edits.endUndoGrouping()
+        recording.clips = new
+        recording.saved = false
+        wave.selection = nil
+        pausedAt = min(pausedAt, ClipEdit.length(new))
+        refresh()
+    }
+
+    private var canSplit: Bool { ClipEdit.split(recording.clips, at: playheadFrames).count > recording.clips.count }
+
+    /// Trim: only the selection stays.
+    @objc func trim(_ s: Any?) {
+        guard state == .stopped, let sel = wave.selection else { return }
+        pausedAt = 0
+        setClips(ClipEdit.keep(recording.clips, sel), "Trim")
+    }
+
+    /// Split: the clip under the playhead becomes two.
+    @objc func split(_ s: Any?) {
+        guard state == .stopped, canSplit else { return }
+        setClips(ClipEdit.split(recording.clips, at: playheadFrames), "Split")
+    }
+
+    /// Delete: the selection goes; with no selection, the clip under the playhead (when there are several).
+    @objc func deleteSelection(_ s: Any?) {
+        guard state == .stopped, hasAudio else { return }
+        if let sel = wave.selection { pausedAt = sel.lowerBound; setClips(ClipEdit.delete(recording.clips, sel), "Delete"); return }
+        let starts = ClipEdit.starts(recording.clips)
+        guard recording.clips.count > 1, let i = starts.lastIndex(where: { $0 <= playheadFrames }) else { NSSound.beep(); return }
+        var c = recording.clips; c.remove(at: min(i, c.count - 1))
+        pausedAt = starts[min(i, starts.count - 1)]
+        setClips(c, "Delete Clip")
+    }
+
+    @objc func undoEdit(_ s: Any?) { if edits.canUndo { edits.undo() } }
+    @objc func redoEdit(_ s: Any?) { if edits.canRedo { edits.redo() } }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(undoEdit(_:)): item.title = edits.canUndo ? "Undo \(edits.undoActionName)" : "Undo"; return edits.canUndo
+        case #selector(redoEdit(_:)): item.title = edits.canRedo ? "Redo \(edits.redoActionName)" : "Redo"; return edits.canRedo
+        case #selector(trim(_:)): return state == .stopped && wave.selection != nil
+        case #selector(split(_:)): return state == .stopped && canSplit
+        case #selector(deleteSelection(_:)), #selector(saveDocument(_:)): return state == .stopped && hasAudio
+        default: return true
+        }
+    }
+
+    // MARK: saving
+
+    /// One Save dialog for the app, kept and reused (a used panel that is released makes macOS stall the next one
+    /// for about 4 s: see `AppDelegate.mediaPanel`). It is made just after Stop, a quarter of a second's work, so the
+    /// click on Save only has to show it. Never while recording: making a panel holds the main thread.
+    private static var sharedPanel: NSSavePanel?
+    private static func savePanel() -> NSSavePanel {
+        if let p = sharedPanel { return p }
+        let p = NSSavePanel(); sharedPanel = p
+        return p
+    }
+    static func warmSavePanel() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            if usesMicrophone, sharedPanel == nil { _ = savePanel() }
+        }
+    }
+
+    @objc func saveDocument(_ s: Any?) {
+        guard state == .stopped, hasAudio, let w = window else { return }
+        if player.isPlaying { togglePlay(nil) }
+        let panel = RecorderWindowController.savePanel()
+        let formats = ExportFormat.usable
+        let last = UserDefaults.standard.string(forKey: "recordingFormat").flatMap(ExportFormat.init(rawValue:))
+        let popup = NSPopUpButton(), quality = NSPopUpButton()
+        popup.addItems(withTitles: formats.map(\.title))
+        popup.selectItem(at: formats.firstIndex(of: last ?? .m4a) ?? 0)
+        let each = NSButton(checkboxWithTitle: "Save each clip as its own file", target: nil, action: nil)
+        each.isHidden = recording.clips.count < 2
+        // laid out on the dialog's own grid: labels end where "Save As:" and "Where:" end, the menus are as wide as
+        // the fields above them (the compact dialog is 364 points wide: labels to 91, fields from 99 to 330)
+        let formatLabel = NSTextField(labelWithString: "Format:"), qualityLabel = NSTextField(labelWithString: "Quality:")
+        for l in [formatLabel, qualityLabel] { l.textColor = .secondaryLabelColor; l.alignment = .right }
+        let grid = NSGridView(views: [[formatLabel, popup], [qualityLabel, quality], [NSGridCell.emptyContentView, each]])
+        grid.column(at: 0).width = 79; grid.column(at: 0).xPlacement = .trailing
+        grid.column(at: 1).width = 231; grid.column(at: 1).xPlacement = .fill
+        grid.columnSpacing = 8; grid.rowSpacing = 8; grid.rowAlignment = .firstBaseline
+        grid.cell(for: each)?.xPlacement = .leading
+        grid.row(at: 2).isHidden = each.isHidden
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        let acc = NSView(frame: NSRect(x: 0, y: 0, width: 364, height: each.isHidden ? 76 : 104))
+        acc.addSubview(grid)
+        NSLayoutConstraint.activate([grid.leadingAnchor.constraint(equalTo: acc.leadingAnchor, constant: 12), grid.topAnchor.constraint(equalTo: acc.topAnchor, constant: 12),
+                                     acc.widthAnchor.constraint(equalToConstant: 364), acc.bottomAnchor.constraint(equalTo: grid.bottomAnchor, constant: 12)])
+        panel.accessoryView = acc
+        let channels = recording.channels, sampleRate = recording.sampleRate
+        // the type and the quality choices follow the format; a quality chosen here is remembered for that format
+        let setType = {
+            let f = formats[popup.indexOfSelectedItem]
+            panel.allowedContentTypes = [UTType(filenameExtension: f.rawValue) ?? .audio]
+            quality.removeAllItems()
+            let titles = f.levelTitles(channels: channels, sampleRate: sampleRate)
+            quality.addItems(withTitles: titles)
+            if titles.isEmpty { quality.addItem(withTitle: "As recorded (16-bit)") } else { quality.selectItem(at: min(titles.count - 1, f.level)) }
+            quality.isEnabled = !titles.isEmpty                       // WAV: the row stays, so the dialog doesn't jump
+        }
+        let follow = PopupFollower(setType); popup.target = follow; popup.action = #selector(PopupFollower.changed)
+        setType()
+        panel.nameFieldStringValue = recording.url.deletingPathExtension().lastPathComponent
+        panel.beginSheetModal(for: w) { [self] r in
+            _ = follow                                                // kept alive while the panel is up
+            guard r == .OK, let url = panel.url else { return }
+            let format = formats[popup.indexOfSelectedItem], separately = each.state == .on && !each.isHidden
+            let level = quality.isEnabled ? quality.indexOfSelectedItem : nil
+            UserDefaults.standard.set(format.rawValue, forKey: "recordingFormat")
+            if let level { format.level = level }
+            status.stringValue = "Saving…"
+            saveButton.isEnabled = false
+            DispatchQueue.global(qos: .userInitiated).async { [recording] in
+                let result = Result { try recording.export(to: url, format: format, level: level, separately: separately) }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    switch result {
+                    case .success(let files):
+                        self.recording.saved = true
+                        self.refresh()
+                        self.status.stringValue = files.count == 1 ? "Saved \(files[0].lastPathComponent)." : "Saved \(files.count) files."
+                        files.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+                    case .failure(let e):
+                        self.refresh()
+                        self.status.stringValue = "Couldn't save: \((e as? LocalizedError)?.errorDescription ?? e.localizedDescription)"
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: closing
+
+    /// An unsaved recording asks first; Delete moves the working file to the Trash, never straight out of existence.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if state == .recording { stopRecording() }
+        guard hasAudio, !recording.saved else { return true }
+        let a = NSAlert()
+        a.messageText = "Save this recording?"
+        a.informativeText = "It hasn't been saved. Delete moves it to the Trash."
+        a.addButton(withTitle: "Save…"); a.addButton(withTitle: "Cancel"); a.addButton(withTitle: "Delete")
+        a.beginSheetModal(for: sender) { [self] r in
+            if r == .alertFirstButtonReturn { saveDocument(nil) }
+            else if r == .alertThirdButtonReturn { recording.saved = true; discardToTrash = true; sender.close() }
+        }
+        return false
+    }
+    private var discardToTrash = false
+
+    func windowWillClose(_ n: Notification) {
+        if state == .recording { stopRecording() }
+        player.stop(); ticker?.invalidate()
+        if discardToTrash, FileManager.default.fileExists(atPath: recording.url.path) { try? FileManager.default.trashItem(at: recording.url, resultingItemURL: nil) }
+        removeWorkingFileIfDone()
+        RecorderWindowController.all.removeAll { $0 === self }
+    }
+
+    /// The working file has no use once the recording is saved elsewhere or nothing of it is kept (also run at quit,
+    /// when windows close without `windowWillClose`). An unsaved recording's file always stays.
+    func removeWorkingFileIfDone() {
+        guard state != .recording, recording.saved || !hasAudio, FileManager.default.fileExists(atPath: recording.url.path) else { return }
+        try? FileManager.default.removeItem(at: recording.url)
+    }
+
+    /// Space and ⌫ in the recorder (plain keys never go through the menu bar here).
+    func key(_ e: NSEvent) -> Bool {
+        if e.keyCode == 49 { state == .stopped ? togglePlay(nil) : toggleRecord(nil); return true }
+        if e.keyCode == 51 || e.keyCode == 117 { deleteSelection(nil); return true }
+        return false
+    }
+}
+
+private final class PopupFollower: NSObject {
+    let f: () -> Void
+    init(_ f: @escaping () -> Void) { self.f = f }
+    @objc func changed() { f() }
+}
+
+/// The recorder's content view: takes the keyboard for the window.
+private final class RecorderRoot: NSView {
+    weak var owner: RecorderWindowController?
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with e: NSEvent) { if owner?.key(e) != true { super.keyDown(with: e) } }
+}
+
+/// The recording as bars: growing while it is recorded, then the kept clips end to end with a line at each cut,
+/// the selection tinted and the playhead on top. Click moves the playhead, drag selects.
+final class WaveformView: NSView {
+    var onSeek: ((Int64) -> Void)?
+    var onSelect: ((Range<Int64>?) -> Void)?
+    var selection: Range<Int64>? { didSet { needsDisplay = true } }
+    var playhead: Int64 = 0 { didSet { if playhead != oldValue { follow(); needsDisplay = true } } }
+    private var peaks: [Float] = [], clips: [Range<Int64>] = [], sampleRate = 48000.0, live = true
+    private var dragStart: Int64?
+    /// The trackpad view of a finished recording: `zoom` times magnified from `origin` (the frame at the left edge),
+    /// with the bars `gain` times taller. Pinch zooms, a sideways swipe moves along, a swipe up or down changes the height.
+    private(set) var zoom = 1.0, origin = 0.0, gain = 1.0
+    private var visible: Double { Double(total) / zoom }
+
+    override var isFlipped: Bool { true }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 110) }
+
+    func set(peaks: [Float], clips: [Range<Int64>], sampleRate: Double, live: Bool) {
+        self.peaks = peaks; self.clips = clips; self.sampleRate = sampleRate; self.live = live
+        if live { zoom = 1; origin = 0 } else { clamp() }
+        needsDisplay = true
+    }
+
+    /// Zoom stops at a quarter of a second across the view; the view never runs past either end.
+    private func clamp() {
+        zoom = max(1, min(zoom, max(1, Double(total) / sampleRate / 0.25)))
+        origin = max(0, min(origin, Double(total) - visible))
+    }
+    /// While playing zoomed in, the view turns the page when the playhead leaves it.
+    private func follow() {
+        guard !live, zoom > 1, dragStart == nil, Double(playhead) < origin || Double(playhead) > origin + visible else { return }
+        origin = Double(playhead); clamp()
+    }
+    /// Magnifies by `factor`, keeping the frame under `x` where it is.
+    func zoom(by factor: Double, atX x: CGFloat) {
+        guard !live, total > 0, bounds.width > 0 else { return }
+        let part = Double(max(0, min(bounds.width, x)) / bounds.width), anchor = origin + part * visible
+        zoom *= factor; clamp()
+        origin = anchor - part * visible; clamp()
+        needsDisplay = true
+    }
+    /// Moves the recording `points` to the right under the view (a swipe to the right shows what is earlier).
+    func pan(byPoints points: CGFloat) {
+        guard !live, zoom > 1, bounds.width > 0 else { return }
+        origin -= Double(points / bounds.width) * visible; clamp()
+        needsDisplay = true
+    }
+    /// Fingers moving up by `points` make the bars taller, down shorter (1× to 20×; quiet recordings need it).
+    func scaleHeight(byPoints points: CGFloat) {
+        gain = max(1, min(20, gain * exp(Double(points) * 0.01)))
+        needsDisplay = true
+    }
+    override func magnify(with e: NSEvent) { zoom(by: 1 + Double(e.magnification), atX: convert(e.locationInWindow, from: nil).x) }
+    override func smartMagnify(with e: NSEvent) { zoom = 1; origin = 0; needsDisplay = true }      // two-finger double tap: the whole recording
+    override func scrollWheel(with e: NSEvent) {
+        let dx = e.scrollingDeltaX, dy = e.scrollingDeltaY, k: CGFloat = e.hasPreciseScrollingDeltas ? 1 : 8
+        if abs(dx) > abs(dy) { pan(byPoints: dx * k) }
+        else if dy != 0 { scaleHeight(byPoints: (e.isDirectionInvertedFromDevice ? -dy : dy) * k) }
+    }
+
+    private var total: Int64 { ClipEdit.length(clips) }
+    private func frame(atX x: CGFloat) -> Int64 { bounds.width > 0 ? max(0, min(total, Int64(origin + Double(x / bounds.width) * visible))) : 0 }
+    private func x(_ f: Int64) -> CGFloat { total > 0 ? CGFloat((Double(f) - origin) / visible) * bounds.width : 0 }
+
+    /// The loudness of each column: while recording, the last stretch that fits (2 points a bin); after, the part
+    /// of the clips in view, fitted to the width.
+    private func columns(_ n: Int) -> [Float] {
+        guard n > 0, !peaks.isEmpty else { return [] }
+        if live { return Array(peaks.suffix(n)) }
+        let bins = clips.flatMap { c -> ArraySlice<Float> in
+            let lo = min(peaks.count, Int(Double(c.lowerBound) / sampleRate * Recording.binsPerSecond)), hi = min(peaks.count, max(lo, Int(Double(c.upperBound) / sampleRate * Recording.binsPerSecond)))
+            return peaks[lo..<hi]
+        }
+        guard !bins.isEmpty, total > 0 else { return [] }
+        let first = origin / Double(total) * Double(bins.count), span = Double(bins.count) / zoom
+        return (0..<n).map { i in
+            let lo = min(bins.count - 1, Int(first + Double(i) * span / Double(n))), hi = max(lo + 1, Int(first + Double(i + 1) * span / Double(n)))
+            return bins[lo..<min(hi, bins.count)].max() ?? 0
+        }
+    }
+
+    override func draw(_ dirty: NSRect) {
+        NSColor.quaternaryLabelColor.setFill()
+        let well = NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8)
+        well.fill()
+        well.addClip()                                   // the selection and the playhead keep to the rounded corners
+        let step: CGFloat = 3, n = Int(bounds.width / step), cols = columns(n), mid = bounds.midY
+        if live, cols.isEmpty {                          // nothing recorded yet: a level line and what to do
+            NSColor.tertiaryLabelColor.setFill()
+            NSRect(x: 16, y: mid - 0.5, width: bounds.width - 32, height: 1).fill()
+            let text = NSAttributedString(string: "Space to record", attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
+            let size = text.size(), box = NSRect(x: bounds.midX - size.width / 2 - 12, y: mid - size.height / 2 - 4, width: size.width + 24, height: size.height + 8)
+            NSColor.windowBackgroundColor.setFill(); NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
+            NSColor.quaternaryLabelColor.setFill(); NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
+            text.draw(at: NSPoint(x: box.minX + 12, y: box.minY + 4))
+            return
+        }
+        if let s = selection, !live {
+            NSColor.controlAccentColor.withAlphaComponent(0.25).setFill()
+            NSRect(x: x(s.lowerBound), y: 0, width: max(1, x(s.upperBound) - x(s.lowerBound)), height: bounds.height).fill()
+        }
+        NSColor.labelColor.withAlphaComponent(0.85).setFill()
+        let offset = live ? CGFloat(n - cols.count) * step : 0          // a short live recording sits at the right, growing left
+        let cuts = live ? [] : ClipEdit.starts(clips).dropFirst().map { x($0) }      // a cut shows as a gap in the bars, like cut tape
+        for (i, v) in cols.enumerated() {
+            let h = max(1, CGFloat(min(1, Double(v) * gain)) * (bounds.height - 16)), bx = offset + CGFloat(i) * step
+            if cuts.contains(where: { abs(bx + 1 - $0) < 4 }) { continue }
+            NSRect(x: bx, y: mid - h / 2, width: 2, height: h).fill()
+        }
+        guard !live else {                               // red only where the sound is arriving
+            NSColor.systemRed.setFill()
+            NSRect(x: bounds.width - 2, y: 0, width: 2, height: bounds.height).fill()
+            return
+        }
+        NSColor.secondaryLabelColor.setFill()
+        for c in cuts { NSRect(x: c - 0.5, y: 8, width: 1, height: bounds.height - 16).fill() }
+        NSColor.controlAccentColor.setFill()
+        if x(playhead) >= 0, x(playhead) <= bounds.width { NSRect(x: min(bounds.width - 2, x(playhead)), y: 0, width: 2, height: bounds.height).fill() }
+        if zoom > 1 {                       // where the view sits in the whole recording
+            NSColor.tertiaryLabelColor.setFill()
+            let w = bounds.width - 8
+            NSBezierPath(roundedRect: NSRect(x: 4 + CGFloat(origin / Double(total)) * w, y: bounds.height - 5, width: max(12, w / CGFloat(zoom)), height: 3), xRadius: 1.5, yRadius: 1.5).fill()
+        }
+    }
+
+    override func mouseDown(with e: NSEvent) {
+        guard !live, total > 0 else { return }
+        dragStart = frame(atX: convert(e.locationInWindow, from: nil).x)
+    }
+    override func mouseDragged(with e: NSEvent) {
+        guard let a = dragStart else { return }
+        let b = frame(atX: convert(e.locationInWindow, from: nil).x)
+        selection = abs(x(b) - x(a)) > 3 ? min(a, b)..<max(a, b) : nil
+        onSelect?(selection)
+    }
+    override func mouseUp(with e: NSEvent) {
+        guard let a = dragStart else { return }
+        dragStart = nil
+        let b = frame(atX: convert(e.locationInWindow, from: nil).x)
+        if abs(x(b) - x(a)) <= 3 { selection = nil; onSelect?(nil); onSeek?(b) } else { onSeek?(min(a, b)) }
+    }
+    override func accessibilityRole() -> NSAccessibility.Role? { .image }
+    override func accessibilityLabel() -> String? { "Waveform of the recording" }
+}
+
+/// Plays the kept clips in order from a timeline position.
+final class ClipPlayer {
+    var onEnd: (() -> Void)?
+    private let engine = AVAudioEngine(), node = AVAudioPlayerNode()
+    /// 0 in the test harness, which plays without making a sound.
+    static var volume: Float = 1
+    private var file: AVAudioFile?
+    private var startFrame: Int64 = 0, endFrame: Int64 = 0, gen = 0
+    private(set) var isPlaying = false
+    private var stoppedAt: Int64 = 0
+
+    private var wired = false
+    func load(_ r: Recording) { file = try? AVAudioFile(forReading: r.url) }
+    /// The sound output is set up at the first Play, not when recording stops: it can take a noticeable moment.
+    private func wire(_ file: AVAudioFile) {
+        guard !wired else { return }
+        wired = true
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: file.processingFormat)
+    }
+
+    /// Timeline frames played so far.
+    var position: Int64 {
+        guard isPlaying, let t = node.lastRenderTime, let p = node.playerTime(forNodeTime: t) else { return stoppedAt }
+        return min(endFrame, startFrame + max(0, p.sampleTime))
+    }
+
+    func play(_ clips: [Range<Int64>], from t: Int64, to end: Int64?) {
+        guard let file else { return }
+        wire(file)
+        stop()
+        let stopAt = end ?? ClipEdit.length(clips)
+        startFrame = t; endFrame = stopAt
+        gen += 1
+        let mine = gen
+        var at: Int64 = 0, scheduled = false
+        for c in clips {
+            let n = Int64(c.count), lo = max(t, at), hi = min(stopAt, at + n)
+            if hi > lo {
+                node.scheduleSegment(file, startingFrame: c.lowerBound + lo - at, frameCount: AVAudioFrameCount(hi - lo), at: nil)
+                scheduled = true
+            }
+            at += n
+        }
+        guard scheduled else { return }
+        // an empty buffer after the last segment marks the end (a completion per segment would fire for every clip)
+        if let done = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 1) {
+            done.frameLength = 1
+            node.scheduleBuffer(done, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
+                DispatchQueue.main.async { guard let self, self.gen == mine, self.isPlaying else { return }; self.stoppedAt = self.endFrame; self.halt(); self.onEnd?() }
+            }
+        }
+        engine.mainMixerNode.outputVolume = ClipPlayer.volume
+        do { try engine.start() } catch { return }
+        node.play()
+        isPlaying = true
+    }
+
+    func stop() { guard isPlaying else { return }; stoppedAt = position; halt() }
+    private func halt() { gen += 1; isPlaying = false; node.stop(); engine.stop() }
+}
+
+/// Writes Opus sound into an Ogg file (RFC 7845): macOS's own Opus encoder makes the packets, this lays them into
+/// pages. Sound is fed with `write`, a buffer at a time; `finish` flushes the encoder and closes the stream.
+final class OggOpusWriter {
+    private let converter: AVAudioConverter, out: FileHandle, packetFrames: Int64, preSkip: Int64
+    private let serial = UInt32.random(in: 1...UInt32.max)
+    private var pageNo: UInt32 = 0, granule: Int64 = 0, inputFrames: Int64 = 0
+    private let inRate: Double
+    private var pending: [Data] = []                 // packets of the page being filled
+    private var segments: Int { pending.reduce(0) { $0 + $1.count / 255 + 1 } }
+    private static let packetsPerPage = 50           // one second a page
+
+    init(to url: URL, from format: AVAudioFormat, bitRate: Int) throws {
+        guard format.channelCount <= 2 else { throw RecorderError.export("Ogg can hold one or two channels here; this recording has \(format.channelCount).") }
+        var d = AudioStreamBasicDescription(mSampleRate: 48000, mFormatID: kAudioFormatOpus, mFormatFlags: 0, mBytesPerPacket: 0, mFramesPerPacket: 960,
+                                            mBytesPerFrame: 0, mChannelsPerFrame: format.channelCount, mBitsPerChannel: 0, mReserved: 0)
+        guard let opus = AVAudioFormat(streamDescription: &d), let c = AVAudioConverter(from: format, to: opus) else {
+            throw RecorderError.export("This Mac's Opus encoder couldn't be set up.")
+        }
+        c.bitRate = bitRate
+        converter = c; inRate = format.sampleRate
+        packetFrames = Int64(opus.streamDescription.pointee.mFramesPerPacket)
+        preSkip = c.primeInfo.leadingFrames > 0 ? Int64(c.primeInfo.leadingFrames) : 312
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        out = try FileHandle(forWritingTo: url)
+        var head = Data("OpusHead".utf8)
+        head.append(contentsOf: [1, UInt8(format.channelCount)])
+        head.append(le: UInt16(preSkip)); head.append(le: UInt32(format.sampleRate)); head.append(le: UInt16(0)); head.append(0)
+        try page([head], granule: 0, flags: 2)
+        var tags = Data("OpusTags".utf8)
+        let vendor = Data("Flick".utf8)
+        tags.append(le: UInt32(vendor.count)); tags.append(vendor); tags.append(le: UInt32(0))
+        try page([tags], granule: 0, flags: 0)
+    }
+
+    func write(_ b: AVAudioPCMBuffer) throws { inputFrames += Int64(b.frameLength); try pump(b) }
+
+    func finish() throws {
+        try pump(nil)
+        // the end position says how much of the last packet is real sound
+        let total = preSkip + Int64((Double(inputFrames) * 48000 / inRate).rounded())
+        try page(pending, granule: max(total, 0), flags: 4)
+        pending = []
+        try out.close()
+    }
+
+    /// Runs the encoder over one buffer (nil = the end) and collects the packets it gives.
+    private func pump(_ input: AVAudioPCMBuffer?) throws {
+        var given = false
+        guard let buf = Optional(AVAudioCompressedBuffer(format: converter.outputFormat, packetCapacity: 64, maximumPacketSize: max(1500, converter.maximumOutputPacketSize))) else { return }
+        while true {
+            var err: NSError?
+            let status = converter.convert(to: buf, error: &err) { _, state in
+                if let input, !given { given = true; state.pointee = .haveData; return input }
+                state.pointee = input == nil ? .endOfStream : .noDataNow
+                return nil
+            }
+            if let err { throw err }
+            if let d = buf.packetDescriptions {
+                for i in 0..<Int(buf.packetCount) {
+                    pending.append(Data(bytes: buf.data + Int(d[i].mStartOffset), count: Int(d[i].mDataByteSize)))
+                    granule += packetFrames
+                    // the last packet stays behind for the closing page
+                    if pending.count > OggOpusWriter.packetsPerPage || segments > 200 { let last = pending.removeLast(); try page(pending, granule: granule - packetFrames, flags: 0); pending = [last] }
+                }
+            }
+            if status != .haveData { break }
+        }
+    }
+
+    private func page(_ packets: [Data], granule: Int64, flags: UInt8) throws {
+        var lacing: [UInt8] = [], body = Data()
+        for p in packets {
+            lacing += Array(repeating: 255, count: p.count / 255) + [UInt8(p.count % 255)]
+            body.append(p)
+        }
+        guard lacing.count <= 255 else { throw RecorderError.export("An Ogg page came out too large.") }
+        var h = Data("OggS".utf8)
+        h.append(contentsOf: [0, flags])
+        h.append(le: UInt64(bitPattern: granule)); h.append(le: serial); h.append(le: pageNo); h.append(le: UInt32(0))
+        h.append(UInt8(lacing.count)); h.append(contentsOf: lacing)
+        pageNo += 1
+        var crc: UInt32 = 0
+        for byte in h { crc = (crc << 8) ^ OggOpusWriter.crcTable[Int(UInt8(truncatingIfNeeded: crc >> 24) ^ byte)] }
+        for byte in body { crc = (crc << 8) ^ OggOpusWriter.crcTable[Int(UInt8(truncatingIfNeeded: crc >> 24) ^ byte)] }
+        withUnsafeBytes(of: crc.littleEndian) { h.replaceSubrange(22..<26, with: $0) }
+        try out.write(contentsOf: h); try out.write(contentsOf: body)
+    }
+
+    private static let crcTable: [UInt32] = (0..<256).map { i in
+        var r = UInt32(i) << 24
+        for _ in 0..<8 { r = r & 0x8000_0000 != 0 ? (r << 1) ^ 0x04C1_1DB7 : r << 1 }
+        return r
+    }
+}
+
+private extension Data {
+    mutating func append<T: FixedWidthInteger>(le v: T) { Swift.withUnsafeBytes(of: v.littleEndian) { append(contentsOf: $0) } }
+}
+
+// MARK: - MP3
+
+/// MP3 through LAME, which ships as its own library in the app (LGPL; macOS has no MP3 encoder). Constant bit rate;
+/// the first frame holds the length and seek table, so it is written again once they are known.
+final class MP3Writer {
+    private let lame: OpaquePointer, out: FileHandle, channels: Int
+    private var bytes = [UInt8](repeating: 0, count: 32768 * 5 / 4 + 7200)        // LAME's worst case for one 32768-frame buffer
+
+    init(to url: URL, from format: AVAudioFormat, kbps: Int) throws {
+        guard format.channelCount <= 2 else { throw RecorderError.export("MP3 can hold one or two channels; this recording has \(format.channelCount).") }
+        guard let g = lame_init() else { throw RecorderError.export("The MP3 encoder couldn't be set up.") }
+        lame_set_in_samplerate(g, Int32(format.sampleRate))                     // above 48 kHz LAME picks the rate it writes
+        lame_set_num_channels(g, Int32(format.channelCount))
+        lame_set_VBR(g, vbr_off)                                                // a constant rate: the size is what the Save dialog says
+        lame_set_brate(g, Int32(kbps))                                          // (LAME moves it to the nearest rate the sample rate allows)
+        // keep the recording's own sample rate where MP3 has it; left alone, LAME lowers it at the smaller bit rates
+        if [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000].contains(format.sampleRate) { lame_set_out_samplerate(g, Int32(format.sampleRate)) }
+        guard lame_init_params(g) >= 0 else { lame_close(g); throw RecorderError.export("The MP3 encoder doesn't take this recording's format.") }
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        do { out = try FileHandle(forWritingTo: url) } catch { lame_close(g); throw error }
+        lame = g; channels = Int(format.channelCount)
+    }
+    deinit { lame_close(lame) }
+
+    func write(_ b: AVAudioPCMBuffer) throws {
+        guard let ch = b.floatChannelData, b.frameLength > 0 else { return }
+        let need = Int(b.frameLength) * 5 / 4 + 7200
+        if bytes.count < need { bytes = [UInt8](repeating: 0, count: need) }
+        let n = lame_encode_buffer_ieee_float(lame, ch[0], ch[channels == 2 ? 1 : 0], Int32(b.frameLength), &bytes, Int32(bytes.count))
+        try put(n)
+    }
+
+    func finish() throws {
+        try put(lame_encode_flush(lame, &bytes, Int32(bytes.count)))
+        let n = lame_get_lametag_frame(lame, &bytes, bytes.count)
+        if n > 0, n <= bytes.count { try out.seek(toOffset: 0); try out.write(contentsOf: Data(bytes[0..<n])) }
+        try out.close()
+    }
+
+    private func put(_ n: Int32) throws {
+        guard n >= 0 else { throw RecorderError.export("The MP3 encoder stopped (error \(n)).") }
+        if n > 0 { try out.write(contentsOf: Data(bytes[0..<Int(n)])) }
+    }
+}

@@ -13,11 +13,11 @@ file is in scope.
   **hardened runtime**, **notarized** by Apple and **stapled**, so Gatekeeper opens them without a warning, offline.
 - Each release asset is a zip holding the disk image. The release page lists the zip's **SHA-256**; check it with
   `shasum -a 256 Flick-<version>.zip`.
-- Flick makes no network connections, needs no camera, microphone or Accessibility permission, and is not sandboxed
-  (a direct download rather than an App Store app). Its only hardened-runtime exception is
-  `com.apple.security.cs.disable-library-validation`, so the separately shipped FFmpeg libraries can be replaced
+- Flick makes no network connections, needs no camera or Accessibility permission, uses the microphone only for File › New Audio Recording (macOS asks first), captures the sound the Mac is playing only when a recording's Source is set to System Audio (macOS asks for Screen & System Audio Recording first; the picture that comes with it is two pixels wide and is thrown away), and is not sandboxed
+  (a direct download rather than an App Store app). It carries the microphone entitlement (`com.apple.security.device.audio-input`) for that. Its only hardened-runtime exception is
+  `com.apple.security.cs.disable-library-validation`, so the separately shipped FFmpeg and LAME libraries can be replaced
   (LGPL).
-- The bundled FFmpeg is the unmodified upstream source, built by `Tools/build-ffmpeg.sh`.
+- The bundled FFmpeg and LAME (the MP3 encoder) are the unmodified upstream sources, built by `Tools/build-ffmpeg.sh` and `Tools/build-lame.sh`; both downloads are checked against a pinned SHA-256.
 
 ## Building a signed copy yourself
 

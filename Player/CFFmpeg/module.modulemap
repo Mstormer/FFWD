@@ -6,3 +6,10 @@ module CFFmpeg [system] {
     link "swscale"
     export *
 }
+
+// the LAME MP3 encoder (Tools/build-lame.sh), used only to save recordings as MP3
+module CLame [system] {
+    header "lame-shim.h"
+    link "mp3lame"
+    export *
+}

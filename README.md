@@ -20,6 +20,8 @@ To build it yourself:
 - **Captions:** embedded tracks, Matroska text tracks (SRT/ASS/WebVTT), and `.srt`/`.vtt`/`.ass` files next to the video or in a `Subs` folder beside it. Drop a subtitle file on the video (loaded, playing or paused) to turn it on at once, or add one with File › Add Subtitle File… (⇧⌘O). Pressing C (or the captions button) looks in the folder again for files that appeared since the video opened. They follow System Settings › Accessibility › Captions.
 - **Playlists:** open or drop several files or a folder. They play in one window with a list on the left.
 - **Default app:** Settings › General sets Flick as the app that opens each group of file types (MP4, MKV, AVI, MP3, FLAC…), one group or all, and Restore puts back the app each had before. macOS may ask you to confirm each change.
+- **Audio recording:** File › New Audio Recording (⌃⌥⌘N) records from a microphone or, with Source set to System Audio, the sound the Mac is playing; Sensitivity makes the recording louder or quieter. Space starts and stops. On the waveform, pinch to zoom, swipe sideways to move along and swipe up or down to change the height of the bars. Afterwards drag on the waveform to select a part, then Trim (⌘T) keeps it or Delete removes it; Split (⌘Y) cuts at the playhead; ⌘Z undoes. Save (⌘S) writes M4A, MP3, Ogg (Opus) or WAV, as one file or one per clip. The link `flick://record` starts a recording at once: `Extras/Flick Recording.alfredworkflow` adds the Alfred keyword `rec` for it.
+- **Onboarding:** a six-step tour over the player the first time a video opens; Help › Onboarding shows it again.
 - **Resume:** every video reopens where you left it. Playback › Clear Playback Cache forgets them all.
 - **File info (I):** container, codecs, resolution, frame rate, HDR, channels, bitrate, language and which decoder is playing.
 - **Colour:** SDR video matches IINA and mpv instead of macOS's lighter default.
@@ -43,6 +45,7 @@ Every command has a row in Settings (⌘,), where you can change its key, add mo
 | C | Show / hide subtitles |
 | V | Show / hide the controls |
 | ⌘O, ⇧⌘O, ⌥R | Open, add a subtitle file, open the most recent video |
+| ⌃⌥⌘N, ⌘T, ⌘Y | New audio recording; trim and split it |
 | ? | This list, in Flick Help (every key above, one ruled row each) |
 
 Also set in Settings by default: A and S change the speed by 0.1× and 0.2×, Z and X skip 10 s, D resets the speed (and goes back), R jumps to 2× (and back).
@@ -75,3 +78,5 @@ Flick is free software, copyright © 2026 Mstormer, under the [GNU General Publi
 ## Third-party software
 
 Flick bundles [FFmpeg](https://ffmpeg.org) 9.0.2 (libavformat, libavcodec, libavutil, libswscale, libswresample), unmodified, under the [LGPL v2.1 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). It is built without any GPL, version-3 or nonfree parts by `Tools/build-ffmpeg.sh`, limited to the demuxers and decoders Flick needs, and shipped as separate dynamic libraries. Each release attaches the exact FFmpeg source tarball. The license text, build configuration and notice are in Help › Open-Source Licenses and the About box. FFmpeg is a trademark of Fabrice Bellard.
+
+MP3 files are saved with the [LAME](https://lame.sourceforge.io) encoder 4.0 (libmp3lame, encoder only), unmodified, under the [LGPL v2 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html). `Tools/build-lame.sh` builds it and it ships as its own dynamic library; each release attaches its source tarball too.

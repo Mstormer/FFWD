@@ -1,6 +1,6 @@
 import AppKit
 
-/// Menu bar, following the HIG order: Flick, File, Edit-less (no text editing), View, Playback, Window, Help.
+/// Menu bar, following the HIG order: Flick, File, Edit (the audio recorder's edits), View, Playback, Window, Help.
 /// Every player command lives here, so each one has a visible shortcut and works with Full Keyboard Access.
 /// The Flick and Window menus are the system's and keep their keys. Every other command is a row of the
 /// Settings shortcut table (`Shortcuts`): its key, its wording and its place in the menu come from there, and
@@ -69,6 +69,7 @@ enum MainMenu {
         // File
         let file = submenu(main, "File")
         group(file, [
+            { add(file, rows(.newRecording)) },
             { add(file, rows(.openFile))
               let recentItem = file.addItem(withTitle: "Open Recent", action: nil, keyEquivalent: "")
               let recent = NSMenu(title: "Open Recent")
@@ -76,8 +77,17 @@ enum MainMenu {
               recentItem.submenu = recent
               add(file, rows(.openMostRecent)) },
             { add(file, rows(.addSubtitleFile)) },
-            { add(file, rows(.closeWindow)) },
+            { add(file, rows(.closeWindow))
+              item(file, "Save…", #selector(RecorderWindowController.saveDocument(_:)), "s", [.command]) },
         ])
+
+        // Edit: the audio recorder's commands (they go to the key recorder window; greyed out elsewhere)
+        let edit = submenu(main, "Edit")
+        item(edit, "Undo", #selector(RecorderWindowController.undoEdit(_:)), "z", [.command])
+        item(edit, "Redo", #selector(RecorderWindowController.redoEdit(_:)), "z", [.command, .shift])
+        edit.addItem(.separator())
+        add(edit, rows(.trimRecording, .splitRecording))
+        edit.addItem(withTitle: "Delete", action: #selector(RecorderWindowController.deleteSelection(_:)), keyEquivalent: "")
 
         // View
         let view = submenu(main, "View")
@@ -127,6 +137,7 @@ enum MainMenu {
         // which AppKit has cleared its key. If ⌘? matters more than ?, give the Help row ⌘? in Settings instead.
         let std = item(help, "Flick Help", #selector(AppDelegate.showHelp(_:)), "?", [.command])
         std.target = app; std.isHidden = true; std.allowsKeyEquivalentWhenHidden = true
+        help.addItem(withTitle: "Onboarding", action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "").target = app
         help.addItem(.separator())
         help.addItem(withTitle: "Open-Source Licenses", action: #selector(AppDelegate.showLicenses(_:)), keyEquivalent: "").target = app
         NSApp.helpMenu = help
@@ -147,7 +158,9 @@ enum MainMenu {
         case .closeWindow where windowOwn: sel = #selector(NSWindow.performClose(_:))
         case .toggleFullScreen where windowOwn: sel = #selector(NSWindow.toggleFullScreen(_:))
         case .addSubtitleFile: sel = #selector(PlayerView.addSubtitleFile(_:))
-        case .openFile, .openMostRecent, .showHelp: sel = #selector(AppDelegate.performCommand(_:)); target = app
+        case .openFile, .openMostRecent, .showHelp, .newRecording: sel = #selector(AppDelegate.performCommand(_:)); target = app
+        case .trimRecording: sel = #selector(RecorderWindowController.trim(_:))
+        case .splitRecording: sel = #selector(RecorderWindowController.split(_:))
         default: sel = #selector(PlayerView.performShortcutItem(_:))
         }
         let i = NSMenuItem(title: title, action: sel, keyEquivalent: e.row.key)
@@ -252,6 +265,7 @@ extension AppDelegate: NSMenuDelegate {
         case .openFile: openDocument(nil)
         case .openMostRecent: openMostRecent(nil)
         case .showHelp: showHelp(nil)
+        case .newRecording: newRecording(start: false)
         default: break
         }
     }
@@ -260,6 +274,7 @@ extension AppDelegate: NSMenuDelegate {
         // keys without ⌘ only count in a player window (or with no window at all), never while typing in Settings
         if !item.keyEquivalent.isEmpty, !item.keyEquivalentModifierMask.contains(.command),
            let w = NSApp.keyWindow, !(w.windowController is PlayerWindowController) { return false }
+        if item.action == #selector(showOnboarding(_:)) { return !windows.isEmpty }
         if let c = item.representedObject as? Command, c.action == .openMostRecent { return !NSDocumentController.shared.recentDocumentURLs.isEmpty }
         return true
     }

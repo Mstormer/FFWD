@@ -4,8 +4,8 @@ import ScreenCaptureKit
 // from the table, a rebound key works and its old key is dead, "?" (made with the real keyboard layout) opens Help,
 // a saved table from before 0.2.10 keeps its rows and gains the new defaults once, and Help draws in light and dark.
 //   swiftc -O -swift-version 5 -target arm64-apple-macos14 -o Bench/shortcuttest/shortcuttest $(print -l Player/*.swift | grep -v /main.swift) \
-//     Bench/Park.swift Bench/shortcuttest/main.swift -I Player/CFFmpeg -Xcc -IVendor/ffmpeg/include -L Vendor/ffmpeg/lib \
-//     -Xlinker -rpath -Xlinker $PWD/Vendor/ffmpeg/lib
+//     Bench/Park.swift Bench/shortcuttest/main.swift -I Player/CFFmpeg -Xcc -IVendor/ffmpeg/include -Xcc -IVendor/lame/include -L Vendor/ffmpeg/lib -L Vendor/lame/lib \
+//     -Xlinker -rpath -Xlinker $PWD/Vendor/ffmpeg/lib -Xlinker -rpath -Xlinker $PWD/Vendor/lame/lib
 //   Bench/shortcuttest/shortcuttest long.mp4 plain.mp4 [out-dir]
 //     long.mp4: 12 s or more (skips are measured on it); plain.mp4: no subtitle tracks and none beside it; out-dir: where the
 //     window pictures go. It writes the shortcut table, so its own defaults domain (shortcuttest) should be empty first.

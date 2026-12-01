@@ -6,6 +6,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case toggleController, slower, faster, rewind, advance, resetSpeed, preferredSpeed, playPause, mute, toggleSubtitles
     case openFile, openMostRecent, addSubtitleFile, closeWindow, toggleFullScreen, togglePlaylist, toggleInfo
     case nextFrame, previousFrame, stepFaster, stepSlower, setSpeed, previousVideo, nextVideo, volumeUp, volumeDown, showHelp
+    case newRecording, trimRecording, splitRecording
 
     var title: String {
         switch self {
@@ -36,6 +37,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .volumeUp: return "Volume up"
         case .volumeDown: return "Volume down"
         case .showHelp: return "Help"
+        case .newRecording: return "New audio recording"
+        case .trimRecording: return "Trim recording"
+        case .splitRecording: return "Split recording"
         }
     }
 
@@ -63,7 +67,10 @@ enum ShortcutAction: String, CaseIterable, Codable {
     }
 
     /// The commands that act on the app, not on a player window: they work with no video open.
-    var isAppLevel: Bool { [.openFile, .openMostRecent, .showHelp].contains(self) }
+    var isAppLevel: Bool { [.openFile, .openMostRecent, .showHelp, .newRecording].contains(self) }
+
+    /// The commands of the audio recorder window.
+    var isRecorder: Bool { self == .trimRecording || self == .splitRecording }
 }
 
 /// What a menu item built from the shortcut table does (read back by `PlayerView.validateMenuItem`).
@@ -128,13 +135,15 @@ final class Shortcuts {
             row(.previousVideo, f(NSUpArrowFunctionKey), opt), row(.nextVideo, f(NSDownArrowFunctionKey), opt),
             row(.volumeUp, f(NSUpArrowFunctionKey)), row(.volumeDown, f(NSDownArrowFunctionKey)), row(.mute, "m"),
             row(.showHelp, "?"),
+            row(.newRecording, "n", cmd | opt | ctrl), row(.trimRecording, "t", cmd), row(.splitRecording, "y", cmd),
         ]
     }()
 
     /// Combinations the fixed system items own; the key recorder refuses them.
     static let reserved: Set<String> = {
         let c = NSEvent.ModifierFlags.command.rawValue, o = NSEvent.ModifierFlags.option.rawValue, s = NSEvent.ModifierFlags.shift.rawValue
-        return ["\(c)|q", "\(c)|,", "\(c)|h", "\(c | o)|h", "\(c | o)|q", "\(c | o)|w", "\(c)|m", "\(c)|?", "\(c | s)|?"]
+        return ["\(c)|q", "\(c)|,", "\(c)|h", "\(c | o)|h", "\(c | o)|q", "\(c | o)|w", "\(c)|m", "\(c)|?", "\(c | s)|?",
+                "\(c)|s", "\(c)|z", "\(c | s)|z"]
     }()
     static func isReserved(_ key: String, _ mods: UInt) -> Bool { reserved.contains("\(mods)|\(key)") }
 
@@ -168,9 +177,18 @@ final class Shortcuts {
                 if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
                 ud.set(2, forKey: "shortcutsVersion")
             }
+            // 0.3.0 (version 3): the audio recorder's commands, each added once where its key is free
+            if ud.integer(forKey: "shortcutsVersion") < 3 {
+                var merged = items
+                for def in Shortcuts.defaults where (def.action == .newRecording || def.action.isRecorder)
+                    && !merged.contains(where: { $0.action == def.action || ($0.key == def.key && $0.modifiers == def.modifiers) }) { merged.append(def) }
+                items = merged
+                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
+                ud.set(3, forKey: "shortcutsVersion")
+            }
         } else {
             items = Shortcuts.defaults
-            ud.set(2, forKey: "shortcutsVersion")
+            ud.set(3, forKey: "shortcutsVersion")
         }
     }
 
@@ -228,6 +246,9 @@ final class Shortcuts {
         case .volumeUp: return "Volume Up"
         case .volumeDown: return "Volume Down"
         case .showHelp: return "Flick Help"
+        case .newRecording: return "New Audio Recording"
+        case .trimRecording: return "Trim to Selection"
+        case .splitRecording: return "Split at Playhead"
         }
     }
 

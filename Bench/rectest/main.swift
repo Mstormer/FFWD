@@ -1,0 +1,295 @@
+import AppKit
+import AVFoundation
+import ScreenCaptureKit
+// Audio recorder checks, with generated tones in place of the microphone (a harness never opens the microphone).
+//   Bench/rectest/rectest out-dir [video]      (with a video, the onboarding tour is stepped through and pictured too)
+// Build: swiftc -O -swift-version 5 -target arm64-apple-macos14 -o Bench/rectest/rectest $(print -l Player/*.swift | grep -v /main.swift) \
+//     Bench/Park.swift Bench/rectest/main.swift -I Player/CFFmpeg -Xcc -IVendor/ffmpeg/include -Xcc -IVendor/lame/include -L Vendor/ffmpeg/lib -L Vendor/lame/lib -Xlinker -rpath -Xlinker $PWD/Vendor/ffmpeg/lib -Xlinker -rpath -Xlinker $PWD/Vendor/lame/lib
+// Writes the exported files and window pictures to out-dir; check the Ogg and MP3 files with ffprobe afterwards (see CLAUDE.md).
+
+var failed = 0
+func check(_ ok: Bool, _ what: String) { print(ok ? "ok  " : "FAIL", what); if !ok { failed += 1 } }
+
+/// One second each of 440, 880 and 1320 Hz (so every second can be told apart after an edit).
+func tone(rate: Double, channels: AVAudioChannelCount, from: Int, frames: Int) -> AVAudioPCMBuffer {
+    let f = AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels)!
+    let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(frames))!
+    b.frameLength = AVAudioFrameCount(frames)
+    for c in 0..<Int(channels) { for i in 0..<frames {
+        let n = from + i, hz = 440.0 * Double(min(2, n / Int(rate)) + 1)
+        b.floatChannelData![c][i] = Float(0.5 * sin(2 * .pi * hz * Double(n) / rate))
+    } }
+    return b
+}
+
+final class ToneCapture: AudioCapture {
+    private var timer: Timer?, at = 0
+    var onFailure: ((Error) -> Void)?
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+        timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { [self] _ in onBuffer(tone(rate: 48000, channels: 1, from: at, frames: 960)); at += 960 }
+    }
+    func stop() { timer?.invalidate() }
+}
+
+/// The strongest tone in a stretch of a file, by counting zero crossings.
+func pitch(_ url: URL, from: Double, length: Double) -> Double {
+    // read from the start: a seek inside an MP3 lands a little off and leaves a gap in what AVAudioFile returns
+    guard let f = try? AVAudioFile(forReading: url) else { return -1 }
+    let rate = f.processingFormat.sampleRate, first = Int(from * rate), n = Int(length * rate)
+    guard let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(first + n)) else { return -1 }
+    while Int(b.frameLength) < first + n {
+        guard let part = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: 8192), (try? f.read(into: part)) != nil, part.frameLength > 0 else { break }
+        let take = min(Int(part.frameLength), first + n - Int(b.frameLength))
+        memcpy(b.floatChannelData![0] + Int(b.frameLength), part.floatChannelData![0], take * MemoryLayout<Float>.size)
+        b.frameLength += AVAudioFrameCount(take)
+    }
+    guard Int(b.frameLength) == first + n else { return -1 }
+    let d = b.floatChannelData![0] + first
+    var crossings = 0
+    for i in 1..<n where (d[i - 1] < 0) != (d[i] < 0) { crossings += 1 }
+    return Double(crossings) / 2 / length
+}
+
+func seconds(_ url: URL) -> Double { (try? AVAudioFile(forReading: url)).map { Double($0.length) / $0.fileFormat.sampleRate } ?? -1 }
+
+let out = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : NSTemporaryDirectory())
+try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+
+// 1. the edit list
+let one: [Range<Int64>] = [0..<300]
+check(ClipEdit.split(one, at: 100) == [0..<100, 100..<300], "split inside a clip")
+check(ClipEdit.split(one, at: 0) == one && ClipEdit.split(one, at: 300) == one, "split on an edge does nothing")
+check(ClipEdit.keep([0..<100, 100..<300], 50..<150) == [50..<100, 100..<150], "trim across a cut")
+check(ClipEdit.delete(one, 100..<200) == [0..<100, 200..<300], "delete the middle")
+check(ClipEdit.delete([0..<100, 200..<300], 50..<150) == [0..<50, 250..<300], "delete on the edited timeline")
+check(ClipEdit.length([0..<50, 250..<300]) == 100 && ClipEdit.starts([0..<50, 250..<300]) == [0, 50], "length and clip starts")
+
+// 2. record, edit, export
+for (rate, ch) in [(44100.0, AVAudioChannelCount(1)), (48000.0, 2), (16000.0, 1), (24000.0, 1)] {   // the last two: Bluetooth headset microphones
+    let tag = "\(Int(rate))-\(ch)ch"
+    let r = Recording(url: out.appendingPathComponent("work-\(tag).caf"))
+    try? FileManager.default.removeItem(at: r.url)
+    var at = 0
+    while at < Int(rate) * 3 { let n = min(4096, Int(rate) * 3 - at); r.append(tone(rate: rate, channels: ch, from: at, frames: n)); at += n }
+    r.finish()
+    check(r.writeError == nil && r.frames == Int64(rate) * 3 && abs(r.peaks.count - 300) <= 1, "\(tag): 3 s recorded, \(r.peaks.count) peaks")
+    check(r.peaks.allSatisfy { $0 > 0.4 && $0 < 0.6 }, "\(tag): peaks follow the level")
+    // cut out the middle second: 440 Hz then 1320 Hz stay
+    r.clips = ClipEdit.delete(r.clips, Int64(rate)..<Int64(rate) * 2)
+    for f in ExportFormat.allCases {
+        let u = out.appendingPathComponent("out-\(tag).\(f.rawValue)")
+        do {
+            let files = try r.export(to: u, format: f)
+            let size = (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int) ?? 0
+            check(files == [u] && size > 1000, "\(tag): \(f.rawValue) written, \(size) bytes")
+            if f != .ogg {       // AVAudioFile can't read Ogg; ffprobe checks that one
+                check(abs(seconds(u) - 2) < 0.06, "\(tag): \(f.rawValue) is 2 s (\(seconds(u)))")
+                let a = pitch(u, from: 0.3, length: 0.4), b = pitch(u, from: 1.3, length: 0.4)
+                check(abs(a - 440) < 15 && abs(b - 1320) < 30, "\(tag): \(f.rawValue) holds second 1 then second 3 (\(Int(a)) Hz, \(Int(b)) Hz)")
+            }
+        } catch { check(false, "\(tag): \(f.rawValue) export: \(error.localizedDescription)") }
+    }
+    // every quality level: a file of the right length, bigger at each step up
+    for f in ExportFormat.allCases where !f.levels(sampleRate: rate).isEmpty {
+        var sizes: [Int] = [], ok = true
+        for l in f.levels(sampleRate: rate).indices {
+            let u = out.appendingPathComponent("q\(l)-\(tag).\(f.rawValue)")
+            do {
+                _ = try r.export(to: u, format: f, level: l)
+                sizes.append((try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int) ?? 0)
+                // known: at 24 kHz mono, 48 kbps, MP3's length frame doesn't fit, so players count the encoder's 0.06 s of padding
+                let known = f == .mp3 && rate == 24000 && l == 0
+                if f != .ogg, abs(seconds(u) - 2) > (known ? 0.07 : 0.06) { ok = false; print("   ", u.lastPathComponent, seconds(u), "s") }
+            } catch { ok = false; print("   ", f.rawValue, l, error.localizedDescription) }
+        }
+        let rising = sizes.count == f.levels(sampleRate: rate).count && zip(sizes, sizes.dropFirst()).allSatisfy { $0 < $1 }
+        check(ok && rising, "\(tag): \(f.rawValue) quality levels \(f.levelTitles(channels: Int(ch), sampleRate: rate)) → \(sizes) bytes")
+    }
+    // each clip to its own file
+    do {
+        let files = try r.export(to: out.appendingPathComponent("parts-\(tag).m4a"), format: .m4a, separately: true)
+        check(files.count == 2 && files.allSatisfy { abs(seconds($0) - 1) < 0.06 }, "\(tag): two clips saved as two 1 s files (\(files.map(\.lastPathComponent)))")
+    } catch { check(false, "\(tag): separate export: \(error.localizedDescription)") }
+}
+
+// sensitivity: half gain halves the level, a large gain stops at full scale
+do {
+    let r = Recording(url: out.appendingPathComponent("work-gain.caf"))
+    try? FileManager.default.removeItem(at: r.url)
+    r.gain = 0.5
+    for i in 0..<25 { r.append(tone(rate: 48000, channels: 1, from: i * 960, frames: 960)) }
+    r.gain = 8
+    for i in 25..<50 { r.append(tone(rate: 48000, channels: 1, from: i * 960, frames: 960)) }
+    r.finish()
+    let p = r.peaks
+    check(p.count >= 95 && p[5..<45].allSatisfy { $0 > 0.2 && $0 < 0.3 }, "gain: 0.5× halves the level (\(p[10]))")
+    check(p[55..<95].allSatisfy { $0 > 0.99 && $0 <= 1 }, "gain: 8× stops at full scale (\(p[60]))")
+}
+// sources: listing asks for nothing; the choice survives in the default
+do {
+    let mics = RecordingInput.microphones()
+    print("microphones:", mics.map(\.name))
+    check(mics.allSatisfy { AVCaptureDevice(uniqueID: $0.uid) != nil }, "source: every listed microphone can be found again by its ID")
+    RecordingInput.current = .system; check(RecordingInput.current == .system, "source: System Audio is remembered")
+    RecordingInput.current = .mic(uid: "x:y"); check(RecordingInput.current == .mic(uid: "x:y"), "source: a microphone is remembered by its UID")
+    RecordingInput.current = .defaultMic
+}
+// system audio: only counted, never kept or written (the harness's host already holds the screen permission for its pictures)
+if CommandLine.arguments.contains("--system-audio") {
+    let cap = SystemAudioCapture()
+    var frames = 0, rate = 0.0, chans = 0, failure: Error?
+    let l = NSLock()
+    cap.onFailure = { e in l.lock(); failure = e; l.unlock() }
+    try? cap.start { b in l.lock(); frames += Int(b.frameLength); rate = b.format.sampleRate; chans = Int(b.format.channelCount); l.unlock() }
+    let until = Date().addingTimeInterval(3); while Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    cap.stop()
+    l.lock(); print("system audio:", frames, "frames", rate, "Hz", chans, "ch", failure.map { "failure: \($0.localizedDescription)" } ?? ""); l.unlock()
+    check(failure == nil && frames > 48000 && rate == 48000 && chans == 2, "system audio: about 3 s of 48 kHz stereo arrived")
+}
+
+// 3. the window, recording a tone
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+RecorderWindowController.usesMicrophone = false
+RecorderWindowController.makeCapture = { ToneCapture() }
+let wc = RecorderWindowController()
+let w = wc.window!
+let watch = adopt(w)
+w.setContentSize(NSSize(width: 640, height: 230))
+let cfg = SCStreamConfiguration(); cfg.width = 1280; cfg.height = 460; cfg.showsCursor = false
+func shot(_ name: String) {
+    guard let img = capture(w, cfg) else { print("capture failed", name); return }
+    try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("recorder-\(name).png"))
+    print("captured", name, img.width, img.height)
+}
+for dark in [false, true] {
+    app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    spin(0.2); shot("ready-" + (dark ? "dark" : "light"))
+}
+check(wc.sourceTitles.first == "Default Microphone" && wc.sourceTitles.last == "System Audio", "window: Source lists \(wc.sourceTitles)")
+wc.setGain(6); spin(0.1)
+wc.startRecording()
+spin(2.5)
+check(wc.state == .recording && wc.recording.frames > 48000, "window: recording (\(wc.recording.frames) frames)")
+shot("recording-dark")
+wc.stopRecording()
+spin(0.2)
+let total = ClipEdit.length(wc.recording.clips)
+check(wc.state == .stopped && total > 48000, "window: stopped with \(total) frames")
+check(wc.hasUnsavedAudio, "window: unsaved after stopping")
+// pinch, sideways swipe and up/down swipe on the waveform (the handlers the trackpad events call)
+do {
+    let v = wc.wave, wide = v.bounds.width
+    v.zoom(by: 4, atX: wide / 2)
+    check(abs(v.zoom - 4) < 0.01 && v.origin > 0, "wave: pinch at the middle zooms 4× around it (origin \(Int(v.origin)))")
+    let o = v.origin
+    v.pan(byPoints: -wide / 2); check(v.origin > o, "wave: a swipe to the left moves later")
+    v.pan(byPoints: 100_000); check(v.origin == 0, "wave: the view stops at the start")
+    v.pan(byPoints: -100_000); let end = v.origin
+    v.zoom(by: 1000, atX: 0); check(v.zoom > 4 && v.zoom < 1000, "wave: zoom stops at a quarter second (\(Int(v.zoom))×)")
+    v.zoom(by: 0.0001, atX: wide); check(v.zoom == 1 && v.origin == 0 && end > 0, "wave: pinching in returns to the whole recording")
+    v.scaleHeight(byPoints: 100); let g = v.gain
+    v.scaleHeight(byPoints: 10_000); check(g > 2 && v.gain == 20, "wave: swipe up makes the bars taller, to 20×")
+    v.zoom(by: 3, atX: wide / 2); spin(0.2); shot("zoomed")
+    v.scaleHeight(byPoints: -10_000); v.zoom(by: 0.0001, atX: 0); check(v.gain == 1, "wave: swipe down brings them back")
+}
+wc.wave.selection = 24000..<72000
+wc.refresh(); spin(0.1); shot("selected-dark")
+wc.trim(nil)
+check(ClipEdit.length(wc.recording.clips) == 48000, "window: trim keeps the 1 s selection")
+wc.wave.onSeek?(12000); wc.split(nil)
+check(wc.recording.clips.count == 2, "window: split at the playhead makes two clips")
+wc.undoEdit(nil)
+check(ClipEdit.length(wc.recording.clips) == 48000 && wc.recording.clips.count == 1, "window: one undo takes back the split only")
+wc.undoEdit(nil)
+check(ClipEdit.length(wc.recording.clips) == total && wc.recording.clips.count == 1, "window: a second undo restores the recording")
+wc.redoEdit(nil); wc.redoEdit(nil)
+check(wc.recording.clips.count == 2, "window: redo")
+app.appearance = NSAppearance(named: .aqua); spin(0.2); shot("split-light")
+
+// the menu bar's recorder items follow the window's state
+let menu = MainMenu.build(AppDelegate())
+func menuItem(_ title: String) -> NSMenuItem? { menu.items.compactMap { $0.submenu?.items.first { $0.title.hasPrefix(title) } }.first }
+func enabled(_ title: String) -> Bool { menuItem(title).map { wc.validateMenuItem($0) } ?? false }
+check(wc.responds(to: #selector(NSMenuItemValidation.validateMenuItem(_:))), "menu: the recorder window answers validateMenuItem")
+check(menuItem("Trim") != nil && menuItem("Split") != nil && menuItem("Save") != nil && menuItem("Undo") != nil && menuItem("New Audio Recording") != nil, "menu: recorder items are in the menu bar")
+check(!enabled("Trim"), "menu: Trim is off with no selection")
+wc.wave.selection = 1000..<20000; check(enabled("Trim"), "menu: Trim is on with a selection"); wc.wave.selection = nil
+_ = enabled("Undo"); check(menuItem("Undo")?.title == "Undo Split", "menu: Undo names the last edit (\(menuItem("Undo")?.title ?? "-"))")
+// a file the save panel never asked about is not replaced
+do {
+    let u = out.appendingPathComponent("keep.wav")
+    try Data("mine".utf8).write(to: out.appendingPathComponent("keep 1.wav"))
+    var threw = false
+    do { _ = try wc.recording.export(to: u, format: .wav, separately: true) } catch { threw = true }
+    check(threw && (try? Data(contentsOf: out.appendingPathComponent("keep 1.wav"))) == Data("mine".utf8), "save: an existing numbered file is left alone")
+}
+
+// playback, silent: the position moves, a selection stops at its end, the end is reported
+ClipPlayer.volume = 0
+wc.undoEdit(nil)                                  // one clip of 1 s again
+wc.wave.onSeek?(0)
+wc.wave.selection = 4800..<24000                  // 0.1 s to 0.5 s
+wc.wave.onSeek?(4800)
+wc.togglePlay(nil)
+check(wc.player.isPlaying, "play: started")
+spin(0.2)
+let mid = wc.player.position
+check(mid > 4800 && mid < 24000, "play: position moves inside the selection (\(mid))")
+spin(0.6)
+check(!wc.player.isPlaying && abs(wc.player.position - 24000) < 480, "play: stops at the end of the selection (\(wc.player.position))")
+wc.wave.selection = nil
+wc.wave.onSeek?(43200); wc.togglePlay(nil); spin(0.5)
+check(!wc.player.isPlaying && wc.player.position == 48000, "play: runs to the end and stops (\(wc.player.position))")
+// the Save dialog, timed (--save-sheet): transparent, on the parked window, cancelled at once; nothing is saved
+if CommandLine.arguments.contains("--save-sheet") {
+    for round in 1...2 {
+        let t0 = CFAbsoluteTimeGetCurrent()
+        wc.saveDocument(nil)
+        let call = CFAbsoluteTimeGetCurrent() - t0
+        var shown = -1.0, worst = 0.0, last = CFAbsoluteTimeGetCurrent()
+        while CFAbsoluteTimeGetCurrent() - t0 < 8 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+            let t = CFAbsoluteTimeGetCurrent(); worst = max(worst, t - last); last = t
+            w.attachedSheet?.alphaValue = 0
+            if shown < 0, let sh = w.attachedSheet, sh.isVisible { shown = t - t0 }
+            if shown >= 0, t - t0 > shown + 1 { break }
+        }
+        print(String(format: "save sheet round %d: call %.0f ms, up after %.0f ms, longest stall %.0f ms", round, call * 1000, shown * 1000, worst * 1000))
+        if let sh = w.attachedSheet { w.endSheet(sh, returnCode: .cancel) }
+        spin(0.8)
+    }
+}
+wc.recording.saved = true                    // nothing to ask on close
+try? FileManager.default.removeItem(at: wc.recording.url)
+watch.forEach(NotificationCenter.default.removeObserver)
+
+// 4. the tour over a player window (second argument: a video)
+if CommandLine.arguments.count > 2 {
+    w.orderOut(nil)
+    let pw = PlayerWindowController(url: URL(fileURLWithPath: CommandLine.arguments[2]))
+    let pwin = pw.window!
+    let watch2 = adopt(pwin)
+    pwin.setContentSize(NSSize(width: 960, height: 540))
+    pw.showWindow(nil); adopt(pwin).forEach(NotificationCenter.default.removeObserver)
+    spin(2)
+    let cfg2 = SCStreamConfiguration(); cfg2.width = 1920; cfg2.height = 1080; cfg2.showsCursor = false
+    Tour.start(in: pw)
+    check(Tour.current != nil, "tour: started")
+    for i in 0..<Tour.steps.count {
+        spin(0.3)
+        if let img = capture(pwin, cfg2) {
+            try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("tour-\(i + 1).png"))
+        } else { check(false, "tour: capture \(i + 1)") }
+        if let t = Tour.steps[i].target { check(pw.view.tourRect(t) != nil, "tour: step \(i + 1) has its control") }
+        check(Tour.current != nil, "tour: step \(i + 1) showing")
+        if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: pwin.windowNumber, context: nil,
+                                    characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) { Tour.current?.keyDown(with: e) }
+    }
+    spin(0.2)
+    check(Tour.current == nil && Tour.seen && !pw.view.pinControls, "tour: Return on the last step closes it and marks it seen")
+    watch2.forEach(NotificationCenter.default.removeObserver)
+    UserDefaults.standard.removeObject(forKey: "onboardingSeen")
+}
+print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED", "came on screen:", cameOnScreen)
+exit(failed == 0 ? 0 : 1)

@@ -18,12 +18,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         buildMenu()
         let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }
         if !args.isEmpty { open(args.map { URL(fileURLWithPath: $0) }) }
+        if CommandLine.arguments.contains("--record") { newRecording(start: true) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
             if !openedAny { openDocument(nil) }
         }
     }
 
-    func application(_ app: NSApplication, open urls: [URL]) { open(urls) }
+    /// `flick://record` (the Alfred "rec" workflow: `open -b com.amplifyinteractions.flick flick://record`) opens the
+    /// recorder and starts at once; anything else under the scheme is ignored.
+    func application(_ app: NSApplication, open urls: [URL]) {
+        let files = urls.filter { $0.scheme?.lowercased() != "flick" }
+        if urls.contains(where: { $0.scheme?.lowercased() == "flick" && $0.host?.lowercased() == "record" }) { newRecording(start: true) }
+        if !files.isEmpty { open(files) }
+    }
+
+    /// File › New Audio Recording. A window that is waiting to record is reused; `start` begins recording at once.
+    func newRecording(start: Bool) {
+        openedAny = true
+        // a second "rec" while one is recording brings that one forward
+        let wc = (start ? RecorderWindowController.all.first { $0.state == .recording } : nil)
+            ?? RecorderWindowController.all.first { $0.state == .ready } ?? RecorderWindowController()
+        wc.showWindow(nil)
+        wc.window?.makeKeyAndOrderFront(nil)
+        if start { NSApp.activate(); wc.startRecording() }
+    }
+
+    /// Quitting with an unsaved recording asks about each one first (its window's Save / Cancel / Delete sheet).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let unsaved = RecorderWindowController.all.filter(\.hasUnsavedAudio)
+        guard !unsaved.isEmpty else { return .terminateNow }
+        unsaved.forEach { $0.window?.makeKeyAndOrderFront(nil); $0.window?.performClose(nil) }
+        return .terminateCancel
+    }
 
     /// Several files, or any folder, open as one window with a playlist; a single file opens on its own.
     func open(_ urls: [URL]) {
@@ -42,14 +68,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.append(wc)
         wc.onClose = { [weak self, weak wc] in self?.windows.removeAll { $0 === wc } }
         wc.showWindow(nil)
+        // the tour, the first time a video opens (never in the test harnesses, which have no bundle)
+        if !Tour.seen, Bundle.main.bundleIdentifier != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak wc] in if let wc, wc.window?.isVisible == true, !Tour.seen { Tour.start(in: wc) } }
+        }
+    }
+
+    /// Help › Onboarding: the tour again, over the front player window.
+    @objc func showOnboarding(_ s: Any?) {
+        guard let wc = (NSApp.mainWindow?.windowController as? PlayerWindowController) ?? windows.last else { NSSound.beep(); return }
+        wc.window?.makeKeyAndOrderFront(nil)
+        Tour.start(in: wc)
     }
 
     private func isFolder(_ u: URL) -> Bool {
         var d: ObjCBool = false
         return FileManager.default.fileExists(atPath: u.path, isDirectory: &d) && d.boolValue
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ n: Notification) { windows.forEach { $0.view.savePosition() } }
+    /// Closing the last window quits, but cancelling the Open panel at launch does not: with nothing opened yet the
+    /// menu bar stays, for File › New Audio Recording or another Open.
+    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { openedAny }
+    func applicationWillTerminate(_ n: Notification) {
+        windows.forEach { $0.view.savePosition() }
+        RecorderWindowController.all.forEach { $0.removeWorkingFileIfDone() }
+    }
 
     @objc func clearPlaybackCache(_ s: Any?) { PlaybackMemory.clear() }
 
@@ -71,14 +113,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsWindowController.shared.window?.makeFirstResponder(nil)   // don't open with a value field selected
     }
 
+    /// Flick's Open and Save panels are each made once and kept for the life of the app. macOS (27.2) makes the next
+    /// panel wait about 4 s, with the app frozen, when an earlier panel was used and then released; with the used
+    /// one kept, a new panel takes a quarter of a second (measured 2026-12-01, see CLAUDE.md).
+    private lazy var mediaPanel = NSOpenPanel()
     @objc func openDocument(_ sender: Any?) {
-        let p = NSOpenPanel()
+        let p = mediaPanel
         p.allowedContentTypes = [.audiovisualContent] + Playlist.extraExtensions.sorted().compactMap { UTType(filenameExtension: $0) }
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = true
         p.canChooseDirectories = true
-        if p.runModal() == .OK, !p.urls.isEmpty { open(p.urls) }
+        // New Audio Recording, at the left above Cancel and Open (the row of buttons itself belongs to macOS)
+        let rec = NSButton(title: "New Audio Recording", target: self, action: #selector(recordFromOpenPanel(_:)))
+        rec.image = NSImage(systemSymbolName: "record.circle", accessibilityDescription: nil); rec.imagePosition = .imageLeading
+        rec.translatesAutoresizingMaskIntoConstraints = false
+        let acc = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 44))
+        acc.autoresizingMask = [.width]
+        acc.addSubview(rec)
+        NSLayoutConstraint.activate([rec.leadingAnchor.constraint(equalTo: acc.leadingAnchor, constant: 20), rec.centerYAnchor.constraint(equalTo: acc.centerYAnchor)])
+        p.accessoryView = acc; p.isAccessoryViewDisclosed = true
+        recordAfterPanel = false
+        let r = p.runModal()
+        if recordAfterPanel { newRecording(start: false) } else if r == .OK, !p.urls.isEmpty { open(p.urls) }
     }
+    private var recordAfterPanel = false
+    @objc private func recordFromOpenPanel(_ s: Any?) { recordAfterPanel = true; mediaPanel.cancel(nil) }
 
     private func buildMenu() { NSApp.mainMenu = MainMenu.build(self) }
 }
@@ -1068,9 +1127,10 @@ final class PlayerView: NSView {
         if let first { captionIntent += 1; selectCaption(first); flash(hud, "Subtitles On") }
     }
 
+    private static let subtitlePanel = NSOpenPanel()
     @objc func addSubtitleFile(_ s: Any?) {
         guard let w = window else { return }
-        let p = NSOpenPanel()
+        let p = PlayerView.subtitlePanel                    // kept, like the app's other panels (see `mediaPanel`)
         p.allowedContentTypes = CaptionParser.sidecarExtensions.compactMap { UTType(filenameExtension: $0) }
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = true
@@ -1226,7 +1286,8 @@ final class PlayerView: NSView {
         case .nextVideo: onSwitch?(1)
         case .volumeUp: changeVolume(0.05)
         case .volumeDown: changeVolume(-0.05)
-        case .openFile, .openMostRecent, .showHelp: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
+        case .openFile, .openMostRecent, .showHelp, .newRecording: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
+        case .trimRecording, .splitRecording: break          // the recorder window's own
         }
     }
 
@@ -1329,7 +1390,15 @@ final class PlayerView: NSView {
         scheduleHide()
     }
 
+    /// The tour holds the control bar up while it points at it.
+    var pinControls = false { didSet { if pinControls { showControls() } else { scheduleHide() } } }
+    func tourRect(_ t: ControlBar.TourTarget) -> NSRect? {
+        let v = controls.tourView(t)
+        return v.isHidden || v.window == nil ? nil : v.convert(v.bounds, to: nil)
+    }
+
     private func scheduleHide(after s: Double = 0.8) {
+        if pinControls { hideWork?.cancel(); return }
         if NSWorkspace.shared.isVoiceOverEnabled { hideWork?.cancel(); return }   // HIG: avoid time-boxed UI for assistive tech
         hideWork?.cancel()
         let w = DispatchWorkItem { [weak self] in
@@ -1427,6 +1496,8 @@ final class BadgeLabel: NSTextField {
 // MARK: - Controls
 
 final class ControlBar: NSView {
+    enum TourTarget { case seekBar, speed, captions }
+    func tourView(_ t: TourTarget) -> NSView { t == .seekBar ? scrubber : t == .speed ? rateButton : captionsButton }
     let scrubber = Scrubber()
     private let play = NSButton()
     private let timeLabel = NSTextField(labelWithString: "0:00")

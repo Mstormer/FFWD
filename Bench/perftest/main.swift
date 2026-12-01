@@ -5,8 +5,8 @@ import AppKit
 // A parked transparent window isn't composited, so this measures Flick's own work (decoding, timers, UI updates),
 // not the window server's. Never takes focus.
 //   swiftc -O -swift-version 5 -target arm64-apple-macos14 -o Bench/perftest/perftest $(print -l Player/*.swift | grep -v /main.swift) \
-//     Bench/Park.swift Bench/perftest/main.swift -I Player/CFFmpeg -Xcc -IVendor/ffmpeg/include -L Vendor/ffmpeg/lib \
-//     -Xlinker -rpath -Xlinker $PWD/Vendor/ffmpeg/lib
+//     Bench/Park.swift Bench/perftest/main.swift -I Player/CFFmpeg -Xcc -IVendor/ffmpeg/include -Xcc -IVendor/lame/include -L Vendor/ffmpeg/lib -L Vendor/lame/lib \
+//     -Xlinker -rpath -Xlinker $PWD/Vendor/ffmpeg/lib -Xlinker -rpath -Xlinker $PWD/Vendor/lame/lib
 NSApplication.shared.setActivationPolicy(.prohibited)
 PlayerView.startMuted = true
 let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "perf test")
