@@ -17,8 +17,9 @@ To build it yourself:
 - **Formats:** MP4, MOV, M4V and 3GP natively; MKV/WebM through a built-in parser; AVI, VOB/MPG, TS/M2TS, FLV, WMV/ASF, RealMedia, Ogg, MXF and more through the bundled FFmpeg. Sound-only files (MP3, AAC, FLAC, Opus, Vorbis, APE, WavPack, DTS, AC-3…) play with a waveform in place of the picture.
 - **Seeking:** exact frames, frame stepping, and a preview picture on the seek bar.
 - **Speed:** change it while playing with no pause or mute and pitch kept. The right-hand time can show the time left at the current speed.
-- **Captions:** embedded tracks, Matroska text tracks (SRT/ASS/WebVTT), and `.srt`/`.vtt`/`.ass` files next to the video or added with File › Add Subtitle File… (⇧⌘O). They follow System Settings › Accessibility › Captions.
+- **Captions:** embedded tracks, Matroska text tracks (SRT/ASS/WebVTT), and `.srt`/`.vtt`/`.ass` files next to the video or in a `Subs` folder beside it. Drop a subtitle file on the video (loaded, playing or paused) to turn it on at once, or add one with File › Add Subtitle File… (⇧⌘O). Pressing C (or the captions button) looks in the folder again for files that appeared since the video opened. They follow System Settings › Accessibility › Captions.
 - **Playlists:** open or drop several files or a folder. They play in one window with a list on the left.
+- **Default app:** Settings › General sets Flick as the app that opens each group of file types (MP4, MKV, AVI, MP3, FLAC…), one group or all, and Restore puts back the app each had before. macOS may ask you to confirm each change.
 - **Resume:** every video reopens where you left it. Playback › Clear Playback Cache forgets them all.
 - **File info (I):** container, codecs, resolution, frame rate, HDR, channels, bitrate, language and which decoder is playing.
 - **Colour:** SDR video matches IINA and mpv instead of macOS's lighter default.

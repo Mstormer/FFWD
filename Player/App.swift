@@ -118,7 +118,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         win.delegate = self
         host.list = list
         host.addSubview(list)
-        host.onDrop = { [weak self] urls in self?.replace(with: urls) }
+        host.onDrop = { [weak self] urls in self?.handleDrop(urls) }
         list.onPick = { [weak self] i in self?.play(i) }
         list.set(items, current: current)
         list.isHidden = items.count < 2
@@ -191,6 +191,13 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         if !list.isHidden { view.reveal() }
     }
 
+    /// Subtitle files dropped on the video are turned on at once, whether it is loaded, playing or paused; anything else opens.
+    func handleDrop(_ urls: [URL]) {
+        let subs = urls.filter { CaptionParser.sidecarExtensions.contains($0.pathExtension.lowercased()) }
+        if !subs.isEmpty, subs.count == urls.count { view.addSubtitleFiles(subs); return }
+        replace(with: urls)
+    }
+
     /// Files or folders dropped on the window become its playlist.
     private func replace(with urls: [URL]) {
         let found = Playlist.expand(urls)
@@ -259,6 +266,9 @@ final class PlayerView: NSView {
     private(set) var captionSources: [CaptionSource] = []
     private(set) var captionChoice: Int?                 // index into captionSources; nil = off
     private var lastCaptionChoice = 0
+    private var knownSidecars = Set<String>()                // subtitle files already loaded, so a rescan only adds new ones
+    private var scanningSidecars = false                     // one look in the folder at a time
+    private var captionIntent = 0                            // counts the user's own subtitle choices: a look that finishes after a newer one adds files but switches nothing
     private let status = BadgeLabel()
     private let infoPanel = InfoPanel()
     private var infoTask: Task<Void, Never>?
@@ -350,7 +360,7 @@ final class PlayerView: NSView {
         controls.scrubber.onHover = { [weak self] f in self?.preview(at: f) }
         controls.onPlay = { [weak self] in self?.togglePlay() }
         controls.onRate = { [weak self] v in self?.showSpeedMenu(from: v) }
-        controls.onCaptions = { [weak self] v in self?.showSubtitlesMenu(from: v) }
+        controls.onCaptions = { [weak self] v in self?.captionsTapped(v) }
         controls.onFullScreen = { [weak self] in self?.window?.toggleFullScreen(nil) }
         controls.onMute = { [weak self] in self?.toggleMute(nil) }
         controls.onVolume = { [weak self] v in self?.setVolume(v) }
@@ -909,7 +919,6 @@ final class PlayerView: NSView {
 
     @objc func faster() { setRate(Self.rates.first { $0 > rate + 0.001 } ?? Self.rates.last!) }
     @objc func slower() { setRate(Self.rates.last { $0 < rate - 0.001 } ?? Self.rates.first!) }
-    @objc func normalSpeed() { setRate(1) }
 
     // MARK: captions
 
@@ -926,14 +935,20 @@ final class PlayerView: NSView {
         if let mkv {
             sources += mkv.tracks.filter { $0.type == 17 }.map { CaptionParser.mkvTrack(mkv, $0) }
         }
-        let sidecars = await Task.detached { CaptionParser.sidecars(for: url).compactMap(CaptionParser.load) }.value
-        sources += sidecars
-        captionSources = sources
+        let sidecars: [(URL, CaptionSource)] = await Task.detached { CaptionParser.sidecars(for: url).compactMap { u in CaptionParser.load(u).map { (u, $0) } } }.value
+        // A file dropped (or found by C) while this was loading is already listed and may be showing: it keeps its
+        // place and its index, and the video's own subtitles go after it.
+        let early = captionSources
+        let fresh = sidecars.filter { !knownSidecars.contains($0.0.path) }
+        knownSidecars.formUnion(fresh.map { $0.0.path })
+        sources += fresh.map { $0.1 }
+        captionSources = early + sources
         refreshCaptionButton()
+        guard captionChoice == nil else { return }
         if let item = (backend as? AVPlayerPlayback)?.player.currentItem, let group = legibleGroup,
            let current = item.currentMediaSelection.selectedMediaOption(in: group),
            let i = sources.firstIndex(where: { if case .embedded(let o) = $0 { return o == current }; return false }) {
-            captionChoice = i                      // AVPlayer already applied the system caption preference
+            captionChoice = early.count + i        // AVPlayer already applied the system caption preference
         } else if MACaptionAppearanceGetDisplayType(.user) == .alwaysOn, let first = preferredCaption() {
             selectCaption(first)
         }
@@ -982,13 +997,75 @@ final class PlayerView: NSView {
         menu.addItem(withTitle: "Add Subtitle File…", action: #selector(addSubtitleFile(_:)), keyEquivalent: "")
     }
 
-    @objc func chooseCaption(_ s: NSMenuItem) { selectCaption(s.tag < 0 ? nil : s.tag) }
+    @objc func chooseCaption(_ s: NSMenuItem) { captionIntent += 1; selectCaption(s.tag < 0 ? nil : s.tag) }
 
+    private var hasUsableCaption: Bool { captionSources.contains { if case .unsupported = $0 { return false }; return true } }
+
+    /// Looks again in the video's folder (and its Subs folder) for subtitle files that weren't there when it opened
+    /// or that failed to read then, and hands `then` the index of the first one added (nil: nothing new). One look
+    /// at a time, marked before the work starts so a second key press can't start another.
+    private func lookForSidecars(_ then: @escaping (Int?) -> Void) {
+        guard let url = loadedURL, !tornDown, !scanningSidecars else { return }
+        scanningSidecars = true
+        let known = knownSidecars
+        Task { @MainActor in
+            let found: [(URL, CaptionSource)] = await Task.detached {
+                CaptionParser.sidecars(for: url).filter { !known.contains($0.path) }.compactMap { u in CaptionParser.load(u).map { (u, $0) } }
+            }.value
+            scanningSidecars = false
+            guard !tornDown, loadedURL == url else { return }
+            let new = found.filter { !knownSidecars.contains($0.0.path) }          // not dropped on the video meanwhile
+            let first = new.isEmpty ? nil : captionSources.count
+            for (u, src) in new { knownSidecars.insert(u.path); captionSources.append(src) }
+            refreshCaptionButton()
+            then(first)
+        }
+    }
+
+    /// C and the Subtitles command: off if on. Otherwise on, after a quick look in the folder for files that
+    /// appeared since the video opened (a new file wins over the old choice). A second press while that look is
+    /// still under way is not a new look; if the user chose something else meanwhile, the look only adds files.
     @objc func toggleSubtitles(_ s: Any?) {
-        if captionChoice != nil { selectCaption(nil); flash(hud, "Subtitles Off") }
-        else if let i = captionSources.indices.contains(lastCaptionChoice) ? lastCaptionChoice : preferredCaption() {
-            selectCaption(i); flash(hud, captionChoice == nil ? "No Subtitles" : "Subtitles On")
-        } else { flash(hud, "No Subtitles") }
+        if captionChoice != nil { captionIntent += 1; selectCaption(nil); flash(hud, "Subtitles Off"); return }
+        guard !scanningSidecars else { return }
+        captionIntent += 1
+        let intent = captionIntent
+        let had = hasUsableCaption
+        if had, let i = captionSources.indices.contains(lastCaptionChoice) ? lastCaptionChoice : preferredCaption() {
+            selectCaption(i); flash(hud, captionChoice == nil ? "No Subtitles" : "Subtitles On")      // at once; the look goes on behind it
+        } else { flash(hud, "Looking for subtitles…") }
+        lookForSidecars { [weak self] first in
+            guard let self, intent == self.captionIntent else { return }
+            if let first { self.selectCaption(first); self.flash(self.hud, "Subtitles On") }
+            else if !had {
+                if let i = self.preferredCaption() { self.selectCaption(i); self.flash(self.hud, "Subtitles On") } else { self.flash(self.hud, "No Subtitles Found") }
+            }
+        }
+    }
+
+    /// The captions button: with nothing listed, look in the folder first and only then offer the menu.
+    private func captionsTapped(_ v: NSView) {
+        guard !hasUsableCaption, !scanningSidecars else { showSubtitlesMenu(from: v); return }
+        captionIntent += 1
+        let intent = captionIntent
+        lookForSidecars { [weak self] first in
+            guard let self, intent == self.captionIntent else { return }
+            if let first { self.selectCaption(first); self.flash(self.hud, "Subtitles On") } else { self.showSubtitlesMenu(from: v) }
+        }
+    }
+
+    /// Subtitle files dropped on the video or chosen in the panel: loaded and shown from the current moment on,
+    /// whether it is playing or paused.
+    func addSubtitleFiles(_ urls: [URL]) {
+        guard backend != nil else { return }
+        var first: Int?
+        for u in urls {
+            guard let src = CaptionParser.load(u) else { flash(hud, "Can't read \(u.lastPathComponent)"); continue }
+            knownSidecars.insert(u.path)
+            if let i = captionSources.firstIndex(where: { $0.title == src.title }) { captionSources[i] = src; first = first ?? i }
+            else { captionSources.append(src); first = first ?? captionSources.count - 1 }
+        }
+        if let first { captionIntent += 1; selectCaption(first); flash(hud, "Subtitles On") }
     }
 
     @objc func addSubtitleFile(_ s: Any?) {
@@ -996,12 +1073,11 @@ final class PlayerView: NSView {
         let p = NSOpenPanel()
         p.allowedContentTypes = CaptionParser.sidecarExtensions.compactMap { UTType(filenameExtension: $0) }
         p.allowsOtherFileTypes = true
+        p.allowsMultipleSelection = true
         p.message = "Choose a subtitle file (SRT, WebVTT or ASS)"
         p.beginSheetModal(for: w) { [weak self] r in
-            guard let self, r == .OK, let u = p.url else { return }
-            guard let src = CaptionParser.load(u) else { self.flash(self.hud, "Can't read that subtitle file"); return }
-            self.captionSources.append(src)
-            self.selectCaption(self.captionSources.count - 1)
+            guard let self, r == .OK else { return }
+            self.addSubtitleFiles(p.urls)
         }
     }
 
@@ -1033,15 +1109,7 @@ final class PlayerView: NSView {
 
     // MARK: menu commands (every player command is in the menu bar; keys arrive through it)
 
-    @objc func menuSkip(_ s: NSMenuItem) { skip(s.representedObject as? Double ?? 0) }
-    @objc func nextFrame(_ s: Any?) { stepFrame(1) }
-    @objc func previousFrame(_ s: Any?) { stepFrame(-1) }
-    @objc func nextVideo(_ s: Any?) { onSwitch?(1) }
-    @objc func previousVideo(_ s: Any?) { onSwitch?(-1) }
-    @objc func togglePlaylist(_ s: Any?) { onTogglePlaylist?() }
     @objc func toggleInfo(_ s: Any?) { setInfo(infoPanel.isHidden) }
-    @objc func volumeUp(_ s: Any?) { changeVolume(0.05) }
-    @objc func volumeDown(_ s: Any?) { changeVolume(-0.05) }
     @objc func toggleMute(_ s: Any?) {
         guard let b = backend else { return }
         b.isMuted.toggle()
@@ -1049,7 +1117,6 @@ final class PlayerView: NSView {
         volumeBadge.show(b.volume, muted: b.isMuted, in: bounds)
         controls.setVolume(b.volume, muted: b.isMuted)
     }
-    @objc func setSpeedFromMenu(_ s: NSMenuItem) { setRate(Float(s.tag)) }
     @objc private func chooseRate(_ s: NSMenuItem) { if let r = s.representedObject as? Float { setRate(r) } }
 
     /// The speed button: every step in a menu that opens above it, the current one ticked.
@@ -1085,9 +1152,6 @@ final class PlayerView: NSView {
         guard let c = s.representedObject as? Command else { return }
         perform(Shortcut(action: c.action, key: "", modifiers: 0, value: c.value))
     }
-    @objc func toggleControllerVisibility(_ s: Any?) {
-        perform(Shortcut(action: .toggleController, key: "", modifiers: 0, value: 0))
-    }
 
     /// Titles follow state; items without ⌘ only fire for the key player window (so typing elsewhere is safe).
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -1108,30 +1172,13 @@ final class PlayerView: NSView {
                 return loadedURL != nil
             case .nextFrame, .previousFrame: return index != nil
             case .setSpeed: item.state = abs(rate - Float(c.value)) < 0.001 ? .on : .off
-            case .resetSpeed: item.state = rate == 1 ? .on : .off
+            case .toggleFullScreen:                  // a plain-key row (the ⌘ and keyless ones are the window's own item)
+                item.title = window?.styleMask.contains(.fullScreen) == true ? "Exit Full Screen" : "Enter Full Screen"
+                return true
+            case .closeWindow: return true
             default: break
             }
             return backend != nil
-        }
-        switch item.action {
-        case #selector(togglePlay) where pendingURL != nil:
-            item.title = "Play"
-            return true
-        case #selector(togglePlay):
-            item.title = playingOrResuming ? "Pause" : "Play"
-        case #selector(toggleMute(_:)): item.title = backend?.isMuted == true ? "Unmute" : "Mute"
-        case #selector(toggleControllerVisibility(_:)): item.title = controlsHiddenByUser ? "Show Controls" : "Hide Controls"
-        case #selector(nextVideo(_:)), #selector(previousVideo(_:)): return playlistCount() > 1
-        case #selector(togglePlaylist(_:)):
-            item.title = playlistVisible() ? "Hide Playlist" : "Show Playlist"
-            return playlistCount() > 1
-        case #selector(toggleInfo(_:)):
-            item.title = infoPanel.isHidden ? "Show Info" : "Hide Info"
-            return loadedURL != nil
-        case #selector(nextFrame(_:)), #selector(previousFrame(_:)): return index != nil
-        case #selector(setSpeedFromMenu(_:)): item.state = abs(rate - Float(item.tag)) < 0.001 ? .on : .off
-        case #selector(normalSpeed): item.state = rate == 1 ? .on : .off
-        default: break
         }
         return backend != nil
     }
@@ -1544,9 +1591,9 @@ final class ControlBar: NSView {
     func setCaptions(available: Bool, on: Bool) {
         let name = on ? "captions.bubble.fill" : "captions.bubble"
         captionsButton.image = NSImage(systemSymbolName: name, accessibilityDescription: name)?.withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
-        captionsButton.alphaValue = available ? 1 : 0.4
-        captionsButton.isEnabled = available
-        captionsButton.toolTip = available ? "Subtitles" : "No subtitles"
+        captionsButton.alphaValue = available ? 1 : 0.4              // dimmed when nothing is listed, but still clickable: it looks in the folder
+        captionsButton.isEnabled = true
+        captionsButton.toolTip = available ? "Subtitles" : "Subtitles: click to look for a file"
         needsLayout = true
     }
 

@@ -28,16 +28,31 @@ enum CaptionSource {
 enum CaptionParser {
     static let sidecarExtensions = ["srt", "vtt", "ass", "ssa"]
 
-    /// Subtitle files next to the video: "Movie.srt", "Movie.en.srt", "Movie.English.vtt"…
+    /// Subtitle files for a video: next to it ("Movie.srt", "Movie.en.srt", "Movie.English.vtt"…) and in a Subs or
+    /// Subtitles folder beside it ("Subs/Movie.en.srt", "Subs/Movie/2_English.srt"), where releases often keep them.
     static func sidecars(for video: URL) -> [URL] {
+        let fm = FileManager.default
         let dir = video.deletingLastPathComponent()
         let stem = video.deletingPathExtension().lastPathComponent.lowercased()
-        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { f in
-            sidecarExtensions.contains(f.pathExtension.lowercased()) &&
-            (f.deletingPathExtension().lastPathComponent.lowercased() == stem ||
-             f.deletingPathExtension().lastPathComponent.lowercased().hasPrefix(stem + "."))
-        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        func list(_ d: URL) -> [URL] {
+            ((try? fm.contentsOfDirectory(at: d, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? [])
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        }
+        func isDir(_ u: URL) -> Bool { (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+        func subtitle(_ f: URL) -> Bool { sidecarExtensions.contains(f.pathExtension.lowercased()) }
+        func named(_ f: URL) -> Bool {
+            let n = f.deletingPathExtension().lastPathComponent.lowercased()
+            return n == stem || n.hasPrefix(stem + ".")
+        }
+        // the files beside the video first (the first one is what C turns on), then the Subs folder's
+        let entries = list(dir)
+        var out = entries.filter { subtitle($0) && named($0) }
+        for sub in entries where ["subs", "subtitles", "sub", "subtitle"].contains(sub.lastPathComponent.lowercased()) && isDir(sub) {
+            let inner = list(sub)
+            out += inner.filter { subtitle($0) && named($0) }
+            for folder in inner where isDir(folder) && folder.lastPathComponent.lowercased() == stem { out += list(folder).filter(subtitle) }
+        }
+        return out
     }
 
     static func load(_ url: URL) -> CaptionSource? {

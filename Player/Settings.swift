@@ -81,6 +81,9 @@ struct Shortcut: Codable, Equatable {
 
     static let relevantFlags: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
 
+    /// The same thing to do, whatever key it is on ("skip forward 5 s" and "skip forward 10 s" are different commands).
+    func sameCommand(as o: Shortcut) -> Bool { action == o.action && (!action.takesValue || value == o.value) }
+
     var label: String {
         guard !key.isEmpty else { return "" }
         let names = [" ": "Space", "\r": "↩", "\t": "⇥", "\u{7f}": "⌫",
@@ -142,18 +145,24 @@ final class Shortcuts {
         }
     }
 
+    /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
+    /// into the player until the table took them over.
+    private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
+
     private init() {
         let ud = UserDefaults.standard
         if let d = ud.data(forKey: "shortcuts"), let saved = try? JSONDecoder().decode([Shortcut].self, from: d) {
             items = saved
-            // 0.2.10: every menu command became a row. Add the new defaults once, keeping the user's own rows
-            // and skipping any default whose command or key they already use.
+            // 0.2.10 (version 2): every menu command became a row, added once to a table saved before that. A key that
+            // used to be built in arrives whenever the key itself is free (0.2.10 itself skipped it if the table had the
+            // same command on another key, so Play on P lost Space); one of the table's own older defaults arrives only
+            // if its command is missing. A table already at version 2 is left alone: there a free key may be a row the
+            // user moved or removed on purpose.
             if ud.integer(forKey: "shortcutsVersion") < 2 {
                 var merged = saved
-                for def in Shortcuts.defaults {
-                    let sameCommand = merged.contains { $0.action == def.action && (!def.action.takesValue || $0.value == def.value) }
-                    let keyTaken = merged.contains { $0.key == def.key && $0.modifiers == def.modifiers }
-                    if !sameCommand && !keyTaken { merged.append(def) }
+                for def in Shortcuts.defaults where !merged.contains(where: { $0.key == def.key && $0.modifiers == def.modifiers }) {
+                    let tableOnly = def.modifiers == 0 && Shortcuts.tableOnlyKeys.contains(def.key)
+                    if !tableOnly || !merged.contains(where: { $0.sameCommand(as: def) }) { merged.append(def) }
                 }
                 items = merged
                 if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
@@ -239,30 +248,82 @@ final class Shortcuts {
 
 // MARK: - Settings window
 
+/// A toolbar-style tab controller that tells Settings when the page changed, so the window can resize.
+private final class SettingsTabs: NSTabViewController {
+    var onSelect: (() -> Void)?
+    override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, didSelect: tabViewItem)
+        onSelect?()
+    }
+}
+
 final class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
     private let list = NSStackView()
     private let scroll = NSScrollView()
     private var scrollHeight: NSLayoutConstraint!
+    private let tabs = SettingsTabs()
+    private let generalVC = NSViewController(), shortcutsVC = NSViewController()
+    private let general = GeneralPane()
+    private static let width: CGFloat = 560
+    private var rows: [ShortcutRow] = []
+    private var shortcutsShown = false                       // the Shortcuts page builds its rows the first time it is looked at
 
     private init() {
-        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 420), styleMask: [.titled, .closable],
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 420), styleMask: [.titled, .closable],
                            backing: .buffered, defer: false)
-        win.title = "Flick Settings"
         super.init(window: win)
-        win.contentView = buildContent()
+        generalVC.view = general.view
+        shortcutsVC.view = buildContent()
+        tabs.tabStyle = .toolbar
+        for (vc, label, symbol) in [(generalVC, "General", "gearshape"), (shortcutsVC, "Shortcuts", "keyboard")] {
+            let item = NSTabViewItem(viewController: vc)
+            item.label = label
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+            tabs.addTabViewItem(item)
+        }
+        win.contentViewController = tabs
         win.center()
         win.initialFirstResponder = nil
-        reload()
+        tabs.onSelect = { [weak self] in self?.pageChanged() }
+        pageChanged()
+    }
+
+    private func pageChanged() {
+        if tabs.selectedTabViewItemIndex == 1 { shortcutsShown = true; reload() } else { general.refresh() }
+        fitSelectedTab()
+    }
+
+    override func showWindow(_ sender: Any?) {
+        super.showWindow(sender)
+        if tabs.selectedTabViewItemIndex == 0 { general.refresh() }       // another app may have changed a default meanwhile
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /// 0 = General, 1 = Shortcuts.
+    func select(tab: Int) { tabs.selectedTabViewItemIndex = tab; pageChanged() }
+
+    private var lastFitted: (Int, CGFloat) = (-1, 0)
+    /// The window is as tall as the selected page needs, with its top edge staying put.
+    private func fitSelectedTab() {
+        guard let w = window else { return }
+        let i = tabs.selectedTabViewItemIndex
+        let h = i == 1 ? shortcutsVC.preferredContentSize.height : general.fittingHeight        // (measured once: that page never changes size)
+        guard h > 0, lastFitted != (i, h) else { return }
+        lastFitted = (i, h)
+        var f = w.frame
+        let newH = w.frameRect(forContentRect: NSRect(x: 0, y: 0, width: Self.width, height: h)).height
+        f.origin.y += f.height - newH
+        f.size = NSSize(width: f.width, height: newH)
+        w.setFrame(f, display: true)
+    }
 
     private func buildContent() -> NSView {
         let root = NSView()
         let heading = NSTextField(labelWithString: "Shortcuts")
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
-        let hint = NSTextField(wrappingLabelWithString: "Click a key box, then press the key (with modifiers if you like). Esc cancels, ⌫ clears it.")
+        let hint = NSTextField(wrappingLabelWithString: "Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself.")
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
 
@@ -305,28 +366,30 @@ final class SettingsWindowController: NSWindowController {
         return root
     }
 
+    /// Makes the rows match the table. Existing rows are re-labelled; missing ones are made, the first screenful at
+    /// once and the rest a few per turn of the run loop, so the page shows without a pause.
     func reload(scrollToEnd: Bool = false) {
-        let keep = scroll.contentView.bounds.origin.y          // editing a row must not jump the list
-        list.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (i, s) in Shortcuts.shared.items.enumerated() {
-            list.addArrangedSubview(ShortcutRow(index: i, shortcut: s) { [weak self] in self?.reload() })
+        guard shortcutsShown else { return }
+        let items = Shortcuts.shared.items
+        while rows.count > items.count { rows.removeLast().removeFromSuperview() }
+        for (i, r) in rows.enumerated() { r.show(index: i, items[i]) }
+        var budget = rows.isEmpty ? 16 : 6
+        while rows.count < items.count, budget > 0 {
+            let r = ShortcutRow(index: rows.count, shortcut: items[rows.count]) { [weak self] in self?.reload() }
+            rows.append(r); list.addArrangedSubview(r); budget -= 1
         }
+        let keep = scroll.contentView.bounds.origin.y          // editing a row must not jump the list
         list.layoutSubtreeIfNeeded()
         // the list scrolls; the window grows with it up to 520 pt or what the screen can hold
         let room = (window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
         scrollHeight.constant = min(list.fittingSize.height, max(200, min(520, room - 260)))
-        if let w = window, let c = w.contentView {
-            c.layoutSubtreeIfNeeded()
-            let h = c.fittingSize.height
-            var f = w.frame
-            let newH = w.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 560, height: max(200, h))).height
-            f.origin.y += f.height - newH
-            f.size = NSSize(width: f.width, height: newH)
-            w.setFrame(f, display: true)
-        }
+        shortcutsVC.view.layoutSubtreeIfNeeded()
+        shortcutsVC.preferredContentSize = NSSize(width: Self.width, height: max(200, shortcutsVC.view.fittingSize.height))
+        fitSelectedTab()
         let maxY = max(0, list.frame.height - scrollHeight.constant)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: scrollToEnd ? maxY : min(keep, maxY)))
         scroll.reflectScrolledClipView(scroll.contentView)
+        if rows.count < items.count { DispatchQueue.main.async { [weak self] in self?.reload(scrollToEnd: scrollToEnd) } }
     }
 
     @objc private func addRow() {
@@ -342,13 +405,23 @@ final class SettingsWindowController: NSWindowController {
     }
 }
 
+/// One row of the table. Rows are made once and re-labelled (`show`) when the table changes: the first layout of
+/// a new control costs a couple of milliseconds and a row has four, so rebuilding 40 rows per edit froze Settings.
 private final class ShortcutRow: NSStackView {
-    private let index: Int
+    private var index: Int
     private let onChange: () -> Void
     private let actionPopup = NSPopUpButton()
     private let keyField: KeyRecorder
     private let valueField = NSTextField()
     private let remove = NSButton()
+
+    /// Shows another table row in these controls.
+    func show(index i: Int, _ s: Shortcut) {
+        index = i
+        actionPopup.selectItem(at: ShortcutAction.allCases.firstIndex(of: s.action) ?? 0)
+        keyField.set(s)
+        if valueField.currentEditor() == nil { setValueField(s) }      // not under the user's cursor
+    }
 
     init(index: Int, shortcut: Shortcut, onChange: @escaping () -> Void) {
         self.index = index
@@ -358,7 +431,7 @@ private final class ShortcutRow: NSStackView {
         orientation = .horizontal
         spacing = 8
 
-        for a in ShortcutAction.allCases { actionPopup.addItem(withTitle: a.title) }
+        actionPopup.addItems(withTitles: ShortcutAction.allCases.map(\.title))
         actionPopup.selectItem(at: ShortcutAction.allCases.firstIndex(of: shortcut.action) ?? 0)
         actionPopup.target = self; actionPopup.action = #selector(actionChanged)
 
@@ -412,15 +485,17 @@ private final class ShortcutRow: NSStackView {
     @objc private func actionChanged() {
         guard Shortcuts.shared.items.indices.contains(index) else { return }
         let a = ShortcutAction.allCases[actionPopup.indexOfSelectedItem]
-        Shortcuts.shared.items[index].action = a
-        Shortcuts.shared.items[index].value = a.defaultValue
-        setValueField(Shortcuts.shared.items[index])
+        var row = Shortcuts.shared.items[index]
+        row.action = a; row.value = a.defaultValue
+        Shortcuts.shared.items[index] = row                      // one write: one save, one menu rebuild
+        setValueField(row)
     }
 
     @objc private func valueChanged() {
         // also called when the field stops editing, which can come after its row was removed
         guard Shortcuts.shared.items.indices.contains(index), Shortcuts.shared.items[index].action.takesValue else { return }
-        Shortcuts.shared.items[index].value = max(0.01, valueField.doubleValue)
+        let v = max(0.01, valueField.doubleValue)
+        if Shortcuts.shared.items[index].value != v { Shortcuts.shared.items[index].value = v }
     }
 
     @objc private func removeRow() {
@@ -441,7 +516,7 @@ private final class KeyRecorder: NSButton {
     var onRecord: ((String, UInt) -> Void)?
     private var monitor: Any?
     private var resign: NSObjectProtocol?
-    private let shortcut: Shortcut
+    private var shortcut: Shortcut
 
     init(shortcut: Shortcut) {
         self.shortcut = shortcut
@@ -455,6 +530,9 @@ private final class KeyRecorder: NSButton {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The row now shows another shortcut (rows are reused): any recording under way is dropped.
+    func set(_ s: Shortcut) { stop(); shortcut = s; cancel() }
+
     @objc private func startRecording() {
         stop()                                     // a second click must not leave the first monitor behind
         title = "Press a key…"
@@ -462,7 +540,8 @@ private final class KeyRecorder: NSButton {
             guard let self else { return e }
             self.stop()
             if e.keyCode == 53 { self.cancel(); return nil }                                                          // Esc
-            if e.keyCode == 51 { self.onRecord?("", 0); return nil }                                                  // ⌫ clears
+            // ⌫ clears a box that holds a key; in an empty box it is recorded like any other key (Normal Speed uses it)
+            if e.keyCode == 51, !self.shortcut.key.isEmpty, e.modifierFlags.intersection(Shortcut.relevantFlags).isEmpty { self.onRecord?("", 0); return nil }
             let key = e.charactersIgnoringModifiers?.lowercased() ?? ""
             let mods = e.modifierFlags.intersection(Shortcut.relevantFlags).rawValue
             self.onRecord?(key, mods)

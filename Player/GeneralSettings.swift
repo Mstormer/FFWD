@@ -1,0 +1,200 @@
+import AppKit
+import UniformTypeIdentifiers
+
+/// Which app opens each kind of file. Flick never changes this by itself: only a button in Settings › General does,
+/// and the app that held each type before is remembered so the change can be undone.
+enum DefaultApps {
+    struct Group {
+        let title: String
+        let extensions: [String]
+        /// The types macOS knows for these extensions, video and audio only (so "ts" never means TypeScript).
+        /// Resolved once: every lookup asks LaunchServices.
+        let types: [UTType]
+
+        init(title: String, extensions: [String]) {
+            self.title = title; self.extensions = extensions
+            var seen = Set<String>(), out: [UTType] = []
+            for e in extensions {
+                guard let t = UTType(filenameExtension: e, conformingTo: .audiovisualContent), !t.isDynamic, t.conforms(to: .audiovisualContent) else { continue }
+                if seen.insert(t.identifier).inserted { out.append(t) }
+            }
+            types = out
+        }
+    }
+
+    static let groups: [Group] = [
+        Group(title: "MP4 and M4V", extensions: ["mp4", "m4v"]),
+        Group(title: "QuickTime movie", extensions: ["mov"]),
+        Group(title: "3GP", extensions: ["3gp", "3g2"]),
+        Group(title: "Matroska and WebM", extensions: ["mkv", "mk3d", "webm"]),
+        Group(title: "AVI and DivX", extensions: ["avi", "divx", "xvid"]),
+        Group(title: "MPEG and DVD", extensions: ["mpg", "mpeg", "vob", "m2v", "m1v"]),
+        Group(title: "Transport streams", extensions: ["ts", "m2ts", "mts", "m2t"]),
+        Group(title: "Windows Media", extensions: ["wmv", "asf", "wma"]),
+        Group(title: "Flash and RealMedia", extensions: ["flv", "f4v", "rm", "rmvb"]),
+        Group(title: "Other video", extensions: ["ogv", "ogm", "mxf", "nut", "wtv", "ivf", "y4m", "dv", "h264", "h265", "hevc"]),
+        Group(title: "MP3", extensions: ["mp3", "mp2"]),
+        Group(title: "AAC and M4A", extensions: ["aac", "m4a"]),
+        Group(title: "WAV and AIFF", extensions: ["wav", "aif", "aiff", "caf"]),
+        Group(title: "FLAC, Opus and Ogg", extensions: ["flac", "ogg", "oga", "opus", "spx"]),
+        Group(title: "Other audio", extensions: ["ape", "wv", "tta", "mpc", "tak", "dts", "ac3", "eac3", "mka", "amr", "mlp", "thd"]),
+    ]
+
+    private static let storeKey = "previousDefaultApps"      // type identifier → path of the app that held it before Flick
+    private static var previous: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: storeKey) as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: storeKey) }
+    }
+
+    /// The app being made the default; tests point these at an installed copy.
+    static var flickURL = Bundle.main.bundleURL
+    static var flickID = Bundle.main.bundleIdentifier
+    static func isFlick(_ u: URL?) -> Bool {
+        guard let u else { return false }
+        return Bundle(url: u)?.bundleIdentifier == flickID
+    }
+    static func handler(_ t: UTType) -> URL? { NSWorkspace.shared.urlForApplication(toOpen: t) }
+    static func name(_ u: URL) -> String { FileManager.default.displayName(atPath: u.path).replacingOccurrences(of: ".app", with: "") }
+
+    /// "Flick", another app's name, "Mixed" or "None" for a group.
+    static func status(_ g: Group) -> (text: String, allFlick: Bool, anyFlick: Bool) {
+        let hs = g.types.map { handler($0) }
+        guard !hs.isEmpty else { return ("Not available", false, false) }
+        let flick = hs.filter { isFlick($0) }.count
+        if flick == hs.count { return ("Flick", true, true) }
+        let names = Set(hs.map { $0.map(name) ?? "None" })
+        return (names.count == 1 ? names.first! : "Mixed", false, flick > 0)
+    }
+
+    /// Returns how many types could not be changed.
+    @MainActor static func makeFlickDefault(_ types: [UTType]) async -> Int {
+        var failed = 0
+        for t in types {
+            // the app to go back to is whatever holds the type now, noted afresh each time: an older note may name
+            // an app the user has since replaced (or one from a change macOS never made)
+            if let cur = handler(t), !isFlick(cur), previous[t.identifier] != cur.path {
+                var p = previous; p[t.identifier] = cur.path; previous = p
+            }
+            do { try await NSWorkspace.shared.setDefaultApplication(at: flickURL, toOpen: t) } catch { failed += 1 }
+        }
+        return failed
+    }
+
+    /// Puts back the app that held each type before (or, if Flick was set outside Settings, the next app that can open it).
+    @MainActor static func restore(_ types: [UTType]) async -> Int {
+        var failed = 0
+        for t in types where isFlick(handler(t)) {
+            var target = previous[t.identifier].map { URL(fileURLWithPath: $0) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+            if target == nil { target = NSWorkspace.shared.urlsForApplications(toOpen: t).first { !isFlick($0) } }
+            guard let target else { failed += 1; continue }
+            do {
+                try await NSWorkspace.shared.setDefaultApplication(at: target, toOpen: t)
+                var p = previous; p[t.identifier] = nil; previous = p
+            } catch { failed += 1 }
+        }
+        return failed
+    }
+}
+
+/// Settings › General: which file types open in Flick.
+final class GeneralPane: NSObject {
+    let view = NSView()
+    private let rows = NSStackView()
+    private let status = NSTextField(labelWithString: "")
+    private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
+    private let makeAll = NSButton(), restoreAll = NSButton()
+    private var busy = false
+    private var runID = 0                                   // which change the buttons are waiting on (a newer one supersedes it)
+
+    override init() {
+        super.init()
+        let heading = NSTextField(labelWithString: "Open with Flick")
+        heading.font = .systemFont(ofSize: 15, weight: .semibold)
+        let hint = NSTextField(wrappingLabelWithString: "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before.")
+        hint.font = .systemFont(ofSize: 11)
+        hint.textColor = .secondaryLabelColor
+
+        makeAll.title = "Make Flick the Default for All"; makeAll.bezelStyle = .rounded
+        makeAll.target = self; makeAll.action = #selector(makeAllDefault)
+        restoreAll.title = "Restore All"; restoreAll.bezelStyle = .rounded
+        restoreAll.target = self; restoreAll.action = #selector(restoreAllDefaults)
+        let top = NSStackView(views: [makeAll, restoreAll]); top.spacing = 8
+
+        rows.orientation = .vertical
+        rows.alignment = .leading
+        rows.spacing = 6
+        for g in DefaultApps.groups where !g.types.isEmpty {
+            let title = NSTextField(labelWithString: g.title)
+            let exts = NSTextField(labelWithString: g.extensions.map { "." + $0 }.joined(separator: " "))
+            exts.font = .systemFont(ofSize: 10); exts.textColor = .secondaryLabelColor
+            exts.lineBreakMode = .byTruncatingTail
+            let names = NSStackView(views: [title, exts]); names.orientation = .vertical; names.alignment = .leading; names.spacing = 1
+            let current = NSTextField(labelWithString: "")
+            current.textColor = .secondaryLabelColor
+            let b = NSButton(); b.bezelStyle = .rounded; b.controlSize = .small
+            b.target = self; b.action = #selector(rowPressed(_:)); b.tag = buttons.count
+            let row = NSStackView(views: [names, current, b]); row.spacing = 8
+            names.widthAnchor.constraint(equalToConstant: 250).isActive = true
+            current.widthAnchor.constraint(equalToConstant: 120).isActive = true
+            b.widthAnchor.constraint(equalToConstant: 110).isActive = true
+            rows.addArrangedSubview(row)
+            buttons.append((g, current, b))
+        }
+        status.font = .systemFont(ofSize: 11); status.textColor = .secondaryLabelColor
+
+        let stack = NSStackView(views: [heading, hint, top, rows, status])
+        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
+        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: view.topAnchor), stack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor),
+            hint.widthAnchor.constraint(equalToConstant: 520), view.widthAnchor.constraint(equalToConstant: 560),
+        ])
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.refresh() }
+    }
+
+    /// The page's height; it never changes, so it is measured once.
+    private(set) lazy var fittingHeight: CGFloat = { view.layoutSubtreeIfNeeded(); return view.fittingSize.height }()
+
+    /// Handlers can change outside Flick (Finder's Get Info), so this runs whenever the page comes forward, and
+    /// only then: it asks LaunchServices about every type, which is no work to do for a page nobody is looking at.
+    func refresh() {
+        guard view.window?.isVisible == true else { return }
+        for (g, label, button) in buttons {
+            let s = DefaultApps.status(g)
+            label.stringValue = s.text
+            button.title = s.allFlick ? "Restore" : "Use Flick"
+            button.isEnabled = !busy
+        }
+        makeAll.isEnabled = !busy; restoreAll.isEnabled = !busy
+    }
+
+    private func run(_ types: [UTType], make: Bool) {
+        guard !busy, !types.isEmpty else { return }
+        runID += 1
+        let mine = runID
+        busy = true; refresh(); status.stringValue = make ? "Changing… macOS may ask you to confirm each change." : "Restoring… macOS may ask you to confirm each change."
+        Task { @MainActor in
+            let failed = make ? await DefaultApps.makeFlickDefault(types) : await DefaultApps.restore(types)
+            guard mine == runID else { refresh(); return }             // given up on below, and another change started since
+            busy = false; refresh()
+            status.stringValue = failed == 0 ? (make ? "Done. Flick now opens these." : "Done. The earlier apps are back.")
+                                             : "\(failed) type\(failed == 1 ? "" : "s") could not be changed (macOS declined, or no other app can open it)."
+        }
+        // macOS may be waiting on a confirmation window, or may never answer: the buttons must not stay dead
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self, self.busy, mine == self.runID else { return }
+            self.busy = false; self.refresh()
+            self.status.stringValue = "macOS hasn't answered yet. Look for a confirmation window, or try again."
+        }
+    }
+
+    @objc private func rowPressed(_ b: NSButton) {
+        let g = buttons[b.tag].group
+        run(g.types, make: !DefaultApps.status(g).allFlick)
+    }
+    @objc private func makeAllDefault() { run(DefaultApps.groups.flatMap(\.types), make: true) }
+    @objc private func restoreAllDefaults() { run(DefaultApps.groups.flatMap(\.types), make: false) }
+}

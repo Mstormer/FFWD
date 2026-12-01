@@ -25,3 +25,5 @@ Vendor/
 Bench/opentest/opentest
 Bench/colortest/colortest
 Bench/ratetest/ratetest
+Bench/shortcuttest/shortcuttest
+Bench/perftest/perftest

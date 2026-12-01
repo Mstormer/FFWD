@@ -16,7 +16,12 @@ enum MainMenu {
     /// A table row as the command it means now (the playlist swaps the volume and video keys).
     private struct Entry { let row: Shortcut; let action: ShortcutAction }
     private static var entries: [Entry] {
-        Shortcuts.shared.items.map { Entry(row: $0, action: Shortcuts.effective($0.action, playlist: playlist, visible: playlistVisible)) }
+        var rows = Shortcuts.shared.items
+        // a command whose row was removed keeps its menu item, without a key: everything stays reachable from the menu bar
+        for d in Shortcuts.defaults where !rows.contains(where: { $0.sameCommand(as: d) }) {
+            rows.append(Shortcut(action: d.action, key: "", modifiers: 0, value: d.value))
+        }
+        return rows.map { Entry(row: $0, action: Shortcuts.effective($0.action, playlist: playlist, visible: playlistVisible)) }
     }
 
     /// The menu follows the table: any change to it rebuilds the menu.
@@ -116,12 +121,12 @@ enum MainMenu {
 
         // Help
         let help = submenu(main, "Help")
-        let helpRows = rows(.showHelp)
-        if helpRows.isEmpty { help.addItem(withTitle: "Flick Help", action: #selector(AppDelegate.showHelp(_:)), keyEquivalent: "").target = app }
-        add(help, helpRows)
-        // ⌘? is the system's key for Help; a hidden item keeps it working beside the table's own key
+        add(help, rows(.showHelp))
+        // ⌘? is the system's key for Help, kept on a hidden item beside the table's own key (? by default). Not verified
+        // with real keys: in an off-screen test the item answers ⌘? until a plain ? has gone through the menu bar, after
+        // which AppKit has cleared its key. If ⌘? matters more than ?, give the Help row ⌘? in Settings instead.
         let std = item(help, "Flick Help", #selector(AppDelegate.showHelp(_:)), "?", [.command])
-        std.target = app; std.isHidden = true
+        std.target = app; std.isHidden = true; std.allowsKeyEquivalentWhenHidden = true
         help.addItem(.separator())
         help.addItem(withTitle: "Open-Source Licenses", action: #selector(AppDelegate.showLicenses(_:)), keyEquivalent: "").target = app
         NSApp.helpMenu = help
@@ -132,17 +137,21 @@ enum MainMenu {
     private static func commandItem(_ e: Entry, _ app: AppDelegate) -> NSMenuItem {
         let a = e.action
         let title = Shortcuts.title(a, e.row.value, key: e.row.key)
+        let mods = NSEvent.ModifierFlags(rawValue: e.row.modifiers)
+        // Close and Full Screen are the window's own commands (they work in Settings and Help too), but only from the
+        // menu or a ⌘ key: a plain key such as F goes through the player, which ignores it unless its window is key
+        let windowOwn = e.row.key.isEmpty || mods.contains(.command)
         let sel: Selector
         var target: AnyObject?
         switch a {
-        case .closeWindow: sel = #selector(NSWindow.performClose(_:))
-        case .toggleFullScreen: sel = #selector(NSWindow.toggleFullScreen(_:))
+        case .closeWindow where windowOwn: sel = #selector(NSWindow.performClose(_:))
+        case .toggleFullScreen where windowOwn: sel = #selector(NSWindow.toggleFullScreen(_:))
         case .addSubtitleFile: sel = #selector(PlayerView.addSubtitleFile(_:))
         case .openFile, .openMostRecent, .showHelp: sel = #selector(AppDelegate.performCommand(_:)); target = app
         default: sel = #selector(PlayerView.performShortcutItem(_:))
         }
         let i = NSMenuItem(title: title, action: sel, keyEquivalent: e.row.key)
-        i.keyEquivalentModifierMask = NSEvent.ModifierFlags(rawValue: e.row.modifiers)
+        i.keyEquivalentModifierMask = mods
         i.representedObject = Command(a, e.row.value)
         i.target = target
         return i
@@ -248,9 +257,9 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        // keys without ⌘ only count while a player has the keyboard, never while typing in Settings
+        // keys without ⌘ only count in a player window (or with no window at all), never while typing in Settings
         if !item.keyEquivalent.isEmpty, !item.keyEquivalentModifierMask.contains(.command),
-           let w = NSApp.keyWindow, !(w.firstResponder is PlayerView) { return false }
+           let w = NSApp.keyWindow, !(w.windowController is PlayerWindowController) { return false }
         if let c = item.representedObject as? Command, c.action == .openMostRecent { return !NSDocumentController.shared.recentDocumentURLs.isEmpty }
         return true
     }
