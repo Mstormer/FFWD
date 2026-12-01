@@ -361,6 +361,7 @@ final class ScrubEngine {
     }
     private var failedGen = -1
     private var retries = 0
+    private var restartTarget = -1, restarts = 0      // fresh sessions started toward one frame without reaching it
     private var failedPrefetch = -1
     // shared with VideoToolbox's output thread (guarded by outLock)
     private let outLock = NSLock()
@@ -525,7 +526,12 @@ final class ScrubEngine {
         let st = VTDecompressionSessionDecodeFrame(lane.session, sampleBuffer: sb, flags: [._EnableAsynchronousDecompression],
                                                    infoFlagsOut: nil) { [weak self, weak lane] status, _, image, _, _ in
             guard let self else { return }
-            if status != noErr {
+            // A picture whose references lie before its keyframe (the leading pictures of an open GOP, common
+            // in HandBrake's HEVC) can't be decoded from that keyframe; the session itself is fine and the
+            // frames after it decode. Treating it as a dead session restarted the same GOP forever (2026-12-01).
+            if status == kVTVideoDecoderReferenceMissingErr {
+                Trace.log("reference missing at \(d)")
+            } else if status != noErr {
                 Trace.log("decode error \(status) at \(d)")
                 self.outLock.lock(); lane?.broken = true; self.outLock.unlock()
             }
@@ -555,7 +561,16 @@ final class ScrubEngine {
     /// Feed a short batch toward `t`, then return so the run loop can notice a retarget.
     private func chase(toward t: Int, gen g: Int, prefetching: Bool = false) {
         let start = index.gopStart(for: t)
-        _ = dropBrokenLanes()
+        // a session that keeps breaking before it gets to the frame: give up after three fresh starts instead of
+        // restarting the GOP forever (nothing else would ever report the frame as reached or failed)
+        if dropBrokenLanes() {
+            if restartTarget == t { restarts += 1 } else { restartTarget = t; restarts = 1 }
+            if restarts > 3 {
+                restartTarget = -1; restarts = 0; retries = 0
+                if prefetching { failedPrefetch = t } else if current().1 == g { failedGen = g; onFail?(t) }
+                return
+            }
+        }
         ensureLanes(1)
         guard !lanes.isEmpty else { return }
         let lane: Lane
@@ -606,7 +621,7 @@ final class ScrubEngine {
                     onFail?(t)
                 }
             } else {
-                retries = 0
+                retries = 0; restartTarget = -1; restarts = 0
             }
         }
     }

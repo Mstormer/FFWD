@@ -888,7 +888,16 @@ final class PlayerView: NSView {
 
     @objc func togglePlay() {
         Trace.log("app toggle target \(target ?? -1) playing \(backend?.isPlaying ?? false) exact \(exactShown)")
-        trimWork?.cancel(); pendingTrim = nil
+        trimWork?.cancel()
+        // an idle trim still waiting for its frame: the player was never let go, so play from where it is rather
+        // than wait for the scrub decoder (which may never get there; see FrameEngine.chase)
+        if let d = pendingTrim, d == target {
+            Trace.log("app trim abandoned \(d)")
+            settleGen &+= 1
+            target = nil
+            setScrubVisible(false)
+        }
+        pendingTrim = nil
         if let u = pendingURL {
             pendingURL = nil
             status.alphaValue = 0
