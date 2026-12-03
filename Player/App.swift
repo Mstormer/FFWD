@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }
         if !args.isEmpty { open(args.map { URL(fileURLWithPath: $0) }) }
         if CommandLine.arguments.contains("--record") { newRecording(start: true) }
+        MainActor.assumeIsolated { Updater.shared.scheduleFirstCheck() }          // a timer only: nothing of Sparkle loads until it fires
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
             if !openedAny { openDocument(nil) }
         }
@@ -1295,7 +1296,7 @@ final class PlayerView: NSView {
         case .nextVideo: onSwitch?(1)
         case .volumeUp: changeVolume(0.05)
         case .volumeDown: changeVolume(-0.05)
-        case .openFile, .openMostRecent, .showHelp, .newRecording: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
+        case .openFile, .openMostRecent, .showHelp, .newRecording, .checkForUpdates: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
         case .trimRecording, .splitRecording: break          // the recorder window's own
         }
     }

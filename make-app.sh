@@ -5,11 +5,18 @@ cd "${0:A:h}"
 APP=build/Flick.app
 FF=Vendor/ffmpeg
 LAME=Vendor/lame
+SPARKLE=Vendor/sparkle
+# Sparkle's public EdDSA key (the owner's, from Vendor/sparkle/bin/generate_keys --account flick; see CLAUDE.md "Updates").
+# (Made 2026-12-03; the private key is in the login keychain, account flick.) FLICK_UPDATE_PUBLIC_KEY overrides it. With anything other than
+# 44 characters here, this build's updater is inert: it never loads Sparkle, and Check for Updates… says updates are not set up.
+SU_PUBLIC_ED_KEY=${FLICK_UPDATE_PUBLIC_KEY:-/XUIPOFvyocSqoOXn0LZuE8SaxJTjwO+r3MXVSAzzc8=}
+SU_FEED_URL=https://raw.githubusercontent.com/Mstormer/Flick/main/appcast.xml
 # FLICK_SIGN_IDENTITY="Developer ID Application: …" signs for distribution (hardened runtime, secure timestamp, Tools/Flick.entitlements);
 # without it the build is ad-hoc signed for this Mac only. Tools/notarize.sh then notarizes it (see SECURITY.md).
 if [[ -n $FLICK_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime --timestamp -s "$FLICK_SIGN_IDENTITY"); else SIGN=(codesign --force -s -); fi
 [[ -f $FF/lib/libavcodec.dylib ]] || Tools/build-ffmpeg.sh
 [[ -f $LAME/lib/libmp3lame.0.dylib ]] || Tools/build-lame.sh
+[[ -d $SPARKLE/Sparkle.framework ]] || Tools/fetch-sparkle.sh
 rm -rf $APP; mkdir -p $APP/Contents/{MacOS,Resources,Frameworks}
 swiftc -O -swift-version 5 -target arm64-apple-macos14 -o $APP/Contents/MacOS/Flick Player/*.swift \
   -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include -L $FF/lib -L $LAME/lib -Xlinker -rpath -Xlinker @executable_path/../Frameworks
@@ -23,6 +30,15 @@ done
 cp -L $LAME/lib/libmp3lame.0.dylib $APP/Contents/Frameworks/
 strip -x $APP/Contents/Frameworks/libmp3lame.0.dylib
 "${SIGN[@]}" $APP/Contents/Frameworks/libmp3lame.0.dylib
+# Sparkle (MIT), kept whole (symlinks and all: ditto) but never linked: Updater.swift opens it by hand when an update check is due.
+# Signed inside out as Sparkle's documentation orders (the Downloader keeps its own entitlements), then the framework itself.
+ditto $SPARKLE/Sparkle.framework $APP/Contents/Frameworks/Sparkle.framework
+SF=$APP/Contents/Frameworks/Sparkle.framework/Versions/B
+"${SIGN[@]}" $SF/XPCServices/Installer.xpc
+"${SIGN[@]}" --preserve-metadata=entitlements $SF/XPCServices/Downloader.xpc
+"${SIGN[@]}" $SF/Autoupdate
+"${SIGN[@]}" $SF/Updater.app
+"${SIGN[@]}" $APP/Contents/Frameworks/Sparkle.framework
 # the license notice carries the exact FFmpeg build configuration (with local paths made relative)
 # (the tree of the version build-ffmpeg.sh builds: an older extracted tree would add its own, stale line)
 VER=$(sed -n 's/^VER=//p' Tools/build-ffmpeg.sh)
@@ -31,6 +47,7 @@ CONF=$(sed -n 's/^#define FFMPEG_CONFIGURATION "\(.*\)"$/\1/p' Vendor/src/ffmpeg
 CONF="$CONF" awk '{ gsub("@FFMPEG_CONFIGURATION@", ENVIRON["CONF"]); print }' Player/Licenses.txt > $APP/Contents/Resources/Licenses.txt
 LAMEVER=$(sed -n 's/^VER=//p' Tools/build-lame.sh)
 { printf '\n------------------------------------------------------------------------------\nLAME: GNU Library General Public License version 2 (COPYING)\n------------------------------------------------------------------------------\n\n'; cat Vendor/src/lame-$LAMEVER/COPYING; } >> $APP/Contents/Resources/Licenses.txt
+{ printf '\n------------------------------------------------------------------------------\nSparkle: MIT licence (LICENSE, with the licences of the code it includes)\n------------------------------------------------------------------------------\n\n'; cat $SPARKLE/LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 { printf '\n------------------------------------------------------------------------------\nFlick: GNU General Public License version 3\n\n'; cat LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 cp Player/Credits.html $APP/Contents/Resources/                 # shown in the About box
 [[ -f Player/AppIcon.icns ]] && cp Player/AppIcon.icns $APP/Contents/Resources/
@@ -47,6 +64,10 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>SUFeedURL</key><string>$SU_FEED_URL</string>
+<key>SUPublicEDKey</key><string>$SU_PUBLIC_ED_KEY</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>Flick records sound from the microphone when you start an audio recording.</string>
 <key>CFBundleURLTypes</key><array><dict>
   <key>CFBundleURLName</key><string>com.amplifyinteractions.flick</string>

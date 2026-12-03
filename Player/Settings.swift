@@ -6,7 +6,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case toggleController, slower, faster, rewind, advance, resetSpeed, preferredSpeed, playPause, mute, toggleSubtitles
     case openFile, openMostRecent, addSubtitleFile, closeWindow, toggleFullScreen, togglePlaylist, toggleInfo
     case nextFrame, previousFrame, stepFaster, stepSlower, setSpeed, previousVideo, nextVideo, volumeUp, volumeDown, showHelp
-    case newRecording, trimRecording, splitRecording
+    case newRecording, trimRecording, splitRecording, checkForUpdates
 
     var title: String {
         switch self {
@@ -40,6 +40,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .newRecording: return "New audio recording"
         case .trimRecording: return "Trim recording"
         case .splitRecording: return "Split recording"
+        case .checkForUpdates: return "Check for updates"
         }
     }
 
@@ -67,7 +68,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     }
 
     /// The commands that act on the app, not on a player window: they work with no video open.
-    var isAppLevel: Bool { [.openFile, .openMostRecent, .showHelp, .newRecording].contains(self) }
+    var isAppLevel: Bool { [.openFile, .openMostRecent, .showHelp, .newRecording, .checkForUpdates].contains(self) }
 
     /// The commands of the audio recorder window.
     var isRecorder: Bool { self == .trimRecording || self == .splitRecording }
@@ -136,6 +137,7 @@ final class Shortcuts {
             row(.volumeUp, f(NSUpArrowFunctionKey)), row(.volumeDown, f(NSDownArrowFunctionKey)), row(.mute, "m"),
             row(.showHelp, "?"),
             row(.newRecording, "n", cmd | opt | ctrl), row(.trimRecording, "t", cmd), row(.splitRecording, "y", cmd),
+            row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
         ]
     }()
 
@@ -249,6 +251,7 @@ final class Shortcuts {
         case .newRecording: return "New Audio Recording"
         case .trimRecording: return "Trim to Selection"
         case .splitRecording: return "Split at Playhead"
+        case .checkForUpdates: return "Check for Updates…"
         }
     }
 

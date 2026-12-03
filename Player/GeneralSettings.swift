@@ -102,7 +102,7 @@ final class GeneralPane: NSObject {
     private let rows = NSStackView()
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
-    private let makeAll = NSButton(), restoreAll = NSButton()
+    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton()
     private var busy = false
     private var runID = 0                                   // which change the buttons are waiting on (a newer one supersedes it)
 
@@ -142,7 +142,18 @@ final class GeneralPane: NSObject {
         }
         status.font = .systemFont(ofSize: 11); status.textColor = .secondaryLabelColor
 
-        let stack = NSStackView(views: [heading, hint, top, rows, status])
+        let upHeading = NSTextField(labelWithString: "Updates")
+        upHeading.font = .systemFont(ofSize: 15, weight: .semibold)
+        autoCheck.setButtonType(.switch); autoCheck.title = "Check for updates automatically"
+        let (autoOn, feed) = MainActor.assumeIsolated { (Updater.automatic, Updater.configured) }
+        autoCheck.state = autoOn ? .on : .off; autoCheck.isEnabled = feed
+        autoCheck.target = self; autoCheck.action = #selector(autoChanged)
+        let upHint = NSTextField(wrappingLabelWithString: feed
+            ? "Flick looks for a new version about once a day, never while a video plays or a recording runs, and asks before installing. Flick › Check for Updates… looks now."
+            : "This copy has no update feed set up. Get new versions from where you got Flick.")
+        upHint.font = .systemFont(ofSize: 11); upHint.textColor = .secondaryLabelColor
+
+        let stack = NSStackView(views: [heading, hint, top, rows, status, upHeading, autoCheck, upHint])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -150,7 +161,7 @@ final class GeneralPane: NSObject {
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             stack.topAnchor.constraint(equalTo: view.topAnchor), stack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor),
-            hint.widthAnchor.constraint(equalToConstant: 520), view.widthAnchor.constraint(equalToConstant: 560),
+            hint.widthAnchor.constraint(equalToConstant: 520), upHint.widthAnchor.constraint(equalToConstant: 520), view.widthAnchor.constraint(equalToConstant: 560),
         ])
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.refresh() }
     }
@@ -195,6 +206,7 @@ final class GeneralPane: NSObject {
         let g = buttons[b.tag].group
         run(g.types, make: !DefaultApps.status(g).allFlick)
     }
+    @objc private func autoChanged() { let on = autoCheck.state == .on; MainActor.assumeIsolated { Updater.automatic = on } }
     @objc private func makeAllDefault() { run(DefaultApps.groups.flatMap(\.types), make: true) }
     @objc private func restoreAllDefaults() { run(DefaultApps.groups.flatMap(\.types), make: false) }
 }

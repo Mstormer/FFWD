@@ -54,6 +54,7 @@ enum MainMenu {
         // Flick
         let appMenu = submenu(main, "Flick")
         appMenu.addItem(withTitle: "About Flick", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        add(appMenu, rows(.checkForUpdates))
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings), keyEquivalent: ",").target = app
         appMenu.addItem(.separator())
@@ -158,7 +159,7 @@ enum MainMenu {
         case .closeWindow where windowOwn: sel = #selector(NSWindow.performClose(_:))
         case .toggleFullScreen where windowOwn: sel = #selector(NSWindow.toggleFullScreen(_:))
         case .addSubtitleFile: sel = #selector(PlayerView.addSubtitleFile(_:))
-        case .openFile, .openMostRecent, .showHelp, .newRecording: sel = #selector(AppDelegate.performCommand(_:)); target = app
+        case .openFile, .openMostRecent, .showHelp, .newRecording, .checkForUpdates: sel = #selector(AppDelegate.performCommand(_:)); target = app
         case .trimRecording: sel = #selector(RecorderWindowController.trim(_:))
         case .splitRecording: sel = #selector(RecorderWindowController.split(_:))
         default: sel = #selector(PlayerView.performShortcutItem(_:))
@@ -266,6 +267,7 @@ extension AppDelegate: NSMenuDelegate {
         case .openMostRecent: openMostRecent(nil)
         case .showHelp: showHelp(nil)
         case .newRecording: newRecording(start: false)
+        case .checkForUpdates: MainActor.assumeIsolated { Updater.shared.checkNow() }
         default: break
         }
     }
