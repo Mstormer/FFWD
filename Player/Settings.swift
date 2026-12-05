@@ -11,6 +11,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case nextChapter, previousChapter, screenshot, openURL, searchSubtitles
     case toggleLoop, toggleABLoop, pictureInPicture, airPlay
     case pinInfo, pinControlBar
+    case videoFit
     case checkForUpdates
 
     var title: String {
@@ -64,6 +65,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .airPlay: return "AirPlay"
         case .pinInfo: return "Pin info"
         case .pinControlBar: return "Pin controls"
+        case .videoFit: return "Fit, fill or stretch the picture"
         }
     }
 
@@ -96,6 +98,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     /// The commands that came with 0.4.0 (the saved-table migration to version 4 adds exactly these).
     var addedIn040: Bool { [.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay, .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay, .nextChapter, .previousChapter, .screenshot, .openURL, .searchSubtitles, .toggleLoop, .toggleABLoop, .pictureInPicture, .airPlay, .pinInfo, .pinControlBar].contains(self) }
+
+    /// The commands that came with 0.4.1 (the saved-table migration to version 6 adds these).
+    var addedIn041: Bool { self == .videoFit }
 
     /// The commands of the audio recorder window.
     var isRecorder: Bool { self == .trimRecording || self == .splitRecording }
@@ -169,6 +174,7 @@ final class Shortcuts {
             row(.nextChapter, f(NSRightArrowFunctionKey), cmd), row(.previousChapter, f(NSLeftArrowFunctionKey), cmd),
             row(.screenshot, "p"), row(.openURL, "u", cmd),
             row(.toggleLoop, "l", shift), row(.toggleABLoop, "a", shift), row(.pictureInPicture, "p", opt), row(.airPlay, "a", opt), row(.pinInfo, "i", shift), row(.pinControlBar, "v", shift),
+            row(.videoFit, "f", shift),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
         ] + (OpenSubtitles.enabled ? [row(.searchSubtitles, "d", cmd | shift)] : [])
     }()
@@ -242,16 +248,24 @@ final class Shortcuts {
                 if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
                 ud.set(5, forKey: "shortcutsVersion")
             }
+            // 0.4.1 (version 6): Fit, Fill or Stretch, added once: on ⇧F where that is free, else with no key
+            if ud.integer(forKey: "shortcutsVersion") < 6 {
+                var merged = items
+                Shortcuts.addNewCommands(to: &merged) { $0.addedIn041 }
+                items = merged
+                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
+                ud.set(6, forKey: "shortcutsVersion")
+            }
         } else {
             items = Shortcuts.defaults
-            ud.set(5, forKey: "shortcutsVersion")
+            ud.set(6, forKey: "shortcutsVersion")
         }
     }
 
     /// The 0.4.0 commands the table lacks: with their default key where it is free, else as a row with no key (the user's own key
     /// wins the clash, and the command still shows in Settings and the menu, ready to be given a key).
-    static func addNewCommands(to table: inout [Shortcut]) {
-        for def in Shortcuts.defaults where def.action.addedIn040 && !table.contains(where: { $0.sameCommand(as: def) }) {
+    static func addNewCommands(to table: inout [Shortcut], which: (ShortcutAction) -> Bool = { $0.addedIn040 }) {
+        for def in Shortcuts.defaults where which(def.action) && !table.contains(where: { $0.sameCommand(as: def) }) {
             if table.contains(where: { $0.key == def.key && $0.modifiers == def.modifiers }) { var d = def; d.key = ""; d.modifiers = 0; table.append(d) }
             else { table.append(def) }
         }
@@ -332,6 +346,7 @@ final class Shortcuts {
         case .airPlay: return L("AirPlay…")
         case .pinInfo: return L("Pin Info")
         case .pinControlBar: return L("Pin Controls")
+        case .videoFit: return L("Picture: Fit")
         case .checkForUpdates: return L("Check for Updates…")
         }
     }

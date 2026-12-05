@@ -56,6 +56,7 @@
 "Channels" = "Kanäle";
 "Chapter %d" = "Kapitel %d";
 "Chapters" = "Kapitel";
+"Check for Updates…" = "Nach Updates suchen…";
 "Chinese (Simplified)" = "Chinesisch (vereinfacht)";
 "Chinese (Traditional)" = "Chinesisch (traditionell)";
 "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before." = "Lege fest, welche Dateiarten sich in Flick öffnen, wenn du sie im Finder doppelt anklickst. Es ändert sich nichts, bis du auf einen Button klickst, und „Wiederherstellen“ bringt für jeden Typ die vorherige App zurück.";
@@ -111,6 +112,7 @@
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "Ablage › Online-Untertitel suchen sucht auf OpenSubtitles.com. Dafür brauchst du ein eigenes kostenloses Konto und einen API-Schlüssel; Flick sendet nichts, bis du auf „Suchen“ klickst. API-Schlüssel, Benutzername und Passwort werden in deinem Schlüsselbund gesichert.";
 "Finding the video…" = "Video wird gesucht …";
 "Finnish" = "Finnisch";
+"Fit, Fill and Stretch don't apply on AirPlay" = "Einpassen, Füllen und Strecken wirken nicht bei AirPlay";
 "Flash and RealMedia" = "Flash und RealMedia";
 "Flick Help" = "Flick-Hilfe";
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick übergibt diese Adresse an das yt-dlp auf deinem Mac, und yt-dlp kontaktiert die Website, um das Video zu finden. Flick selbst sendet nichts. Das wird nur einmal angezeigt.";
@@ -216,6 +218,9 @@
 "Picture in Picture" = "Bild-in-Bild";
 "Picture in Picture Off" = "Bild-in-Bild aus";
 "Picture in Picture needs a video with a picture" = "Bild-in-Bild braucht ein Video mit Bild";
+"Picture: Fill" = "Bild: Füllen";
+"Picture: Fit" = "Bild: Einpassen";
+"Picture: Stretch" = "Bild: Strecken";
 "Pin Controls" = "Steuerelemente anheften";
 "Pin Info" = "Informationen anheften";
 "Play" = "Wiedergabe";

@@ -36,7 +36,20 @@ extension Playback {
 // MARK: - AVPlayer
 
 final class AVPlayerPlayback: Playback {
-    let player = AVPlayer()
+    let player: AVPlayer
+    /// The next video in the list took this player over (it is on an AirPlay screen): leave it running.
+    var handedOver = false
+    /// This player was on an AirPlay screen. The system's own flag drops when a video ends (the screen goes back to its menu before the next
+    /// one starts), so this stays set through that; it clears only when the screen is left in the middle of a video.
+    private(set) var wasExternal = false
+    private var externalWatch: NSKeyValueObservation?
+    private let born = CACurrentMediaTime()
+    private func noteExternal(_ on: Bool) {
+        Trace.log("airplay external=\(on) was=\(wasExternal) rate=\(player.rate) item=\(player.currentItem != nil) t=\(player.currentTime().seconds)")
+        if on { wasExternal = true; return }
+        guard wasExternal, CACurrentMediaTime() - born > 15, let item = player.currentItem, item.status == .readyToPlay, item.duration.isNumeric else { return }
+        if item.currentTime() < item.duration - CMTime(value: 2, timescale: 1) { wasExternal = false }     // left on purpose, mid-video
+    }
     private let playerLayer = AVPlayerLayer()
     private let asset: AVURLAsset
     private(set) var isSuspended = false
@@ -69,8 +82,15 @@ final class AVPlayerPlayback: Playback {
         return item
     }
 
-    init(asset: AVURLAsset) {
+    /// `player`: the previous video's, when it was on an AirPlay screen, so the screen stays connected.
+    init(asset: AVURLAsset, player reuse: AVPlayer? = nil) {
         self.asset = asset
+        self.player = reuse ?? AVPlayer()
+        wasExternal = reuse != nil
+        externalWatch = player.observe(\.isExternalPlaybackActive, options: [.initial, .new]) { [weak self] p, _ in
+            let on = p.isExternalPlaybackActive
+            DispatchQueue.main.async { self?.noteExternal(on) }
+        }
         player.replaceCurrentItem(with: makeItem())
         // any item: a suspend and revive swaps in a fresh one
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] n in
@@ -86,7 +106,7 @@ final class AVPlayerPlayback: Playback {
     var currentSeconds: Double { isSuspended ? savedTime.seconds : player.currentTime().seconds }
 
     func suspend() {
-        guard !isSuspended, !keepsItem else { return }
+        guard !isSuspended, !keepsItem, !player.isExternalPlaybackActive, !wasExternal else { return }   // an AirPlay screen would go blank
         savedTime = player.currentTime()
         if let g = legibleGroup { savedLegible = player.currentItem?.currentMediaSelection.selectedMediaOption(in: g) }
         if let g = audibleGroup { savedAudible = player.currentItem?.currentMediaSelection.selectedMediaOption(in: g) }
@@ -159,7 +179,8 @@ final class AVPlayerPlayback: Playback {
     }
     func cancelSeeks() { player.currentItem?.cancelPendingSeeks() }
     func teardown() {
-        player.pause(); rateWatch = nil
+        if !handedOver { player.pause() }
+        rateWatch = nil; externalWatch = nil
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
     }
     deinit { if let o = endObserver { NotificationCenter.default.removeObserver(o) } }

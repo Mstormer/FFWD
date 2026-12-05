@@ -56,6 +56,7 @@
 "Channels" = "Canali";
 "Chapter %d" = "Capitolo %d";
 "Chapters" = "Capitoli";
+"Check for Updates…" = "Verifica aggiornamenti…";
 "Chinese (Simplified)" = "Cinese (semplificato)";
 "Chinese (Traditional)" = "Cinese (tradizionale)";
 "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before." = "Scegli quali tipi di file si aprono in Flick quando fai doppio clic su di essi nel Finder. Non cambia nulla finché non premi un pulsante, e «Ripristina» rimette l’app che ogni tipo aveva prima.";
@@ -111,6 +112,7 @@
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "File › Cerca sottotitoli online cerca su OpenSubtitles.com. Servono un tuo account gratuito e una chiave API; Flick non invia nulla finché non premi Cerca. Chiave API, nome utente e password sono conservati nel tuo portachiavi.";
 "Finding the video…" = "Ricerca del video…";
 "Finnish" = "Finlandese";
+"Fit, Fill and Stretch don't apply on AirPlay" = "Adatta, Riempi ed Estendi non si applicano ad AirPlay";
 "Flash and RealMedia" = "Flash e RealMedia";
 "Flick Help" = "Aiuto di Flick";
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick passa questo indirizzo a yt-dlp sul tuo Mac, e yt-dlp contatta il sito web per trovare il video. Flick di per sé non invia nulla. Questo messaggio viene mostrato una volta sola.";
@@ -216,6 +218,9 @@
 "Picture in Picture" = "Picture in Picture";
 "Picture in Picture Off" = "Picture in Picture disattivato";
 "Picture in Picture needs a video with a picture" = "Picture in Picture richiede un video con immagine";
+"Picture: Fill" = "Immagine: Riempi";
+"Picture: Fit" = "Immagine: Adatta";
+"Picture: Stretch" = "Immagine: Estendi";
 "Pin Controls" = "Fissa controlli";
 "Pin Info" = "Fissa informazioni";
 "Play" = "Riproduci";

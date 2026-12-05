@@ -56,6 +56,7 @@
 "Channels" = "Canaux";
 "Chapter %d" = "Chapitre %d";
 "Chapters" = "Chapitres";
+"Check for Updates…" = "Rechercher les mises à jour…";
 "Chinese (Simplified)" = "Chinois (simplifié)";
 "Chinese (Traditional)" = "Chinois (traditionnel)";
 "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before." = "Choisissez quels types de fichiers s’ouvrent dans Flick lorsque vous double-cliquez dessus dans le Finder. Rien ne change tant que vous n’appuyez pas sur un bouton, et « Restaurer » remet l’app qu’avait chaque type auparavant.";
@@ -111,6 +112,7 @@
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "Fichier › Rechercher des sous-titres en ligne cherche sur OpenSubtitles.com. Il faut votre propre compte gratuit et une clé API ; Flick n’envoie rien tant que vous n’appuyez pas sur Rechercher. La clé API, le nom d’utilisateur et le mot de passe sont conservés dans votre trousseau.";
 "Finding the video…" = "Recherche de la vidéo…";
 "Finnish" = "Finnois";
+"Fit, Fill and Stretch don't apply on AirPlay" = "Adapter, Remplir et Étirer ne s’appliquent pas à AirPlay";
 "Flash and RealMedia" = "Flash et RealMedia";
 "Flick Help" = "Aide de Flick";
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick transmet cette adresse au yt-dlp installé sur votre Mac, et yt-dlp contacte le site web pour trouver la vidéo. Flick lui-même n’envoie rien. Ce message ne s’affiche qu’une fois.";
@@ -216,6 +218,9 @@
 "Picture in Picture" = "Image dans l’image";
 "Picture in Picture Off" = "Image dans l’image désactivée";
 "Picture in Picture needs a video with a picture" = "L’image dans l’image nécessite une vidéo avec image";
+"Picture: Fill" = "Image : Remplir";
+"Picture: Fit" = "Image : Adapter";
+"Picture: Stretch" = "Image : Étirer";
 "Pin Controls" = "Épingler les commandes";
 "Pin Info" = "Épingler les informations";
 "Play" = "Lecture";

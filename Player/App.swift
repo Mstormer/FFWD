@@ -249,10 +249,13 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         let old = view
         let playing = autoplay ?? old.isPlayingNow
         let sound = old.soundState
+        let external = old.handOverExternalPlayer()          // on an AirPlay screen: the next video keeps the connection
+        let picker = external != nil ? old.takeAirPlayPicker() : nil
         old.teardown()
         old.removeFromSuperview()
         current = i
         let v = PlayerView(frame: host.bounds)
+        if let external { v.forceAVPlayer = true; v.inheritedPlayer = external; if let picker { v.adoptAirPlayPicker(picker) } }
         v.startSound = sound
         v.startInfo = infoShown
         v.carry(from: old, loop: false)
@@ -406,6 +409,20 @@ final class PlayerView: NSView {
     enum AVThen { case airPlay }
     var startAV: AVThen?                                    // set on the new view by that reopen
     var forceAVPlayer = false
+    /// The previous video's AVPlayer while it plays on an AirPlay screen: used for this video so the screen stays connected.
+    var inheritedPlayer: AVPlayer?
+    /// Test harnesses set this to try the hand-over without an AirPlay screen.
+    static var treatAsExternal = false
+    func handOverExternalPlayer() -> AVPlayer? {
+        guard let av = backend as? AVPlayerPlayback, av.player.isExternalPlaybackActive || av.wasExternal || Self.treatAsExternal else { return nil }
+        Trace.log("airplay hand-over: external=\(av.player.isExternalPlaybackActive) was=\(av.wasExternal)")
+        av.handedOver = true
+        av.player.pause()
+        return av.player
+    }
+    /// The route picker goes with the player: the AirPlay connection was made through it, and a new picker starts unconnected.
+    func takeAirPlayPicker() -> AVRoutePickerView? { controls.takeAirPlayView() }
+    func adoptAirPlayPicker(_ v: AVRoutePickerView) { controls.adoptAirPlayView(v) }
     private(set) var loopOne = UserDefaults.standard.bool(forKey: "loop")
     private(set) var abA: Double?, abB: Double?
     private var abSeekPending = false, abSeekAt = 0.0
@@ -458,6 +475,8 @@ final class PlayerView: NSView {
     /// Test harnesses set this so Picture in Picture and the AirPlay picker are prepared but never put on screen.
     static var noSystemUI = false
     var systemUIState: (airPlayShown: Bool, airPlayHasPlayer: Bool) { (controls.airPlayIsShown, controls.airPlayHasPlayer) }
+    var airPlayOfferShown: Bool { controls.airPlayOfferIsShown }
+    var airPlayPickerForTest: AVRoutePickerView? { controls.airPlayPickerIfMade }
     var chromeAlpha: (controls: CGFloat, info: CGFloat) { (controls.alphaValue, infoPanel.isHidden ? 0 : infoPanel.alphaValue) }
     /// Harnesses: is the UI clock running?
     var clockRunning: Bool { clock?.isValid == true }
@@ -546,6 +565,7 @@ final class PlayerView: NSView {
         controls.onPlay = { [weak self] in self?.togglePlay() }
         controls.onRate = { [weak self] v in self?.showSpeedMenu(from: v) }
         controls.onCaptions = { [weak self] v in self?.captionsTapped(v) }
+        controls.onAirPlay = { [weak self] in self?.showAirPlay() }
         controls.onFullScreen = { [weak self] in self?.window?.toggleFullScreen(nil) }
         controls.onMute = { [weak self] in self?.toggleMute(nil) }
         controls.onVolume = { [weak self] v in self?.setVolume(v) }
@@ -579,6 +599,7 @@ final class PlayerView: NSView {
             videoHost.frame = bounds
             backend?.layer.frame = videoHost.bounds
             scrubLayer.frame = bounds
+            applyVideoFit()
         }
         soundArt.frame = videoHost.bounds
         CATransaction.commit()
@@ -632,7 +653,8 @@ final class PlayerView: NSView {
                     adopt(native, index: idx, url)
                     newIndex = idx
                 } else {
-                    let av = AVPlayerPlayback(asset: asset)
+                    Trace.log("airplay open on \(inheritedPlayer == nil ? "a new" : "the handed-over") player")
+                    let av = AVPlayerPlayback(asset: asset, player: inheritedPlayer)
                     adopt(av)
                     av.onRateChange = { [weak self] in self?.wakeClock() }
                     let d = (try? await asset.load(.duration).seconds) ?? 0
@@ -714,6 +736,7 @@ final class PlayerView: NSView {
             CATransaction.begin(); CATransaction.setDisableActions(true)
             backend.layer.frame = videoHost.bounds
             videoHost.addSublayer(backend.layer)
+            applyVideoFit()
             if size.width == 0 { showSoundArt() }
             CATransaction.commit()
             if size.width > 0 {
@@ -749,10 +772,15 @@ final class PlayerView: NSView {
             }
             showControls()
             nowPlayingChanged()
+            if let p = inheritedPlayer {                        // not taken (a file AVPlayer can't play): let the screen go
+                inheritedPlayer = nil
+                if (backend as? AVPlayerPlayback)?.player !== p { p.replaceCurrentItem(with: nil) }
+            }
             syncAirPlayButton()
             if let then = startAV { startAV = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.runAV(then) } }
             if let playAsset { Task { await loadAssetChapters(playAsset) } }
             screenshotAsset = playAsset
+            syncAirPlayButton()                                 // the AirPlay button, now that the file is known to be one macOS can play
             // Build the frame index off the main thread; until it lands, seeks go straight to the backend.
             await loadCaptions(from: url, asset: playAsset)
             if let c = startCaption, !tornDown { selectCaption(c.flatMap { t in captionSources.firstIndex { $0.title == t } }); startCaption = nil }
@@ -845,6 +873,7 @@ final class PlayerView: NSView {
             CATransaction.begin(); CATransaction.setDisableActions(true)
             ff.layer.frame = videoHost.bounds
             videoHost.insertSublayer(ff.layer, above: native.layer)
+            applyVideoFit()
             CATransaction.commit()
             ff.seek(to: at) { [weak self, weak ff, weak native] _ in
                 guard let self, let ff, let native else { return }
@@ -892,6 +921,7 @@ final class PlayerView: NSView {
         engine?.stop()
         clock?.invalidate()
         backend?.teardown()
+        if let p = inheritedPlayer { inheritedPlayer = nil; p.replaceCurrentItem(with: nil) }   // chosen while paused and never played
     }
 
     /// Runs on VideoToolbox's output thread: put the picture straight on the display layer.
@@ -1555,7 +1585,8 @@ final class PlayerView: NSView {
         if !Self.noSystemUI { controls.airPlay.clickButton() }
     }
     /// The route picker belongs on the bar only while AVPlayer plays the file.
-    func syncAirPlayButton() { controls.setAirPlay(player: (backend as? AVPlayerPlayback)?.player) }
+    /// Any other file macOS can play shows a plain AirPlay button that hands the file over first.
+    func syncAirPlayButton() { controls.setAirPlay(player: (backend as? AVPlayerPlayback)?.player, available: backend != nil && avCapable() && !isRemote) }
 
     private var searchSheet: SubtitleSearchSheet?
     /// Playback › Search Online Subtitles…: a sheet over the player; without an account it sends the user to Settings.
@@ -1709,6 +1740,7 @@ final class PlayerView: NSView {
                 return loadedURL != nil
             case .pinInfo: item.title = infoPinned ? L("Unpin Info") : L("Pin Info"); return loadedURL != nil
             case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
+            case .videoFit: item.title = videoFit.menuTitle; return backend != nil
             case .nextFrame, .previousFrame: return index != nil
             case .setSpeed: item.state = abs(rate - Float(c.value)) < 0.001 ? .on : .off
             case .toggleFullScreen:                  // a plain-key row (the ⌘ and keyless ones are the window's own item)
@@ -1775,6 +1807,7 @@ final class PlayerView: NSView {
             if playlistCount() > 1 { flash(hud, L(playlistVisible() ? "Playlist Shown" : "Playlist Hidden")) }
         case .pinInfo: togglePinInfo()
         case .pinControlBar: togglePinControls()
+        case .videoFit: cycleVideoFit()
         case .toggleInfo: toggleInfo(nil); flash(hud, L(infoPanel.isHidden ? "Info Off" : "Info On"))
         case .toggleFullScreen: window?.toggleFullScreen(nil)
         case .closeWindow: window?.performClose(nil)
@@ -1912,6 +1945,38 @@ final class PlayerView: NSView {
     /// The tour holds the control bar up while it points at it.
     var pinControls = false { didSet { if pinControls { showControls() } else { scheduleHide() } } }
     /// ⇧V and ⇧I: the user keeps the control bar, or the info panel, on screen instead of letting them fade while playing.
+    /// How the picture sits where the window isn't the video's shape (full screen, mostly): whole with bars, filling with the
+    /// edges cut, or stretched to the corners. Kept for every video. An AirPlay screen is not Flick's to shape (macOS has no setting).
+    enum VideoFit: Int {
+        case fit, fill, stretch
+        var gravity: AVLayerVideoGravity { self == .fit ? .resizeAspect : self == .fill ? .resizeAspectFill : .resize }
+        var menuTitle: String { self == .fit ? L("Picture: Fit") : self == .fill ? L("Picture: Fill") : L("Picture: Stretch") }
+        var next: VideoFit { VideoFit(rawValue: (rawValue + 1) % 3)! }
+    }
+    private(set) var videoFit = VideoFit(rawValue: UserDefaults.standard.integer(forKey: "videoFit")) ?? .fit
+    func cycleVideoFit() {
+        // an AirPlay screen shows the file itself, whole: saying so beats a key that seems to do nothing
+        if let av = backend as? AVPlayerPlayback, av.player.isExternalPlaybackActive || Self.treatAsExternal { flash(hud, L("Fit, Fill and Stretch don't apply on AirPlay")); return }
+        videoFit = videoFit.next
+        UserDefaults.standard.set(videoFit.rawValue, forKey: "videoFit")
+        CATransaction.begin(); CATransaction.setDisableActions(true); applyVideoFit(); CATransaction.commit()
+        flash(hud, videoFit.menuTitle)
+    }
+    private func applyVideoFit() {
+        let g = videoFit.gravity
+        func set(_ l: CALayer) {
+            if let p = l as? AVPlayerLayer { if p.videoGravity != g { p.videoGravity = g } }
+            else if let d = l as? AVSampleBufferDisplayLayer { if d.videoGravity != g { d.videoGravity = g } }
+            l.sublayers?.forEach(set)
+        }
+        set(videoHost); set(scrubLayer)
+    }
+    var videoGravities: [AVLayerVideoGravity] {
+        var out: [AVLayerVideoGravity] = []
+        func walk(_ l: CALayer) { if let p = l as? AVPlayerLayer { out.append(p.videoGravity) } else if let d = l as? AVSampleBufferDisplayLayer { out.append(d.videoGravity) }; l.sublayers?.forEach(walk) }
+        walk(videoHost); walk(scrubLayer)
+        return out
+    }
     private(set) var controlsPinned = false
     private(set) var infoPinned = false
     func togglePinControls() {
@@ -2092,6 +2157,23 @@ final class ControlBar: NSView {
         return v
     }
     private var airPlayShown = false
+    /// The same symbol for a file macOS can play that Flick's own player has: a click hands it over, then opens the picker.
+    var onAirPlay: (() -> Void)?
+    private var airPlayOfferView: NSButton?
+    private var airPlayOffer: NSButton {
+        if let b = airPlayOfferView { return b }
+        let b = NSButton()
+        b.isBordered = false; b.contentTintColor = .white; b.isHidden = true
+        b.image = NSImage(systemSymbolName: "airplayvideo", accessibilityDescription: "AirPlay")?.withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
+        b.target = self; b.action = #selector(tapAirPlay)
+        b.toolTip = L("AirPlay"); b.setAccessibilityLabel(L("AirPlay"))
+        addSubview(b)
+        airPlayOfferView = b
+        return b
+    }
+    private var airPlayOfferShown = false
+    @objc private func tapAirPlay() { onAirPlay?() }
+    var airPlayOfferIsShown: Bool { airPlayOfferView.map { !$0.isHidden } ?? false }
     private let fullButton = NSButton()
     var onMute: (() -> Void)?
     var onVolume: ((Float) -> Void)?
@@ -2211,6 +2293,7 @@ final class ControlBar: NSView {
         place(fullButton, r - fullW, fullW, 24); r -= fullW + gap
         place(captionsButton, r - capW, capW, 24); r -= capW + gap
         if airPlayShown { place(airPlay, r - 24, 24, 24); r -= 24 + gap }
+        else if airPlayOfferShown { place(airPlayOffer, r - 24, 24, 24); r -= 24 + gap }
         place(volume, r - 74, 76, 20); r -= 72 + gap          // the slider draws its knob 2 pt inside its frame
         place(muteButton, r - muteW, muteW, 24); r -= muteW + gap
         place(rateButton, r - rateW, rateW, 24); r -= rateW + gap
@@ -2261,9 +2344,27 @@ final class ControlBar: NSView {
     @objc private func tapPlay() { onPlay?() }
     @objc private func tapRate() { onRate?(rateButton) }
     var airPlayIsShown: Bool { airPlayView.map { !$0.isHidden } ?? false }
+    /// The picker leaves with its player for the next video's bar (still bound to the player, so the connection stays).
+    var airPlayPickerIfMade: AVRoutePickerView? { airPlayView }
+    func takeAirPlayView() -> AVRoutePickerView? {
+        guard let v = airPlayView else { return nil }
+        airPlayView = nil; airPlayShown = false
+        return v
+    }
+    func adoptAirPlayView(_ v: AVRoutePickerView) {
+        airPlayView?.removeFromSuperview()
+        addSubview(v)                                   // moves it from the old bar
+        v.isHidden = true
+        airPlayView = v; airPlayShown = false
+    }
     var airPlayHasPlayer: Bool { airPlayView?.player != nil }
-    func setAirPlay(player: AVPlayer?) {
-        let on = player != nil
+    func setAirPlay(player: AVPlayer?, available: Bool = false) {
+        let on = player != nil, offer = !on && available
+        if offer != airPlayOfferShown, offer || airPlayOfferView != nil {
+            airPlayOfferShown = offer
+            airPlayOffer.isHidden = !offer
+            needsLayout = true
+        }
         guard on || airPlayView != nil else { return }               // nothing to show and nothing made yet
         airPlay.player = player
         guard on != airPlayShown else { return }

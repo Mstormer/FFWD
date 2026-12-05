@@ -56,6 +56,7 @@
 "Channels" = "チャンネル";
 "Chapter %d" = "チャプター %d";
 "Chapters" = "チャプター";
+"Check for Updates…" = "アップデートを確認…";
 "Chinese (Simplified)" = "中国語(簡体字)";
 "Chinese (Traditional)" = "中国語(繁体字)";
 "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before." = "Finderでダブルクリックしたときにどの種類のファイルをFlickで開くかを選びます。ボタンを押すまで何も変わらず、「復元」を押すと各種類が以前使っていたAppに戻ります。";
@@ -111,6 +112,7 @@
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "ファイル › オンラインで字幕を検索 はOpenSubtitles.comで検索します。ご自身の無料アカウントとAPIキーが必要です。「検索」を押すまでFlickは何も送信しません。APIキー、ユーザ名、パスワードはキーチェーンに保存されます。";
 "Finding the video…" = "ビデオを検索中…";
 "Finnish" = "フィンランド語";
+"Fit, Fill and Stretch don't apply on AirPlay" = "フィット、フィル、引き伸ばしはAirPlayでは使えません";
 "Flash and RealMedia" = "FlashとRealMedia";
 "Flick Help" = "Flickヘルプ";
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flickはこのアドレスをお使いのMacのyt-dlpに渡し、yt-dlpがウェブサイトにアクセスしてビデオを探します。Flick自体は何も送信しません。この説明は一度だけ表示されます。";
@@ -216,6 +218,9 @@
 "Picture in Picture" = "ピクチャインピクチャ";
 "Picture in Picture Off" = "ピクチャインピクチャオフ";
 "Picture in Picture needs a video with a picture" = "ピクチャインピクチャには映像のあるビデオが必要です";
+"Picture: Fill" = "映像：フィル";
+"Picture: Fit" = "映像：フィット";
+"Picture: Stretch" = "映像：引き伸ばし";
 "Pin Controls" = "コントロールを固定";
 "Pin Info" = "情報を固定";
 "Play" = "再生";

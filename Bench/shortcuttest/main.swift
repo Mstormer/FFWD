@@ -111,7 +111,8 @@ if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 3 {
 
 if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 4 {
     // a 0.3.x table (version 3) gains the 0.4.0 rows once, where their keys are free (here the owner had G on Next Frame)
-    check(ud.integer(forKey: "shortcutsVersion") == 5, "the saved table moved to version 5")
+    check(ud.integer(forKey: "shortcutsVersion") == 6, "the saved table moved to version 6")
+    check(first.contains { $0.action == .videoFit && $0.key == "f" && $0.modifiers == NSEvent.ModifierFlags.shift.rawValue }, "Fit, Fill or Stretch (⇧F) was added")
     let shiftCmd = NSEvent.ModifierFlags([.shift, .command]).rawValue
     check(first.contains { $0.action == .newRecording && $0.key == "n" && $0.modifiers == shiftCmd }, "New Audio Recording moved from ⌃⌥⌘N to ⇧⌘N")
     check(first.contains { $0.action == .pinInfo && $0.key == "i" && $0.modifiers == NSEvent.ModifierFlags.shift.rawValue }, "Pin Info (⇧I) was added")
@@ -119,16 +120,17 @@ if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 4 {
     for a in [ShortcutAction.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay, .nextChapter, .previousChapter, .screenshot, .openURL] {
         check(first.contains { $0.action == a }, "\(a.rawValue) was added to the old table")
     }
-    check(!first.contains { $0.action == .subtitleDelayEarlier }, "Subtitles Earlier was not added: G was already taken")
+    check(first.contains { $0.action == .subtitleDelayEarlier && $0.key.isEmpty } && !first.contains { $0.action == .subtitleDelayEarlier && !$0.key.isEmpty }, "Subtitles Earlier was added with no key: G was already taken")
     check(first.contains { $0.action == .nextFrame && $0.key == "g" }, "the owner's own G row is kept")
     check(first.filter { $0.action == .screenshot }.count == 1, "no duplicate rows")
 }
 
 if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 5 {
-    check(ud.integer(forKey: "shortcutsVersion") == 5, "the version-4 table moved to version 5")
+    check(ud.integer(forKey: "shortcutsVersion") == 6, "the version-4 table moved to version 6")
+    check(first.contains { $0.action == .videoFit }, "Fit, Fill or Stretch was added")
     check(first.contains { $0.action == .newRecording && $0.key == "n" && $0.modifiers == NSEvent.ModifierFlags([.control, .option, .command]).rawValue }, "New Audio Recording keeps ⌃⌥⌘N: the owner's own row holds ⇧⌘N")
     check(first.contains { $0.action == .nextFrame && $0.key == "n" }, "the owner's row on ⇧⌘N is kept")
-    check(!first.contains { $0.action == .pinControlBar }, "Pin Controls stays unbound: the owner's row holds ⇧V")
+    check(first.contains { $0.action == .pinControlBar && $0.key.isEmpty } && !first.contains { $0.action == .pinControlBar && !$0.key.isEmpty }, "Pin Controls is added with no key: the owner's row holds ⇧V")
     check(first.contains { $0.action == .previousFrame && $0.key == "v" }, "the owner's row on ⇧V is kept")
     check(first.contains { $0.action == .pinInfo && $0.key == "i" }, "Pin Info (⇧I) was added")
 }
@@ -181,6 +183,10 @@ if (ud.object(forKey: "old-table-marker") as? Int) == nil {
     check(menuItems("Playback").contains { $0.title == "Set Loop Start (A)" && $0.keyEquivalent == "a" }, "the A-B loop item is in the Playback menu on ⇧A")
     check(menuItems("View").contains { $0.title == "Enter Picture in Picture" }, "Picture in Picture is in the View menu")
     check(menuItems("View").contains { $0.title == "AirPlay…" }, "AirPlay… is in the View menu")
+    let fs = menuItems("View").filter { $0.title == "Enter Full Screen" }
+    check(fs.count == 2 && fs.filter { !$0.isHidden }.count == 1 && fs.filter { $0.isHidden }.allSatisfy { $0.allowsKeyEquivalentWhenHidden && !$0.keyEquivalent.isEmpty }, "Full Screen is listed once; its second key is a hidden item that still works (\(fs.count) items)")
+    let titles = ["View", "Playback", "File"].flatMap { menuItems($0) }.filter { !$0.isHidden && !$0.isSeparatorItem && !$0.hasSubmenu }.map(\.title)
+    check(Set(titles).count == titles.count, "no command is listed twice in a menu (\(titles.filter { t in titles.filter { $0 == t }.count > 1 }))")
     check(menuItems("Playback").contains { $0.title == "Next Audio Track" && $0.keyEquivalent == "b" }, "Next Audio Track is in the Playback menu on B")
     check(menuItems("Playback").contains { $0.title == "Audio Later by 0.1 Seconds" && $0.keyEquivalent == "k" }, "Audio Later is on K")
     check(menuItems("Playback").contains { $0.title == "Audio Earlier by 0.1 Seconds" && $0.keyEquivalent == "j" }, "Audio Earlier is on J")

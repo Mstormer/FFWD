@@ -38,7 +38,15 @@ enum MainMenu {
             return sorted.map { r.sorted(by: $0) } ?? r
         }
         func add(_ m: NSMenu, _ list: [Entry]) {
-            for e in list { m.addItem(commandItem(e, app)) }
+            // a command with two keys (Full Screen on ⌃⌘F and F) is listed once, under its first key; the other key's item is
+            // there but hidden, so the key still works
+            var shown: [Shortcut] = []
+            for e in list {
+                let item = commandItem(e, app)
+                if shown.contains(where: { $0.sameCommand(as: e.row) }) { item.isHidden = true; item.allowsKeyEquivalentWhenHidden = true }
+                else { shown.append(e.row) }
+                m.addItem(item)
+            }
         }
         /// A separator between groups, only when both sides have items.
         func group(_ m: NSMenu, _ groups: [() -> Void]) {
@@ -100,7 +108,7 @@ enum MainMenu {
         // View
         let view = submenu(main, L("View"))
         group(view, [
-            { add(view, rows(.toggleFullScreen, .pictureInPicture, .airPlay)) },
+            { add(view, rows(.toggleFullScreen, .videoFit, .pictureInPicture, .airPlay)) },
             { add(view, rows(.toggleController, .pinControlBar, .togglePlaylist, .toggleInfo, .pinInfo))
               let subsItem = view.addItem(withTitle: L("Subtitles"), action: nil, keyEquivalent: "")
               let subs = NSMenu(title: "Subtitles")
@@ -438,10 +446,15 @@ final class HelpWindow: NSWindowController {
             + "subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, several audio tracks in MP4/MOV), and "
             + "built-in captions can't be delayed. \(shot) saves the frame on screen at the video's own size as a PNG in Pictures/Flick.", attributes: b))
 
+        heading("Fit, Fill or Stretch")
+        paragraph(NSAttributedString(string: "In full screen the picture is shown whole, with black bars where the screen is a different shape. View › Picture (⇧F) changes that: "
+            + "Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. "
+            + "It shapes Flick's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
+
         heading("Loop, Picture in Picture and AirPlay")
         paragraph(NSAttributedString(string: "Loop repeats the video; A-B Loop sets a start, then an end, then clears. Picture in Picture floats the video in a small panel above everything "
-            + "(click to play or pause, double-click to put it back). AirPlay is macOS's own player's: a file Flick plays itself (MP4, MOV, M4V) is reopened through it "
-            + "at the same second when you ask; Matroska, AVI and other formats Flick decodes itself can't use it (use the Mac's Screen Mirroring).", attributes: b))
+            + "(click to play or pause, double-click to put it back). AirPlay is macOS's own player's: a file Flick plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it "
+            + "at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats Flick decodes itself can't use it (use the Mac's Screen Mirroring).", attributes: b))
 
         heading("Web Videos")
         paragraph(NSAttributedString(string: "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). "

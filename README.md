@@ -25,7 +25,7 @@ To build it yourself:
 - **Web videos:** File › Open URL… (⌘U) plays an http or https address, HLS included, through AVFoundation (no frame stepping or seek previews). `open -a Flick https://…` works too. A web page such as a YouTube link is played through yt-dlp when you have it installed (`brew install yt-dlp`; Flick bundles nothing and runs it only for an address macOS can't play), at the quality of one MP4 stream (usually up to 720p).
 - **Loop and A-B loop:** Playback › Loop (⇧L) repeats the video (also inside a playlist). Playback › A-B Loop (⇧A) takes three presses: set A, set B (it loops between them), clear.
 - **Picture in Picture:** View › Picture in Picture (⌥P) floats the video in a small panel above every app and Space, for every format. Click it to play or pause, double-click or close it to put the video back in the window.
-- **AirPlay:** View › AirPlay… (⌥A) and a button on the bar, for files macOS plays itself (an MP4/MOV/M4V that Flick plays itself is reopened through AVPlayer at the same second; seek previews and frame stepping are then AVPlayer's). Matroska, AVI and other FFmpeg formats can't be sent over AirPlay and say so; the Mac's Screen Mirroring still works for them.
+- **AirPlay:** View › AirPlay… (⌥A) and a button on the bar, for files macOS plays itself; a playlist stays on the AirPlay screen from one video to the next (an MP4/MOV/M4V that Flick plays itself is reopened through AVPlayer at the same second; seek previews and frame stepping are then AVPlayer's). Matroska, AVI and other FFmpeg formats can't be sent over AirPlay and say so; the Mac's Screen Mirroring still works for them.
 - **Media keys:** play/pause, skip and the Now Playing widget control the video once one is playing.
 - **Languages:** the menus, Settings titles and on-screen messages come in German, French, Spanish, Italian, Brazilian Portuguese, Japanese, Korean and Simplified Chinese (machine translations, not yet reviewed by native speakers). The rest of Settings, Help, the recorder and the tour are English for now. `Tools/translations.py` holds the tables.
 - **Playlists:** open or drop several files or a folder. They play in one window with a list on the left.
@@ -51,6 +51,7 @@ Every command has a row in Settings (⌘,), where you can change its key, add mo
 | `[` / `]` | Slower / faster by one step; 1–4 set 1×–4×; ⌫ is normal speed |
 | ↑ / ↓ | Volume, up to 200% (past 100% is Flick's own gain behind a limiter; the Mac's volume is never touched); M mutes |
 | F or ⌃⌘F | Full screen |
+| ⇧F | Fit, fill or stretch the picture (full screen; not on an AirPlay screen) |
 | I, ⇧I | File info; pin it so it stays up |
 | `\` or L | Show / hide the playlist (↑/↓ switch videos while it shows, ⌥↑/⌥↓ set the volume) |
 | C | Show / hide subtitles |

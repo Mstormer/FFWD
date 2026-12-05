@@ -56,6 +56,7 @@
 "Channels" = "Canales";
 "Chapter %d" = "Capítulo %d";
 "Chapters" = "Capítulos";
+"Check for Updates…" = "Buscar actualizaciones…";
 "Chinese (Simplified)" = "Chino (simplificado)";
 "Chinese (Traditional)" = "Chino (tradicional)";
 "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before." = "Elige qué tipos de archivo se abren en Flick al hacer doble clic en ellos en el Finder. No cambia nada hasta que pulses un botón, y «Restaurar» devuelve la app que tenía cada tipo antes.";
@@ -111,6 +112,7 @@
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "Archivo › Buscar subtítulos en línea busca en OpenSubtitles.com. Necesita tu propia cuenta gratuita y una clave de API; Flick no envía nada hasta que pulses Buscar. La clave de API, el nombre de usuario y la contraseña se guardan en tu llavero.";
 "Finding the video…" = "Buscando el vídeo…";
 "Finnish" = "Finés";
+"Fit, Fill and Stretch don't apply on AirPlay" = "Ajustar, Rellenar y Estirar no se aplican en AirPlay";
 "Flash and RealMedia" = "Flash y RealMedia";
 "Flick Help" = "Ayuda de Flick";
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick pasa esta dirección al yt-dlp de tu Mac, y yt-dlp se conecta al sitio web para encontrar el vídeo. Flick en sí no envía nada. Esto se muestra una sola vez.";
@@ -216,6 +218,9 @@
 "Picture in Picture" = "Imagen en imagen";
 "Picture in Picture Off" = "Imagen en imagen desactivada";
 "Picture in Picture needs a video with a picture" = "Imagen en imagen necesita un vídeo con imagen";
+"Picture: Fill" = "Imagen: Rellenar";
+"Picture: Fit" = "Imagen: Ajustar";
+"Picture: Stretch" = "Imagen: Estirar";
 "Pin Controls" = "Fijar controles";
 "Pin Info" = "Fijar información";
 "Play" = "Reproducir";

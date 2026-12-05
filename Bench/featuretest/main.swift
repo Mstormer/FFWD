@@ -363,16 +363,64 @@ if let nativeClip, let ffClip {
     } else { check(false, "the loop clip opened") }
     // Picture in Picture / AirPlay on a file Flick's own player has: reopened through AVPlayer
     let wasNative = !(wc.view.backend is AVPlayerPlayback)
+    if wasNative { check(until(5) { wc.view.airPlayOfferShown } && !wc.view.systemUIState.airPlayShown, "a file macOS can play shows the AirPlay button before it is handed over") }
     wc.reopenAV(.airPlay)
     check(until(15) { wc.view.backend is AVPlayerPlayback }, "the AirPlay command hands a native file over to AVPlayer (was native: \(wasNative))")
     spin(2.0)
     let st = wc.view.systemUIState
     check(st.airPlayShown && st.airPlayHasPlayer, "the AirPlay button is on the bar and bound to the player")
+    check(!wc.view.airPlayOfferShown, "the route picker replaces the plain AirPlay button once AVPlayer has the file")
     abLoopTest(wc, "AVPlayer")
     pipTest(wc, "AVPlayer")
     obs.forEach { NotificationCenter.default.removeObserver($0) }
     wc.window?.orderOut(nil); wc.view.teardown(); spin(0.3)
     // (the AVPlayer backend: this view was handed over to it above)
+    // Fit, Fill, Stretch: ⇧F cycles, every video layer follows, and the choice is kept
+    do {
+        UserDefaults.standard.removeObject(forKey: "videoFit")
+        let (fw, fobs) = open(clip)
+        check(fw.view.videoFit == .fit && !fw.view.videoGravities.isEmpty && fw.view.videoGravities.allSatisfy { $0 == .resizeAspect }, "the picture starts as Fit on every layer (\(fw.view.videoGravities.count) layers)")
+        fw.view.keyDown(with: key(3, shift: true)); spin(0.3)        // ⇧F
+        check(fw.view.videoFit == .fill && fw.view.videoGravities.allSatisfy { $0 == .resizeAspectFill }, "⇧F fills")
+        fw.view.keyDown(with: key(3, shift: true)); spin(0.3)
+        check(fw.view.videoFit == .stretch && fw.view.videoGravities.allSatisfy { $0 == .resize }, "⇧F again stretches")
+        fw.reopenAV(.airPlay); _ = until(15) { fw.view.backend is AVPlayerPlayback }; spin(1.0)
+        check(fw.view.videoFit == .stretch && fw.view.videoGravities.allSatisfy { $0 == .resize }, "a reopened video keeps the choice, on AVPlayer too")
+        fw.view.keyDown(with: key(3, shift: true)); spin(0.3)
+        check(fw.view.videoFit == .fit && fw.view.videoGravities.allSatisfy { $0 == .resizeAspect }, "a third ⇧F is Fit again")
+        fobs.forEach { NotificationCenter.default.removeObserver($0) }
+        fw.window?.orderOut(nil); fw.view.teardown(); spin(0.3)
+    }
+    // a playlist on an AirPlay screen: the next video takes the same AVPlayer, so the screen stays connected
+    do {
+        let pl = PlayerWindowController(urls: [clip, clip, URL(fileURLWithPath: ffClip)])
+        let pobs = adopt(pl.window!)
+        _ = until(20) { pl.view.backend != nil || pl.view.openFailed }; spin(1.0)
+        pl.reopenAV(.airPlay)
+        _ = until(15) { pl.view.backend is AVPlayerPlayback }; spin(1.0)
+        let first = (pl.view.backend as? AVPlayerPlayback)?.player
+        let picker = pl.view.airPlayPickerForTest
+        PlayerView.treatAsExternal = true
+        pl.play(1, autoplay: true)
+        check(until(15) { pl.view.backend is AVPlayerPlayback } && (pl.view.backend as? AVPlayerPlayback)?.player === first && first != nil, "on an AirPlay screen the next video in the list keeps the same player")
+        spin(2.0)
+        let s2 = pl.view.systemUIState
+        check(s2.airPlayShown && s2.airPlayHasPlayer, "and the AirPlay button stays on the bar, bound to it")
+        check(picker != nil && pl.view.airPlayPickerForTest === picker && picker?.window === pl.window && picker?.player === first, "and it is the same route picker, moved to the new bar")
+        let fitBefore = pl.view.videoFit
+        pl.view.keyDown(with: key(3, shift: true)); spin(0.3)
+        check(pl.view.videoFit == fitBefore, "⇧F leaves the picture alone on an AirPlay screen (it shows a note instead)")
+        check((pl.view.backend?.isPlaying ?? false) && first?.currentItem != nil, "and it plays (rate \(first?.rate ?? -1))")
+        pl.play(2, autoplay: true)
+        check(until(15) { pl.view.backend != nil && !(pl.view.backend is AVPlayerPlayback) }, "a next video macOS can't play goes back to Flick's own player")
+        spin(1.0)
+        check(first?.currentItem == nil, "and the handed-over player is emptied")
+        PlayerView.treatAsExternal = false
+        pl.play(0, autoplay: true)
+        check(until(15) { pl.view.backend != nil } && !(pl.view.backend is AVPlayerPlayback), "off AirPlay the next video opens in Flick's own player again")
+        pobs.forEach { NotificationCenter.default.removeObserver($0) }
+        pl.window?.orderOut(nil); pl.view.teardown(); spin(0.3)
+    }
     // an MKV the system can't play stays with Flick's own player, with a message
     let (mk, mobs) = open(URL(fileURLWithPath: ffClip))
     abLoopTest(mk, "FFmpeg")

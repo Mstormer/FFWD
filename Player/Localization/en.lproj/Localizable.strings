@@ -55,6 +55,7 @@
 "Channels" = "Channels";
 "Chapter %d" = "Chapter %d";
 "Chapters" = "Chapters";
+"Check for Updates…" = "Check for Updates…";
 "Chinese (Simplified)" = "Chinese (Simplified)";
 "Chinese (Traditional)" = "Chinese (Traditional)";
 "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before." = "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before.";
@@ -110,6 +111,7 @@
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain.";
 "Finding the video…" = "Finding the video…";
 "Finnish" = "Finnish";
+"Fit, Fill and Stretch don't apply on AirPlay" = "Fit, Fill and Stretch don't apply on AirPlay";
 "Flash and RealMedia" = "Flash and RealMedia";
 "Flick Help" = "Flick Help";
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once.";
@@ -215,6 +217,9 @@
 "Picture in Picture" = "Picture in Picture";
 "Picture in Picture Off" = "Picture in Picture Off";
 "Picture in Picture needs a video with a picture" = "Picture in Picture needs a video with a picture";
+"Picture: Fill" = "Picture: Fill";
+"Picture: Fit" = "Picture: Fit";
+"Picture: Stretch" = "Picture: Stretch";
 "Pin Controls" = "Pin Controls";
 "Pin Info" = "Pin Info";
 "Play" = "Play";
