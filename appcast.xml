@@ -7,6 +7,25 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.1</title>
+      <pubDate>Sat, 05 Dec 2026 22:29:31 +0000</pubDate>
+      <sparkle:version>17</sparkle:version>
+      <sparkle:shortVersionString>0.4.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>AirPlay</h3>
+<p>Every video your Mac can send to an AirPlay screen now has an AirPlay button on the control bar. A playlist stays on the AirPlay screen from one video to the next, and a paused video stays on screen.</p>
+<h3>Fit, Fill or Stretch</h3>
+<p>In full screen, press ⇧F (or choose View › Picture) to show the whole picture with bars, fill the screen, or stretch the picture to the corners. Flick remembers your choice. An AirPlay screen always shows the whole picture.</p>
+<h3>Fixes</h3>
+<ul>
+<li>Commands with two shortcuts, such as Full Screen, are listed once in the menus; both shortcuts still work</li>
+<li>Check for Updates… is translated</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/Flick/releases/download/v0.4.1/Flick-0.4.1.dmg" type="application/x-apple-diskimage" sparkle:edSignature="/GQf+v6PkF5MyV+9xJ54INleQUmAQyxhT1EgFDo42L6AcRTZwPCKSweSa0lhTvMhi7WQ9lE6Qf+ppxVeMfV+BQ==" length="9563515"/>
+    </item>
+    <item>
       <title>Version 0.4.0</title>
       <pubDate>Sat, 05 Dec 2026 13:15:19 +0000</pubDate>
       <sparkle:version>16</sparkle:version>
