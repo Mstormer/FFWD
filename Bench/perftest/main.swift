@@ -1,6 +1,7 @@
 import AppKit
 // Measures what the app itself costs, off screen and muted, so a change can be compared before and after:
 //   perftest play file [seconds]   CPU seconds of the whole process and of the main thread while the file plays
+//   perftest memory                time of one played-position save (what the 5 s tick costs the main thread) with a 2000-entry table
 //   perftest ui                    time to build the menu bar, the Settings pages and Flick Help
 // A parked transparent window isn't composited, so this measures Flick's own work (decoding, timers, UI updates),
 // not the window server's. Never takes focus.
@@ -50,6 +51,71 @@ if args.count > 2, args[1] == "play" {
     exit(0)
 }
 
+if args.count > 2, args[1] == "mouse" {              // what one pointer move over the player costs the main thread (3000 events, playing, controls up)
+    let wc = PlayerWindowController(url: URL(fileURLWithPath: args[2]))
+    _ = adopt(wc.window!)
+    var waited = 0.0
+    while wc.view.backend == nil && !wc.view.openFailed && waited < 20 { spin(0.1); waited += 0.1 }
+    spin(1.5)
+    let ev = NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 300, y: 200), modifierFlags: [], timestamp: 0, windowNumber: wc.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+    for _ in 0..<200 { wc.view.mouseMoved(with: ev) }                                  // warm up
+    var runs: [Double] = []
+    for _ in 0..<5 { runs.append(ms(3000) { wc.view.mouseMoved(with: ev) } * 1000) }   // µs per event
+    runs.sort()
+    print(String(format: "pointer move: median %.1f µs per event (min %.1f, max %.1f over 5 runs of 3000)", runs[2], runs[0], runs[4]))
+    exit(0)
+}
+if args.count > 1, args[1] == "scrubber" {            // a pointer move over the timeline, drawn (what the bar costs the main thread per hover event)
+    let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 60), styleMask: [.borderless], backing: .buffered, defer: false)
+    let bar = Scrubber(frame: NSRect(x: 0, y: 20, width: 900, height: 24))
+    bar.marks = (1..<40).map { Double($0) / 40 }
+    win.contentView?.addSubview(bar); _ = adopt(win); spin(0.3)
+    let ev = NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 300, y: 30), modifierFlags: [], timestamp: 0, windowNumber: win.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+    for _ in 0..<100 { bar.mouseMoved(with: ev); win.displayIfNeeded() }
+    var runs: [Double] = []
+    for _ in 0..<5 { runs.append(ms(2000) { bar.mouseMoved(with: ev); win.displayIfNeeded() } * 1000) }
+    runs.sort()
+    print(String(format: "hover event with redraw: median %.1f µs (min %.1f, max %.1f over 5 runs of 2000)", runs[2], runs[0], runs[4]))
+    exit(0)
+}
+if args.count > 1, args[1] == "badge" {               // one volume-swipe event: the badge's image, text, frame and announcement
+    let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 500), styleMask: [.borderless], backing: .buffered, defer: false)
+    let badge = VolumeBadge(frame: .zero)
+    win.contentView?.addSubview(badge); _ = adopt(win); spin(0.3)
+    var v: Float = 0.5
+    for _ in 0..<100 { badge.show(v, muted: false, in: NSRect(x: 0, y: 0, width: 900, height: 500)) }
+    var runs: [Double] = []
+    for _ in 0..<5 { runs.append(ms(2000) { v = v >= 1.99 ? 0.1 : v + 0.01; badge.show(v, muted: false, in: NSRect(x: 0, y: 0, width: 900, height: 500)) } * 1000) }
+    runs.sort()
+    print(String(format: "volume badge update: median %.1f µs (min %.1f, max %.1f over 5 runs of 2000)", runs[2], runs[0], runs[4]))
+    exit(0)
+}
+if args.count > 2, args[1] == "open" {                 // a fresh process opening a file: window made, player ready, scrub engine ready (ms from the start)
+    let t0 = CACurrentMediaTime()
+    let wc = PlayerWindowController(url: URL(fileURLWithPath: args[2]))
+    _ = adopt(wc.window!)
+    let made = (CACurrentMediaTime() - t0) * 1000
+    var ready = -1.0, engine = -1.0
+    while engine < 0, CACurrentMediaTime() - t0 < 20 {
+        spin(0.002)
+        if ready < 0, wc.view.backend != nil { ready = (CACurrentMediaTime() - t0) * 1000 }
+        if wc.view.engineReady { engine = (CACurrentMediaTime() - t0) * 1000 }
+    }
+    print(String(format: "%@: window made %.0f ms, player ready %.0f ms, scrub engine ready %.0f ms", (args[2] as NSString).lastPathComponent, made, ready, engine))
+    exit(0)
+}
+if args.count > 1, args[1] == "memory" {
+    var t: [String: [Double]] = [:]
+    for n in 0..<2000 { t["/Users/test/Movies/clip\(n).mp4|\(1000 + n)"] = [Double(n % 90) + 10, 1.7e9 + Double(n)] }
+    UserDefaults.standard.set(t, forKey: "positions")
+    let url = URL(fileURLWithPath: "/Users/test/Movies/clip7.mp4")
+    var samples: [Double] = []
+    for k in 0..<300 { samples.append(ms { PlaybackMemory.save(url, at: 20 + Double(k % 50), duration: 3000) }) }
+    samples.sort()
+    print(String(format: "one position save with 2000 entries: median %.3f ms, p90 %.3f ms, max %.3f ms", samples[150], samples[270], samples.last!))
+    UserDefaults.standard.removeObject(forKey: "positions")
+    exit(0)
+}
 if args.count > 1, args[1] == "reloadloop" {            // for `sample`: where does a Settings rebuild spend its time?
     let s = SettingsWindowController.shared
     for _ in 0..<12 { s.reload() }
@@ -72,6 +138,13 @@ RunLoop.main.run(until: Date().addingTimeInterval(1.5))      // the remaining ro
 print(String(format: "Settings reload (per edit)      %.1f ms", ms(5) { settings.reload() }))
 // one real edit: change a value, as recording a key does
 print(String(format: "One edit, saved and shown       %.1f ms", ms(5) { Shortcuts.shared.items[1].value += 0.01; settings.reload() }))
+for _ in 0..<3 {   // switching back and forth, the way a click does (time spent blocking the main thread, then the animation runs out)
+    var a = CACurrentMediaTime(); settings.select(tab: 0); let toGeneral = (CACurrentMediaTime() - a) * 1000
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    a = CACurrentMediaTime(); settings.select(tab: 1); let toShortcuts = (CACurrentMediaTime() - a) * 1000
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    print(String(format: "Tab switch: to General %.1f ms, to Shortcuts %.1f ms", toGeneral, toShortcuts))
+}
 settings.select(tab: 0)
 print(String(format: "General page becomes active     %.1f ms", ms(5) { NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp) }))
 settings.window?.orderOut(nil)

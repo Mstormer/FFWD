@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import UniformTypeIdentifiers
 
 /// The videos a window plays through: dropped or opened files, with folders expanded (recursively, in
@@ -91,7 +92,7 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
         table.dataSource = self
         table.delegate = self
         table.onClick = { [weak self] r in self?.clicked(r) }
-        table.setAccessibilityLabel("Playlist")
+        table.setAccessibilityLabel(L("Playlist"))
         scroll.documentView = table
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -115,7 +116,7 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
     func select(_ i: Int) {
         guard items.indices.contains(i) else { return }
         current = i
-        header.stringValue = "\(i + 1) of \(items.count) videos"
+        header.stringValue = String(format: L("%d of %d videos"), i + 1, items.count)
         table.selectRowIndexes([i], byExtendingSelection: false)
         table.scrollRowToVisible(i)
     }
@@ -202,33 +203,86 @@ enum PlaybackMemory {
     private static let key = "positions"
     private static let limit = 2000
 
-    private static func id(_ url: URL) -> String {
+    /// A web address is stored as a hash of itself, never as the address: a link can carry a sign-in token in its query, and
+    /// UserDefaults is a plain file. The same address gives the same hash, so the place is still found.
+    private static var sizes: [String: Int] = [:]          // file sizes seen at open, so a save while playing needn't look at the disk
+    private static func id(_ url: URL, fresh: Bool = true) -> String {
+        if !url.isFileURL {
+            return "web:" + SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+        let path = url.standardizedFileURL.path
+        if !fresh, let size = sizes[path] { return path + "|\(size)" }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        return url.standardizedFileURL.path + "|\(size)"
+        sizes[path] = size
+        return path + "|\(size)"
     }
 
-    private static var all: [String: [Double]] {
-        get { UserDefaults.standard.dictionary(forKey: key) as? [String: [Double]] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: key) }
+    /// The table as saved, without any entry still keyed by a full web address (earlier versions kept those; the entries only
+    /// held a place in a stream, so they are dropped the first time the table is read).
+    private static func table(_ name: String) -> [String: [Double]] {
+        let ud = UserDefaults.standard
+        var d = ud.dictionary(forKey: name) as? [String: [Double]] ?? [:]
+        let old = d.keys.filter { $0.hasPrefix("http://") || $0.hasPrefix("https://") }
+        if !old.isEmpty { old.forEach { d[$0] = nil }; ud.set(d, forKey: name) }
+        return d
     }
+
+    /// The positions are kept in memory (main thread only) and written to the defaults off the main thread: at most every 30 s while
+    /// playing, and at once on pause, close and quit (`flush`). A crash can lose the last 30 s of places.
+    private static var memo: [String: [Double]]?
+    private static var dirty = false, lastFlush = 0.0
+    private static let writer = DispatchQueue(label: "flick.positions", qos: .utility)
+
+    /// Write the table out if it changed (`wait`: until it is on disk, for quitting).
+    static func flush(wait: Bool = false) {
+        if dirty, let snapshot = memo {
+            dirty = false; lastFlush = CACurrentMediaTime()
+            writer.async { UserDefaults.standard.set(snapshot, forKey: key) }
+        }
+        if wait { writer.sync {} }
+    }
+    /// Forget what is held in memory and read the defaults again (a harness changes them directly).
+    static func reload() { memo = nil; dirty = false }
 
     /// A place worth going back to: past the first few seconds and not at the very end.
     static func position(for url: URL, duration: Double) -> Double? {
-        guard let t = all[id(url)]?.first, t > 3, duration <= 0 || t < duration - 5 else { return nil }
+        if memo == nil { memo = table(key) }
+        guard let t = memo?[id(url)]?.first, t > 3, duration <= 0 || t < duration - 5 else { return nil }
         return t
     }
 
-    static func save(_ url: URL, at t: Double, duration: Double) {
-        var d = all
-        let k = id(url)
-        if t <= 3 || (duration > 0 && t >= duration - 5) { d[k] = nil }       // finished, or barely started
-        else { d[k] = [t, Date().timeIntervalSince1970] }
-        if d.count > limit {
-            for (k, _) in d.sorted(by: { ($0.value.last ?? 0) < ($1.value.last ?? 0) }).prefix(d.count - limit) { d[k] = nil }
+    /// `now`: write it out at once (pause, close, quit); otherwise it waits for the next 30 s mark.
+    static func save(_ url: URL, at t: Double, duration: Double, now: Bool = true) {
+        if memo == nil { memo = table(key) }
+        let k = id(url, fresh: false)
+        if t <= 3 || (duration > 0 && t >= duration - 5) { memo![k] = nil }       // finished, or barely started
+        else { memo![k] = [t, Date().timeIntervalSince1970] }
+        if memo!.count > limit {
+            for (k, _) in memo!.sorted(by: { ($0.value.last ?? 0) < ($1.value.last ?? 0) }).prefix(memo!.count - limit) { memo![k] = nil }
         }
-        all = d
+        dirty = true
+        if now || CACurrentMediaTime() - lastFlush > 30 { flush() }
     }
 
-    static func forget(_ url: URL) { var d = all; d[id(url)] = nil; all = d }
-    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+    /// Audio and subtitle delay of a file (seconds), kept as long as the position is.
+    private static var delayTable: [String: [Double]] {
+        get { table("delays") }
+        set { UserDefaults.standard.set(newValue, forKey: "delays") }
+    }
+    static func delays(for url: URL) -> (audio: Double, subtitle: Double) {
+        let d = delayTable[id(url)] ?? []
+        return (d.count > 0 ? d[0] : 0, d.count > 1 ? d[1] : 0)
+    }
+    static func saveDelays(_ url: URL, audio: Double, subtitle: Double) {
+        var d = delayTable
+        d[id(url)] = audio == 0 && subtitle == 0 ? nil : [audio, subtitle, Date().timeIntervalSince1970]
+        if d.count > 500 { for (k, _) in d.sorted(by: { ($0.value.last ?? 0) < ($1.value.last ?? 0) }).prefix(d.count - 500) { d[k] = nil } }
+        delayTable = d
+    }
+
+    static func forget(_ url: URL) {
+        if memo == nil { memo = table(key) }
+        memo![id(url)] = nil; dirty = true; flush()
+    }
+    static func clear() { memo = nil; dirty = false; writer.sync {}; UserDefaults.standard.removeObject(forKey: key); UserDefaults.standard.removeObject(forKey: "delays") }
 }

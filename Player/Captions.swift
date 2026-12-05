@@ -166,9 +166,9 @@ enum CaptionParser {
     /// Matroska text tracks: each block is one cue (S_TEXT/UTF8 = SRT text, S_TEXT/ASS = a Dialogue line without the timing).
     static func mkvTrack(_ mkv: MKVFile, _ t: MKVFile.Track) -> CaptionSource {
         let name = [t.name, Locale.current.localizedString(forLanguageCode: t.language) ?? t.language]
-            .filter { !$0.isEmpty }.first ?? "Track \(t.number)"
+            .filter { !$0.isEmpty }.first ?? String(format: L("Track %d"), t.number)
         let kind = t.codecID.hasPrefix("S_TEXT") ? nil : t.codecID
-        guard kind == nil else { return .unsupported(title: "\(name) (\(t.codecID == "S_HDMV/PGS" ? "image subtitles" : t.codecID))") }
+        guard kind == nil else { return .unsupported(title: (t.codecID == "S_HDMV/PGS" ? String(format: L("%@ (image subtitles)"), name) : "\(name) (\(t.codecID))")) }
         let ass = t.codecID.contains("ASS") || t.codecID.contains("SSA")
         var cues: [Cue] = []
         let pk = mkv.packets[t.number] ?? .init()
@@ -200,6 +200,8 @@ final class CaptionOverlay: NSView {
     private var cues: [Cue] = []
     private var reach: [Double] = []                 // reach[i]: the latest end of cues[0...i], so the scan back knows when to stop
     private var shown = ""
+    /// What is on screen now (harnesses).
+    var shownText: String { shown == "\u{0}" ? "" : shown }
     private var textBackground: NSColor?
 
     override init(frame: NSRect) {
@@ -210,7 +212,7 @@ final class CaptionOverlay: NSView {
         label.maximumNumberOfLines = 4
         label.isSelectable = false
         label.setAccessibilityRole(.staticText)
-        label.setAccessibilityLabel("Caption")
+        label.setAccessibilityLabel(L("Caption"))
         addSubview(backdrop)
         addSubview(label)
         isHidden = true
@@ -259,8 +261,12 @@ final class CaptionOverlay: NSView {
     }
 
     /// Show the cue for `t` (seconds on the video's timeline).
-    func update(time t: Double) {
+    /// Subtitle delay in seconds (positive: later), per file.
+    var delay = 0.0 { didSet { shown = "\u{0}" } }
+
+    func update(time raw: Double) {
         guard !cues.isEmpty else { return }
+        let t = raw - delay
         var lo = 0, hi = cues.count
         while lo < hi { let m = (lo + hi) / 2; if cues[m].start <= t { lo = m + 1 } else { hi = m } }
         var active: [String] = []

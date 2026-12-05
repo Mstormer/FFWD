@@ -14,7 +14,11 @@ let wc = SettingsWindowController.shared
 let w = wc.window!
 w.appearance = NSAppearance(named: CommandLine.arguments.count > 2 ? .darkAqua : .aqua)
 w.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-w.orderFrontRegardless()
+wc.showWindow(nil)                          // the real path: showWindow asks the system for each type's status, off the main thread
+var waited = 0.0
+while wc.generalButtonTitles.contains("Button"), waited < 10 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)); waited += 0.05 }
+let titles = Set(wc.generalButtonTitles)
+print(titles.contains("Button") ? "FAIL  the per-type buttons never got their titles" : "ok    the per-type buttons were titled after \(String(format: "%.2f", waited)) s: \(titles.sorted())")
 RunLoop.main.run(until: Date().addingTimeInterval(0.6))
 let done = DispatchSemaphore(value: 0)
 Task.detached {

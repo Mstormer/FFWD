@@ -22,6 +22,15 @@ protocol Playback: AnyObject {
     /// play rebuilds it; the caller keeps the current picture on screen meanwhile.
     func suspend()
     var isSuspended: Bool { get }
+    /// Audio delay in seconds (positive = sound later than the picture). False where the backend can't shift its
+    /// sound against its picture (AVPlayer).
+    var supportsAudioDelay: Bool { get }
+    func setAudioDelay(_ seconds: Double)
+}
+
+extension Playback {
+    var supportsAudioDelay: Bool { false }
+    func setAudioDelay(_ seconds: Double) {}
 }
 
 // MARK: - AVPlayer
@@ -35,13 +44,28 @@ final class AVPlayerPlayback: Playback {
     /// The subtitle group, so a suspend/revive (which swaps in a fresh item) keeps the chosen subtitles.
     var legibleGroup: AVMediaSelectionGroup?
     private var savedLegible: AVMediaSelectionOption?
+    /// The audio tracks (several in one file), so a suspend/revive keeps the chosen one.
+    var audibleGroup: AVMediaSelectionGroup?
+    private var savedAudible: AVMediaSelectionOption?
+    func selectAudible(_ o: AVMediaSelectionOption) {
+        guard let g = audibleGroup else { return }
+        savedAudible = o
+        player.currentItem?.select(o, in: g)
+    }
     var layer: CALayer { playerLayer }
+    var avLayer: AVPlayerLayer { playerLayer }                 // Picture in Picture
+    /// Picture in Picture shows this item: it must not be released while paused (the idle trim).
+    var keepsItem = false
     var onEnd: (() -> Void)?
+    /// The player's rate changed (also when AirPlay or the system, not Flick, started or stopped it): the UI clock wakes.
+    var onRateChange: (() -> Void)? { didSet { rateWatch = onRateChange == nil ? nil : player.observe(\.rate) { [weak self] _, _ in DispatchQueue.main.async { self?.onRateChange?() } } } }
+    private var rateWatch: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
 
     private func makeItem() -> AVPlayerItem {
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .timeDomain
+        item.audioMix = boostMix
         return item
     }
 
@@ -62,9 +86,10 @@ final class AVPlayerPlayback: Playback {
     var currentSeconds: Double { isSuspended ? savedTime.seconds : player.currentTime().seconds }
 
     func suspend() {
-        guard !isSuspended else { return }
+        guard !isSuspended, !keepsItem else { return }
         savedTime = player.currentTime()
         if let g = legibleGroup { savedLegible = player.currentItem?.currentMediaSelection.selectedMediaOption(in: g) }
+        if let g = audibleGroup { savedAudible = player.currentItem?.currentMediaSelection.selectedMediaOption(in: g) }
         player.pause()
         player.replaceCurrentItem(with: nil)
         isSuspended = true
@@ -74,10 +99,32 @@ final class AVPlayerPlayback: Playback {
         guard isSuspended else { return }
         let item = makeItem()
         if let g = legibleGroup { item.select(savedLegible, in: g) }
+        if let g = audibleGroup, let a = savedAudible { item.select(a, in: g) }
         player.replaceCurrentItem(with: item)
         isSuspended = false
     }
-    var volume: Float { get { player.volume } set { player.volume = newValue } }
+    /// Volume past 100%: AVPlayer's own volume stops at 1, so a tap on its audio adds the rest (installed the first time it is asked for).
+    private var level: Float = 1
+    private let boostTap = BoostTap()
+    private var boostMix: AVAudioMix?
+    private var boostAsked = false
+    private var streamed: Bool { (asset as? AVURLAsset)?.url.absoluteString.lowercased().contains(".m3u8") ?? false }
+    var boostStats: (peakIn: Float, peakOut: Float) { (boostTap.storage.peakIn, boostTap.storage.peakOut) }
+    var volume: Float {
+        get { level }
+        set {
+            level = max(0, min(streamed ? 1 : Boost.maxVolume, newValue))      // AVFoundation doesn't run a tap on HLS audio, so a stream stays at 100%
+            player.volume = min(1, level)
+            boostTap.storage.gain = level > 1 ? level : 1
+            if level > 1, !boostAsked {
+                boostAsked = true
+                Task { @MainActor in
+                    boostMix = await boostTap.mix(for: asset)
+                    player.currentItem?.audioMix = boostMix
+                }
+            }
+        }
+    }
     var isMuted: Bool { get { player.isMuted } set { player.isMuted = newValue } }
 
     func play(rate: Float) {
@@ -112,7 +159,7 @@ final class AVPlayerPlayback: Playback {
     }
     func cancelSeeks() { player.currentItem?.cancelPendingSeeks() }
     func teardown() {
-        player.pause()
+        player.pause(); rateWatch = nil
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
     }
     deinit { if let o = endObserver { NotificationCenter.default.removeObserver(o) } }
@@ -316,8 +363,12 @@ final class NativePlayback: Playback {
         start(at: 0)
     }
 
-    convenience init(mkv: MKVFile, index: MediaIndex) {
-        self.init(index: index, audio: MKVCodecs.audioSource(mkv))
+    /// Which of the file's audio tracks is playing (an index into `mkv.audioTracks`); 0 when there is none.
+    private(set) var audioIndex = 0
+    convenience init(mkv: MKVFile, index: MediaIndex, audioIndex: Int? = nil) {
+        let c = MKVCodecs.audioChoice(mkv, index: audioIndex)
+        self.init(index: index, audio: c?.0)
+        self.audioIndex = c?.1 ?? 0
     }
 
     /// A plain MP4/MOV (one video track, at most one audio track, no embedded subtitles, no rotation, SDR)
@@ -352,6 +403,8 @@ final class NativePlayback: Playback {
 
     var currentSeconds: Double { max(0, sync.currentTime().seconds - Double(index.startPTS) / Double(index.timescale)) }
     var usesFFmpegAudio: Bool { audioSource is FFAudio }
+    var supportsAudioDelay: Bool { sound != nil }
+    func setAudioDelay(_ d: Double) { sound?.setDelay(d, at: sync.currentTime().seconds, playing: isPlaying, rate: rate) }
     private var level: (volume: Float, muted: Bool) = (1, false)       // kept when there's no audio
     var volume: Float { get { sound?.volume ?? level.volume } set { level.volume = newValue; sound?.volume = newValue } }
     var isMuted: Bool { get { sound?.isMuted ?? level.muted } set { level.muted = newValue; sound?.isMuted = newValue } }

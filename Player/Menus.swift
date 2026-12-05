@@ -53,58 +53,66 @@ enum MainMenu {
 
         // Flick
         let appMenu = submenu(main, "Flick")
-        appMenu.addItem(withTitle: "About Flick", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("About Flick"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         add(appMenu, rows(.checkForUpdates))
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings), keyEquivalent: ",").target = app
+        appMenu.addItem(withTitle: L("Settings…"), action: #selector(AppDelegate.showSettings), keyEquivalent: ",").target = app
         appMenu.addItem(.separator())
-        let services = appMenu.addItem(withTitle: "Services", action: nil, keyEquivalent: "")
+        let services = appMenu.addItem(withTitle: L("Services"), action: nil, keyEquivalent: "")
         services.submenu = NSMenu(title: "Services"); NSApp.servicesMenu = services.submenu
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide Flick", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        item(appMenu, "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.option, .command])
-        appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Hide Flick"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        item(appMenu, L("Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.option, .command])
+        appMenu.addItem(withTitle: L("Show All"), action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Flick", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("Quit Flick"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         // File
-        let file = submenu(main, "File")
+        let file = submenu(main, L("File"))
         group(file, [
             { add(file, rows(.newRecording)) },
-            { add(file, rows(.openFile))
-              let recentItem = file.addItem(withTitle: "Open Recent", action: nil, keyEquivalent: "")
+            { add(file, rows(.openFile, .openURL))
+              let recentItem = file.addItem(withTitle: L("Open Recent"), action: nil, keyEquivalent: "")
               let recent = NSMenu(title: "Open Recent")
               recent.delegate = app
               recentItem.submenu = recent
               add(file, rows(.openMostRecent)) },
-            { add(file, rows(.addSubtitleFile)) },
+            { add(file, rows(.addSubtitleFile, .searchSubtitles)) },
             { add(file, rows(.closeWindow))
-              item(file, "Save…", #selector(RecorderWindowController.saveDocument(_:)), "s", [.command]) },
+              item(file, L("Save…"), #selector(RecorderWindowController.saveDocument(_:)), "s", [.command]) },
         ])
 
         // Edit: the audio recorder's commands (they go to the key recorder window; greyed out elsewhere)
-        let edit = submenu(main, "Edit")
-        item(edit, "Undo", #selector(RecorderWindowController.undoEdit(_:)), "z", [.command])
-        item(edit, "Redo", #selector(RecorderWindowController.redoEdit(_:)), "z", [.command, .shift])
+        let edit = submenu(main, L("Edit"))
+        item(edit, L("Undo"), #selector(RecorderWindowController.undoEdit(_:)), "z", [.command])
+        item(edit, L("Redo"), #selector(RecorderWindowController.redoEdit(_:)), "z", [.command, .shift])
         edit.addItem(.separator())
         add(edit, rows(.trimRecording, .splitRecording))
-        edit.addItem(withTitle: "Delete", action: #selector(RecorderWindowController.deleteSelection(_:)), keyEquivalent: "")
+        edit.addItem(withTitle: L("Delete"), action: #selector(RecorderWindowController.deleteSelection(_:)), keyEquivalent: "")
+        // The standard text commands, sent to whatever has focus (the Open URL field, the subtitle search, the API key and
+        // password fields), so ⌘V pastes there. A text field's own ⌘Z still works through its field editor.
+        edit.addItem(.separator())
+        item(edit, L("Cut"), #selector(NSText.cut(_:)), "x", [.command])
+        item(edit, L("Copy"), #selector(NSText.copy(_:)), "c", [.command])
+        item(edit, L("Paste"), #selector(NSText.paste(_:)), "v", [.command])
+        item(edit, L("Select All"), #selector(NSText.selectAll(_:)), "a", [.command])
 
         // View
-        let view = submenu(main, "View")
+        let view = submenu(main, L("View"))
         group(view, [
-            { add(view, rows(.toggleFullScreen)) },
-            { add(view, rows(.toggleController, .togglePlaylist, .toggleInfo))
-              let subsItem = view.addItem(withTitle: "Subtitles", action: nil, keyEquivalent: "")
+            { add(view, rows(.toggleFullScreen, .pictureInPicture, .airPlay)) },
+            { add(view, rows(.toggleController, .pinControlBar, .togglePlaylist, .toggleInfo, .pinInfo))
+              let subsItem = view.addItem(withTitle: L("Subtitles"), action: nil, keyEquivalent: "")
               let subs = NSMenu(title: "Subtitles")
               subs.delegate = app
               subsItem.submenu = subs
               add(view, rows(.toggleSubtitles)) },
+            { add(view, rows(.subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay)) },
         ])
 
         // Playback (app-specific: between View and Window)
-        let pb = submenu(main, "Playback")
-        let speedItem = NSMenuItem(title: "Speed", action: nil, keyEquivalent: "")
+        let pb = submenu(main, L("Playback"))
+        let speedItem = NSMenuItem(title: L("Speed"), action: nil, keyEquivalent: "")
         let speed = NSMenu(title: "Speed")
         speedItem.submenu = speed
         group(speed, [
@@ -116,31 +124,43 @@ enum MainMenu {
             { add(pb, rows(.playPause)) },
             { add(pb, rows(.advance, .rewind) { ($0.row.value, $0.action == .rewind ? 1 : 0) < ($1.row.value, $1.action == .rewind ? 1 : 0) }) },
             { add(pb, rows(.nextFrame, .previousFrame)) },
+            { add(pb, rows(.toggleLoop, .toggleABLoop)) },
+            { add(pb, rows(.nextChapter, .previousChapter))
+              let chItem = pb.addItem(withTitle: L("Chapters"), action: nil, keyEquivalent: "")
+              let ch = NSMenu(title: "Chapters")
+              ch.delegate = app
+              chItem.submenu = ch },
+            { let auItem = pb.addItem(withTitle: L("Audio Track"), action: nil, keyEquivalent: "")
+              let au = NSMenu(title: "Audio Track")
+              au.delegate = app
+              auItem.submenu = au
+              add(pb, rows(.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay)) },
+            { add(pb, rows(.screenshot)) },
             { if !speed.items.isEmpty { pb.addItem(speedItem) } },
             { add(pb, rows(.previousVideo, .nextVideo)) },
             { add(pb, rows(.volumeUp, .volumeDown, .mute)) },
-            { pb.addItem(withTitle: "Clear Playback Cache", action: #selector(AppDelegate.clearPlaybackCache(_:)), keyEquivalent: "").target = app },
+            { pb.addItem(withTitle: L("Clear Playback Cache"), action: #selector(AppDelegate.clearPlaybackCache(_:)), keyEquivalent: "").target = app },
         ])
 
         // Window
-        let win = submenu(main, "Window")
-        win.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        win.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        let win = submenu(main, L("Window"))
+        win.addItem(withTitle: L("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        win.addItem(withTitle: L("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         win.addItem(.separator())
-        win.addItem(withTitle: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+        win.addItem(withTitle: L("Bring All to Front"), action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
         NSApp.windowsMenu = win
 
         // Help
-        let help = submenu(main, "Help")
+        let help = submenu(main, L("Help"))
         add(help, rows(.showHelp))
         // ⌘? is the system's key for Help, kept on a hidden item beside the table's own key (? by default). Not verified
         // with real keys: in an off-screen test the item answers ⌘? until a plain ? has gone through the menu bar, after
         // which AppKit has cleared its key. If ⌘? matters more than ?, give the Help row ⌘? in Settings instead.
-        let std = item(help, "Flick Help", #selector(AppDelegate.showHelp(_:)), "?", [.command])
+        let std = item(help, L("Flick Help"), #selector(AppDelegate.showHelp(_:)), "?", [.command])
         std.target = app; std.isHidden = true; std.allowsKeyEquivalentWhenHidden = true
-        help.addItem(withTitle: "Onboarding", action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "").target = app
+        help.addItem(withTitle: L("Onboarding"), action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "").target = app
         help.addItem(.separator())
-        help.addItem(withTitle: "Open-Source Licenses", action: #selector(AppDelegate.showLicenses(_:)), keyEquivalent: "").target = app
+        help.addItem(withTitle: L("Open-Source Licenses"), action: #selector(AppDelegate.showLicenses(_:)), keyEquivalent: "").target = app
         NSApp.helpMenu = help
         return main
     }
@@ -159,7 +179,7 @@ enum MainMenu {
         case .closeWindow where windowOwn: sel = #selector(NSWindow.performClose(_:))
         case .toggleFullScreen where windowOwn: sel = #selector(NSWindow.toggleFullScreen(_:))
         case .addSubtitleFile: sel = #selector(PlayerView.addSubtitleFile(_:))
-        case .openFile, .openMostRecent, .showHelp, .newRecording, .checkForUpdates: sel = #selector(AppDelegate.performCommand(_:)); target = app
+        case .openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates: sel = #selector(AppDelegate.performCommand(_:)); target = app
         case .trimRecording: sel = #selector(RecorderWindowController.trim(_:))
         case .splitRecording: sel = #selector(RecorderWindowController.split(_:))
         default: sel = #selector(PlayerView.performShortcutItem(_:))
@@ -217,7 +237,7 @@ extension AppDelegate: NSMenuDelegate {
         if menu.title == "Open Recent" {
             let urls = NSDocumentController.shared.recentDocumentURLs
             if urls.isEmpty {
-                let none = menu.addItem(withTitle: "No Recent Videos", action: nil, keyEquivalent: "")
+                let none = menu.addItem(withTitle: L("No Recent Videos"), action: nil, keyEquivalent: "")
                 none.isEnabled = false
                 return
             }
@@ -231,13 +251,19 @@ extension AppDelegate: NSMenuDelegate {
                 i.toolTip = u.path
             }
             menu.addItem(.separator())
-            menu.addItem(withTitle: "Clear Menu", action: #selector(clearRecents(_:)), keyEquivalent: "").target = self
+            menu.addItem(withTitle: L("Clear Menu"), action: #selector(clearRecents(_:)), keyEquivalent: "").target = self
         } else if menu.title == "Subtitles" {
-            guard let view = (NSApp.mainWindow?.contentView as? PlayerView) else {
-                menu.addItem(withTitle: "No Video Open", action: nil, keyEquivalent: "").isEnabled = false
+            guard let view = (NSApp.mainWindow?.windowController as? PlayerWindowController)?.view else {
+                menu.addItem(withTitle: L("No Video Open"), action: nil, keyEquivalent: "").isEnabled = false
                 return
             }
             view.fillSubtitlesMenu(menu)
+        } else if menu.title == "Audio Track" || menu.title == "Chapters" {
+            guard let view = (NSApp.mainWindow?.windowController as? PlayerWindowController)?.view else {
+                menu.addItem(withTitle: L("No Video Open"), action: nil, keyEquivalent: "").isEnabled = false
+                return
+            }
+            if menu.title == "Chapters" { view.fillChaptersMenu(menu) } else { view.fillAudioMenu(menu) }
         }
     }
 
@@ -268,6 +294,7 @@ extension AppDelegate: NSMenuDelegate {
         case .showHelp: showHelp(nil)
         case .newRecording: newRecording(start: false)
         case .checkForUpdates: MainActor.assumeIsolated { Updater.shared.checkNow() }
+        case .openURL: openURLPrompt()
         default: break
         }
     }
@@ -294,7 +321,7 @@ final class HelpWindow: NSWindowController {
     private init() {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 560), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
-        w.title = "Flick Help"
+        w.title = L("Flick Help")
         w.minSize = NSSize(width: 380, height: 300)
         super.init(window: w)
         w.center()
@@ -402,6 +429,23 @@ final class HelpWindow: NSWindowController {
             + "While the list shows, \(up) \(down) move through it and \(prev) \(next) set the volume; while it's hidden, \(up) \(down) are volume and "
             + "\(prev) \(next) switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, "
             + "switching shows only the name until you press Play. Every key here can be changed in Settings.", attributes: b))
+
+        heading("Audio, Chapters and Delays")
+        let au = shortcutLabel(.cycleAudioTrack), ae = shortcutLabel(.audioDelayEarlier), al = shortcutLabel(.audioDelayLater)
+        let se = shortcutLabel(.subtitleDelayEarlier), sl = shortcutLabel(.subtitleDelayLater), shot = shortcutLabel(.screenshot)
+        paragraph(NSAttributedString(string: "A file with several audio tracks lists them in Playback › Audio Track; \(au) goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are "
+            + "in Playback › Chapters and marked on the seek bar. \(ae) and \(al) move the sound earlier or later against the picture, and \(se) and \(sl) do the same for "
+            + "subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, several audio tracks in MP4/MOV), and "
+            + "built-in captions can't be delayed. \(shot) saves the frame on screen at the video's own size as a PNG in Pictures/Flick.", attributes: b))
+
+        heading("Loop, Picture in Picture and AirPlay")
+        paragraph(NSAttributedString(string: "Loop repeats the video; A-B Loop sets a start, then an end, then clears. Picture in Picture floats the video in a small panel above everything "
+            + "(click to play or pause, double-click to put it back). AirPlay is macOS's own player's: a file Flick plays itself (MP4, MOV, M4V) is reopened through it "
+            + "at the same second when you ask; Matroska, AVI and other formats Flick decodes itself can't use it (use the Mac's Screen Mirroring).", attributes: b))
+
+        heading("Web Videos")
+        paragraph(NSAttributedString(string: "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). "
+            + "A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, Flick tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box.", attributes: b))
 
         heading("Open-Source Software")
         let text = NSMutableAttributedString(string: "Flick is free software under the GNU General Public License version 3; its source is at "

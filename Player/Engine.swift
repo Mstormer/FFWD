@@ -322,6 +322,7 @@ final class ScrubEngine {
     private var idle = false               // player paused: the decoder is ours to use in the background
     private lazy var keyframes: [Int] = index.samples.indices.filter { index.samples[$0].sync }
     private let wake = DispatchSemaphore(value: 0)
+    private var warmAsked = false, lastWarm = 0.0        // guarded by lock
     private var thread: Thread?
     private var alive = true
 
@@ -494,10 +495,23 @@ final class ScrubEngine {
         onFrame?(px, d, d == t)
     }
 
+    /// The pointer reached the timeline: a click is likely, so have a decoder session ready (created, never fed, so
+    /// playback is undisturbed). It goes again after the usual idle wait. Asked at most every 0.5 s.
+    func warm() {
+        lock.lock()
+        let now = CACurrentMediaTime()
+        guard now - lastWarm > 0.5 else { lock.unlock(); return }
+        lastWarm = now; warmAsked = true
+        lock.unlock()
+        wake.signal()
+    }
+
     private func run() {
         while true {
             let (t, g, alive) = current()
             if !alive { return }
+            lock.lock(); let warmNow = warmAsked; warmAsked = false; lock.unlock()
+            if warmNow { ensureLanes(1) }
             if t < 0 {                                   // nothing asked for yet: don't decode on spec
                 if wake.wait(timeout: .now() + 1.5) == .timedOut { releaseLanes() }
                 continue

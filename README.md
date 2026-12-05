@@ -18,10 +18,20 @@ To build it yourself:
 - **Seeking:** exact frames, frame stepping, and a preview picture on the seek bar.
 - **Speed:** change it while playing with no pause or mute and pitch kept. The right-hand time can show the time left at the current speed.
 - **Captions:** embedded tracks, Matroska text tracks (SRT/ASS/WebVTT), and `.srt`/`.vtt`/`.ass` files next to the video or in a `Subs` folder beside it. Drop a subtitle file on the video (loaded, playing or paused) to turn it on at once, or add one with File › Add Subtitle File… (⇧⌘O). Pressing C (or the captions button) looks in the folder again for files that appeared since the video opened. They follow System Settings › Accessibility › Captions.
+- **Audio tracks:** Playback › Audio Track lists every track of a file (B goes to the next), on every backend. AVPlayer files switch at once; others reopen on the same second.
+- **Chapters:** MP4/MOV, Matroska and anything FFmpeg reads. Playback › Chapters lists them, ⌘→ / ⌘← move between them, and the seek bar shows a mark at each.
+- **Delays:** J / K move the sound earlier / later (0.1 s a press, ⇧J resets) and G / H do the same for subtitles (⇧G resets). Each is remembered per file. Audio delay works on every backend except AVPlayer's; built-in captions can't be delayed.
+- **Screenshots:** P saves the exact frame at the video's own size as a PNG in Pictures/Flick.
+- **Web videos:** File › Open URL… (⌘U) plays an http or https address, HLS included, through AVFoundation (no frame stepping or seek previews). `open -a Flick https://…` works too. A web page such as a YouTube link is played through yt-dlp when you have it installed (`brew install yt-dlp`; Flick bundles nothing and runs it only for an address macOS can't play), at the quality of one MP4 stream (usually up to 720p).
+- **Loop and A-B loop:** Playback › Loop (⇧L) repeats the video (also inside a playlist). Playback › A-B Loop (⇧A) takes three presses: set A, set B (it loops between them), clear.
+- **Picture in Picture:** View › Picture in Picture (⌥P) floats the video in a small panel above every app and Space, for every format. Click it to play or pause, double-click or close it to put the video back in the window.
+- **AirPlay:** View › AirPlay… (⌥A) and a button on the bar, for files macOS plays itself (an MP4/MOV/M4V that Flick plays itself is reopened through AVPlayer at the same second; seek previews and frame stepping are then AVPlayer's). Matroska, AVI and other FFmpeg formats can't be sent over AirPlay and say so; the Mac's Screen Mirroring still works for them.
+- **Media keys:** play/pause, skip and the Now Playing widget control the video once one is playing.
+- **Languages:** the menus, Settings titles and on-screen messages come in German, French, Spanish, Italian, Brazilian Portuguese, Japanese, Korean and Simplified Chinese (machine translations, not yet reviewed by native speakers). The rest of Settings, Help, the recorder and the tour are English for now. `Tools/translations.py` holds the tables.
 - **Playlists:** open or drop several files or a folder. They play in one window with a list on the left.
 - **Default app:** Settings › General sets Flick as the app that opens each group of file types (MP4, MKV, AVI, MP3, FLAC…), one group or all, and Restore puts back the app each had before. macOS may ask you to confirm each change.
 - **Updates:** Flick › Check for Updates… looks for a new version (Sparkle), and Settings › General has a switch for a daily automatic check. It never checks while a video plays or a recording runs, and not at launch: the first check comes 45 s or more later, and Sparkle is loaded only then. Nothing is installed without asking, and every update is signature-checked. See SECURITY.md.
-- **Audio recording:** File › New Audio Recording (⌃⌥⌘N) records from a microphone or, with Source set to System Audio, the sound the Mac is playing; Sensitivity makes the recording louder or quieter. Space starts and stops. On the waveform, pinch to zoom, swipe sideways to move along and swipe up or down to change the height of the bars. Afterwards drag on the waveform to select a part, then Trim (⌘T) keeps it or Delete removes it; Split (⌘Y) cuts at the playhead; ⌘Z undoes. Save (⌘S) writes M4A, MP3, Ogg (Opus) or WAV, as one file or one per clip. The link `flick://record` starts a recording at once: `Extras/Flick Recording.alfredworkflow` adds the Alfred keyword `rec` for it.
+- **Audio recording:** File › New Audio Recording (⇧⌘N) records from a microphone or, with Source set to System Audio, the sound the Mac is playing; Sensitivity makes the recording louder or quieter. Space starts and stops. On the waveform, pinch to zoom, swipe sideways to move along and swipe up or down to change the height of the bars. Afterwards drag on the waveform to select a part, then Trim (⌘T) keeps it or Delete removes it; Split (⌘Y) cuts at the playhead; ⌘Z undoes. Save (⌘S) writes M4A, MP3, Ogg (Opus) or WAV, as one file or one per clip. The link `flick://record` starts a recording at once: `Extras/Flick Recording.alfredworkflow` adds the Alfred keyword `rec` for it.
 - **Onboarding:** a six-step tour over the player the first time a video opens; Help › Onboarding shows it again.
 - **Resume:** every video reopens where you left it. Playback › Clear Playback Cache forgets them all.
 - **File info (I):** container, codecs, resolution, frame rate, HDR, channels, bitrate, language and which decoder is playing.
@@ -39,14 +49,22 @@ Every command has a row in Settings (⌘,), where you can change its key, add mo
 | ← / → | Skip back / forward 5 s (Shift 1 s, Option 30 s, Shift+Page Up/Down 10 min) |
 | `,` / `.` | Step one frame back / forward |
 | `[` / `]` | Slower / faster by one step; 1–4 set 1×–4×; ⌫ is normal speed |
-| ↑ / ↓ | Volume (past 100% raises the Mac's own volume); M mutes |
+| ↑ / ↓ | Volume, up to 200% (past 100% is Flick's own gain behind a limiter; the Mac's volume is never touched); M mutes |
 | F or ⌃⌘F | Full screen |
-| I | File info |
+| I, ⇧I | File info; pin it so it stays up |
 | `\` or L | Show / hide the playlist (↑/↓ switch videos while it shows, ⌥↑/⌥↓ set the volume) |
 | C | Show / hide subtitles |
-| V | Show / hide the controls |
+| V, ⇧V | Show / hide the controls; pin them so they stay up |
 | ⌘O, ⇧⌘O, ⌥R | Open, add a subtitle file, open the most recent video |
-| ⌃⌥⌘N, ⌘T, ⌘Y | New audio recording; trim and split it |
+| ⇧⌘N, ⌘T, ⌘Y | New audio recording; trim and split it |
+| B | Next audio track |
+| J / K, ⇧J | Audio earlier / later by 0.1 s; reset |
+| G / H, ⇧G | Subtitles earlier / later by 0.1 s; reset |
+| ⌘→ / ⌘← | Next / previous chapter |
+| P | Save a screenshot |
+| ⇧L, ⇧A | Loop; A-B loop (set A, set B, clear) |
+| ⌥P, ⌥A | Picture in Picture; AirPlay |
+| ⌘U, ⇧⌘D | Open a web address; search online subtitles |
 | ? | This list, in Flick Help (every key above, one ruled row each) |
 
 Also set in Settings by default: A and S change the speed by 0.1× and 0.2×, Z and X skip 10 s, D resets the speed (and goes back), R jumps to 2× (and back).
@@ -70,6 +88,7 @@ Tests are small command-line harnesses in `Bench/`. `CLAUDE.md` has the build co
 Bench/make-formats.sh                    # test clips, including truncated and corrupt ones
 Bench/opentest/opentest file…            # opens each file off screen and checks clock and picture move, before and after a seek
 Bench/colortest/colortest Media/color/*  # compares colour with mpv
+Bench/build-harness.sh featuretest      # audio tracks, chapters, delays, screenshots, web addresses and the OpenSubtitles client (see its header)
 ```
 
 ## License

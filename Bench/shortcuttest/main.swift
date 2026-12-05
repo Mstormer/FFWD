@@ -33,6 +33,29 @@ if ProcessInfo.processInfo.environment["MAKE_MOVED_TABLE"] != nil {
     ud.set(3, forKey: "old-table-marker")
     exit(0)
 }
+if ProcessInfo.processInfo.environment["MAKE_V3_TABLE"] != nil {
+    // leaves a version-3 table (0.3.x: none of the 0.4.0 commands) in which the owner already uses G for Next Frame, for the "old-table-marker 4" run
+    var t = Shortcuts.defaults.filter { !$0.action.addedIn040 }
+    t.append(Shortcut(action: .nextFrame, key: "g", modifiers: 0, value: 0))
+    // 0.3.x still had New Audio Recording on ⌃⌥⌘N
+    if let i = t.firstIndex(where: { $0.action == .newRecording }) { t[i].modifiers = NSEvent.ModifierFlags([.control, .option, .command]).rawValue }
+    Shortcuts.shared.items = t
+    ud.set(3, forKey: "shortcutsVersion")
+    ud.set(4, forKey: "old-table-marker")
+    exit(0)
+}
+if ProcessInfo.processInfo.environment["MAKE_V4_TABLE"] != nil {
+    // a table a test build of 0.4.0 saved at version 4 (no pins; old recording key) where the owner has their own row on ⇧⌘N and on ⇧V: both clashes must go the owner's way, for "old-table-marker 5"
+    var t = Shortcuts.defaults.filter { $0.action != .pinInfo && $0.action != .pinControlBar }
+    let i = t.firstIndex { $0.action == .newRecording }!
+    t[i].modifiers = NSEvent.ModifierFlags([.control, .option, .command]).rawValue
+    t.append(Shortcut(action: .nextFrame, key: "n", modifiers: NSEvent.ModifierFlags([.shift, .command]).rawValue, value: 0))
+    t.append(Shortcut(action: .previousFrame, key: "v", modifiers: NSEvent.ModifierFlags.shift.rawValue, value: 0))
+    Shortcuts.shared.items = t
+    ud.set(4, forKey: "shortcutsVersion")
+    ud.set(5, forKey: "old-table-marker")
+    exit(0)
+}
 let first = Shortcuts.shared.items
 print("rows:", first.count, "version:", ud.integer(forKey: "shortcutsVersion"))
 
@@ -43,6 +66,26 @@ for r in Shortcuts.defaults where !r.key.isEmpty { if !seen.insert("\(r.modifier
 check(clashes.isEmpty, "default keys are unique \(clashes)")
 check(Shortcuts.defaults.contains { $0.action == .toggleSubtitles && $0.key == "c" }, "C is a default for subtitles")
 check(Shortcuts.defaults.contains { $0.action == .showHelp && $0.key == "?" && $0.modifiers == 0 }, "? is a default for Help")
+
+// 1b. the 0.4.0 commands: every one has a default row with its documented key, and a menu title
+for (a, k, m) in [(ShortcutAction.cycleAudioTrack, "b", UInt(0)), (.audioDelayEarlier, "j", 0), (.audioDelayLater, "k", 0), (.resetAudioDelay, "j", NSEvent.ModifierFlags.shift.rawValue),
+                  (.subtitleDelayEarlier, "g", 0), (.subtitleDelayLater, "h", 0), (.resetSubtitleDelay, "g", NSEvent.ModifierFlags.shift.rawValue),
+                  (.nextChapter, MainMenu.key(NSRightArrowFunctionKey), NSEvent.ModifierFlags.command.rawValue),
+                  (.previousChapter, MainMenu.key(NSLeftArrowFunctionKey), NSEvent.ModifierFlags.command.rawValue),
+                  (.screenshot, "p", 0), (.openURL, "u", NSEvent.ModifierFlags.command.rawValue),
+                  (.toggleLoop, "l", NSEvent.ModifierFlags.shift.rawValue), (.toggleABLoop, "a", NSEvent.ModifierFlags.shift.rawValue),
+                  (.pictureInPicture, "p", NSEvent.ModifierFlags.option.rawValue), (.airPlay, "a", NSEvent.ModifierFlags.option.rawValue),
+                  (.pinInfo, "i", NSEvent.ModifierFlags.shift.rawValue), (.pinControlBar, "v", NSEvent.ModifierFlags.shift.rawValue)] {
+    check(Shortcuts.defaults.contains { $0.action == a && $0.key == k && $0.modifiers == m }, "\(a.rawValue) is a default row (\(k))")
+    check(a.addedIn040, "\(a.rawValue) is in the 0.4.0 migration list")
+}
+check(Shortcuts.defaults.contains { $0.action == .newRecording && $0.key == "n" && $0.modifiers == NSEvent.ModifierFlags([.command, .shift]).rawValue }, "New Audio Recording is on ⇧⌘N by default")
+check(ShortcutAction.allCases.allSatisfy { !Shortcuts.title($0, $0.defaultValue).isEmpty && !$0.title.isEmpty }, "every command has a menu title and a Settings title")
+check(ShortcutAction.openURL.isAppLevel && !ShortcutAction.cycleAudioTrack.isAppLevel, "Open URL works with no video open; the audio track needs one")
+// raw values never change (saved tables decode by name): the 0.3.x ones are spot-checked, the 0.4.0 ones pinned
+check(ShortcutAction.toggleController.rawValue == "toggleController" && ShortcutAction.splitRecording.rawValue == "splitRecording", "0.3.x raw values are unchanged")
+check([ShortcutAction.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay, .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay, .nextChapter, .previousChapter, .screenshot, .openURL, .searchSubtitles, .toggleLoop, .toggleABLoop, .pictureInPicture, .airPlay, .pinInfo, .pinControlBar].map(\.rawValue)
+      == ["cycleAudioTrack", "audioDelayEarlier", "audioDelayLater", "resetAudioDelay", "subtitleDelayEarlier", "subtitleDelayLater", "resetSubtitleDelay", "nextChapter", "previousChapter", "screenshot", "openURL", "searchSubtitles", "toggleLoop", "toggleABLoop", "pictureInPicture", "airPlay", "pinInfo", "pinControlBar"], "0.4.0 raw values are pinned")
 
 // 2. migration (run with a saved old table in this process's defaults domain)
 if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 1 {
@@ -66,6 +109,30 @@ if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 3 {
     check(first.contains { $0.action == .advance && $0.value == 5 && $0.key == "k" }, "the moved row is kept")
 }
 
+if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 4 {
+    // a 0.3.x table (version 3) gains the 0.4.0 rows once, where their keys are free (here the owner had G on Next Frame)
+    check(ud.integer(forKey: "shortcutsVersion") == 5, "the saved table moved to version 5")
+    let shiftCmd = NSEvent.ModifierFlags([.shift, .command]).rawValue
+    check(first.contains { $0.action == .newRecording && $0.key == "n" && $0.modifiers == shiftCmd }, "New Audio Recording moved from ⌃⌥⌘N to ⇧⌘N")
+    check(first.contains { $0.action == .pinInfo && $0.key == "i" && $0.modifiers == NSEvent.ModifierFlags.shift.rawValue }, "Pin Info (⇧I) was added")
+    check(first.contains { $0.action == .pinControlBar && $0.key == "v" && $0.modifiers == NSEvent.ModifierFlags.shift.rawValue }, "Pin Controls (⇧V) was added")
+    for a in [ShortcutAction.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay, .nextChapter, .previousChapter, .screenshot, .openURL] {
+        check(first.contains { $0.action == a }, "\(a.rawValue) was added to the old table")
+    }
+    check(!first.contains { $0.action == .subtitleDelayEarlier }, "Subtitles Earlier was not added: G was already taken")
+    check(first.contains { $0.action == .nextFrame && $0.key == "g" }, "the owner's own G row is kept")
+    check(first.filter { $0.action == .screenshot }.count == 1, "no duplicate rows")
+}
+
+if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 5 {
+    check(ud.integer(forKey: "shortcutsVersion") == 5, "the version-4 table moved to version 5")
+    check(first.contains { $0.action == .newRecording && $0.key == "n" && $0.modifiers == NSEvent.ModifierFlags([.control, .option, .command]).rawValue }, "New Audio Recording keeps ⌃⌥⌘N: the owner's own row holds ⇧⌘N")
+    check(first.contains { $0.action == .nextFrame && $0.key == "n" }, "the owner's row on ⇧⌘N is kept")
+    check(!first.contains { $0.action == .pinControlBar }, "Pin Controls stays unbound: the owner's row holds ⇧V")
+    check(first.contains { $0.action == .previousFrame && $0.key == "v" }, "the owner's row on ⇧V is kept")
+    check(first.contains { $0.action == .pinInfo && $0.key == "i" }, "Pin Info (⇧I) was added")
+}
+
 // 3. menu built from the table
 let app = AppDelegate()
 NSApp.delegate = app
@@ -87,6 +154,41 @@ if (ud.object(forKey: "old-table-marker") as? Int) != 3 {       // (that run mov
     check(menuItems("Playback").contains { $0.title == "Skip Forward 5 Seconds" && $0.keyEquivalent == MainMenu.key(NSRightArrowFunctionKey) }, "Skip Forward 5 Seconds is on → in the menu")
 }
 check(menuItems("File").contains { $0.title == "Open…" && $0.keyEquivalent == "o" && $0.keyEquivalentModifierMask == .command }, "Open… keeps ⌘O")
+check(["x", "c", "v", "a"].allSatisfy { Shortcuts.isReserved($0, NSEvent.ModifierFlags.command.rawValue) }, "the key recorder refuses ⌘X, ⌘C, ⌘V and ⌘A (the Edit menu owns them)")
+check(ShortcutAction.allCases.filter { $0.addedIn040 && ($0 != .searchSubtitles || OpenSubtitles.enabled) }.allSatisfy { a in Shortcuts.shared.items.contains { $0.action == a } },
+      "every 0.4.0 command has a row in the table, with its key or (where the user's own key was in the way) none")
+do {   // the Edit menu has the standard text commands, so ⌘V pastes into the Open URL field, the subtitle search and the key fields
+    for (t, k, sel) in [("Cut", "x", #selector(NSText.cut(_:))), ("Copy", "c", #selector(NSText.copy(_:))), ("Paste", "v", #selector(NSText.paste(_:))), ("Select All", "a", #selector(NSText.selectAll(_:)))] {
+        check(menuItems("Edit").contains { $0.title == t && $0.keyEquivalent == k && $0.keyEquivalentModifierMask == .command && $0.action == sel && $0.target == nil }, "Edit › \(t) is on ⌘\(k.uppercased()), sent to whatever has focus")
+    }
+    check(menuItems("Edit").contains { $0.title == "Undo" && $0.keyEquivalent == "z" } && menuItems("Edit").contains { $0.title == "Trim to Selection" }, "the recorder's Undo and Trim are still in the Edit menu")
+    // a pasted address lands in a text field: the same responder-chain call the menu makes (the clipboard is put back afterwards)
+    let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
+    let f = NSTextField(frame: NSRect(x: 10, y: 10, width: 280, height: 24)); w.contentView?.addSubview(f)
+    w.makeFirstResponder(f)
+    let pb = NSPasteboard.general, saved = pb.pasteboardItems?.map { i in Dictionary(uniqueKeysWithValues: i.types.compactMap { t in i.data(forType: t).map { (t, $0) } }) } ?? []
+    pb.clearContents(); pb.setString("https://example.com/video.mp4", forType: .string)
+    let handled = w.firstResponder?.tryToPerform(#selector(NSText.paste(_:)), with: nil) ?? false
+    check(handled && f.currentEditor()?.string == "https://example.com/video.mp4", "pasting puts the copied address into the focused field")
+    f.abortEditing(); w.orderOut(nil)
+    pb.clearContents()
+    for item in saved { let n = NSPasteboardItem(); for (t, d) in item { n.setData(d, forType: t) }; pb.writeObjects([n]) }
+}
+if (ud.object(forKey: "old-table-marker") as? Int) == nil {
+    check(menuItems("File").contains { $0.title == "Open URL…" && $0.keyEquivalent == "u" && $0.keyEquivalentModifierMask == .command }, "Open URL… is in the File menu on ⌘U")
+    check(menuItems("File").contains { $0.title == "Search Online Subtitles…" } == OpenSubtitles.enabled, "Search Online Subtitles… is in the File menu exactly when the service is switched on (\(OpenSubtitles.enabled))")
+    check(menuItems("Playback").contains { $0.title == "Loop" && $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .shift }, "Loop is in the Playback menu on ⇧L")
+    check(menuItems("Playback").contains { $0.title == "Set Loop Start (A)" && $0.keyEquivalent == "a" }, "the A-B loop item is in the Playback menu on ⇧A")
+    check(menuItems("View").contains { $0.title == "Enter Picture in Picture" }, "Picture in Picture is in the View menu")
+    check(menuItems("View").contains { $0.title == "AirPlay…" }, "AirPlay… is in the View menu")
+    check(menuItems("Playback").contains { $0.title == "Next Audio Track" && $0.keyEquivalent == "b" }, "Next Audio Track is in the Playback menu on B")
+    check(menuItems("Playback").contains { $0.title == "Audio Later by 0.1 Seconds" && $0.keyEquivalent == "k" }, "Audio Later is on K")
+    check(menuItems("Playback").contains { $0.title == "Audio Earlier by 0.1 Seconds" && $0.keyEquivalent == "j" }, "Audio Earlier is on J")
+    check(menuItems("Playback").contains { $0.title == "Next Chapter" && $0.keyEquivalent == MainMenu.key(NSRightArrowFunctionKey) }, "Next Chapter is on ⌘→")
+    check(menuItems("Playback").contains { $0.title == "Save Screenshot" && $0.keyEquivalent == "p" }, "Save Screenshot is on P")
+    check(menuItems("Playback").contains { $0.title == "Audio Track" && $0.submenu != nil } && menuItems("Playback").contains { $0.title == "Chapters" && $0.submenu != nil }, "the Audio Track and Chapters submenus exist")
+    check(menuItems("View").contains { $0.title == "Subtitles Later by 0.1 Seconds" && $0.keyEquivalent == "h" }, "Subtitles Later is in the View menu on H")
+}
 check(menuItems("Flick").contains { $0.title == "Quit Flick" && $0.keyEquivalent == "q" }, "Quit Flick is the system's")
 
 // 3b. a removed row keeps its menu item (without a key), and plain keys never reach windows that aren't players
@@ -125,7 +227,7 @@ if args.count > 1 {
     let obs = adopt(w)
     var waited = 0.0
     while wc.view.backend == nil && !wc.view.openFailed && waited < 20 { spin(0.1); waited += 0.1 }
-    guard let b = wc.view.backend else { print("no player"); exit(1) }
+    guard let b = wc.view.backend else { print("no player; openFailed:", wc.view.openFailed, "after", waited, "s"); exit(1) }
     spin(0.5)
     func at() -> Double { b.currentSeconds }
     let right = realKey(124)
@@ -155,7 +257,7 @@ if args.count > 1 {
     spin(0.2)
     check(ud.float(forKey: "rate") == 1, "⌫ is normal speed")
     // volume keys (↑) change volume with no playlist
-    b.volume = 0.5                  // below 100%, so ↑ stays on the player's own volume and never touches the Mac's
+    b.volume = 0.5
     let v0 = b.volume
     wc.view.keyDown(with: realKey(126)); spin(0.2)
     check(b.volume != v0, "↑ changes the volume (\(v0) → \(b.volume))")
@@ -254,6 +356,14 @@ if args.count > 2 {
     try? fm.copyItem(at: srt, to: tmp.appendingPathComponent("vid.srt"))          // appears while the video is open
     c(); c(); spin(0.8)                                                            // two quick presses: one look, one copy
     check(wc.view.captionSources.count == 1 && wc.view.captionChoice == 0, "C found vid.srt that appeared later, once, and turned it on (\(state()))")
+    wc.view.keyDown(with: realKey(4)); spin(0.2)
+    check(abs(wc.view.subtitleDelay - 0.1) < 1e-9, "H delays the subtitles by 0.1 s (\(wc.view.subtitleDelay))")
+    wc.view.keyDown(with: realKey(5)); wc.view.keyDown(with: realKey(5)); spin(0.2)
+    if (ud.object(forKey: "old-table-marker") as? Int) != 4 {      // (that table keeps the owner's G on Next Frame, so G is not Subtitles Earlier there)
+        check(abs(wc.view.subtitleDelay + 0.1) < 1e-9, "G G moves them to −0.1 s (\(wc.view.subtitleDelay))")
+    }
+    wc.view.keyDown(with: realKey(5, shift: true)); spin(0.2)
+    check(wc.view.subtitleDelay == 0, "⇧G resets the delay")
     c(); spin(0.3)
     check(wc.view.captionChoice == nil, "C again turns it off")
     try? fm.createDirectory(at: tmp.appendingPathComponent("Subs"), withIntermediateDirectories: true)

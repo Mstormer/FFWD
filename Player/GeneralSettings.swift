@@ -23,21 +23,21 @@ enum DefaultApps {
     }
 
     static let groups: [Group] = [
-        Group(title: "MP4 and M4V", extensions: ["mp4", "m4v"]),
-        Group(title: "QuickTime movie", extensions: ["mov"]),
+        Group(title: L("MP4 and M4V"), extensions: ["mp4", "m4v"]),
+        Group(title: L("QuickTime movie"), extensions: ["mov"]),
         Group(title: "3GP", extensions: ["3gp", "3g2"]),
-        Group(title: "Matroska and WebM", extensions: ["mkv", "mk3d", "webm"]),
-        Group(title: "AVI and DivX", extensions: ["avi", "divx", "xvid"]),
-        Group(title: "MPEG and DVD", extensions: ["mpg", "mpeg", "vob", "m2v", "m1v"]),
-        Group(title: "Transport streams", extensions: ["ts", "m2ts", "mts", "m2t"]),
-        Group(title: "Windows Media", extensions: ["wmv", "asf", "wma"]),
-        Group(title: "Flash and RealMedia", extensions: ["flv", "f4v", "rm", "rmvb"]),
-        Group(title: "Other video", extensions: ["ogv", "ogm", "mxf", "nut", "wtv", "ivf", "y4m", "dv", "h264", "h265", "hevc"]),
+        Group(title: L("Matroska and WebM"), extensions: ["mkv", "mk3d", "webm"]),
+        Group(title: L("AVI and DivX"), extensions: ["avi", "divx", "xvid"]),
+        Group(title: L("MPEG and DVD"), extensions: ["mpg", "mpeg", "vob", "m2v", "m1v"]),
+        Group(title: L("Transport streams"), extensions: ["ts", "m2ts", "mts", "m2t"]),
+        Group(title: L("Windows Media"), extensions: ["wmv", "asf", "wma"]),
+        Group(title: L("Flash and RealMedia"), extensions: ["flv", "f4v", "rm", "rmvb"]),
+        Group(title: L("Other video"), extensions: ["ogv", "ogm", "mxf", "nut", "wtv", "ivf", "y4m", "dv", "h264", "h265", "hevc"]),
         Group(title: "MP3", extensions: ["mp3", "mp2"]),
-        Group(title: "AAC and M4A", extensions: ["aac", "m4a"]),
-        Group(title: "WAV and AIFF", extensions: ["wav", "aif", "aiff", "caf"]),
-        Group(title: "FLAC, Opus and Ogg", extensions: ["flac", "ogg", "oga", "opus", "spx"]),
-        Group(title: "Other audio", extensions: ["ape", "wv", "tta", "mpc", "tak", "dts", "ac3", "eac3", "mka", "amr", "mlp", "thd"]),
+        Group(title: L("AAC and M4A"), extensions: ["aac", "m4a"]),
+        Group(title: L("WAV and AIFF"), extensions: ["wav", "aif", "aiff", "caf"]),
+        Group(title: L("FLAC, Opus and Ogg"), extensions: ["flac", "ogg", "oga", "opus", "spx"]),
+        Group(title: L("Other audio"), extensions: ["ape", "wv", "tta", "mpc", "tak", "dts", "ac3", "eac3", "mka", "amr", "mlp", "thd"]),
     ]
 
     private static let storeKey = "previousDefaultApps"      // type identifier → path of the app that held it before Flick
@@ -59,11 +59,11 @@ enum DefaultApps {
     /// "Flick", another app's name, "Mixed" or "None" for a group.
     static func status(_ g: Group) -> (text: String, allFlick: Bool, anyFlick: Bool) {
         let hs = g.types.map { handler($0) }
-        guard !hs.isEmpty else { return ("Not available", false, false) }
+        guard !hs.isEmpty else { return (L("Not available"), false, false) }
         let flick = hs.filter { isFlick($0) }.count
         if flick == hs.count { return ("Flick", true, true) }
-        let names = Set(hs.map { $0.map(name) ?? "None" })
-        return (names.count == 1 ? names.first! : "Mixed", false, flick > 0)
+        let names = Set(hs.map { $0.map(name) ?? L("None") })
+        return (names.count == 1 ? names.first! : L("Mixed"), false, flick > 0)
     }
 
     /// Returns how many types could not be changed.
@@ -108,15 +108,15 @@ final class GeneralPane: NSObject {
 
     override init() {
         super.init()
-        let heading = NSTextField(labelWithString: "Open with Flick")
+        let heading = NSTextField(labelWithString: L("Open with Flick"))
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
-        let hint = NSTextField(wrappingLabelWithString: "Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before.")
+        let hint = NSTextField(wrappingLabelWithString: L("Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before."))
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
 
-        makeAll.title = "Make Flick the Default for All"; makeAll.bezelStyle = .rounded
+        makeAll.title = L("Make Flick the Default for All"); makeAll.bezelStyle = .rounded
         makeAll.target = self; makeAll.action = #selector(makeAllDefault)
-        restoreAll.title = "Restore All"; restoreAll.bezelStyle = .rounded
+        restoreAll.title = L("Restore All"); restoreAll.bezelStyle = .rounded
         restoreAll.target = self; restoreAll.action = #selector(restoreAllDefaults)
         let top = NSStackView(views: [makeAll, restoreAll]); top.spacing = 8
 
@@ -171,34 +171,45 @@ final class GeneralPane: NSObject {
 
     /// Handlers can change outside Flick (Finder's Get Info), so this runs whenever the page comes forward, and
     /// only then: it asks LaunchServices about every type, which is no work to do for a page nobody is looking at.
+    private var refreshID = 0
+    var buttonTitles: [String] { buttons.map { $0.2.title } }
     func refresh() {
         guard view.window?.isVisible == true else { return }
-        for (g, label, button) in buttons {
-            let s = DefaultApps.status(g)
-            label.stringValue = s.text
-            button.title = s.allFlick ? "Restore" : "Use Flick"
-            button.isEnabled = !busy
+        refreshID += 1
+        let mine = refreshID
+        let groups = buttons.map { $0.0 }
+        // LaunchServices is asked off the main thread (about 15–50 ms), so switching to this page never waits on it; the old text stays until the answer comes
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let all = groups.map { DefaultApps.status($0) }
+            DispatchQueue.main.async {
+                guard let self, mine == self.refreshID else { return }
+                for ((_, label, button), s) in zip(self.buttons, all) {
+                    label.stringValue = s.text
+                    button.title = s.allFlick ? L("Restore") : L("Use Flick")
+                    button.isEnabled = !self.busy
+                }
+                self.makeAll.isEnabled = !self.busy; self.restoreAll.isEnabled = !self.busy
+            }
         }
-        makeAll.isEnabled = !busy; restoreAll.isEnabled = !busy
     }
 
     private func run(_ types: [UTType], make: Bool) {
         guard !busy, !types.isEmpty else { return }
         runID += 1
         let mine = runID
-        busy = true; refresh(); status.stringValue = make ? "Changing… macOS may ask you to confirm each change." : "Restoring… macOS may ask you to confirm each change."
+        busy = true; refresh(); status.stringValue = make ? L("Changing… macOS may ask you to confirm each change.") : L("Restoring… macOS may ask you to confirm each change.")
         Task { @MainActor in
             let failed = make ? await DefaultApps.makeFlickDefault(types) : await DefaultApps.restore(types)
             guard mine == runID else { refresh(); return }             // given up on below, and another change started since
             busy = false; refresh()
-            status.stringValue = failed == 0 ? (make ? "Done. Flick now opens these." : "Done. The earlier apps are back.")
-                                             : "\(failed) type\(failed == 1 ? "" : "s") could not be changed (macOS declined, or no other app can open it)."
+            status.stringValue = failed == 0 ? (make ? L("Done. Flick now opens these.") : L("Done. The earlier apps are back."))
+                                             : (failed == 1 ? L("1 type could not be changed (macOS declined, or no other app can open it).") : String(format: L("%d types could not be changed (macOS declined, or no other app can open it)."), failed))
         }
         // macOS may be waiting on a confirmation window, or may never answer: the buttons must not stay dead
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
             guard let self, self.busy, mine == self.runID else { return }
             self.busy = false; self.refresh()
-            self.status.stringValue = "macOS hasn't answered yet. Look for a confirmation window, or try again."
+            self.status.stringValue = L("macOS hasn't answered yet. Look for a confirmation window, or try again.")
         }
     }
 

@@ -23,9 +23,14 @@ Bench/uitest/uitest
 *.dSYM/
 Vendor/
 Bench/opentest/opentest
+Bench/featuretest/featuretest
 Bench/colortest/colortest
 Bench/ratetest/ratetest
 Bench/shortcuttest/shortcuttest
 Bench/perftest/perftest
 Bench/rectest/rectest
 Bench/pausetest/pausetest
+Bench/lanetest/lanetest
+Bench/swipetest/swipetest
+Bench/energy/energy*
+Bench/perftest/perftest[-0-9]*

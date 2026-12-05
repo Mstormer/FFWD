@@ -51,6 +51,8 @@ LAMEVER=$(sed -n 's/^VER=//p' Tools/build-lame.sh)
 { printf '\n------------------------------------------------------------------------------\nFlick: GNU General Public License version 3\n\n'; cat LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 cp Player/Credits.html $APP/Contents/Resources/                 # shown in the About box
 [[ -f Player/AppIcon.icns ]] && cp Player/AppIcon.icns $APP/Contents/Resources/
+cp -R Player/Localization/*.lproj $APP/Contents/Resources/     # interface languages (Localizable.strings; see Tools/extract-strings.py)
+LANGS=$(cd Player/Localization && for d in *.lproj; do printf '<string>%s</string>' "${d%.lproj}"; done)
 cat > $APP/Contents/Info.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -59,8 +61,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.flick</string>
 <key>CFBundleExecutable</key><string>Flick</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.3.1</string>
-<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>0.4.0</string>
+<key>CFBundleVersion</key><string>16</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -68,6 +70,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>SUPublicEDKey</key><string>$SU_PUBLIC_ED_KEY</string>
 <key>SUEnableAutomaticChecks</key><true/>
 <key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>CFBundleLocalizations</key><array>$LANGS</array>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsForMedia</key><true/></dict>
 <key>NSMicrophoneUsageDescription</key><string>Flick records sound from the microphone when you start an audio recording.</string>
 <key>CFBundleURLTypes</key><array><dict>
   <key>CFBundleURLName</key><string>com.amplifyinteractions.flick</string>

@@ -52,10 +52,8 @@ final class AudioDecoder {
         while !ended {
             guard let out = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: frames) else { return nil }
             var error: NSError?
-            var fed = false
             let status = converter.convert(to: out, error: &error) { [self] _, outStatus in
-                // one source buffer per call keeps the timestamp of what comes out known
-                if fed { outStatus.pointee = .noDataNow; return nil }
+                // after the first source buffer the converter is fed again until the output buffer is full
                 guard let sb = pending ?? source.next() else { outStatus.pointee = .endOfStream; return nil }
                 pending = nil
                 guard let buf = Self.buffer(sb, input) else { outStatus.pointee = .noDataNow; return nil }
@@ -65,7 +63,6 @@ final class AudioDecoder {
                     next = t.isFinite ? t : target
                     skip = Int(min(1e9, max(0, ((target - next!) * output.sampleRate).rounded())))
                 }
-                fed = true
                 outStatus.pointee = .haveData
                 return buf
             }
@@ -123,6 +120,7 @@ final class AudioOut {
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
     private let pitch = AVAudioUnitTimePitch()
+    private let limiter = Boost.makeLimiter()                 // volume past 100%: gain behind a peak limiter (bypassed below)
     private let decoder: AudioDecoder
     private let q: DispatchQueue
     private var gen = 0
@@ -138,15 +136,19 @@ final class AudioOut {
 
     init?(source: AudioSource, queue: DispatchQueue) {
         guard let d = AudioDecoder(source) else { return nil }
+        let began = CACurrentMediaTime()
         decoder = d
         q = queue
         engine.attach(node)
         engine.attach(pitch)
+        engine.attach(limiter)
         engine.connect(node, to: pitch, format: d.output)
-        engine.connect(pitch, to: engine.mainMixerNode, format: d.output)
+        engine.connect(pitch, to: limiter, format: d.output)
+        engine.connect(limiter, to: engine.mainMixerNode, format: d.output)
         engine.prepare()
         guard (try? engine.start()) != nil else { return nil }
         engine.pause()                              // runs only while playing
+        Trace.log(String(format: "audio engine made in %.1f ms%@", (CACurrentMediaTime() - began) * 1000, Thread.isMainThread ? " (main thread)" : ""))
         // headphones in or out, another output picked: the engine stops; pick up where the picture is
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             self?.q.async {
@@ -189,17 +191,35 @@ final class AudioOut {
         get { state.value.muted }
         set { state.value.muted = newValue; applyVolume() }
     }
-    private func applyVolume() { let s = state.value; engine.mainMixerNode.outputVolume = s.muted ? 0 : s.volume }
+    private func applyVolume() {
+        let s = state.value
+        engine.mainMixerNode.outputVolume = s.muted ? 0 : min(1, s.volume)
+        Boost.apply(s.volume, to: limiter)
+    }
 
-    /// Drop everything and get ready to play from `seconds` (media time).
+    /// Drop everything and get ready to play from `seconds` (media time). Before the start of the sound (a negative time: the
+    /// sound is delayed and the picture is near its beginning) that long a silence plays first, so the sound is late and not early.
     func reset(at seconds: Double) {
         gen &+= 1
         paused = false
         node.stop()
-        decoder.reset(at: seconds)
+        decoder.reset(at: max(0, seconds))
         start = seconds
         scheduled = 0
+        let g = gen
+        if seconds < 0, let quiet = Self.silence(-seconds, decoder.output) {
+            scheduled += -seconds
+            node.scheduleBuffer(quiet, completionCallbackType: .dataConsumed) { [weak self] _ in self?.q.async { self?.fill(g) } }
+        }
         fill(gen)
+    }
+
+    private static func silence(_ seconds: Double, _ format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let frames = AVAudioFrameCount(min(seconds, 60) * format.sampleRate)
+        guard frames > 0, let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else { return nil }
+        b.frameLength = frames
+        for buf in UnsafeMutableAudioBufferListPointer(b.mutableAudioBufferList) { if let d = buf.mData { memset(d, 0, Int(buf.mDataByteSize)) } }
+        return b
     }
 
     func play() {
@@ -230,16 +250,14 @@ final class AudioOut {
     /// Top up the scheduled audio on the owner's queue (after a rate change).
     func topUp() { q.async { [self] in fill(gen) } }
 
-    /// Keep about half a second (at the current rate) scheduled.
+    /// Keep about half a second (at the current rate) scheduled; each consumed buffer asks for more. (Buffers are 4096 frames, so this is about a dozen calls a second.)
     private func fill(_ g: Int) {
         guard g == gen else { return }
         let ahead = 0.5 * Double(max(1, rate))
         while scheduled - played < ahead {
-            guard let b = decoder.read(4096) else { return }
+            guard let b = decoder.read(4096) else { break }
             scheduled += Double(b.frameLength) / decoder.output.sampleRate
-            node.scheduleBuffer(b, completionCallbackType: .dataConsumed) { [weak self] _ in
-                self?.q.async { self?.fill(g) }
-            }
+            node.scheduleBuffer(b, completionCallbackType: .dataConsumed) { [weak self] _ in self?.q.async { self?.fill(g) } }
         }
     }
 
@@ -284,10 +302,27 @@ final class SyncedAudio {
         guard let o = AudioOut(source: source, queue: aq) else { return nil }
         out = o
         self.sync = sync
-        o.resumeTime = { sync.currentTime().seconds }
+        o.resumeTime = { [delay] in sync.currentTime().seconds - delay.value }       // the sound runs `delay` behind the picture
     }
 
-    func reset(at seconds: Double) { aq.async { [out] in out.reset(at: seconds) } }
+    /// Audio delay in seconds (positive: the sound comes later than its picture). The sound is read from `delay`
+    /// earlier than the picture's time, and steering holds the picture clock that far ahead of what is heard.
+    private let delay = Locked(0.0)
+    func reset(at seconds: Double) { let d = delay.value; aq.async { [out] in out.reset(at: seconds - d) } }
+
+    /// A new delay while stopped or playing: from the picture's current time, `playing` carries on.
+    func setDelay(_ d: Double, at seconds: Double, playing: Bool, rate r: Float) {
+        delay.value = d
+        calm.value = AudioOut.now() + 1
+        // playing: the picture clock stops while the sound is set up again and starts when it is heard, as play() does; if it ran on,
+        // it would be ahead of the new sound and steering would pull it back in one jump a second later
+        if playing { pending.bump(); sync.setRate(0, time: sync.currentTime()) }
+        aq.async { [out] in
+            out.reset(at: seconds - d)
+            if playing { out.play() }
+        }
+        if playing { later(out.latency) { [sync] in sync.setRate(r, time: sync.currentTime()) } }
+    }
     func pause() { pending.bump(); aq.async { [out] in out.pause() } }
     func stop() { aq.sync { out.stop() } }
     var volume: Float { get { out.volume } set { out.volume = newValue } }
@@ -326,9 +361,9 @@ final class SyncedAudio {
     /// move it outright only when far apart (an output change).
     func steer(rate r: Float) {
         guard r > 0, AudioOut.now() > calm.value, sync.rate > 0, let heard = out.heard else { return }
-        let drift = heard - sync.currentTime().seconds
+        let drift = heard + delay.value - sync.currentTime().seconds
         if abs(drift) > 0.25 {
-            sync.setRate(r, time: CMTime(seconds: heard, preferredTimescale: 1_000_000_000))
+            sync.setRate(r, time: CMTime(seconds: heard + delay.value, preferredTimescale: 1_000_000_000))
         } else {
             sync.rate = r * Float(1 + max(-0.01, min(0.01, drift * 2)))
         }

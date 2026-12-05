@@ -39,6 +39,7 @@ final class MKVFile {
     /// Per-track totals that outlive the packet tables (the info panel's bitrate and frame rate).
     struct Totals { var count = 0; var bytes = 0; var first: Packet? }
     private(set) var totals: [Int: Totals] = [:]
+    private(set) var chapters: [Chapter] = []
     private(set) var timecodeScale: Int64 = 1_000_000  // ns per timestamp unit
     private(set) var duration: Double = 0              // seconds
     let base: UnsafePointer<UInt8>
@@ -175,6 +176,11 @@ final class MKVFile {
                 let end = sz < 0 ? segEnd : min(segEnd, o + Int(sz))
                 children(o, end) { cid, co, cn in if cid == 0xAE { self.parseTrack(co, co + cn) } }
                 o = end
+            case 0x1043A770: // Chapters
+                let end = sz < 0 ? segEnd : min(segEnd, o + Int(sz))
+                parseChapters(o, end, depth: 0)
+                chapters.sort { $0.start < $1.start }
+                o = end
             case 0x1F43B675: // Cluster
                 if headerOnly { return video != nil }
                 if sz < 0 {
@@ -198,6 +204,31 @@ final class MKVFile {
             duration = seconds(last.pts + Int64(last.duration))
         }
         return !tracks.isEmpty && video != nil && !(packets[video!.number]?.isEmpty ?? true)
+    }
+
+    /// EditionEntry (0x45B9) → ChapterAtom (0xB6): start in ns (0x91), hidden (0x98), disabled (0x4598), title in
+    /// ChapterDisplay (0x80) → ChapString (0x85). Atoms can nest; they are listed flat. The count is capped.
+    private func parseChapters(_ start: Int, _ end: Int, depth: Int) {
+        guard depth < 4 else { return }
+        children(start, end) { id, o, n in
+            switch id {
+            case 0x45B9: if depth == 0 && self.chapters.isEmpty { self.parseChapters(o, o + n, depth: depth + 1) }     // the first edition only
+            case 0xB6:
+                var t: Int64 = 0, hidden = false, off = false, title = ""
+                self.children(o, o + n) { cid, co, cn in
+                    switch cid {
+                    case 0x91: t = self.uint(co, cn)
+                    case 0x98: hidden = self.uint(co, cn) != 0
+                    case 0x4598: off = self.uint(co, cn) == 0
+                    case 0x80: if title.isEmpty { self.children(co, co + cn) { did, d0, dn in if did == 0x85 { title = self.string(d0, dn) } } }
+                    default: break
+                    }
+                }
+                if !hidden, !off, t >= 0, self.chapters.count < 10_000 { self.chapters.append(Chapter(start: Double(t) / 1e9, title: title)) }
+                self.parseChapters(o, o + n, depth: depth + 1)
+            default: break
+            }
+        }
     }
 
     private func parseTrack(_ start: Int, _ end: Int) {

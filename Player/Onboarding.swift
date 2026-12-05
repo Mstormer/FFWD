@@ -11,12 +11,12 @@ struct TourStep {
 
 final class Tour: NSView {
     static let steps: [TourStep] = [
-        TourStep(title: "Welcome to Flick", text: "Six quick steps. Press → or Return to go on, ← to go back, Esc to close.", target: nil),
-        TourStep(title: "Seek anywhere", text: "Click or drag on the bar; a small picture shows where you'll land. ← and → skip 5 seconds, comma and full stop step one frame.", target: .seekBar),
-        TourStep(title: "Change speed while it plays", text: "Click the speed, or press [ and ]. Nothing pauses and voices keep their pitch. 1 to 4 jump to 1× to 4×.", target: .speed),
-        TourStep(title: "Subtitles", text: "Press C to show them. Flick finds subtitle files beside the video, or drop one on the picture to use it at once.", target: .captions),
-        TourStep(title: "Your keys", text: "Every key can be changed in Settings (⌘,) under Shortcuts. Press ? at any time to see the whole list.", target: nil),
-        TourStep(title: "Record sound", text: "File › New Audio Recording records from the microphone. Trim it, split it and save it as M4A, MP3, Ogg or WAV.", target: nil),
+        TourStep(title: L("Welcome to Flick"), text: L("Six quick steps. Press → or Return to go on, ← to go back, Esc to close."), target: nil),
+        TourStep(title: L("Seek anywhere"), text: L("Click or drag on the bar; a small picture shows where you'll land. ← and → skip 5 seconds, comma and full stop step one frame."), target: .seekBar),
+        TourStep(title: L("Change speed while it plays"), text: L("Click the speed, or press [ and ]. Nothing pauses and voices keep their pitch. 1 to 4 jump to 1× to 4×."), target: .speed),
+        TourStep(title: L("Subtitles"), text: L("Press C to show them. Flick finds subtitle files beside the video, or drop one on the picture to use it at once."), target: .captions),
+        TourStep(title: L("Your keys"), text: L("Every key can be changed in Settings (⌘,) under Shortcuts. Press ? at any time to see the whole list."), target: nil),
+        TourStep(title: L("Record sound"), text: L("File › New Audio Recording records from the microphone. Trim it, split it and save it as M4A, MP3, Ogg or WAV."), target: nil),
     ]
     private static let seenKey = "onboardingSeen"
     static var seen: Bool { UserDefaults.standard.bool(forKey: seenKey) }
@@ -40,8 +40,8 @@ final class Tour: NSView {
     private var index = 0, hole: NSRect?
     private let card = NSBox()                  // solid: a see-through card can't be read over a bright picture
     private let titleLabel = NSTextField(labelWithString: ""), body = NSTextField(wrappingLabelWithString: ""), count = NSTextField(labelWithString: "")
-    private let back = NSButton(title: "Back", target: nil, action: nil), next = NSButton(title: "Next", target: nil, action: nil)
-    private let skip = NSButton(title: "Close", target: nil, action: nil)
+    private let back = NSButton(title: L("Back"), target: nil, action: nil), next = NSButton(title: L("Next"), target: nil, action: nil)
+    private let skip = NSButton(title: L("Close"), target: nil, action: nil)
 
     private init(_ wc: PlayerWindowController) {
         self.wc = wc
@@ -70,7 +70,7 @@ final class Tour: NSView {
             stack.widthAnchor.constraint(equalToConstant: 336), buttons.widthAnchor.constraint(equalToConstant: 300),
         ])
         addSubview(card)
-        setAccessibilityRole(.group); setAccessibilityLabel("Onboarding")
+        setAccessibilityRole(.group); setAccessibilityLabel(L("Onboarding"))
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -78,9 +78,9 @@ final class Tour: NSView {
         index = max(0, min(Tour.steps.count - 1, i))
         let s = Tour.steps[index]
         titleLabel.stringValue = s.title; body.stringValue = s.text
-        count.stringValue = "\(index + 1) of \(Tour.steps.count)"
+        count.stringValue = String(format: L("%d of %d"), index + 1, Tour.steps.count)
         back.isEnabled = index > 0
-        next.title = index == Tour.steps.count - 1 ? "Done" : "Next"
+        next.title = index == Tour.steps.count - 1 ? L("Done") : L("Next")
         wc?.view.pinControls = true              // the bar stays up while the tour points at it (a new video brings a new view)
         needsLayout = true; needsDisplay = true
         NSAccessibility.post(element: self, notification: .layoutChanged)

@@ -1,12 +1,16 @@
 #!/bin/zsh
 # Adds a release to appcast.xml (the feed Sparkle reads: https://raw.githubusercontent.com/Mstormer/Flick/main/appcast.xml).
-# usage: Tools/appcast.sh <version> [release-notes.html]      run after Tools/notarize.sh, before `gh release create`
+# usage: Tools/appcast.sh <version> <release-notes.html>      run after Tools/notarize.sh, before `gh release create`
 # Signs build/Flick-<version>.dmg (the stapled, notarized image) with the owner's Sparkle private key (login keychain,
 # account "flick"; see CLAUDE.md "Updates"), then puts a new <item> at the top of appcast.xml. Commit and push appcast.xml
 # only after the GitHub release with that dmg is up: Sparkle offers the update as soon as the feed shows it.
+# The release notes are required (owner, 2026-12-03): "Release Notes/<version>.html", major new features each with a short heading and one or two
+# plain sentences, fixes as one short bulleted list; no internals or model names. There is no default text.
 set -eu
 cd "${0:A:h}/.."
-VER=${1:?usage: Tools/appcast.sh <version> [release-notes.html]}
+VER=${1:?usage: Tools/appcast.sh <version> <release-notes.html>}
+NOTES_FILE=${2:?usage: Tools/appcast.sh <version> <release-notes.html>  (release notes are required: write Release Notes/$VER.html first)}
+[[ -s $NOTES_FILE ]] || { echo "$NOTES_FILE is missing or empty: write the release notes first" >&2; exit 1; }
 DMG=build/Flick-$VER.dmg APP=build/Flick.app SP=Vendor/sparkle/bin
 [[ -f $DMG ]] || { echo "no $DMG (run Tools/notarize.sh first)" >&2; exit 1; }
 plist() { /usr/libexec/PlistBuddy -c "Print $1" $APP/Contents/Info.plist; }
@@ -16,7 +20,7 @@ KEY=$(plist SUPublicEDKey)
 [[ $($SP/generate_keys --account flick -p) == $KEY ]] || { echo "the key in the keychain (account flick) is not the one built into the app" >&2; exit 1; }
 grep -q "<sparkle:shortVersionString>$VER<" appcast.xml && { echo "appcast.xml already has $VER" >&2; exit 1; }
 SIG=$($SP/sign_update --account flick $DMG)            # sparkle:edSignature="…" length="…"
-NOTES=${2:+$(<$2)}; NOTES=${NOTES:-"<p>Flick $VER.</p>"}
+NOTES=$(<$NOTES_FILE)
 ITEM=$(cat <<ITEM
     <item>
       <title>Version $VER</title>

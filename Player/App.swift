@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import AVKit
 import MediaAccessibility
 import UniformTypeIdentifiers
 
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// recorder and starts at once; anything else under the scheme is ignored.
     func application(_ app: NSApplication, open urls: [URL]) {
         let files = urls.filter { $0.scheme?.lowercased() != "flick" }
+
         if urls.contains(where: { $0.scheme?.lowercased() == "flick" && $0.host?.lowercased() == "record" }) { newRecording(start: true) }
         if !files.isEmpty { open(files) }
     }
@@ -54,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Several files, or any folder, open as one window with a playlist; a single file opens on its own.
     func open(_ urls: [URL]) {
-        guard urls.count > 1 || urls.first?.hasDirectoryPath == true || urls.first.map(isFolder) == true else {
+        guard urls.count > 1 || (urls.first?.isFileURL == true && urls.first?.hasDirectoryPath == true) || urls.first.map(isFolder) == true else {
             if let u = urls.first { open(u) }
             return
         }
@@ -83,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func isFolder(_ u: URL) -> Bool {
+        guard u.isFileURL else { return false }
         var d: ObjCBool = false
         return FileManager.default.fileExists(atPath: u.path, isDirectory: &d) && d.boolValue
     }
@@ -91,16 +94,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { openedAny }
     func applicationWillTerminate(_ n: Notification) {
         windows.forEach { $0.view.savePosition() }
+        PlaybackMemory.flush(wait: true)
         RecorderWindowController.all.forEach { $0.removeWorkingFileIfDone() }
     }
 
     @objc func clearPlaybackCache(_ s: Any?) { PlaybackMemory.clear() }
 
+    /// File › Open URL…: a web address of a video (http, https, HLS .m3u8), played by AVFoundation.
+    func openURLPrompt() {
+        let alert = NSAlert()
+        alert.messageText = L("Open URL")
+        alert.informativeText = L("The web address of a video or stream (http or https, including HLS), or a web page yt-dlp can play.")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
+        field.placeholderString = L("https://example.com/video.mp4")
+        alert.accessoryView = field
+        alert.addButton(withTitle: L("Open"))
+        alert.addButton(withTitle: L("Cancel"))
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard let u = AppDelegate.webURL(field.stringValue) else { NSSound.beep(); return }
+        open(u)
+    }
+
+    /// A typed or pasted address as a URL, only if it is http or https with a host.
+    static func webURL(_ text: String) -> URL? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let u = URL(string: t), let s = u.scheme?.lowercased(), s == "http" || s == "https", u.host?.isEmpty == false else { return nil }
+        return u
+    }
+
     func open(_ url: URL) {
         if isFolder(url) { open([url]); return }
         openedAny = true
-        NSDocumentController.shared.noteNewRecentDocumentURL(url)   // File › Open Recent and the Dock menu
-        if let existing = windows.first(where: { $0.url.standardizedFileURL.path == url.standardizedFileURL.path }) {
+        if url.isFileURL { NSDocumentController.shared.noteNewRecentDocumentURL(url) }   // File › Open Recent and the Dock menu
+        if let existing = windows.first(where: { $0.url.isFileURL ? $0.url.standardizedFileURL.path == url.standardizedFileURL.path : $0.url == url }) {
             existing.window?.makeKeyAndOrderFront(nil)
             return
         }
@@ -193,6 +220,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.autoresizingMask = [.width, .height]
         host.addSubview(v, positioned: .below, relativeTo: list)
         v.onSwitch = { [weak self] by in self?.step(by) }
+        v.onReopen = { [weak self] i in self?.reopen(audio: i) }
+        v.onReopenAV = { [weak self] then in self?.reopenAV(then) }
         v.playlistCount = { [weak self] in self?.items.count ?? 1 }
         v.playlistVisible = { [weak self] in self?.list.isHidden == false }
         v.onTogglePlaylist = { [weak self] in self?.togglePlaylist() }
@@ -203,13 +232,13 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.onInfoToggled = { [weak self] on in self?.infoShown = on }
         v.onChrome = { [weak self] on, d in
             guard let list = self?.list, list.alphaValue != (on ? 1 : 0) else { return }
-            NSAnimationContext.runAnimationGroup { $0.duration = d; list.animator().alphaValue = on ? 1 : 0 }
+            NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(d); list.animator().alphaValue = on ? 1 : 0 }
         }
         v.pointerOverOverlay = { [weak self] in
             guard let list = self?.list, !list.isHidden, list.alphaValue > 0, let w = list.window else { return false }
             return list.frame.contains(list.superview!.convert(w.mouseLocationOutsideOfEventStream, from: nil))
         }
-        window?.title = url.lastPathComponent
+        window?.title = url.flickName
         window?.makeFirstResponder(v)
     }
 
@@ -226,6 +255,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         let v = PlayerView(frame: host.bounds)
         v.startSound = sound
         v.startInfo = infoShown
+        v.carry(from: old, loop: false)
         view = v
         install(v)
         list.select(i)
@@ -235,6 +265,31 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         } else {
             v.prepare(url)
         }
+    }
+
+    /// The same video again, from where it is, on another audio track (every backend but AVPlayer picks its sound
+    /// when it opens); volume, speed and the chosen subtitles carry over, and a paused video stays paused.
+    func reopenAV(_ then: PlayerView.AVThen) { reopen(audio: nil, av: then) }
+
+    func reopen(audio i: Int?, av: PlayerView.AVThen? = nil) {
+        let old = view
+        let st = old.reopenState
+        let sound = old.soundState
+        old.teardown()
+        old.removeFromSuperview()
+        let v = PlayerView(frame: host.bounds)
+        v.startSound = sound
+        v.startInfo = infoShown
+        v.carry(from: old, loop: true)
+        v.startAudio = i
+        if let av { v.forceAVPlayer = true; v.startAV = av }
+        v.startAt = st.at
+        v.startPaused = !st.playing
+        v.startCaption = st.caption
+        view = v
+        install(v)
+        v.load(url)
+        if let i { v.announce(String(format: L("Audio track %d"), i + 1)) }
     }
 
     private func step(_ by: Int) {
@@ -333,6 +388,55 @@ final class PlayerView: NSView {
     private let infoPanel = InfoPanel()
     private var infoTask: Task<Void, Never>?
     private var loadedURL: URL?
+    // 0.4.0: audio tracks, chapters, delays. A track other than AVPlayer's reopens the video (see PlayerWindowController.reopen).
+    private(set) var audioNames: [String] = []
+    private(set) var audioChoice = 0
+    private(set) var chapters: [Chapter] = []
+    private(set) var audioDelay = 0.0                       // seconds, + = sound later; kept per file
+    private(set) var subtitleDelay = 0.0
+    var startAudio: Int?                                    // carried over when the video is reopened for another audio track
+    var startAt: Double?
+    var startPaused = false
+    var startCaption: String??                              // nil = leave alone, .some(nil) = off, else the title of the track to choose again (indexes change when the sources are rebuilt)
+    var onReopen: ((_ audio: Int) -> Void)?
+    /// The title yt-dlp found for a web page (shown instead of the address).
+    private(set) var resolvedTitle: String?
+    /// Reopen through AVPlayer (AirPlay needs it), then show the AirPlay menu.
+    var onReopenAV: ((_ then: AVThen) -> Void)?
+    enum AVThen { case airPlay }
+    var startAV: AVThen?                                    // set on the new view by that reopen
+    var forceAVPlayer = false
+    private(set) var loopOne = UserDefaults.standard.bool(forKey: "loop")
+    private(set) var abA: Double?, abB: Double?
+    private var abSeekPending = false, abSeekAt = 0.0
+    private var pipPanel: PiPPanel?
+    private var nowPlayingWork: DispatchWorkItem?
+    /// Media keys and the Now Playing widget: the system extrapolates the time from the rate, so only a change needs telling.
+    func nowPlayingChanged() { if backend != nil, !tornDown { NowPlaying.shared.update(self) } }
+    private func nowPlayingSoon() {
+        nowPlayingWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.nowPlayingChanged() }
+        nowPlayingWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
+    }
+    var title: String { resolvedTitle ?? loadedURL.map { $0.isFileURL ? $0.deletingPathExtension().lastPathComponent : $0.flickName } ?? "" }
+    var nowDuration: Double { duration }
+    var nowTime: Double { shownSeconds }
+    var nowRate: Float { playingOrResuming ? rate : 0 }
+    /// A media key or the Now Playing widget.
+    func remote(_ c: NowPlaying.Command) {
+        switch c {
+        case .play: if !playingOrResuming { togglePlay() }
+        case .pause: if playingOrResuming { togglePlay() }
+        case .toggle: togglePlay()
+        case .skip(let by): skip(by)
+        case .seek(let t): seek(seconds: t, settleAfter: 0.25)
+        case .next: onSwitch?(1)
+        case .previous: onSwitch?(-1)
+        }
+    }
+    var hasPlaylist: Bool { playlistCount() > 1 }
+    private var isRemote: Bool { loadedURL.map { !$0.isFileURL } ?? false }
     /// Chosen in the playlist while paused: shown as black with its name, opened only when Play is pressed,
     /// so arrowing through a list doesn't open every file on the way.
     private var pendingURL: URL?
@@ -351,6 +455,19 @@ final class PlayerView: NSView {
     var startSound: (volume: Float, muted: Bool)?
     /// Test harnesses set this so nothing they open is heard (the audio still runs, just silent).
     static var startMuted = false
+    /// Test harnesses set this so Picture in Picture and the AirPlay picker are prepared but never put on screen.
+    static var noSystemUI = false
+    var systemUIState: (airPlayShown: Bool, airPlayHasPlayer: Bool) { (controls.airPlayIsShown, controls.airPlayHasPlayer) }
+    var chromeAlpha: (controls: CGFloat, info: CGFloat) { (controls.alphaValue, infoPanel.isHidden ? 0 : infoPanel.alphaValue) }
+    /// Harnesses: is the UI clock running?
+    var clockRunning: Bool { clock?.isValid == true }
+    var clockWhy: String { "controls \(controls.alphaValue) caption hidden \(captionOverlay.isHidden) abB \(abB != nil) target \(target != nil) backend \(backend != nil)" }
+    func testSelectCaption(_ i: Int?) { selectCaption(i) }
+    var captionShown: Bool { !captionOverlay.isHidden && !captionOverlay.shownText.isEmpty }
+    var inPiP: Bool { pipPanel != nil }
+    var pipWindow: PiPPanel? { pipPanel }
+    /// A harness parks the panel here before it is ever shown.
+    static var pipPrepare: ((NSWindow) -> Void)?
     var startInfo = false
     var soundState: (volume: Float, muted: Bool)? { backend.map { ($0.volume, $0.isMuted) } ?? startSound }
     /// Playing, or about to (still opening, or mid-seek with play to resume).
@@ -373,6 +490,8 @@ final class PlayerView: NSView {
 
     private var engine: ScrubEngine?
     private var index: MediaIndex?
+    /// The scrub engine (frame-exact seeking and previews) is up; for the harnesses.
+    var engineReady: Bool { engine != nil }
     private(set) var duration: Double = 0
     private var clock: Timer?
 
@@ -387,12 +506,12 @@ final class PlayerView: NSView {
     private var settleWork: DispatchWorkItem?
     private var settleGen = 0
     private var dragging = false
-    private var hideWork: DispatchWorkItem?
     private var fmtCache: CMVideoFormatDescription?
     private var exactShown = -1
     private var pendingSettle = false
     private var trimWork: DispatchWorkItem?
     private var pendingTrim: Int?
+    private var trimmed = false                  // the idle trim has landed: `target` only keeps the scrub picture on screen, nothing is moving
     private var legibleGroup: AVMediaSelectionGroup?
 
     static let rates: [Float] = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4, 5, 6, 8]
@@ -407,6 +526,12 @@ final class PlayerView: NSView {
         layer?.backgroundColor = NSColor.black.cgColor
         scrubLayer.videoGravity = .resizeAspect
         scrubLayer.isHidden = true
+        // a stopped clock of its own: without one the layer's image queue polls the host clock about 60 times a second for as long as it holds a picture (the paused, trimmed state)
+        var tb: CMTimebase?
+        if CMTimebaseCreateWithSourceClock(allocator: nil, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &tb) == noErr, let tb {
+            CMTimebaseSetTime(tb, time: .zero); CMTimebaseSetRate(tb, rate: 0)
+            scrubLayer.controlTimebase = tb
+        }
         for l in [videoHost, scrubLayer] as [CALayer] { layer?.addSublayer(l) }
 
         captionOverlay.autoresizingMask = [.width, .height]
@@ -450,10 +575,12 @@ final class PlayerView: NSView {
     override func layout() {
         super.layout()
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        videoHost.frame = bounds
-        backend?.layer.frame = videoHost.bounds
+        if pipPanel == nil {
+            videoHost.frame = bounds
+            backend?.layer.frame = videoHost.bounds
+            scrubLayer.frame = bounds
+        }
         soundArt.frame = videoHost.bounds
-        scrubLayer.frame = bounds
         CATransaction.commit()
         controls.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 64)
         let hw = hud.frame.width > 0 ? hud.frame.width : 100
@@ -472,24 +599,54 @@ final class PlayerView: NSView {
         Task { @MainActor in
             let opened = CACurrentMediaTime()
             var size = CGSize.zero
-            let asset = AVURLAsset(url: url)
+            var asset = AVURLAsset(url: url)
             var newIndex: MediaIndex?
             var playAsset: AVURLAsset?
             // AVFoundation plays MPEG program/transport streams too, but its pictures can't be retagged (they
             // look washed out, see DisplayTone): with video they go to FFmpeg; sound alone stays here
+            let remote = !url.isFileURL                        // http(s) and HLS: AVFoundation only
+            if remote, (try? await asset.load(.isPlayable)) != true {
+                // a web page (YouTube…): the user's own yt-dlp finds the stream behind it, if they have one
+                guard YTDLP.executable != nil else {
+                    openFailed = true; flash(status, L("This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links."), hold: true, width: 480); return
+                }
+                if !YTDLP.noticeShown, YTDLP.executableOverride == nil, !Self.noSystemUI {       // once: say where the address goes
+                    YTDLP.noticeShown = true
+                    let a = NSAlert()
+                    a.messageText = L("Play this page with yt-dlp?")
+                    a.informativeText = L("Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once.")
+                    a.addButton(withTitle: L("Continue")); a.addButton(withTitle: L("Cancel"))
+                    if a.runModal() != .alertFirstButtonReturn { openFailed = true; flash(status, L("Not opened: the page needs yt-dlp"), hold: true, width: 400); return }
+                }
+                flash(status, L("Finding the video…"), hold: true)
+                if let found = await YTDLP.resolve(url) { asset = AVURLAsset(url: found.url); resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0 }
+                else if !tornDown { openFailed = true; flash(status, L("yt-dlp couldn't find a video at this address"), hold: true, width: 420); return }
+            }
             let hasVideo = (try? await asset.loadTracks(withMediaType: .video))?.isEmpty == false
-            let streamVideo = hasVideo && !MediaIndex.readsSamplesDirectly(url)
-            if !streamVideo, (try? await asset.load(.isPlayable)) == true {
+            let streamVideo = !remote && hasVideo && !MediaIndex.readsSamplesDirectly(url)
+            let playable = try? await asset.load(.isPlayable)
+            if !streamVideo, playable == true {
                 playAsset = asset
-                if let (native, idx) = await NativePlayback.make(asset: asset) {
+                if !remote, !forceAVPlayer, let (native, idx) = await NativePlayback.make(asset: asset) {
                     // decodes only a few frames ahead: about 100 MB less than AVPlayer for 4K
                     adopt(native, index: idx, url)
                     newIndex = idx
                 } else {
-                    adopt(AVPlayerPlayback(asset: asset))
-                    duration = (try? await asset.load(.duration).seconds) ?? 0
+                    let av = AVPlayerPlayback(asset: asset)
+                    adopt(av)
+                    av.onRateChange = { [weak self] in self?.wakeClock() }
+                    let d = (try? await asset.load(.duration).seconds) ?? 0
+                    duration = d.isFinite ? d : 0              // a live stream has no length
+                    if let g = try? await asset.loadMediaSelectionGroup(for: .audible), g.options.count > 1 {
+                        av.audibleGroup = g
+                        audioNames = g.options.enumerated().map { "\($0 + 1). \($1.displayName)" }
+                        if let w = startAudio, g.options.indices.contains(w) { av.selectAudible(g.options[w]) }
+                        audioChoice = av.player.currentItem?.currentMediaSelection.selectedMediaOption(in: g).flatMap { o in g.options.firstIndex(of: o) } ?? 0
+                    }
                 }
                 size = (try? await asset.loadTracks(withMediaType: .video).first?.load(.naturalSize)) ?? .zero
+            } else if remote {
+                openFailed = true; flash(status, L("Can't open this address"), hold: true); return
             } else if let (mkv, idx) = await Task.detached(operation: { () -> (MKVFile, MediaIndex?)? in
                           // Matroska natively: parse, index, and play without a demuxer library. The header first:
                           // video only FFmpeg decodes (MPEG-2, VC-1…) skips the full index.
@@ -498,36 +655,52 @@ final class PlayerView: NSView {
                           guard let i = MediaIndex(mkv: m), ScrubEngine.canDecode(i) else { return (m, nil) }
                           return (m, i)
                       }).value, let idx {
-                let native = NativePlayback(mkv: mkv, index: idx)
+                let native = NativePlayback(mkv: mkv, index: idx, audioIndex: startAudio)
                 mkv.dropPlaybackPackets()
                 adopt(native, index: idx, url)
                 newIndex = idx
                 self.mkv = mkv
+                audioNames = mkv.audioTracks.count > 1 ? MKVCodecs.audioNames(mkv) : []
+                audioChoice = native.audioIndex
+                chapters = mkv.chapters
                 let v = mkv.video!
                 size = CGSize(width: v.displayWidth > 0 ? v.displayWidth : v.width, height: v.displayHeight > 0 ? v.displayHeight : v.height)
-            } else if let (mkv, v, a) = await Task.detached(operation: { () -> (MKVFile?, FFVideo, AudioSource?)? in
+            } else if let (mkv, v, a, extras) = await Task.detached(operation: { [startAudio] () -> (MKVFile?, FFVideo, AudioSource?, FFExtras)? in
                           // WMV, VC-1, VP9 the hardware decoder refuses, AVI, VOB…: decoded in software by the bundled FFmpeg.
                           // Matroska: when FFmpeg decodes all of it, it reads the file as it plays (instant, even on a
                           // network share); otherwise the packet table is read for the system's audio decoders.
                           let head = MKVFile(url: url, headerOnly: true)
                           let lazy = head.map(MKVCodecs.ffmpegReadsAll) ?? true
                           let mkv = lazy ? head : MKVFile(url: url)
-                          guard let (v, a) = FFPlayback.open(url, audio: lazy ? nil : mkv.flatMap(MKVCodecs.audioSource)) else { return nil }
-                          return (mkv, v, a)
+                          let given = lazy ? nil : mkv.flatMap { MKVCodecs.audioChoice($0, index: startAudio) }
+                          guard let (v, a, e0) = FFPlayback.open(url, audio: given?.0, audioIndex: startAudio) else { return nil }
+                          var e = e0
+                          if let mkv {
+                              if !mkv.chapters.isEmpty { e.chapters = mkv.chapters }
+                              // the packet table path lists Matroska's tracks; read lazily, FFmpeg's own list and choice stand
+                              if let given, mkv.audioTracks.count > 1 { e.audioNames = MKVCodecs.audioNames(mkv); e.audioIndex = given.1 }
+                          }
+                          return (mkv, v, a, e)
                       }).value {
                 mkv?.dropPlaybackPackets()
                 let ff = FFPlayback(video: v, audio: a)
                 adopt(ff)
                 self.mkv = mkv
+                audioNames = extras.audioNames.count > 1 ? extras.audioNames : []
+                audioChoice = extras.audioIndex
+                chapters = extras.chapters
                 duration = ff.duration
                 size = ff.displaySize
                 previewSource = FFThumbnailer(url: url)
-            } else if let (d, a) = await Task.detached(operation: { FFAudioPlayback.open(url) }).value,
+            } else if let (d, a) = await Task.detached(operation: { [startAudio] in FFAudioPlayback.open(url, audioIndex: startAudio) }).value,
                       let snd = FFAudioPlayback(demux: d, audio: a) {
+                audioNames = d.siblings.count > 1 ? d.siblingNames : []
+                audioChoice = d.ordinal
+                chapters = d.chapters
                 // no pictures (Opus, Ogg Vorbis, APE…, or video nothing here decodes): the sound alone
                 adopt(snd)
                 duration = snd.duration
-            } else { openFailed = true; flash(status, "Can't open this file", hold: true); return }
+            } else { openFailed = true; flash(status, L("Can't open this file"), hold: true); return }
             // closed, or moved on to another video, while this one was opening: it must not start playing
             if tornDown { backend?.teardown(); return }
             guard let backend else { return }
@@ -552,26 +725,38 @@ final class PlayerView: NSView {
                 }
             }
             controls.duration = duration
+            applyChapterMarks()
+            let remembered = PlaybackMemory.delays(for: url)
+            audioDelay = remembered.audio; subtitleDelay = remembered.subtitle
+            captionOverlay.delay = subtitleDelay
+            if audioDelay != 0, backend.supportsAudioDelay { backend.setAudioDelay(audioDelay) }
             controls.setVolume(backend.volume, muted: backend.isMuted)
             if size.width > 0, size.height > 0 { previewBubble.aspect = size.width / size.height }
             tick()
             controls.setRate(rate)
             backend.setRate(rate)
-            if let t = PlaybackMemory.position(for: url, duration: duration) {
-                // where it was left last time
-                controls.setTime(t, playing: true)
-                flash(status, "Resuming at \(ControlBar.fmt(t))")
+            if let t = startAt ?? PlaybackMemory.position(for: url, duration: duration) {
+                // where it was left last time (or where the video was when it was reopened for another audio track)
+                let resuming = startAt == nil
+                controls.setTime(t, playing: !startPaused)
+                if resuming { flash(status, String(format: L("Resuming at %@"), ControlBar.fmt(t))) }
                 backend.seek(to: t) { [weak self, weak backend] _ in
-                    guard let self, let backend, self.backend === backend else { return }
-                    backend.play(rate: self.rate)
+                    guard let self, let backend, self.backend === backend, !self.startPaused else { return }
+                    backend.play(rate: self.rate); self.wakeClock()
                 }
-            } else {
-                backend.play(rate: rate)
+            } else if !startPaused {
+                backend.play(rate: rate); wakeClock()
             }
             showControls()
+            nowPlayingChanged()
+            syncAirPlayButton()
+            if let then = startAV { startAV = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.runAV(then) } }
+            if let playAsset { Task { await loadAssetChapters(playAsset) } }
+            screenshotAsset = playAsset
             // Build the frame index off the main thread; until it lands, seeks go straight to the backend.
             await loadCaptions(from: url, asset: playAsset)
-            if newIndex == nil, let playAsset { newIndex = await MediaIndex(asset: playAsset) }
+            if let c = startCaption, !tornDown { selectCaption(c.flatMap { t in captionSources.firstIndex { $0.title == t } }); startCaption = nil }
+            if newIndex == nil, let playAsset, !remote { newIndex = await MediaIndex(asset: playAsset) }
             if tornDown || ProcessInfo.processInfo.environment["FLICK_NO_ENGINE"] != nil { return }   // (the variable: diagnostics only)
             if let idx = newIndex, let eng = ScrubEngine(index: idx) {
                 eng.onFrame = { [weak self] px, d, exact in
@@ -612,16 +797,30 @@ final class PlayerView: NSView {
         videoHost.addSublayer(soundArt)
     }
 
+    /// Start the UI clock if it has stopped (playing began, the controls came back, a seek, a setting changed).
+    private var inTick = false
+    private func wakeClock() { if !inTick, clock?.isValid != true { tick() } }
+
     /// UI clock. 30 Hz only while something on screen moves with it (visible controls, captions);
     /// otherwise 4 Hz, with timer tolerance so macOS can coalesce wakeups. Saves energy during playback.
     private func tick() {
-        if CACurrentMediaTime() - lastSaved > 5, backend?.isPlaying == true { savePosition() }
-        if target == nil, let b = backend {
-            let t = b.currentSeconds
+        inTick = true; defer { inTick = false }
+        if CACurrentMediaTime() - lastSaved > 5, backend?.isPlaying == true { savePosition(now: false) }
+        if target == nil || trimmed, let b = backend {
+            let t = trimmed ? shownSeconds : b.currentSeconds
             if controls.alphaValue > 0 { controls.setTime(t, playing: b.isPlaying) } else { controls.noteTime(t) }
             captionOverlay.update(time: t)
+            if let a = abA, let e = abB, b.isPlaying {                                                       // A-B loop: back to A
+                if t < e { abSeekPending = false }
+                else if !abSeekPending || CACurrentMediaTime() - abSeekAt > 1.5 {             // without a frame index the seek leaves `target` nil: ask once, not every tick
+                    abSeekPending = true; abSeekAt = CACurrentMediaTime()
+                    seek(seconds: a, settleAfter: 0.05)
+                }
+            }
         }
-        let fast = controls.alphaValue > 0 || !captionOverlay.isHidden
+        let fast = controls.alphaValue > 0 || !captionOverlay.isHidden || abB != nil
+        // paused, with the controls gone and nothing to follow: the clock stops (`wakeClock` starts it again)
+        if controls.alphaValue == 0, abB == nil, backend != nil, backend?.isPlaying != true, target == nil || trimmed { clock = nil; return }      // a caption on screen needs no clock while paused: only a seek, a choice or a delay changes it, and each paints it itself
         let interval = fast ? 1.0 / 30 : 0.25
         let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in self?.tick() }
         timer.tolerance = interval * 0.25
@@ -636,7 +835,7 @@ final class PlayerView: NSView {
         switchingToSoftware = true
         Task { @MainActor in
             defer { switchingToSoftware = false }
-            guard let (v, a) = await Task.detached(operation: { FFPlayback.open(url) }).value,
+            guard let (v, a, _) = await Task.detached(operation: { [audioChoice] in FFPlayback.open(url, audioIndex: audioChoice) }).value,
                   backend === native, !tornDown else { return }
             // read now, not before the open: the sound kept playing, and the user may have paused meanwhile
             let at = native.currentSeconds, playing = native.isPlaying
@@ -651,10 +850,11 @@ final class PlayerView: NSView {
                 guard let self, let ff, let native else { return }
                 native.teardown()
                 native.layer.removeFromSuperlayer()
-                if playing && self.backend === ff { ff.play(rate: self.rate) }
+                if playing && self.backend === ff { ff.play(rate: self.rate); self.wakeClock() }
             }
             native.pause()
             adopt(ff)
+            if audioDelay != 0, ff.supportsAudioDelay { ff.setAudioDelay(audioDelay) }          // the delay is per file: it goes with the sound
             infoTask?.cancel(); infoTask = nil             // the info panel names the decoder: read again
             if !infoPanel.isHidden { setInfo(true) }
             Trace.log(String(format: "damaged frames at %.2f: now FFmpeg", at))
@@ -662,21 +862,32 @@ final class PlayerView: NSView {
     }
 
     private func finished() {
+        if loopOne, let b = backend {                      // Loop: this video again (also in a playlist), no resume point to forget
+            let start = (abB != nil ? abA : nil) ?? 0
+            b.seek(to: start) { [weak self, weak b] _ in
+                guard let self, let b, self.backend === b, !self.tornDown else { return }
+                b.play(rate: self.rate); self.wakeClock()
+                self.controls.setTime(start, playing: true)
+            }
+            return
+        }
         if let u = loadedURL { PlaybackMemory.forget(u) }
         onFinished?()
     }
 
     /// Remember where this video is (Playback › Clear Playback Cache forgets).
-    func savePosition() {
+    func savePosition(now: Bool = true) {
         guard pendingURL == nil, let url = loadedURL, let b = backend, duration > 0 else { return }
         lastSaved = CACurrentMediaTime()
-        PlaybackMemory.save(url, at: currentFrame.flatMap { index?.seconds($0) } ?? b.currentSeconds, duration: duration)
+        PlaybackMemory.save(url, at: currentFrame.flatMap { index?.seconds($0) } ?? b.currentSeconds, duration: duration, now: now)
     }
     private var lastSaved = 0.0
 
     func teardown() {
         savePosition()
         tornDown = true
+        NowPlaying.shared.release(self)
+        exitPiP(restore: false)
         infoTask?.cancel()
         engine?.stop()
         clock?.invalidate()
@@ -713,7 +924,7 @@ final class PlayerView: NSView {
         guard let engine, let index else { return }
         settleGen &+= 1
         settleWork?.cancel()
-        trimWork?.cancel(); pendingTrim = nil
+        trimWork?.cancel(); pendingTrim = nil; trimmed = false
         if target == nil {
             resumeAfterSeek = backend?.isPlaying ?? false
             backend?.pause()
@@ -738,9 +949,8 @@ final class PlayerView: NSView {
         Trace.log("app reached \(d) target \(target ?? -1) trim \(pendingTrim ?? -1) settle \(pendingSettle)")
         exactShown = d
         if pendingTrim == d {
-            pendingTrim = nil
-            backend?.suspend()
-            engine?.prefetch([])
+            pendingTrim = nil; trimmed = true
+            backend?.suspend(); engine?.prefetch([])
         }
         guard pendingSettle, d == target else { return }
         pendingSettle = false
@@ -800,7 +1010,7 @@ final class PlayerView: NSView {
                 if self.resumeAfterSeek {
                     self.engine?.prefetch([])
                     self.engine?.setIdle(false)
-                    self.backend?.play(rate: self.rate)
+                    self.backend?.play(rate: self.rate); self.wakeClock()
                 } else if self.engine != nil {
                     self.prefetchAround(index.seconds(d))
                     self.scheduleTrim()
@@ -817,11 +1027,13 @@ final class PlayerView: NSView {
     }
 
     private func seek(seconds s: Double, settleAfter delay: Double?) {
-        let s = max(0, min(duration - 0.001, s))
+        let s = duration > 0 ? max(0, min(duration - 0.001, s)) : max(0, s)
+        wakeClock()
+        nowPlayingSoon()
         if let index {
             seek(toFrame: index.frame(at: s), settleAfter: delay)
         } else {
-            backend?.seek(to: s) { _ in }
+            backend?.seek(to: s) { [weak self] _ in DispatchQueue.main.async { self?.wakeClock() } }         // the clock may have stopped: paint the caption once the seek has landed
             controls.setTime(s, playing: backend?.isPlaying ?? false)
         }
     }
@@ -857,6 +1069,22 @@ final class PlayerView: NSView {
         seek(seconds: t, settleAfter: 0.25)
     }
 
+    /// The fingers left the trackpad: hand the picture back to the player at once instead of after the 0.25 s a mouse wheel's notches need.
+    private func endSwipe(after delay: Double) {
+        guard target != nil else { swipeTarget = nil; return }
+        settleWork?.cancel()
+        let go = { [weak self] in
+            guard let self, self.target != nil else { return }
+            self.swipeTarget = nil
+            self.engine?.settle()
+            self.settle()
+        }
+        if delay <= 0 { go(); return }
+        let w = DispatchWorkItem(block: go)
+        settleWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: w)
+    }
+
     private func skip(_ by: Double) {
         guard pendingURL == nil else { return }
         seek(seconds: shownSeconds + by, settleAfter: 0.25)
@@ -871,6 +1099,7 @@ final class PlayerView: NSView {
 
     private func beginDrag() {
         dragging = true
+        engine?.warm()
         showControls()
     }
 
@@ -889,7 +1118,7 @@ final class PlayerView: NSView {
 
     @objc func togglePlay() {
         Trace.log("app toggle target \(target ?? -1) playing \(backend?.isPlaying ?? false) exact \(exactShown)")
-        trimWork?.cancel()
+        trimWork?.cancel(); trimmed = false
         // an idle trim still waiting for its frame: the player was never let go, so play from where it is rather
         // than wait for the scrub decoder (which may never get there; see FrameEngine.chase)
         if let d = pendingTrim, d == target {
@@ -917,10 +1146,11 @@ final class PlayerView: NSView {
         } else {
             engine?.prefetch([])
             engine?.setIdle(false)
-            backend?.play(rate: rate)
+            backend?.play(rate: rate); wakeClock()
         }
         controls.setTime(controls.time, playing: playingOrResuming)
         if isPlayingNow { scheduleHide() } else { chrome(true, 0.12); savePosition() }
+        nowPlayingChanged()
     }
 
     private func setRate(_ r: Float) {
@@ -928,6 +1158,7 @@ final class PlayerView: NSView {
         UserDefaults.standard.set(r, forKey: "rate")
         backend?.setRate(r)
         controls.setRate(r)
+        nowPlayingChanged()
         volumeBadge.hide()
         flash(hud, PlayerView.label(r), width: speedBadgeWidth)
     }
@@ -942,16 +1173,12 @@ final class PlayerView: NSView {
 
     private func changeVolume(_ by: Float) {
         guard let b = backend else { return }
-        // already at 100% and going up: carry on with the Mac's own volume
-        if by > 0, !b.isMuted, b.volume >= 0.999, let sys = SystemVolume.change(by: by) {
-            hud.alphaValue = 0
-            volumeBadge.show(sys, muted: false, in: bounds, system: true)
-            controls.setMacVolume(sys)
-            return
-        }
-        b.volume = max(0, min(1, b.volume + by))
+        // past 100% Flick's own gain goes on (to 200%), never the Mac's volume
+        // whole steps (keys, a wheel) land on whole percents; a trackpad's small steps (0.003) are kept as they are, or a slow swipe
+        // would round away to nothing, except that crossing 100% stops there once (the detent between the system range and the boost)
+        let old = b.volume, raw = max(0, min(Boost.maxVolume, old + by))
+        b.volume = abs(by) >= 0.01 ? (raw * 100).rounded() / 100 : ((old - 1) * (raw - 1) < 0 ? 1 : raw)
         if by != 0, b.isMuted { b.isMuted = false }
-        controls.setMacVolume(nil)
         hud.alphaValue = 0
         volumeBadge.show(b.volume, muted: b.isMuted, in: bounds)
         controls.setVolume(b.volume, muted: b.isMuted)
@@ -960,7 +1187,7 @@ final class PlayerView: NSView {
     /// From the control-bar slider: the slider itself shows the level, so no badge.
     private func setVolume(_ v: Float) {
         guard let b = backend else { return }
-        b.volume = max(0, min(1, v))
+        b.volume = max(0, min(Boost.maxVolume, v))
         if b.isMuted && v > 0 { b.isMuted = false }
         controls.setVolume(b.volume, muted: b.isMuted)
         scheduleHide()
@@ -971,6 +1198,7 @@ final class PlayerView: NSView {
     /// Hovering or dragging on the seek bar: the time there and the keyframe at or before it.
     private func preview(at f: Double?) {
         guard let f, duration > 0, controls.alphaValue > 0 || dragging else { previewBubble.show(false); return }
+        engine?.warm()
         let t = f * duration
         previewBubble.setTime(ControlBar.fmt(t))
         let bar = convert(controls.scrubber.bounds, from: controls.scrubber)
@@ -1004,7 +1232,7 @@ final class PlayerView: NSView {
         if let mkv {
             sources += mkv.tracks.filter { $0.type == 17 }.map { CaptionParser.mkvTrack(mkv, $0) }
         }
-        let sidecars: [(URL, CaptionSource)] = await Task.detached { CaptionParser.sidecars(for: url).compactMap { u in CaptionParser.load(u).map { (u, $0) } } }.value
+        let sidecars: [(URL, CaptionSource)] = url.isFileURL == false ? [] : await Task.detached { CaptionParser.sidecars(for: url).compactMap { u in CaptionParser.load(u).map { (u, $0) } } }.value
         // A file dropped (or found by C) while this was loading is already listed and may be showing: it keeps its
         // place and its index, and the video's own subtitles go after it.
         let early = captionSources
@@ -1052,7 +1280,7 @@ final class PlayerView: NSView {
     }
 
     func fillSubtitlesMenu(_ menu: NSMenu) {
-        let off = menu.addItem(withTitle: "Off", action: #selector(chooseCaption(_:)), keyEquivalent: "")
+        let off = menu.addItem(withTitle: L("Off"), action: #selector(chooseCaption(_:)), keyEquivalent: "")
         off.tag = -1
         off.state = captionChoice == nil ? .on : .off
         if !captionSources.isEmpty { menu.addItem(.separator()) }
@@ -1063,10 +1291,14 @@ final class PlayerView: NSView {
             if case .unsupported = src { it.isEnabled = false; it.action = nil }
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Add Subtitle File…", action: #selector(addSubtitleFile(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: L("Add Subtitle File…"), action: #selector(addSubtitleFile(_:)), keyEquivalent: "")
     }
 
-    @objc func chooseCaption(_ s: NSMenuItem) { captionIntent += 1; selectCaption(s.tag < 0 ? nil : s.tag) }
+    @objc func chooseCaption(_ s: NSMenuItem) {
+        captionIntent += 1
+        selectCaption(s.tag < 0 ? nil : s.tag)
+        flash(hud, captionChoice.map { String(format: L("Subtitles: %@"), captionSources[$0].title) } ?? L("Subtitles Off"))
+    }
 
     private var hasUsableCaption: Bool { captionSources.contains { if case .unsupported = $0 { return false }; return true } }
 
@@ -1074,7 +1306,7 @@ final class PlayerView: NSView {
     /// or that failed to read then, and hands `then` the index of the first one added (nil: nothing new). One look
     /// at a time, marked before the work starts so a second key press can't start another.
     private func lookForSidecars(_ then: @escaping (Int?) -> Void) {
-        guard let url = loadedURL, !tornDown, !scanningSidecars else { return }
+        guard let url = loadedURL, url.isFileURL, !tornDown, !scanningSidecars else { then(nil); return }
         scanningSidecars = true
         let known = knownSidecars
         Task { @MainActor in
@@ -1095,19 +1327,19 @@ final class PlayerView: NSView {
     /// appeared since the video opened (a new file wins over the old choice). A second press while that look is
     /// still under way is not a new look; if the user chose something else meanwhile, the look only adds files.
     @objc func toggleSubtitles(_ s: Any?) {
-        if captionChoice != nil { captionIntent += 1; selectCaption(nil); flash(hud, "Subtitles Off"); return }
+        if captionChoice != nil { captionIntent += 1; selectCaption(nil); flash(hud, L("Subtitles Off")); return }
         guard !scanningSidecars else { return }
         captionIntent += 1
         let intent = captionIntent
         let had = hasUsableCaption
         if had, let i = captionSources.indices.contains(lastCaptionChoice) ? lastCaptionChoice : preferredCaption() {
-            selectCaption(i); flash(hud, captionChoice == nil ? "No Subtitles" : "Subtitles On")      // at once; the look goes on behind it
-        } else { flash(hud, "Looking for subtitles…") }
+            selectCaption(i); flash(hud, captionChoice == nil ? L("No Subtitles") : L("Subtitles On"))      // at once; the look goes on behind it
+        } else { flash(hud, L("Looking for subtitles…")) }
         lookForSidecars { [weak self] first in
             guard let self, intent == self.captionIntent else { return }
-            if let first { self.selectCaption(first); self.flash(self.hud, "Subtitles On") }
+            if let first { self.selectCaption(first); self.flash(self.hud, L("Subtitles On")) }
             else if !had {
-                if let i = self.preferredCaption() { self.selectCaption(i); self.flash(self.hud, "Subtitles On") } else { self.flash(self.hud, "No Subtitles Found") }
+                if let i = self.preferredCaption() { self.selectCaption(i); self.flash(self.hud, L("Subtitles On")) } else { self.flash(self.hud, L("No Subtitles Found")) }
             }
         }
     }
@@ -1119,7 +1351,7 @@ final class PlayerView: NSView {
         let intent = captionIntent
         lookForSidecars { [weak self] first in
             guard let self, intent == self.captionIntent else { return }
-            if let first { self.selectCaption(first); self.flash(self.hud, "Subtitles On") } else { self.showSubtitlesMenu(from: v) }
+            if let first { self.selectCaption(first); self.flash(self.hud, L("Subtitles On")) } else { self.showSubtitlesMenu(from: v) }
         }
     }
 
@@ -1129,12 +1361,12 @@ final class PlayerView: NSView {
         guard backend != nil else { return }
         var first: Int?
         for u in urls {
-            guard let src = CaptionParser.load(u) else { flash(hud, "Can't read \(u.lastPathComponent)"); continue }
+            guard let src = CaptionParser.load(u) else { flash(hud, String(format: L("Can't read %@"), u.lastPathComponent)); continue }
             knownSidecars.insert(u.path)
             if let i = captionSources.firstIndex(where: { $0.title == src.title }) { captionSources[i] = src; first = first ?? i }
             else { captionSources.append(src); first = first ?? captionSources.count - 1 }
         }
-        if let first { captionIntent += 1; selectCaption(first); flash(hud, "Subtitles On") }
+        if let first { captionIntent += 1; selectCaption(first); flash(hud, L("Subtitles On")) }
     }
 
     private static let subtitlePanel = NSOpenPanel()
@@ -1148,6 +1380,241 @@ final class PlayerView: NSView {
         p.beginSheetModal(for: w) { [weak self] r in
             guard let self, r == .OK else { return }
             self.addSubtitleFiles(p.urls)
+        }
+    }
+
+    // MARK: audio tracks, chapters, delays, screenshots (0.4.0)
+
+    private var screenshotAsset: AVURLAsset?
+
+    /// A track of the audio menu. AVPlayer switches live; every other backend reopens the video where it is.
+    func selectAudioTrack(_ i: Int) {
+        guard audioNames.indices.contains(i), i != audioChoice, let b = backend else { return }
+        if let av = b as? AVPlayerPlayback, let g = av.audibleGroup, g.options.indices.contains(i) {
+            av.selectAudible(g.options[i])
+            audioChoice = i
+        } else { onReopen?(i); return }
+        flash(hud, audioNames[i])
+    }
+    @objc func chooseAudio(_ s: NSMenuItem) { selectAudioTrack(s.tag) }
+    private func cycleAudio() {
+        guard audioNames.count > 1 else { flash(hud, L("No other audio track")); return }
+        selectAudioTrack((audioChoice + 1) % audioNames.count)
+    }
+    func fillAudioMenu(_ menu: NSMenu) {
+        guard !audioNames.isEmpty else { menu.addItem(withTitle: L("Only One Audio Track"), action: nil, keyEquivalent: "").isEnabled = false; return }
+        for (i, n) in audioNames.enumerated() {
+            let it = menu.addItem(withTitle: n, action: #selector(chooseAudio(_:)), keyEquivalent: "")
+            it.tag = i
+            it.state = i == audioChoice ? .on : .off
+        }
+    }
+
+    /// For the reopen: where the video is and whether it plays.
+    var reopenState: (at: Double, playing: Bool, caption: String?) { (shownSeconds, isPlayingNow, captionChoice.flatMap { captionSources.indices.contains($0) ? captionSources[$0].title : nil }) }
+    /// What a new view for the same window keeps: the pins stay until the user unpins, hides or closes (CLAUDE.md), and the A-B
+    /// loop stays when it is the same file again (an audio-track change), not for another video.
+    func carry(from old: PlayerView, loop: Bool) {
+        controlsPinned = old.controlsPinned; infoPinned = old.infoPinned
+        if loop { abA = old.abA; abB = old.abB }
+    }
+
+    private func applyChapterMarks() {
+        controls.scrubber.marks = duration > 0 ? chapters.map { $0.start / duration }.filter { $0 > 0.002 && $0 < 0.998 } : []
+    }
+
+    /// Chapters of an AVFoundation file (MP4/MOV chapter tracks, HLS), read once playing.
+    private func loadAssetChapters(_ asset: AVURLAsset) async {
+        guard chapters.isEmpty else { return }
+        var out: [Chapter] = []
+        if let locales = try? await asset.load(.availableChapterLocales), !locales.isEmpty,
+           let groups = try? await asset.loadChapterMetadataGroups(bestMatchingPreferredLanguages: Locale.preferredLanguages) {
+            for g in groups.prefix(10_000) {
+                let t = g.timeRange.start.seconds
+                guard t.isFinite, t >= 0 else { continue }
+                var title = ""
+                if let item = g.items.first(where: { $0.identifier == .commonIdentifierTitle }) { title = (try? await item.load(.stringValue)) ?? "" }
+                out.append(Chapter(start: t, title: title))
+            }
+        }
+        // AVFoundation reads QuickTime chapter tracks only; MP4's Nero "chpl" list is FFmpeg's to read (the header, no probing)
+        if out.isEmpty, asset.url.isFileURL {
+            let u = asset.url
+            out = await Task.detached(priority: .utility) { FFDemux.chapters(of: u) }.value
+        }
+        guard !tornDown, !out.isEmpty, chapters.isEmpty else { return }
+        chapters = out.sorted { $0.start < $1.start }
+        applyChapterMarks()
+    }
+
+    private func goToChapter(next: Bool) {
+        guard !chapters.isEmpty else { flash(hud, L("No chapters")); return }
+        let now = shownSeconds
+        guard let t = next ? Chapters.next(chapters, after: now) : Chapters.previous(chapters, before: now) else { if next { flash(hud, L("Last chapter")) }; return }
+        seek(seconds: t, settleAfter: 0.25)
+        if let i = Chapters.index(chapters, at: t) { flash(hud, Chapters.title(chapters, i)) }
+    }
+    @objc func chooseChapter(_ s: NSMenuItem) {
+        guard chapters.indices.contains(s.tag) else { return }
+        seek(seconds: chapters[s.tag].start, settleAfter: 0.25)
+        flash(hud, Chapters.title(chapters, s.tag))
+    }
+    func fillChaptersMenu(_ menu: NSMenu) {
+        guard !chapters.isEmpty else { menu.addItem(withTitle: L("No Chapters"), action: nil, keyEquivalent: "").isEnabled = false; return }
+        let cur = Chapters.index(chapters, at: shownSeconds)
+        for (i, c) in chapters.enumerated() {
+            let it = menu.addItem(withTitle: "\(Chapters.title(chapters, i))  (\(ControlBar.fmt(c.start)))", action: #selector(chooseChapter(_:)), keyEquivalent: "")
+            it.tag = i
+            it.state = i == cur ? .on : .off
+        }
+    }
+
+    // MARK: loop, A-B loop, Picture in Picture, AirPlay (0.4.1)
+
+    func toggleLoop() {
+        loopOne.toggle()
+        UserDefaults.standard.set(loopOne, forKey: "loop")
+        flash(hud, L(loopOne ? "Loop On" : "Loop Off"))
+    }
+
+    /// A-B loop in three presses: sets A, sets B (and loops between them), clears both.
+    func toggleABLoop() {
+        guard backend != nil else { return }
+        let t = shownSeconds
+        if abA == nil { abA = t; flash(hud, String(format: L("Loop start (A) set at %@"), ControlBar.fmt(t))) }
+        else if abB == nil {
+            guard t > abA! + 0.2 else { flash(hud, L("Loop end (B) must come after A")); return }
+            abB = t
+            flash(hud, String(format: L("Looping %@"), ControlBar.fmt(abA!) + " – " + ControlBar.fmt(t)))
+        } else { abA = nil; abB = nil; flash(hud, L("A-B Loop Off")) }
+    }
+    var abLoopTitle: String { abA == nil ? L("Set Loop Start (A)") : abB == nil ? L("Set Loop End (B)") : L("Clear A-B Loop") }
+
+    /// A file AVFoundation can play. Picture in Picture and AirPlay belong to AVPlayer, so Flick's own player
+    /// (native MP4, Matroska, FFmpeg) hands the file over to it where it can.
+    private func avCapable() -> Bool { screenshotAsset != nil }
+
+    /// Picture in Picture: the video's own layers move into a small panel that floats above every app and Space, so it works for
+    /// every backend (Flick's own decoders can't use the system's PiP). Click it to play or pause, double-click or close it to go
+    /// back to the window. The window shows a note meanwhile; keys act on the window as always.
+    func togglePiP() {
+        if pipPanel != nil { exitPiP(restore: true); return }
+        guard backend != nil, !tornDown, soundArt.superlayer == nil else { flash(hud, L("Picture in Picture needs a video with a picture")); return }
+        guard let w = window else { return }
+        let ar = w.contentAspectRatio.width > 0 ? w.contentAspectRatio : NSSize(width: 16, height: 9)
+        let panel = PiPPanel(aspect: ar, near: w)
+        panel.onClick = { [weak self] in self?.togglePlay() }
+        panel.onReturn = { [weak self] in self?.exitPiP(restore: true) }
+        panel.onLayout = { [weak self] b in
+            guard let self else { return }
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            self.videoHost.frame = b; self.scrubLayer.frame = b; self.backend?.layer.frame = b
+            CATransaction.commit()
+        }
+        pipPanel = panel
+        Self.pipPrepare?(panel)
+        panel.host.addSublayer(videoHost)
+        panel.host.addSublayer(scrubLayer)
+        panel.layoutHost()
+        panel.orderFrontRegardless()                            // never takes focus
+        status.stringValue = L("Playing in Picture in Picture")
+        flash(status, L("Playing in Picture in Picture"), hold: true)
+        window?.makeFirstResponder(self)
+    }
+
+    /// Puts the layers back in the window (`restore`), or just drops the panel (the view is going away).
+    func exitPiP(restore: Bool) {
+        guard let panel = pipPanel else { return }
+        pipPanel = nil
+        if restore, !tornDown {
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            layer?.insertSublayer(videoHost, at: 0)
+            layer?.insertSublayer(scrubLayer, above: videoHost)
+            videoHost.frame = bounds; scrubLayer.frame = bounds; backend?.layer.frame = videoHost.bounds
+            CATransaction.commit()
+            status.alphaValue = 0
+        }
+        panel.onReturn = nil; panel.onClick = nil
+        panel.orderOut(nil)
+        if restore, !tornDown { flash(hud, L("Picture in Picture Off")) }
+    }
+
+    func showAirPlay() {
+        guard backend != nil else { return }
+        goAV(.airPlay)
+    }
+    private func goAV(_ then: AVThen) {
+        if backend is AVPlayerPlayback { runAV(then); return }
+        guard avCapable(), !isRemote else { flash(hud, L("This needs a file macOS can play itself (MP4, MOV, M4V…)")); return }
+        flash(hud, L("Switching to the system player…"))
+        onReopenAV?(then)
+    }
+    private func runAV(_ then: AVThen) {
+        guard backend is AVPlayerPlayback, !tornDown else { return }
+        showControls()
+        if !Self.noSystemUI { controls.airPlay.clickButton() }
+    }
+    /// The route picker belongs on the bar only while AVPlayer plays the file.
+    func syncAirPlayButton() { controls.setAirPlay(player: (backend as? AVPlayerPlayback)?.player) }
+
+    private var searchSheet: SubtitleSearchSheet?
+    /// Playback › Search Online Subtitles…: a sheet over the player; without an account it sends the user to Settings.
+    func searchOnline() {
+        guard OpenSubtitles.enabled, let w = window, let url = loadedURL, backend != nil else { return }
+        guard OpenSubtitles.configured else {
+            flash(hud, L("Add your OpenSubtitles account in Settings › Subtitles"))
+            (NSApp.delegate as? AppDelegate)?.showSettings()
+            SettingsWindowController.shared.select(tab: 2)
+            return
+        }
+        let sheet = SubtitleSearchSheet(video: url) { [weak self] dest in self?.addSubtitleFiles([dest]) }
+        searchSheet = sheet
+        w.beginSheet(sheet.panel) { [weak self] _ in self?.searchSheet = nil }
+    }
+
+    private static func delayText(_ d: Double) -> String { d == 0 ? "0 s" : String(format: "%+.1f s", d) }
+
+    /// `by` nil resets. Kept per file.
+    private func changeAudioDelay(_ by: Double?) {
+        guard let b = backend else { return }
+        guard b.supportsAudioDelay else { flash(hud, L("Audio delay isn't available for this file")); return }
+        audioDelay = by.map { (max(-10, min(10, audioDelay + $0)) * 1000).rounded() / 1000 } ?? 0
+        b.setAudioDelay(audioDelay)
+        if let u = loadedURL { PlaybackMemory.saveDelays(u, audio: audioDelay, subtitle: subtitleDelay) }
+        flash(hud, String(format: L("Audio delay %@"), Self.delayText(audioDelay)))
+    }
+    private func changeSubtitleDelay(_ by: Double?) {
+        guard backend != nil else { return }
+        guard captionChoice != nil else { flash(hud, L("Turn subtitles on first")); return }
+        if let c = captionChoice, captionSources.indices.contains(c), case .embedded = captionSources[c] {
+            flash(hud, L("Built-in captions can't be delayed")); return
+        }
+        subtitleDelay = by.map { (max(-60, min(60, subtitleDelay + $0)) * 1000).rounded() / 1000 } ?? 0
+        captionOverlay.delay = subtitleDelay
+        captionOverlay.update(time: shownSeconds)
+        if let u = loadedURL { PlaybackMemory.saveDelays(u, audio: audioDelay, subtitle: subtitleDelay) }
+        flash(hud, String(format: L("Subtitle delay %@"), Self.delayText(subtitleDelay)))
+    }
+
+    /// The frame on screen, at the video's own size, as a PNG in Pictures/Flick.
+    func takeScreenshot() {
+        guard let b = backend, let url = loadedURL, !tornDown, duration > 0 || screenshotAsset != nil else { return }
+        let t = shownSeconds
+        let asset = screenshotAsset
+        flash(hud, L("Saving screenshot…"))
+        Task { @MainActor in
+            var image: CGImage?
+            if let asset {
+                let g = AVAssetImageGenerator(asset: asset)
+                g.appliesPreferredTrackTransform = true
+                g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
+                image = try? await g.image(at: CMTime(seconds: t, preferredTimescale: 90000)).image
+                if image == nil, url.isFileURL { image = await Task.detached { FFStill.frame(url: url, at: t) }.value }   // a codec AVFoundation can't decode
+            } else if b is FFPlayback || b is NativePlayback {
+                image = await Task.detached { FFStill.frame(url: url, at: t) }.value
+            } else { image = nil }
+            guard let image, !tornDown else { flash(hud, L("Can't save a screenshot of this")); return }
+            if let name = Screenshot.save(image, for: url, at: t) { flash(hud, String(format: L("Saved to Pictures/Flick: %@"), name)) } else { flash(hud, L("Can't save the screenshot")) }
         }
     }
 
@@ -1169,7 +1636,7 @@ final class PlayerView: NSView {
         Trace.log("app trim \(d)")
         settleGen &+= 1
         resumeAfterSeek = false
-        target = d
+        target = d; trimmed = false
         pendingTrim = d
         setScrubVisible(true)
         engine.setIdle(true)
@@ -1229,23 +1696,37 @@ final class PlayerView: NSView {
         if let c = item.representedObject as? Command {
             switch c.action {
             case .playPause:
-                item.title = pendingURL != nil || !playingOrResuming ? "Play" : "Pause"
+                item.title = pendingURL != nil || !playingOrResuming ? L("Play") : L("Pause")
                 return pendingURL != nil || backend != nil
-            case .mute: item.title = backend?.isMuted == true ? "Unmute" : "Mute"
-            case .toggleController: item.title = controlsHiddenByUser ? "Show Controls" : "Hide Controls"; return true
+            case .mute: item.title = backend?.isMuted == true ? L("Unmute") : L("Mute")
+            case .toggleController: item.title = controlsHiddenByUser ? L("Show Controls") : L("Hide Controls"); return true
             case .nextVideo, .previousVideo: return playlistCount() > 1
             case .togglePlaylist:
-                item.title = playlistVisible() ? "Hide Playlist" : "Show Playlist"
+                item.title = playlistVisible() ? L("Hide Playlist") : L("Show Playlist")
                 return playlistCount() > 1
             case .toggleInfo:
-                item.title = infoPanel.isHidden ? "Show Info" : "Hide Info"
+                item.title = infoPanel.isHidden ? L("Show Info") : L("Hide Info")
                 return loadedURL != nil
+            case .pinInfo: item.title = infoPinned ? L("Unpin Info") : L("Pin Info"); return loadedURL != nil
+            case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
             case .nextFrame, .previousFrame: return index != nil
             case .setSpeed: item.state = abs(rate - Float(c.value)) < 0.001 ? .on : .off
             case .toggleFullScreen:                  // a plain-key row (the ⌘ and keyless ones are the window's own item)
-                item.title = window?.styleMask.contains(.fullScreen) == true ? "Exit Full Screen" : "Enter Full Screen"
+                item.title = window?.styleMask.contains(.fullScreen) == true ? L("Exit Full Screen") : L("Enter Full Screen")
                 return true
             case .closeWindow: return true
+            case .cycleAudioTrack: return audioNames.count > 1
+            case .audioDelayEarlier, .audioDelayLater, .resetAudioDelay: return backend?.supportsAudioDelay == true
+            case .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay: return captionChoice != nil
+            case .nextChapter, .previousChapter: return !chapters.isEmpty
+            case .openURL: return true
+            case .searchSubtitles: return backend != nil
+            case .toggleLoop: item.state = loopOne ? .on : .off; return true
+            case .toggleABLoop: item.title = abLoopTitle; item.state = abB != nil ? .on : .off; return backend != nil
+            case .pictureInPicture:
+                item.title = pipPanel != nil ? L("Exit Picture in Picture") : L("Enter Picture in Picture")
+                return backend != nil
+            case .airPlay: return backend != nil
             default: break
             }
             return backend != nil
@@ -1266,10 +1747,12 @@ final class PlayerView: NSView {
         switch sc.action {
         case .toggleController:
             controlsHiddenByUser.toggle()
+            if controlsHiddenByUser { controlsPinned = false }
             if controlsHiddenByUser {
-                hideWork?.cancel()
-                NSAnimationContext.runAnimationGroup { $0.duration = 0.15; controls.animator().alphaValue = 0 }
+                hideTimer?.invalidate(); hideTimer = nil
+                NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.15); controls.animator().alphaValue = 0 }
             } else { showControls() }
+            flash(hud, L(controlsHiddenByUser ? "Controls Hidden" : "Controls Shown"))
         case .slower: setRate(max(0.07, round2(rate - v)))
         case .faster: setRate(min(16, round2(rate + v)))
         case .rewind: skip(-sc.value)
@@ -1287,8 +1770,12 @@ final class PlayerView: NSView {
         case .setSpeed: setRate(v)
         case .nextFrame: stepFrame(1)
         case .previousFrame: stepFrame(-1)
-        case .togglePlaylist: onTogglePlaylist?()
-        case .toggleInfo: toggleInfo(nil)
+        case .togglePlaylist:
+            onTogglePlaylist?()
+            if playlistCount() > 1 { flash(hud, L(playlistVisible() ? "Playlist Shown" : "Playlist Hidden")) }
+        case .pinInfo: togglePinInfo()
+        case .pinControlBar: togglePinControls()
+        case .toggleInfo: toggleInfo(nil); flash(hud, L(infoPanel.isHidden ? "Info Off" : "Info On"))
         case .toggleFullScreen: window?.toggleFullScreen(nil)
         case .closeWindow: window?.performClose(nil)
         case .addSubtitleFile: addSubtitleFile(nil)
@@ -1297,6 +1784,22 @@ final class PlayerView: NSView {
         case .volumeUp: changeVolume(0.05)
         case .volumeDown: changeVolume(-0.05)
         case .openFile, .openMostRecent, .showHelp, .newRecording, .checkForUpdates: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
+        case .cycleAudioTrack: cycleAudio()
+        case .audioDelayEarlier: changeAudioDelay(-sc.value)
+        case .audioDelayLater: changeAudioDelay(sc.value)
+        case .resetAudioDelay: changeAudioDelay(nil)
+        case .subtitleDelayEarlier: changeSubtitleDelay(-sc.value)
+        case .subtitleDelayLater: changeSubtitleDelay(sc.value)
+        case .resetSubtitleDelay: changeSubtitleDelay(nil)
+        case .nextChapter: goToChapter(next: true)
+        case .previousChapter: goToChapter(next: false)
+        case .screenshot: takeScreenshot()
+        case .openURL: (NSApp.delegate as? AppDelegate)?.performApp(.openURL)
+        case .searchSubtitles: searchOnline()
+        case .toggleLoop: toggleLoop()
+        case .toggleABLoop: toggleABLoop()
+        case .pictureInPicture: togglePiP()
+        case .airPlay: showAirPlay()
         case .trimRecording, .splitRecording: break          // the recorder window's own
         }
     }
@@ -1331,6 +1834,9 @@ final class PlayerView: NSView {
         // about one and a half timeline widths of finger travel cross the whole video, within 0.05-0.5 s a
         // point (fine moves in short clips, a few minutes a swipe in long films); a mouse's sideways wheel
         // steps 5 s a notch.
+        // Fingers up: the trackpad sends momentum events only after a real flick, so wait a beat for them (each one replaces this) and settle if none come, as letting go of the scrub bar does.
+        if e.phase.contains(.ended) || e.phase.contains(.cancelled), swipeTarget != nil { endSwipe(after: 0.07) }
+        if e.momentumPhase.contains(.ended) || e.momentumPhase.contains(.cancelled), swipeTarget != nil { endSwipe(after: 0) }      // the coasting is over
         if abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) {
             let right = Double(e.isDirectionInvertedFromDevice ? e.scrollingDeltaX : -e.scrollingDeltaX)
             let track = Double(max(200, controls.scrubber.frame.width))
@@ -1375,8 +1881,9 @@ final class PlayerView: NSView {
     private func setWindowButtons(visible: Bool, duration: Double) {
         guard let w = window, !w.styleMask.contains(.fullScreen) else { return }
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { w.standardWindowButton($0) }
+        guard buttons.contains(where: { $0.alphaValue != (visible ? 1 : 0) }) else { return }        // already there (every pointer move asks)
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = duration
+            ctx.duration = Motion.d(duration)
             for b in buttons { b.animator().alphaValue = visible ? 1 : 0 }
         }
     }
@@ -1384,17 +1891,19 @@ final class PlayerView: NSView {
     /// The playlist and the info panel: shown with the controls; while playing they fade with them.
     private func chrome(_ on: Bool, _ duration: Double) {
         onChrome?(on, duration)
-        guard infoPanel.alphaValue != (on ? 1 : 0) else { return }
-        NSAnimationContext.runAnimationGroup { $0.duration = duration; infoPanel.animator().alphaValue = on ? 1 : 0 }
+        let infoOn = on || (infoPinned && !infoPanel.isHidden)
+        guard infoPanel.alphaValue != (infoOn ? 1 : 0) else { return }
+        NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(duration); infoPanel.animator().alphaValue = infoOn ? 1 : 0 }
     }
 
     private func showControls() {
+        wakeClock()
         NSCursor.setHiddenUntilMouseMoves(false)
         chrome(true, 0.12)
         if controls.alphaValue == 0, target == nil, let b = backend { controls.setTime(b.currentSeconds, playing: b.isPlaying) }
         if controlsHiddenByUser { setWindowButtons(visible: true, duration: 0.12); scheduleHide(); return }
         if controls.alphaValue < 1 {
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.12; controls.animator().alphaValue = 1 }
+            NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.12); controls.animator().alphaValue = 1 }
         }
         setWindowButtons(visible: true, duration: 0.12)
         scheduleHide()
@@ -1402,25 +1911,52 @@ final class PlayerView: NSView {
 
     /// The tour holds the control bar up while it points at it.
     var pinControls = false { didSet { if pinControls { showControls() } else { scheduleHide() } } }
+    /// ⇧V and ⇧I: the user keeps the control bar, or the info panel, on screen instead of letting them fade while playing.
+    private(set) var controlsPinned = false
+    private(set) var infoPinned = false
+    func togglePinControls() {
+        controlsPinned.toggle()
+        if controlsPinned { controlsHiddenByUser = false; showControls() } else { scheduleHide() }
+        flash(hud, L(controlsPinned ? "Controls Pinned" : "Controls Unpinned"))
+    }
+    func togglePinInfo() {
+        infoPinned.toggle()
+        if infoPinned, infoPanel.isHidden { setInfo(true) }
+        chrome(true, 0.12)
+        if !infoPinned { scheduleHide() }
+        flash(hud, L(infoPinned ? "Info Pinned" : "Info Unpinned"))
+    }
     func tourRect(_ t: ControlBar.TourTarget) -> NSRect? {
         let v = controls.tourView(t)
         return v.isHidden || v.window == nil ? nil : v.convert(v.bounds, to: nil)
     }
 
+    /// The controls fade `s` seconds after the last call. One timer serves every pointer move: it only moves the deadline.
+    private var hideAt = 0.0, hideTimer: Timer?
     private func scheduleHide(after s: Double = 0.8) {
-        if pinControls { hideWork?.cancel(); return }
-        if NSWorkspace.shared.isVoiceOverEnabled { hideWork?.cancel(); return }   // HIG: avoid time-boxed UI for assistive tech
-        hideWork?.cancel()
-        let w = DispatchWorkItem { [weak self] in
-            guard let self, !self.dragging, !self.controls.isMouseInside, !self.overWindowButtons, !self.pointerOverOverlay() else { return }
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.25; self.controls.animator().alphaValue = 0 }
-            if self.isPlayingNow { self.chrome(false, 0.25) }   // paused: the list and info stay up
-            self.previewBubble.show(false)
-            self.setWindowButtons(visible: false, duration: 0.25)
-            if self.window?.isKeyWindow == true { NSCursor.setHiddenUntilMouseMoves(true) }
+        if pinControls || controlsPinned { hideTimer?.invalidate(); hideTimer = nil; return }
+        if NSWorkspace.shared.isVoiceOverEnabled { hideTimer?.invalidate(); hideTimer = nil; return }   // HIG: avoid time-boxed UI for assistive tech
+        hideAt = CACurrentMediaTime() + s
+        if let t = hideTimer, t.isValid, t.fireDate.timeIntervalSinceNow <= s { return }       // the pending timer fires first and re-arms for the new deadline
+        hideTimer?.invalidate()
+        let t = Timer(timeInterval: s, repeats: false) { [weak self] _ in self?.hideTimerFired() }
+        RunLoop.main.add(t, forMode: .common)
+        hideTimer = t
+    }
+    private func hideTimerFired() {
+        hideTimer = nil
+        let left = hideAt - CACurrentMediaTime()
+        if left > 0.01 {                                                    // the deadline moved while this waited
+            let t = Timer(timeInterval: left, repeats: false) { [weak self] _ in self?.hideTimerFired() }
+            RunLoop.main.add(t, forMode: .common); hideTimer = t
+            return
         }
-        hideWork = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: w)
+        guard !dragging, !controls.isMouseInside, !overWindowButtons, !pointerOverOverlay() else { return }
+        NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.25); controls.animator().alphaValue = 0 }
+        if isPlayingNow { chrome(false, 0.25) }   // paused: the list and info stay up
+        previewBubble.show(false)
+        setWindowButtons(visible: false, duration: 0.25)
+        if window?.isKeyWindow == true { NSCursor.setHiddenUntilMouseMoves(true) }
     }
 
     // MARK: file info
@@ -1436,6 +1972,7 @@ final class PlayerView: NSView {
     }
 
     private func setInfo(_ on: Bool) {
+        if !on { infoPinned = false }
         infoPanel.isHidden = !on
         onInfoToggled?(on)
         if on { showControls() }                       // up with the controls, fading with them while playing
@@ -1457,6 +1994,7 @@ final class PlayerView: NSView {
 
     private func flash(_ f: NSTextField, _ text: String, hold: Bool = false, width: CGFloat? = nil) {
         f.stringValue = text
+        wakeClock()
         NSAccessibility.post(element: self, notification: .announcementRequested,
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
         let w = min(width ?? max(90, f.attributedStringValue.size().width + 28), bounds.width - 40)
@@ -1466,12 +2004,12 @@ final class PlayerView: NSView {
         flashFades[ObjectIdentifier(f)]?.cancel()
         flashFades[ObjectIdentifier(f)] = nil
         // a fade still running from the last flash would otherwise finish after this one and hide it
-        NSAnimationContext.runAnimationGroup { $0.duration = 0; f.animator().alphaValue = 1 }
+        NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0); f.animator().alphaValue = 1 }
         f.alphaValue = 1
         if hold { return }
         let work = DispatchWorkItem { [weak f] in
             NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.5
+                ctx.duration = Motion.d(0.5)
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
                 f?.animator().alphaValue = 0
             })
@@ -1505,22 +2043,55 @@ final class BadgeLabel: NSTextField {
 
 // MARK: - Controls
 
+/// Reduce Motion: fades and slides run instantly.
+enum Motion {
+    private static var reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    private static let watch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { _ in
+        reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+    /// Reads the setting once and again when it changes (a pointer move asks several times).
+    static func d(_ seconds: Double) -> Double { _ = watch; return reduce ? 0 : seconds }
+}
+
+/// A text label that VoiceOver can press (the right-hand time on the control bar switches between length and time left).
+final class PressLabel: NSTextField {
+    var onPress: (() -> Void)?
+    override func accessibilityPerformPress() -> Bool { onPress?(); return onPress != nil }
+}
+
 final class ControlBar: NSView {
     enum TourTarget { case seekBar, speed, captions }
     func tourView(_ t: TourTarget) -> NSView { t == .seekBar ? scrubber : t == .speed ? rateButton : captionsButton }
     let scrubber = Scrubber()
     private let play = NSButton()
     private let timeLabel = NSTextField(labelWithString: "0:00")
-    private let durLabel = NSTextField(labelWithString: "0:00")
+    private let durLabel = PressLabel(labelWithString: "0:00")
     private let rateButton = NSButton()
     private let muteButton = NSButton()
-    private let volume = NSSlider(value: 1, minValue: 0, maxValue: 1, target: nil, action: nil)
+    private let volume = NSSlider(value: 1, minValue: 0, maxValue: Double(Boost.maxVolume), target: nil, action: nil)
     private let gradient = CAGradientLayer()
     var onPlay: (() -> Void)?
     var onRate: ((NSView) -> Void)?
     var onCaptions: ((NSView) -> Void)?
     var onFullScreen: (() -> Void)?
     private let captionsButton = NSButton()
+    /// AirPlay: the system's route picker, on the bar only while AVPlayer plays the file.
+    /// The AirPlay button is made when a video that can use it opens (the first one costs about 20 ms, which a file that can't use it needn't pay).
+    private var airPlayView: AVRoutePickerView?
+    var airPlay: AVRoutePickerView {
+        if let v = airPlayView { return v }
+        let v = AVRoutePickerView()
+        v.isRoutePickerButtonBordered = false
+        v.isHidden = true
+        v.setRoutePickerButtonColor(.white, for: .normal)
+        v.setRoutePickerButtonColor(.systemBlue, for: .active)
+        v.toolTip = L("AirPlay")
+        v.setAccessibilityLabel(L("AirPlay"))
+        addSubview(v)
+        airPlayView = v
+        return v
+    }
+    private var airPlayShown = false
     private let fullButton = NSButton()
     var onMute: (() -> Void)?
     var onVolume: ((Float) -> Void)?
@@ -1536,8 +2107,12 @@ final class ControlBar: NSView {
         showRemaining.toggle()
         UserDefaults.standard.set(showRemaining, forKey: "showRemaining")
         refreshDuration()
-        durLabel.toolTip = showRemaining ? "Time left at this speed (click for total length)" : "Total length (click for time left)"
+        updateDurationHelp()
         needsLayout = true
+    }
+    private func updateDurationHelp() {
+        durLabel.toolTip = showRemaining ? L("Time left at this speed (click for total length)") : L("Total length (click for time left)")
+        durLabel.setAccessibilityLabel(showRemaining ? L("Time left") : L("Total length"))
     }
     private(set) var time: Double = 0
     var isMouseInside: Bool {
@@ -1557,12 +2132,11 @@ final class ControlBar: NSView {
         play.contentTintColor = .white
         play.target = self; play.action = #selector(tapPlay)
         rateButton.isBordered = false
-        rateButton.setAccessibilityLabel("Playback speed")
-        rateButton.toolTip = "Playback speed"
-        play.toolTip = "Play/Pause (Space)"
+        rateButton.setAccessibilityLabel(L("Playback speed"))
+        rateButton.toolTip = L("Playback speed")
         for b in [captionsButton, fullButton] { b.isBordered = false; b.contentTintColor = .white; b.target = self }
-        captionsButton.action = #selector(tapCaptions); captionsButton.setAccessibilityLabel("Subtitles"); captionsButton.toolTip = "Subtitles"
-        fullButton.action = #selector(tapFull); fullButton.setAccessibilityLabel("Full screen"); fullButton.toolTip = "Full screen (⌃⌘F)"
+        captionsButton.action = #selector(tapCaptions); captionsButton.setAccessibilityLabel(L("Subtitles")); captionsButton.toolTip = L("Subtitles")
+        fullButton.action = #selector(tapFull); fullButton.setAccessibilityLabel(L("Full screen"))
         setCaptions(available: false, on: false)
         rateButton.target = self; rateButton.action = #selector(tapRate)
         for l in [timeLabel, durLabel] {
@@ -1571,22 +2145,40 @@ final class ControlBar: NSView {
         }
         durLabel.alignment = .right
         durLabel.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(tapDuration)))
-        durLabel.toolTip = showRemaining ? "Time left at this speed (click for total length)" : "Total length (click for time left)"
+        updateDurationHelp()
         durLabel.setAccessibilityRole(.button)
+        durLabel.setAccessibilityElement(true)
+        durLabel.onPress = { [weak self] in self?.tapDuration() }
         muteButton.isBordered = false
         muteButton.contentTintColor = .white
         muteButton.target = self; muteButton.action = #selector(tapMute)
-        muteButton.toolTip = "Mute (M)"
         volume.controlSize = .small
         volume.isContinuous = true
         volume.appearance = NSAppearance(named: .darkAqua)
         volume.trackFillColor = .white
         volume.target = self; volume.action = #selector(slideVolume)
-        volume.setAccessibilityLabel("Volume")
-        volume.toolTip = "Volume (↑ ↓ or two-finger swipe)"
+        volume.setAccessibilityLabel(L("Volume"))
+        volume.toolTip = L("Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%")
         [play, muteButton, volume, timeLabel, scrubber, durLabel, rateButton, captionsButton, fullButton].forEach(addSubview)
         setTime(0, playing: true)
         setVolume(1, muted: false)
+        refreshTips()
+        shortcutObserver = NotificationCenter.default.addObserver(forName: Shortcuts.changed, object: nil, queue: .main) { [weak self] _ in self?.refreshTips() }
+    }
+    private var shortcutObserver: NSObjectProtocol?
+    deinit { if let o = shortcutObserver { NotificationCenter.default.removeObserver(o) } }
+
+    /// "Mute (M)": the tooltip names the key the shortcut table has now, so a remapped key shows correctly.
+    private func tip(_ title: String, _ a: ShortcutAction) -> String {
+        guard let k = Shortcuts.shared.items.first(where: { $0.action == a && !$0.key.isEmpty })?.label else { return title }
+        return "\(title) (\(k))"
+    }
+    private var isPlaying = true, isMuted = false, isFullScreen = false
+    func refreshTips() {
+        play.toolTip = tip(L("Play/Pause"), .playPause)
+        play.setAccessibilityLabel(isPlaying ? L("Pause") : L("Play"))
+        muteButton.toolTip = tip(isMuted ? L("Unmute") : L("Mute"), .mute)
+        fullButton.toolTip = tip(isFullScreen ? L("Exit full screen") : L("Full screen"), .toggleFullScreen)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -1613,10 +2205,12 @@ final class ControlBar: NSView {
         if fullButton.image?.accessibilityDescription != fullName {
             fullButton.image = NSImage(systemSymbolName: fullName, accessibilityDescription: fullName)?.withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
         }
-        fullButton.setAccessibilityLabel(fs ? "Exit full screen" : "Full screen")
+        if fs != isFullScreen { isFullScreen = fs; refreshTips() }
+        fullButton.setAccessibilityLabel(fs ? L("Exit full screen") : L("Full screen"))
         let fullW = ceil(fullButton.image?.size.width ?? 16), capW = ceil(captionsButton.image?.size.width ?? 20)
         place(fullButton, r - fullW, fullW, 24); r -= fullW + gap
         place(captionsButton, r - capW, capW, 24); r -= capW + gap
+        if airPlayShown { place(airPlay, r - 24, 24, 24); r -= 24 + gap }
         place(volume, r - 74, 76, 20); r -= 72 + gap          // the slider draws its knob 2 pt inside its frame
         place(muteButton, r - muteW, muteW, 24); r -= muteW + gap
         place(rateButton, r - rateW, rateW, 24); r -= rateW + gap
@@ -1652,6 +2246,7 @@ final class ControlBar: NSView {
             play.image = NSImage(systemSymbolName: name, accessibilityDescription: name)?
                 .withSymbolConfiguration(.init(pointSize: 16, weight: .semibold))
         }
+        if playing != isPlaying { isPlaying = playing; refreshTips() }
     }
 
     func setRate(_ r: Float) {
@@ -1665,6 +2260,17 @@ final class ControlBar: NSView {
 
     @objc private func tapPlay() { onPlay?() }
     @objc private func tapRate() { onRate?(rateButton) }
+    var airPlayIsShown: Bool { airPlayView.map { !$0.isHidden } ?? false }
+    var airPlayHasPlayer: Bool { airPlayView?.player != nil }
+    func setAirPlay(player: AVPlayer?) {
+        let on = player != nil
+        guard on || airPlayView != nil else { return }               // nothing to show and nothing made yet
+        airPlay.player = player
+        guard on != airPlayShown else { return }
+        airPlayShown = on
+        airPlay.isHidden = !on
+        needsLayout = true
+    }
     @objc private func tapCaptions() { onCaptions?(captionsButton) }
     @objc private func tapFull() { onFullScreen?() }
 
@@ -1674,14 +2280,10 @@ final class ControlBar: NSView {
         captionsButton.image = NSImage(systemSymbolName: name, accessibilityDescription: name)?.withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
         captionsButton.alphaValue = available ? 1 : 0.4              // dimmed when nothing is listed, but still clickable: it looks in the folder
         captionsButton.isEnabled = true
-        captionsButton.toolTip = available ? "Subtitles" : "Subtitles: click to look for a file"
+        captionsButton.toolTip = available ? L("Subtitles") : L("Subtitles: click to look for a file")
         needsLayout = true
     }
 
-    /// Past 100% the slider stays full; its tooltip says where the Mac's own volume is (nil: back to the player's).
-    func setMacVolume(_ v: Float?) {
-        volume.toolTip = v.map { "Volume 100%, Mac \(Int(($0 * 100).rounded()))% (↑ ↓ or two-finger swipe)" } ?? "Volume (↑ ↓ or two-finger swipe)"
-    }
     @objc private func tapMute() { onMute?() }
     @objc private func slideVolume() { onVolume?(Float(volume.doubleValue)) }
 
@@ -1698,8 +2300,8 @@ final class ControlBar: NSView {
             muteButton.image = NSImage(systemSymbolName: name, accessibilityDescription: name)?
                 .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
         }
-        muteButton.setAccessibilityLabel(muted ? "Unmute" : "Mute")
-        muteButton.toolTip = muted ? "Unmute (M)" : "Mute (M)"
+        muteButton.setAccessibilityLabel(muted ? L("Unmute") : L("Mute"))
+        if muted != isMuted { isMuted = muted; refreshTips() }
     }
 
     static func fmt(_ s: Double) -> String {
@@ -1709,7 +2311,14 @@ final class ControlBar: NSView {
     }
 }
 
+extension AVRoutePickerView {
+    /// Opens the picker as a click on its button would (the view is the button's container).
+    func clickButton() { (subviews.compactMap { $0 as? NSButton }.first)?.performClick(nil) }
+}
+
 final class Scrubber: NSView {
+    /// Chapter starts as fractions of the length, drawn as small gaps in the bar.
+    var marks: [Double] = [] { didSet { needsDisplay = true } }
     var onBegin: (() -> Void)?
     var onMove: ((Double) -> Void)?
     var onEnd: (() -> Void)?
@@ -1729,7 +2338,7 @@ final class Scrubber: NSView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityRole(.slider)
-        setAccessibilityLabel("Playback position")
+        setAccessibilityLabel(L("Playback position"))
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -1769,6 +2378,10 @@ final class Scrubber: NSView {
         if rtl { done.origin.x = track.maxX - done.width }
         NSColor.white.setFill()
         NSBezierPath(roundedRect: done, xRadius: h / 2, yRadius: h / 2).fill()
+        if !marks.isEmpty {
+            NSColor(white: 0, alpha: 0.7).setFill()
+            for m in marks { NSRect(x: x(at: m) - 1, y: track.minY, width: 2, height: h).fill() }
+        }
         if hover != nil {
             let kx = rtl ? done.minX : done.maxX
             let k = NSRect(x: kx - 6, y: bounds.midY - 6, width: 12, height: 12)
@@ -1787,6 +2400,7 @@ final class VolumeBadge: NSView {
     private let level = CALayer()
     private let levelTrack = CALayer()
     private var hideWork: DispatchWorkItem?
+    private var shownSymbol = "", lastAnnounced = 0.0, announceWork: DispatchWorkItem?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -1810,11 +2424,12 @@ final class VolumeBadge: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func show(_ v: Float, muted: Bool, in host: NSRect, system: Bool = false) {
+    func show(_ v: Float, muted: Bool, in host: NSRect) {
         let pct = Int((v * 100).rounded())
-        icon.image = NSImage(systemSymbolName: ControlBar.speakerSymbol(v, muted: muted), accessibilityDescription: nil)
-        label.stringValue = muted ? "Muted" : system ? "Mac \(pct)%" : "\(pct)%"
-        let w: CGFloat = system ? 128 : 104, h: CGFloat = 44
+        let symbol = ControlBar.speakerSymbol(v, muted: muted)
+        if symbol != shownSymbol { shownSymbol = symbol; icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }      // the image only changes now and then
+        label.stringValue = muted ? L("Muted") : "\(pct)%"
+        let w: CGFloat = 104, h: CGFloat = 44
         // top centre, centred on the speed badge's line (same corner radius and backing)
         frame = NSRect(x: (host.midX - w / 2).rounded(), y: host.maxY - 80 - (h - 32) / 2, width: w, height: h)
         // 12 pt side padding; the icon and figure share one row, the level bar sits 8 pt below it
@@ -1822,19 +2437,126 @@ final class VolumeBadge: NSView {
         label.frame = NSRect(x: 38, y: 20, width: w - 50, height: 16)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         levelTrack.frame = NSRect(x: 12, y: 9, width: w - 24, height: 3)
-        level.frame = NSRect(x: 12, y: 9, width: (w - 24) * CGFloat(muted ? 0 : v), height: 3)
+        level.frame = NSRect(x: 12, y: 9, width: (w - 24) * CGFloat(muted ? 0 : min(v, Boost.maxVolume) / Boost.maxVolume), height: 3)
+        level.backgroundColor = (v > 1 ? NSColor.systemOrange : NSColor.white).cgColor
         CATransaction.commit()
         alphaValue = 1
-        NSAccessibility.post(element: self, notification: .announcementRequested,
-                             userInfo: [.announcement: muted ? "Muted" : system ? "Mac volume \(pct) percent" : "Volume \(pct) percent", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        // a swipe sends dozens of steps a second: VoiceOver hears one every 0.3 s, and the last value 0.3 s after the previous one
+        announceWork?.cancel()
+        let say = muted ? L("Muted") : String(format: L("Volume %d percent"), pct)
+        let post = { [weak self] in
+            guard let self else { return }
+            self.lastAnnounced = CACurrentMediaTime()
+            NSAccessibility.post(element: self, notification: .announcementRequested,
+                                 userInfo: [.announcement: say, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        }
+        let wait = lastAnnounced + 0.3 - CACurrentMediaTime()
+        if wait <= 0 { post() } else {
+            let w = DispatchWorkItem(block: post); announceWork = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: w)
+        }
         hideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.5; self?.animator().alphaValue = 0 }
+            NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.5); self?.animator().alphaValue = 0 }
         }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (system ? 1.2 : 0.4), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
     /// Gone at once (the speed badge is taking the spot).
     func hide() { hideWork?.cancel(); alphaValue = 0 }
+}
+
+
+// MARK: - Picture in Picture panel
+
+/// The floating window of Picture in Picture: a layer host with a locked aspect ratio, over every app and Space, that never
+/// becomes key (so it can't take typing or focus). A click plays or pauses, a double-click goes back to the player window.
+final class PiPPanel: NSPanel {
+    var onClick: (() -> Void)?
+    var onReturn: (() -> Void)?
+    var onLayout: ((CGRect) -> Void)?
+    let host = CALayer()
+    private let content = PiPContent()
+
+    init(aspect: NSSize, near w: NSWindow) {
+        let screen = w.screen ?? NSScreen.main ?? NSScreen.screens[0]
+        let width: CGFloat = min(480, screen.visibleFrame.width * 0.3), height = (width * aspect.height / aspect.width).rounded()
+        let vf = screen.visibleFrame
+        super.init(contentRect: NSRect(x: vf.maxX - width - 24, y: vf.minY + 24, width: width, height: height),
+                   styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
+        isFloatingPanel = true
+        level = .floating
+        hidesOnDeactivate = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        standardWindowButton(.miniaturizeButton)?.isHidden = true
+        standardWindowButton(.zoomButton)?.isHidden = true
+        isMovableByWindowBackground = true
+        backgroundColor = .black
+        contentAspectRatio = aspect
+        minSize = NSSize(width: 200, height: (200 * aspect.height / aspect.width).rounded())
+        content.wantsLayer = true
+        content.layer?.backgroundColor = NSColor.black.cgColor
+        content.layer?.addSublayer(host)
+        content.panel = self
+        contentView = content
+        setAccessibilityLabel(L("Picture in Picture"))
+        // VoiceOver can't click the floating video, so its actions are offered: a press plays or pauses, and there is one to go back.
+        content.setAccessibilityElement(true)
+        content.setAccessibilityRole(.button)
+        content.setAccessibilityLabel(L("Picture in Picture"))
+        content.setAccessibilityHelp(L("Press to play or pause. Use the actions to return the video to its window."))
+        content.setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: L("Play or Pause")) { [weak self] in self?.onClick?(); return true },
+            NSAccessibilityCustomAction(name: L("Return to Window")) { [weak self] in self?.onReturn?(); return true },
+        ])
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    func layoutHost() {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        host.frame = content.bounds
+        CATransaction.commit()
+        onLayout?(host.bounds)
+    }
+    // the close button goes back to the window rather than ending the video
+    override func close() { if let r = onReturn { r() } else { super.close() } }
+}
+
+private final class PiPContent: NSView {
+    weak var panel: PiPPanel?
+    override func layout() { super.layout(); panel?.layoutHost() }
+    override func accessibilityPerformPress() -> Bool { panel?.onClick?(); return panel?.onClick != nil }
+    // A click plays or pauses, but only once the double-click time has passed without a second click (a double-click goes back to the
+    // window and must not also pause the video); a drag moves the panel and is no click at all (the window drags itself from here).
+    private var pendingClick: DispatchWorkItem?
+    private var downAt = NSPoint.zero, dragged = false
+    override func mouseDown(with e: NSEvent) {
+        downAt = e.locationInWindow; dragged = false
+        if e.clickCount >= 2 { pendingClick?.cancel(); pendingClick = nil; dragged = true; panel?.onReturn?() }
+    }
+    override func mouseDragged(with e: NSEvent) {
+        guard !dragged, hypot(e.locationInWindow.x - downAt.x, e.locationInWindow.y - downAt.y) > 3 else { return }
+        dragged = true; pendingClick?.cancel(); pendingClick = nil
+        window?.performDrag(with: e)
+    }
+    override func mouseUp(with e: NSEvent) {
+        guard !dragged, e.clickCount == 1 else { return }
+        let w = DispatchWorkItem { [weak self] in self?.panel?.onClick?() }
+        pendingClick = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: w)
+    }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+}
+
+extension URL {
+    /// A name for a window or a Now Playing entry: the file name, or for a web address its last part, or the host ("/" is no name).
+    var flickName: String {
+        let n = lastPathComponent
+        return isFileURL || (!n.isEmpty && n != "/") ? n : (host ?? "Stream")
+    }
 }

@@ -371,9 +371,12 @@ extension MKVCodecs {
             && mkv.audioTracks.allSatisfy { $0.codecID.hasPrefix("A_PCM") || ffAudioCodec($0) != nil }
     }
 
-    /// The audio to play from a Matroska file: the default track if anything here decodes it, else the
-    /// first track that decodes. The system's decoders first, FFmpeg's for the rest.
-    static func audioSource(_ mkv: MKVFile) -> AudioSource? {
+    /// The audio to play from a Matroska file: track `index` (the Audio menu), else the default track if anything
+    /// here decodes it, else the first track that decodes. The system's decoders first, FFmpeg's for the rest.
+    static func audioSource(_ mkv: MKVFile, index: Int? = nil) -> AudioSource? { audioChoice(mkv, index: index)?.0 }
+
+    /// The source and which of `mkv.audioTracks` it is.
+    static func audioChoice(_ mkv: MKVFile, index: Int? = nil) -> (AudioSource, Int)? {
         let tracks = mkv.audioTracks
         func make(_ t: MKVFile.Track) -> AudioSource? {
             if audioFormat(t) != nil { return MKVAudio(mkv, track: t) }
@@ -384,8 +387,17 @@ extension MKVCodecs {
             return FFAudio(codec: id, extradata: extra, sampleRate: Int(t.sampleRate), channels: t.channels,
                            feed: MKVPacketFeed(mkv, track: t))
         }
-        for t in tracks.filter(\.isDefault) + tracks { if let s = make(t) { return s } }
+        if let index, tracks.indices.contains(index), let s = make(tracks[index]) { return (s, index) }
+        for t in tracks.filter(\.isDefault) + tracks { if let s = make(t), let i = tracks.firstIndex(where: { $0.number == t.number }) { return (s, i) } }
         return nil
+    }
+
+    /// Menu names of a Matroska file's audio tracks.
+    static func audioNames(_ mkv: MKVFile) -> [String] {
+        mkv.audioTracks.enumerated().map { n, t in
+            TrackName.make(n + 1, title: t.name.isEmpty ? nil : t.name, language: MediaInfo.language(t.language),
+                           codec: MediaInfo.mkvCodec(t.codecID), channels: t.channels)
+        }
     }
 }
 
@@ -397,7 +409,12 @@ final class FFDemux: PacketFeed {
     let stream: Int32
     let timeBase: AVRational
 
-    init?(url: URL, type: CFFmpeg.AVMediaType) {
+    /// The usable streams of `type`, in file order (what a track menu lists), and which one this reads.
+    private(set) var siblings: [Int32] = []
+    private(set) var ordinal = 0
+
+    /// `nth` picks the nth usable stream of the type (the Audio menu); otherwise the best one.
+    init?(url: URL, type: CFFmpeg.AVMediaType, nth: Int? = nil) {
         var c: UnsafeMutablePointer<AVFormatContext>?
         guard avformat_open_input(&c, url.path, nil, nil) >= 0, let c0 = c else { return nil }
         // damaged files: the probe can fail on a broken stretch and still have found the streams
@@ -405,16 +422,20 @@ final class FFDemux: PacketFeed {
         // the best stream something here decodes (a file's first audio can be in a format with no decoder), and
         // never cover art: libavformat offers it as video, and an Ogg or APE file with a cover would play as one
         // picture that ends at once
+        let usable = (0..<Int(c0.pointee.nb_streams)).filter { i in
+            let p = c0.pointee.streams[i]!.pointee.codecpar.pointee
+            return p.codec_type == type && avcodec_find_decoder(p.codec_id) != nil
+                && c0.pointee.streams[i]!.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC == 0
+        }.map { Int32($0) }
         var s = av_find_best_stream(c0, type, -1, -1, nil, 0)
-        if s >= 0, avcodec_find_decoder(c0.pointee.streams[Int(s)]!.pointee.codecpar.pointee.codec_id) == nil
+        if let nth, usable.indices.contains(nth) { s = usable[nth] }
+        else if s >= 0, avcodec_find_decoder(c0.pointee.streams[Int(s)]!.pointee.codecpar.pointee.codec_id) == nil
             || c0.pointee.streams[Int(s)]!.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC != 0 {
-            s = Int32((0..<Int(c0.pointee.nb_streams)).first { i in
-                let p = c0.pointee.streams[i]!.pointee.codecpar.pointee
-                return p.codec_type == type && avcodec_find_decoder(p.codec_id) != nil
-                    && c0.pointee.streams[i]!.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC == 0
-            } ?? -1)
+            s = usable.first ?? -1
         }
         guard s >= 0 else { avformat_close_input(&c); return nil }
+        siblings = usable
+        ordinal = usable.firstIndex(of: s) ?? 0
         for i in 0..<Int(c0.pointee.nb_streams) where i != Int(s) { c0.pointee.streams[i]!.pointee.discard = AVDISCARD_ALL }
         ctx = c0
         stream = s
@@ -422,6 +443,45 @@ final class FFDemux: PacketFeed {
     }
 
     deinit { var c: UnsafeMutablePointer<AVFormatContext>? = ctx; avformat_close_input(&c) }
+
+    /// Menu names of `siblings` ("Track 2 · English · AC-3 5.1"): language and title from the file's tags.
+    var siblingNames: [String] {
+        siblings.enumerated().map { n, i in
+            let st = ctx.pointee.streams[Int(i)]!
+            func tag(_ k: String) -> String? { av_dict_get(st.pointee.metadata, k, nil, 0).flatMap { $0.pointee.value.map { String(cString: $0) } } }
+            let p = st.pointee.codecpar.pointee
+            let codec = String(cString: avcodec_get_name(p.codec_id)).uppercased()
+            let ch = Int(p.ch_layout.nb_channels)
+            let lang = tag("language").flatMap { $0 == "und" ? nil : Locale.current.localizedString(forLanguageCode: $0) ?? $0 }
+            return TrackName.make(n + 1, title: tag("title"), language: lang, codec: codec, channels: ch)
+        }
+    }
+
+    /// Chapters from the container header alone (no stream probing): MP4 and MOV keep them in the header.
+    static func chapters(of url: URL) -> [Chapter] {
+        var c: UnsafeMutablePointer<AVFormatContext>?
+        guard avformat_open_input(&c, url.path, nil, nil) >= 0, let c0 = c else { return [] }
+        defer { avformat_close_input(&c) }
+        let n = Int(min(c0.pointee.nb_chapters, 10_000))
+        guard n > 0, let list = c0.pointee.chapters else { return [] }
+        return (0..<n).compactMap { i in
+            guard let ch = list[i], let t = ffSeconds(ch.pointee.start, ch.pointee.time_base) else { return nil }
+            let title = av_dict_get(ch.pointee.metadata, "title", nil, 0).flatMap { $0.pointee.value.map { String(cString: $0) } }
+            return Chapter(start: max(0, t), title: title ?? "")
+        }.sorted { $0.start < $1.start }
+    }
+
+    /// The file's chapters (start seconds, title), by libavformat; empty when it has none.
+    var chapters: [Chapter] {
+        let n = Int(min(ctx.pointee.nb_chapters, 10_000))
+        guard n > 0, let list = ctx.pointee.chapters else { return [] }
+        return (0..<n).compactMap { i in
+            guard let ch = list[i] else { return nil }
+            guard let t = ffSeconds(ch.pointee.start, ch.pointee.time_base) else { return nil }
+            let title = av_dict_get(ch.pointee.metadata, "title", nil, 0).flatMap { $0.pointee.value.map { String(cString: $0) } }
+            return Chapter(start: t, title: title ?? "")
+        }
+    }
 
     var parameters: UnsafeMutablePointer<AVCodecParameters> { ctx.pointee.streams[Int(stream)]!.pointee.codecpar }
     var avStream: UnsafeMutablePointer<AVStream> { ctx.pointee.streams[Int(stream)]! }
@@ -751,10 +811,13 @@ final class FFPlayback: Playback {
 
     /// Opens and probes the file (tens of ms, so off the main thread); for Matroska the caller can pass the
     /// audio it already has.
-    static func open(_ url: URL, audio source: AudioSource? = nil) -> (FFVideo, AudioSource?)? {
+    static func open(_ url: URL, audio source: AudioSource? = nil, audioIndex: Int? = nil) -> (FFVideo, AudioSource?, FFExtras)? {
         guard let v = FFVideo(url: url), v.supported else { return nil }
-        if let source { return (v, source) }
-        return (v, FFDemux(url: url, type: AVMEDIA_TYPE_AUDIO).flatMap { d in FFAudio(parameters: d.parameters, feed: d) })
+        var x = FFExtras(chapters: v.demux.chapters.map { Chapter(start: max(0, $0.start - v.demux.startSeconds), title: $0.title) })
+        if let source { return (v, source, x) }
+        let d = FFDemux(url: url, type: AVMEDIA_TYPE_AUDIO, nth: audioIndex)
+        if let d { x.audioNames = d.siblingNames; x.audioIndex = d.ordinal }
+        return (v, d.flatMap { d in FFAudio(parameters: d.parameters, feed: d) }, x)
     }
 
     /// On the main thread: it makes the layers.
@@ -769,6 +832,9 @@ final class FFPlayback: Playback {
         sync.delaysRateChangeUntilHasSufficientMediaData = false
         go(to: 0)
     }
+
+    var supportsAudioDelay: Bool { sound != nil }
+    func setAudioDelay(_ d: Double) { sound?.setDelay(d, at: sync.currentTime().seconds, playing: isPlaying, rate: rate) }
 
     var currentSeconds: Double { max(0, sync.currentTime().seconds - start) }
     /// Where the pictures really stop: the stated length, or sooner when the file is cut short.
@@ -946,8 +1012,8 @@ final class FFAudioPlayback: Playback {
     func suspend() {}
 
     /// Opens and probes the file off the main thread.
-    static func open(_ url: URL) -> (FFDemux, FFAudio)? {
-        guard let d = FFDemux(url: url, type: AVMEDIA_TYPE_AUDIO), let a = FFAudio(parameters: d.parameters, feed: d) else { return nil }
+    static func open(_ url: URL, audioIndex: Int? = nil) -> (FFDemux, FFAudio)? {
+        guard let d = FFDemux(url: url, type: AVMEDIA_TYPE_AUDIO, nth: audioIndex), let a = FFAudio(parameters: d.parameters, feed: d) else { return nil }
         return (d, a)
     }
 
@@ -1094,5 +1160,34 @@ final class FFThumbnailer: PreviewSource {
         }
         idle = w
         q.asyncAfter(deadline: .now() + 4, execute: w)
+    }
+}
+
+/// One exact picture for a screenshot: seeks to the keyframe before `t`, then decodes forward to the frame
+/// shown at `t`, and returns it at the video's own size (its square-pixel display size). Off the main thread.
+enum FFStill {
+    static func frame(url: URL, at t: Double) -> CGImage? {
+        guard let v = FFVideo(url: url, threads: true), v.supported else { return nil }
+        let want = v.demux.startSeconds + max(0, t)
+        v.seek(to: want)
+        // the picture on screen at `t` is the last one that starts at or before it (the next one isn't up yet)
+        var last: CVPixelBuffer?
+        var n = 0
+        while n < 20_000, let (px, pts, _) = v.next() {
+            n += 1
+            if pts > want + 0.002 { if last == nil { last = px }; break }
+            last = px
+        }
+        guard let px = last else { return nil }
+        let w = max(2, Int(v.displaySize.width)) & ~1, h = max(2, Int(v.displaySize.height)) & ~1
+        var session: VTPixelTransferSession?
+        VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session)
+        var out: CVPixelBuffer?
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &out)
+        defer { if let session { VTPixelTransferSessionInvalidate(session) } }
+        guard let session, let out, VTPixelTransferSessionTransferImage(session, from: px, to: out) == noErr else { return nil }
+        var img: CGImage?
+        VTCreateCGImageFromCVPixelBuffer(out, options: nil, imageOut: &img)
+        return img
     }
 }
