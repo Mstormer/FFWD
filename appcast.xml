@@ -6,5 +6,53 @@
     <description>Flick releases</description>
     <language>en</language>
     <!-- items: newest first -->
+    <item>
+      <title>Version 0.4.0</title>
+      <pubDate>Sat, 05 Dec 2026 13:15:19 +0000</pubDate>
+      <sparkle:version>16</sparkle:version>
+      <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Audio tracks</h3>
+<p>Pick any sound track of a video from Playback › Audio Track, or press B to move to the next one.</p>
+<h3>Chapters</h3>
+<p>Videos with chapters show them on the seek bar. Jump between them from Playback › Chapters, or with ⌘→ and ⌘←.</p>
+<h3>Sound and subtitle timing</h3>
+<p>Nudge the sound (J, K) or the subtitles (G, H) a tenth of a second at a time when they drift. Flick remembers the setting for each video.</p>
+<h3>Web videos</h3>
+<p>File › Open URL… (⌘U) plays a video address straight from the web. If you have yt-dlp installed, YouTube-style page links work too.</p>
+<h3>Picture in Picture and AirPlay</h3>
+<p>Float the video in a small window above every app (⌥P), for every video format. Send MP4, MOV and M4V videos to an AirPlay screen (⌥A).</p>
+<h3>Loop and A-B loop</h3>
+<p>Repeat a video (⇧L) or just the part between two points you set (⇧A).</p>
+<h3>Screenshots</h3>
+<p>Press P to save the exact frame on screen as a PNG in Pictures › Flick.</p>
+<h3>Volume up to 200%</h3>
+<p>Turn the sound past 100% without touching the Mac's own volume. A limiter keeps loud passages from distorting.</p>
+<h3>Media keys</h3>
+<p>The keyboard's play/pause and skip keys and the Now Playing control work with the video.</p>
+<h3>Eight new languages</h3>
+<p>Menus and messages now come in German, French, Spanish, Italian, Brazilian Portuguese, Japanese, Korean and Simplified Chinese (machine translations, not yet reviewed by native speakers). Control labels, the file info panel, the recorder and Settings are translated too.</p>
+<h3>Pins</h3>
+<p>⇧I keeps the file info up and ⇧V keeps the controls up. New Audio Recording moves to ⇧⌘N.</p>
+<h3>Fixes</h3>
+<ul>
+<li>Swiping sideways on the trackpad keeps going after a quick flick and stops when you let go gently</li>
+<li>Edit › Cut, Copy, Paste and Select All work, so ⌘V pastes into Open URL and the other text fields</li>
+<li>VoiceOver reads the control bar buttons, the time and the Picture in Picture window, and tooltips show your own shortcut keys</li>
+<li>Fades and slides are instant when Reduce Motion is on</li>
+<li>A slow two-finger swipe now changes the volume; a double-click on the Picture in Picture window returns the video without pausing it</li>
+<li>Pins and the A-B loop stay when you change audio track or move to the next video (pins), and Previous Chapter before the first chapter goes to the start</li>
+<li>Delaying the sound near the start of a video, or while it plays, no longer plays it early or makes the picture jump</li>
+<li>Web addresses you have watched are no longer kept in full in Flick’s settings</li>
+<li>The first time Open URL hands a web page to yt-dlp, Flick says where the address goes</li>
+<li>Switching Settings tabs is faster and fades smoothly</li>
+<li>Faster to open, quicker first picture when you scrub, and less work while a video is paused</li>
+<li>The Subtitles menu no longer says “No Video Open”</li>
+<li>Chapters now show for MP4 files that carry them</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/Flick/releases/download/v0.4.0/Flick-0.4.0.dmg" type="application/x-apple-diskimage" sparkle:edSignature="OoXUJUIM9uMT/hEYWgKGTcsSWUN1G00cshn+0wkGtrTsz7RKbSgNVFZJuDGBXKLe3v0UWSca3IXgZgophJt6CA==" length="9557525"/>
+    </item>
   </channel>
 </rss>
