@@ -452,8 +452,8 @@ final class HelpWindow: NSWindowController {
             + "It shapes Flick's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
 
         heading("Loop, Picture in Picture and AirPlay")
-        paragraph(NSAttributedString(string: "Loop repeats the video; A-B Loop sets a start, then an end, then clears. Picture in Picture floats the video in a small panel above everything "
-            + "(click to play or pause, double-click to put it back). AirPlay is macOS's own player's: a file Flick plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it "
+        paragraph(NSAttributedString(string: "Loop repeats the video; A-B Loop sets a start, then an end, then clears. Picture in Picture makes the player window small and keeps it above everything, with all its gestures and controls "
+            + "(point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file Flick plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it "
             + "at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats Flick decodes itself can't use it (use the Mac's Screen Mirroring).", attributes: b))
 
         heading("Web Videos")

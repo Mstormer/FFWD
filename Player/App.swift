@@ -182,6 +182,14 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     private(set) var current: Int
     private var infoShown = false
     var url: URL { items[current] }
+    /// Picture in Picture: what the window was before it was made small and floating (nil: not in it).
+    private var pipSaved: (frame: NSRect, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior, minSize: NSSize, listHidden: Bool)?
+    private var pipChrome: PiPChrome?
+    private(set) var pipLocked = false
+    var inPiP: Bool { pipSaved != nil }
+    var pipButtons: PiPChrome? { pipChrome }
+    /// A harness keeps the small window where its test window is parked (the corner of the screen is the user's).
+    static var pipPlace: ((NSWindow, NSRect) -> NSRect)?
 
     convenience init(url: URL) { self.init(urls: [url]) }
 
@@ -230,6 +238,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             self.play(self.current + 1, autoplay: true)
         }
         v.onInfoToggled = { [weak self] on in self?.infoShown = on }
+        v.pipOn = { [weak self] in self?.inPiP ?? false }
+        v.onTogglePiP = { [weak self] in self?.togglePiP() }
+        v.gesturesLocked = pipLocked
         v.onChrome = { [weak self] on, d in
             guard let list = self?.list, list.alphaValue != (on ? 1 : 0) else { return }
             NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(d); list.animator().alphaValue = on ? 1 : 0 }
@@ -323,11 +334,63 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         urls.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
         items = found
         list.set(items, current: 0)
-        list.isHidden = items.count < 2
+        list.isHidden = items.count < 2 || inPiP
         host.needsLayout = true
         updateMenuKeys()
         current = 0
         play(0, autoplay: true)
+    }
+
+    /// Picture in Picture: this same window, small in the bottom right corner and above every app and Space, so the player keeps all
+    /// its gestures, keys and controls. ✕ and the touch button appear on hover (`PiPChrome`); a double-click or ⌥P goes back.
+    func togglePiP() {
+        guard let w = window else { return }
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { w.standardWindowButton($0) }
+        let animate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && Self.pipPlace == nil
+        let ar = w.contentAspectRatio.width > 0 ? w.contentAspectRatio : w.frame.size
+        if let s = pipSaved {
+            pipSaved = nil
+            pipChrome?.removeFromSuperview(); pipChrome = nil
+            pipLocked = false; view.gesturesLocked = false
+            w.level = s.level; w.collectionBehavior = s.behavior; w.minSize = s.minSize
+            buttons.forEach { $0.isHidden = false }
+            list.isHidden = items.count < 2 || s.listHidden
+            var f = s.frame                                     // the size it had, in the shape of the video playing now
+            f.size.height = (f.width * ar.height / ar.width).rounded()
+            w.setFrame(f, display: true, animate: animate)
+            host.needsLayout = true
+            updateMenuKeys()
+            view.note(L("Picture in Picture Off"))
+            return
+        }
+        guard !w.styleMask.contains(.fullScreen) else { view.note(L("Leave full screen to use Picture in Picture")); return }
+        let screen = (w.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let width = min(480, (screen.width * 0.3).rounded()), height = (width * ar.height / ar.width).rounded()
+        var r = NSRect(x: screen.maxX - width - 24, y: screen.minY + 24, width: width, height: height)
+        if let place = Self.pipPlace { r = place(w, r) }
+        pipSaved = (w.frame, w.level, w.collectionBehavior, w.minSize, list.isHidden)
+        w.level = .floating
+        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        w.minSize = NSSize(width: 200, height: (200 * ar.height / ar.width).rounded())
+        buttons.forEach { $0.isHidden = true }
+        list.isHidden = true
+        let c = PiPChrome(frame: host.bounds)
+        c.autoresizingMask = [.width, .height]
+        c.onClose = { [weak self] in self?.togglePiP() }
+        c.onLock = { [weak self] in self?.togglePiPLock() }
+        host.addSubview(c)
+        pipChrome = c
+        w.setFrame(r, display: true, animate: animate)
+        host.needsLayout = true
+        updateMenuKeys()
+        view.note(L("Picture in Picture"))
+    }
+    func togglePiPLock() {
+        guard inPiP else { return }
+        pipLocked.toggle()
+        view.gesturesLocked = pipLocked
+        pipChrome?.setLocked(pipLocked)
+        view.note(pipLocked ? L("Gestures and Controls Off") : L("Gestures and Controls On"))
     }
 
     private func updateMenuKeys() { MainMenu.setPlaylistMode(items.count > 1, visible: !list.isHidden) }
@@ -426,7 +489,18 @@ final class PlayerView: NSView {
     private(set) var loopOne = UserDefaults.standard.bool(forKey: "loop")
     private(set) var abA: Double?, abB: Double?
     private var abSeekPending = false, abSeekAt = 0.0
-    private var pipPanel: PiPPanel?
+    /// Picture in Picture belongs to the window (it outlives a video): the view asks whether it is on and asks for the switch.
+    var pipOn: () -> Bool = { false }
+    var onTogglePiP: (() -> Void)?
+    /// The touch button of Picture in Picture: no pointer gestures and no controls on hover, so nothing is set off by accident.
+    var gesturesLocked = false {
+        didSet {
+            guard gesturesLocked != oldValue, gesturesLocked else { return }
+            hideTimer?.invalidate(); hideTimer = nil
+            NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.12); controls.animator().alphaValue = 0 }
+            chrome(false, 0.12)
+        }
+    }
     private var nowPlayingWork: DispatchWorkItem?
     /// Media keys and the Now Playing widget: the system extrapolates the time from the rate, so only a change needs telling.
     func nowPlayingChanged() { if backend != nil, !tornDown { NowPlaying.shared.update(self) } }
@@ -476,6 +550,7 @@ final class PlayerView: NSView {
     static var noSystemUI = false
     var systemUIState: (airPlayShown: Bool, airPlayHasPlayer: Bool) { (controls.airPlayIsShown, controls.airPlayHasPlayer) }
     var airPlayOfferShown: Bool { controls.airPlayOfferIsShown }
+    var volumeGreyedForTest: Bool { controls.volumeOnAirPlay }
     var airPlayPickerForTest: AVRoutePickerView? { controls.airPlayPickerIfMade }
     var chromeAlpha: (controls: CGFloat, info: CGFloat) { (controls.alphaValue, infoPanel.isHidden ? 0 : infoPanel.alphaValue) }
     /// Harnesses: is the UI clock running?
@@ -483,10 +558,8 @@ final class PlayerView: NSView {
     var clockWhy: String { "controls \(controls.alphaValue) caption hidden \(captionOverlay.isHidden) abB \(abB != nil) target \(target != nil) backend \(backend != nil)" }
     func testSelectCaption(_ i: Int?) { selectCaption(i) }
     var captionShown: Bool { !captionOverlay.isHidden && !captionOverlay.shownText.isEmpty }
-    var inPiP: Bool { pipPanel != nil }
-    var pipWindow: PiPPanel? { pipPanel }
-    /// A harness parks the panel here before it is ever shown.
-    static var pipPrepare: ((NSWindow) -> Void)?
+    var inPiP: Bool { pipOn() }
+    var controlBarAlphaForTest: CGFloat { controls.alphaValue }
     var startInfo = false
     var soundState: (volume: Float, muted: Bool)? { backend.map { ($0.volume, $0.isMuted) } ?? startSound }
     /// Playing, or about to (still opening, or mid-seek with play to resume).
@@ -566,7 +639,7 @@ final class PlayerView: NSView {
         controls.onRate = { [weak self] v in self?.showSpeedMenu(from: v) }
         controls.onCaptions = { [weak self] v in self?.captionsTapped(v) }
         controls.onAirPlay = { [weak self] in self?.showAirPlay() }
-        controls.onFullScreen = { [weak self] in self?.window?.toggleFullScreen(nil) }
+        controls.onFullScreen = { [weak self] in self?.goFullScreen() }
         controls.onMute = { [weak self] in self?.toggleMute(nil) }
         controls.onVolume = { [weak self] v in self?.setVolume(v) }
 
@@ -595,12 +668,10 @@ final class PlayerView: NSView {
     override func layout() {
         super.layout()
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        if pipPanel == nil {
-            videoHost.frame = bounds
-            backend?.layer.frame = videoHost.bounds
-            scrubLayer.frame = bounds
-            applyVideoFit()
-        }
+        videoHost.frame = bounds
+        backend?.layer.frame = videoHost.bounds
+        scrubLayer.frame = bounds
+        applyVideoFit()
         soundArt.frame = videoHost.bounds
         CATransaction.commit()
         controls.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 64)
@@ -657,6 +728,7 @@ final class PlayerView: NSView {
                     let av = AVPlayerPlayback(asset: asset, player: inheritedPlayer)
                     adopt(av)
                     av.onRateChange = { [weak self] in self?.wakeClock() }
+                    av.onExternalChange = { [weak self] in self?.syncAirPlayButton() }
                     let d = (try? await asset.load(.duration).seconds) ?? 0
                     duration = d.isFinite ? d : 0              // a live stream has no length
                     if let g = try? await asset.loadMediaSelectionGroup(for: .audible), g.options.count > 1 {
@@ -916,7 +988,6 @@ final class PlayerView: NSView {
         savePosition()
         tornDown = true
         NowPlaying.shared.release(self)
-        exitPiP(restore: false)
         infoTask?.cancel()
         engine?.stop()
         clock?.invalidate()
@@ -1203,6 +1274,7 @@ final class PlayerView: NSView {
 
     private func changeVolume(_ by: Float) {
         guard let b = backend else { return }
+        if onAirPlayScreen { flash(hud, L("Use the TV's volume on AirPlay")); return }
         // past 100% Flick's own gain goes on (to 200%), never the Mac's volume
         // whole steps (keys, a wheel) land on whole percents; a trackpad's small steps (0.003) are kept as they are, or a slow swipe
         // would round away to nothing, except that crossing 100% stops there once (the detent between the system range and the boost)
@@ -1217,6 +1289,7 @@ final class PlayerView: NSView {
     /// From the control-bar slider: the slider itself shows the level, so no badge.
     private func setVolume(_ v: Float) {
         guard let b = backend else { return }
+        if onAirPlayScreen { controls.setVolume(b.volume, muted: b.isMuted); flash(hud, L("Use the TV's volume on AirPlay")); return }
         b.volume = max(0, min(Boost.maxVolume, v))
         if b.isMuted && v > 0 { b.isMuted = false }
         controls.setVolume(b.volume, muted: b.isMuted)
@@ -1524,50 +1597,13 @@ final class PlayerView: NSView {
     /// (native MP4, Matroska, FFmpeg) hands the file over to it where it can.
     private func avCapable() -> Bool { screenshotAsset != nil }
 
-    /// Picture in Picture: the video's own layers move into a small panel that floats above every app and Space, so it works for
-    /// every backend (Flick's own decoders can't use the system's PiP). Click it to play or pause, double-click or close it to go
-    /// back to the window. The window shows a note meanwhile; keys act on the window as always.
+    /// Picture in Picture is the player window itself, made small and kept above every app and Space (`PlayerWindowController.togglePiP`),
+    /// so every backend, gesture and key works as in the window. A video with no picture has nothing to float.
     func togglePiP() {
-        if pipPanel != nil { exitPiP(restore: true); return }
-        guard backend != nil, !tornDown, soundArt.superlayer == nil else { flash(hud, L("Picture in Picture needs a video with a picture")); return }
-        guard let w = window else { return }
-        let ar = w.contentAspectRatio.width > 0 ? w.contentAspectRatio : NSSize(width: 16, height: 9)
-        let panel = PiPPanel(aspect: ar, near: w)
-        panel.onClick = { [weak self] in self?.togglePlay() }
-        panel.onReturn = { [weak self] in self?.exitPiP(restore: true) }
-        panel.onLayout = { [weak self] b in
-            guard let self else { return }
-            CATransaction.begin(); CATransaction.setDisableActions(true)
-            self.videoHost.frame = b; self.scrubLayer.frame = b; self.backend?.layer.frame = b
-            CATransaction.commit()
-        }
-        pipPanel = panel
-        Self.pipPrepare?(panel)
-        panel.host.addSublayer(videoHost)
-        panel.host.addSublayer(scrubLayer)
-        panel.layoutHost()
-        panel.orderFrontRegardless()                            // never takes focus
-        status.stringValue = L("Playing in Picture in Picture")
-        flash(status, L("Playing in Picture in Picture"), hold: true)
-        window?.makeFirstResponder(self)
+        if !inPiP { guard backend != nil, !tornDown, soundArt.superlayer == nil else { flash(hud, L("Picture in Picture needs a video with a picture")); return } }
+        onTogglePiP?()
     }
-
-    /// Puts the layers back in the window (`restore`), or just drops the panel (the view is going away).
-    func exitPiP(restore: Bool) {
-        guard let panel = pipPanel else { return }
-        pipPanel = nil
-        if restore, !tornDown {
-            CATransaction.begin(); CATransaction.setDisableActions(true)
-            layer?.insertSublayer(videoHost, at: 0)
-            layer?.insertSublayer(scrubLayer, above: videoHost)
-            videoHost.frame = bounds; scrubLayer.frame = bounds; backend?.layer.frame = videoHost.bounds
-            CATransaction.commit()
-            status.alphaValue = 0
-        }
-        panel.onReturn = nil; panel.onClick = nil
-        panel.orderOut(nil)
-        if restore, !tornDown { flash(hud, L("Picture in Picture Off")) }
-    }
+    func note(_ text: String) { flash(hud, text) }
 
     func showAirPlay() {
         guard backend != nil else { return }
@@ -1586,7 +1622,10 @@ final class PlayerView: NSView {
     }
     /// The route picker belongs on the bar only while AVPlayer plays the file.
     /// Any other file macOS can play shows a plain AirPlay button that hands the file over first.
-    func syncAirPlayButton() { controls.setAirPlay(player: (backend as? AVPlayerPlayback)?.player, available: backend != nil && avCapable() && !isRemote) }
+    func syncAirPlayButton() {
+        controls.setVolumeOnAirPlay(onAirPlayScreen)
+        controls.setAirPlay(player: (backend as? AVPlayerPlayback)?.player, available: backend != nil && avCapable() && !isRemote)
+    }
 
     private var searchSheet: SubtitleSearchSheet?
     /// Playback › Search Online Subtitles…: a sheet over the player; without an account it sends the user to Settings.
@@ -1680,6 +1719,7 @@ final class PlayerView: NSView {
     @objc func toggleInfo(_ s: Any?) { setInfo(infoPanel.isHidden) }
     @objc func toggleMute(_ s: Any?) {
         guard let b = backend else { return }
+        if onAirPlayScreen { flash(hud, L("Use the TV's volume on AirPlay")); return }
         b.isMuted.toggle()
         hud.alphaValue = 0
         volumeBadge.show(b.volume, muted: b.isMuted, in: bounds)
@@ -1756,7 +1796,7 @@ final class PlayerView: NSView {
             case .toggleLoop: item.state = loopOne ? .on : .off; return true
             case .toggleABLoop: item.title = abLoopTitle; item.state = abB != nil ? .on : .off; return backend != nil
             case .pictureInPicture:
-                item.title = pipPanel != nil ? L("Exit Picture in Picture") : L("Enter Picture in Picture")
+                item.title = inPiP ? L("Exit Picture in Picture") : L("Enter Picture in Picture")
                 return backend != nil
             case .airPlay: return backend != nil
             default: break
@@ -1809,7 +1849,7 @@ final class PlayerView: NSView {
         case .pinControlBar: togglePinControls()
         case .videoFit: cycleVideoFit()
         case .toggleInfo: toggleInfo(nil); flash(hud, L(infoPanel.isHidden ? "Info Off" : "Info On"))
-        case .toggleFullScreen: window?.toggleFullScreen(nil)
+        case .toggleFullScreen: goFullScreen()
         case .closeWindow: window?.performClose(nil)
         case .addSubtitleFile: addSubtitleFile(nil)
         case .previousVideo: onSwitch?(-1)
@@ -1858,8 +1898,14 @@ final class PlayerView: NSView {
         else { super.keyDown(with: e) }
     }
 
+    /// A double-click: full screen, or out of Picture in Picture back to the window as it was.
     override func mouseDown(with e: NSEvent) {
-        if e.clickCount == 2 { window?.toggleFullScreen(nil) } else { super.mouseDown(with: e) }
+        if e.clickCount == 2 { if gesturesLocked { return }; if inPiP { onTogglePiP?() } else { window?.toggleFullScreen(nil) } } else { super.mouseDown(with: e) }
+    }
+    /// Full screen from Picture in Picture: back to the window first (the small floating window can't go full screen).
+    private func goFullScreen() {
+        if inPiP { onTogglePiP?() }
+        window?.toggleFullScreen(nil)
     }
 
     override func scrollWheel(with e: NSEvent) {
@@ -1867,6 +1913,7 @@ final class PlayerView: NSView {
         // about one and a half timeline widths of finger travel cross the whole video, within 0.05-0.5 s a
         // point (fine moves in short clips, a few minutes a swipe in long films); a mouse's sideways wheel
         // steps 5 s a notch.
+        if gesturesLocked { return }
         // Fingers up: the trackpad sends momentum events only after a real flick, so wait a beat for them (each one replaces this) and settle if none come, as letting go of the scrub bar does.
         if e.phase.contains(.ended) || e.phase.contains(.cancelled), swipeTarget != nil { endSwipe(after: 0.07) }
         if e.momentumPhase.contains(.ended) || e.momentumPhase.contains(.cancelled), swipeTarget != nil { endSwipe(after: 0) }      // the coasting is over
@@ -1884,13 +1931,13 @@ final class PlayerView: NSView {
 
     /// Pinch in / spread out: the window shrinks or grows around its centre, keeping the video's shape,
     /// from 320 pt wide up to the full width (or height) of the screen.
-    override func magnify(with e: NSEvent) { zoomWindow(by: e.magnification) }
+    override func magnify(with e: NSEvent) { if !gesturesLocked { zoomWindow(by: e.magnification) } }
 
     func zoomWindow(by m: CGFloat) {
         guard let w = window, !w.styleMask.contains(.fullScreen), let screen = w.screen?.visibleFrame, m != 0 else { return }
         let f = w.frame
         let aspect = f.width / max(1, f.height)
-        var width = min(max(f.width * (1 + m), 320), screen.width)
+        var width = min(max(f.width * (1 + m), inPiP ? 200 : 320), screen.width)
         var height = width / aspect
         if height > screen.height { height = screen.height; width = height * aspect }
         width = width.rounded(); height = height.rounded()
@@ -1900,7 +1947,7 @@ final class PlayerView: NSView {
         w.setFrame(r, display: true)
     }
 
-    override func mouseMoved(with e: NSEvent) { showControls() }
+    override func mouseMoved(with e: NSEvent) { if !gesturesLocked { showControls() } }
     override func mouseExited(with e: NSEvent) { scheduleHide(after: 0.15) }
 
     /// Pointer over the traffic-light corner: keep everything up while the user reaches for a button.
@@ -1931,6 +1978,7 @@ final class PlayerView: NSView {
 
     private func showControls() {
         wakeClock()
+        if gesturesLocked { return }                    // Picture in Picture with the touch button off: nothing comes up
         NSCursor.setHiddenUntilMouseMoves(false)
         chrome(true, 0.12)
         if controls.alphaValue == 0, target == nil, let b = backend { controls.setTime(b.currentSeconds, playing: b.isPlaying) }
@@ -1954,9 +2002,11 @@ final class PlayerView: NSView {
         var next: VideoFit { VideoFit(rawValue: (rawValue + 1) % 3)! }
     }
     private(set) var videoFit = VideoFit(rawValue: UserDefaults.standard.integer(forKey: "videoFit")) ?? .fit
+    /// The video is playing on an AirPlay screen: the screen plays the file itself, so Flick's volume, mute and picture shape don't reach it.
+    var onAirPlayScreen: Bool { (backend as? AVPlayerPlayback).map { $0.player.isExternalPlaybackActive || Self.treatAsExternal } ?? false }
     func cycleVideoFit() {
         // an AirPlay screen shows the file itself, whole: saying so beats a key that seems to do nothing
-        if let av = backend as? AVPlayerPlayback, av.player.isExternalPlaybackActive || Self.treatAsExternal { flash(hud, L("Fit, Fill and Stretch don't apply on AirPlay")); return }
+        if onAirPlayScreen { flash(hud, L("Fit, Fill and Stretch don't apply on AirPlay")); return }
         videoFit = videoFit.next
         UserDefaults.standard.set(videoFit.rawValue, forKey: "videoFit")
         CATransaction.begin(); CATransaction.setDisableActions(true); applyVideoFit(); CATransaction.commit()
@@ -2394,6 +2444,15 @@ final class ControlBar: NSView {
     }
 
     /// Slider at the level, speaker glyph for the level (crossed out when muted).
+    /// On an AirPlay screen the volume belongs to the TV: the slider and the mute button are greyed out and say why.
+    private(set) var volumeOnAirPlay = false
+    func setVolumeOnAirPlay(_ on: Bool) {
+        guard on != volumeOnAirPlay else { return }
+        volumeOnAirPlay = on
+        volume.isEnabled = !on; muteButton.isEnabled = !on
+        volume.alphaValue = on ? 0.4 : 1; muteButton.alphaValue = on ? 0.4 : 1
+        if on { volume.toolTip = L("Use the TV's volume on AirPlay"); muteButton.toolTip = L("Use the TV's volume on AirPlay") } else { volume.toolTip = L("Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%"); refreshTips() }
+    }
     func setVolume(_ v: Float, muted: Bool) {
         if abs(volume.doubleValue - Double(v)) > 0.001 { volume.doubleValue = Double(v) }
         let name = Self.speakerSymbol(v, muted: muted)
@@ -2569,89 +2628,64 @@ final class VolumeBadge: NSView {
 }
 
 
-// MARK: - Picture in Picture panel
+// MARK: - Picture in Picture buttons
 
-/// The floating window of Picture in Picture: a layer host with a locked aspect ratio, over every app and Space, that never
-/// becomes key (so it can't take typing or focus). A click plays or pauses, a double-click goes back to the player window.
-final class PiPPanel: NSPanel {
-    var onClick: (() -> Void)?
-    var onReturn: (() -> Void)?
-    var onLayout: ((CGRect) -> Void)?
-    let host = CALayer()
-    private let content = PiPContent()
+/// The two buttons of the Picture in Picture window, shown only while the pointer is over it: ✕ (top left) goes back to the
+/// window as it was, and the touch button (top right) switches gestures and the controls off or on. Everything else passes
+/// through to the player underneath.
+final class PiPChrome: NSView {
+    var onClose: (() -> Void)?, onLock: (() -> Void)?
+    let closeButton = NSButton(), lockButton = NSButton()
+    private var hideWork: DispatchWorkItem?
 
-    init(aspect: NSSize, near w: NSWindow) {
-        let screen = w.screen ?? NSScreen.main ?? NSScreen.screens[0]
-        let width: CGFloat = min(480, screen.visibleFrame.width * 0.3), height = (width * aspect.height / aspect.width).rounded()
-        let vf = screen.visibleFrame
-        super.init(contentRect: NSRect(x: vf.maxX - width - 24, y: vf.minY + 24, width: width, height: height),
-                   styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
-        isFloatingPanel = true
-        level = .floating
-        hidesOnDeactivate = false
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
-        standardWindowButton(.miniaturizeButton)?.isHidden = true
-        standardWindowButton(.zoomButton)?.isHidden = true
-        isMovableByWindowBackground = true
-        backgroundColor = .black
-        contentAspectRatio = aspect
-        minSize = NSSize(width: 200, height: (200 * aspect.height / aspect.width).rounded())
-        content.wantsLayer = true
-        content.layer?.backgroundColor = NSColor.black.cgColor
-        content.layer?.addSublayer(host)
-        content.panel = self
-        contentView = content
-        setAccessibilityLabel(L("Picture in Picture"))
-        // VoiceOver can't click the floating video, so its actions are offered: a press plays or pauses, and there is one to go back.
-        content.setAccessibilityElement(true)
-        content.setAccessibilityRole(.button)
-        content.setAccessibilityLabel(L("Picture in Picture"))
-        content.setAccessibilityHelp(L("Press to play or pause. Use the actions to return the video to its window."))
-        content.setAccessibilityCustomActions([
-            NSAccessibilityCustomAction(name: L("Play or Pause")) { [weak self] in self?.onClick?(); return true },
-            NSAccessibilityCustomAction(name: L("Return to Window")) { [weak self] in self?.onReturn?(); return true },
-        ])
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        for (b, sel) in [(closeButton, #selector(closePressed)), (lockButton, #selector(lockPressed))] {
+            b.isBordered = false; b.target = self; b.action = sel; b.alphaValue = 0
+            b.contentTintColor = .white
+            b.shadow = { let s = NSShadow(); s.shadowColor = NSColor.black.withAlphaComponent(0.6); s.shadowBlurRadius = 3; return s }()
+            b.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(b)
+            NSLayoutConstraint.activate([b.widthAnchor.constraint(equalToConstant: 28), b.heightAnchor.constraint(equalToConstant: 28), b.topAnchor.constraint(equalTo: topAnchor, constant: 6)])
+        }
+        closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6).isActive = true
+        lockButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6).isActive = true
+        closeButton.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 18, weight: .medium))
+        closeButton.setAccessibilityLabel(L("Exit Picture in Picture")); closeButton.toolTip = L("Exit Picture in Picture")
+        setLocked(false)
     }
+    required init?(coder: NSCoder) { fatalError() }
 
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-    func layoutHost() {
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        host.frame = content.bounds
-        CATransaction.commit()
-        onLayout?(host.bounds)
+    func setLocked(_ on: Bool) {
+        let label = on ? L("Turn Gestures and Controls On") : L("Turn Gestures and Controls Off")
+        lockButton.image = NSImage(systemSymbolName: on ? "hand.raised.slash.fill" : "hand.tap.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 16, weight: .medium))
+        lockButton.setAccessibilityLabel(label); lockButton.toolTip = label
     }
-    // the close button goes back to the window rather than ending the video
-    override func close() { if let r = onReturn { r() } else { super.close() } }
-}
+    @objc private func closePressed() { onClose?() }
+    @objc private func lockPressed() { onLock?() }
 
-private final class PiPContent: NSView {
-    weak var panel: PiPPanel?
-    override func layout() { super.layout(); panel?.layoutHost() }
-    override func accessibilityPerformPress() -> Bool { panel?.onClick?(); return panel?.onClick != nil }
-    // A click plays or pauses, but only once the double-click time has passed without a second click (a double-click goes back to the
-    // window and must not also pause the video); a drag moves the panel and is no click at all (the window drags itself from here).
-    private var pendingClick: DispatchWorkItem?
-    private var downAt = NSPoint.zero, dragged = false
-    override func mouseDown(with e: NSEvent) {
-        downAt = e.locationInWindow; dragged = false
-        if e.clickCount >= 2 { pendingClick?.cancel(); pendingClick = nil; dragged = true; panel?.onReturn?() }
+    // only the two buttons take clicks; the rest of the window is the player's
+    override func hitTest(_ p: NSPoint) -> NSView? { let v = super.hitTest(p); return v === closeButton || v === lockButton ? v : nil }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
-    override func mouseDragged(with e: NSEvent) {
-        guard !dragged, hypot(e.locationInWindow.x - downAt.x, e.locationInWindow.y - downAt.y) > 3 else { return }
-        dragged = true; pendingClick?.cancel(); pendingClick = nil
-        window?.performDrag(with: e)
+    override func mouseEntered(with e: NSEvent) { show() }
+    override func mouseMoved(with e: NSEvent) { show() }
+    override func mouseExited(with e: NSEvent) { fade(to: 0) }
+    private func show() {
+        fade(to: 1)
+        hideWork?.cancel()
+        guard !NSWorkspace.shared.isVoiceOverEnabled else { return }         // HIG: no time-boxed controls for assistive tech
+        let w = DispatchWorkItem { [weak self] in self?.fade(to: 0) }
+        hideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: w)
     }
-    override func mouseUp(with e: NSEvent) {
-        guard !dragged, e.clickCount == 1 else { return }
-        let w = DispatchWorkItem { [weak self] in self?.panel?.onClick?() }
-        pendingClick = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: w)
+    private func fade(to a: CGFloat) {
+        guard closeButton.alphaValue != a else { return }
+        NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.12); closeButton.animator().alphaValue = a; lockButton.animator().alphaValue = a }
     }
-    override var mouseDownCanMoveWindow: Bool { false }
-    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
 }
 
 extension URL {

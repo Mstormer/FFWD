@@ -69,7 +69,7 @@ enum DefaultApps {
     /// Returns how many types could not be changed.
     @MainActor static func makeFlickDefault(_ types: [UTType]) async -> Int {
         var failed = 0
-        for t in types {
+        for t in types where !isFlick(handler(t)) {      // one Flick already opens would only cost another confirmation window
             // the app to go back to is whatever holds the type now, noted afresh each time: an older note may name
             // an app the user has since replaced (or one from a change macOS never made)
             if let cur = handler(t), !isFlick(cur), previous[t.identifier] != cur.path {
@@ -102,7 +102,11 @@ final class GeneralPane: NSObject {
     private let rows = NSStackView()
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
+    private var checks: [NSButton] = []                      // one per row: which kinds the two top buttons act on
     private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton()
+    private let checkAll = NSButton(), uncheckAll = NSButton()
+    private static let uncheckedKey = "defaultAppsUnchecked"  // first extension of each unchecked row; every row starts checked
+    private var checkedTypes: [UTType] { zip(buttons, checks).filter { $1.state == .on }.flatMap { $0.0.group.types } }
     private var busy = false
     private var runID = 0                                   // which change the buttons are waiting on (a newer one supersedes it)
 
@@ -110,15 +114,18 @@ final class GeneralPane: NSObject {
         super.init()
         let heading = NSTextField(labelWithString: L("Open with Flick"))
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
-        let hint = NSTextField(wrappingLabelWithString: L("Choose which kinds of file open in Flick when you double-click them in Finder. Nothing changes until you press a button, and Restore puts back the app each type had before."))
+        let hint = NSTextField(wrappingLabelWithString: L("Check the kinds of file Flick should open when you double-click them in Finder, then press Use Flick for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before."))
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
 
-        makeAll.title = L("Make Flick the Default for All"); makeAll.bezelStyle = .rounded
+        makeAll.title = L("Use Flick for Checked"); makeAll.bezelStyle = .rounded
         makeAll.target = self; makeAll.action = #selector(makeAllDefault)
-        restoreAll.title = L("Restore All"); restoreAll.bezelStyle = .rounded
+        restoreAll.title = L("Restore Checked"); restoreAll.bezelStyle = .rounded
         restoreAll.target = self; restoreAll.action = #selector(restoreAllDefaults)
-        let top = NSStackView(views: [makeAll, restoreAll]); top.spacing = 8
+        checkAll.title = L("Check All"); checkAll.bezelStyle = .rounded; checkAll.target = self; checkAll.action = #selector(setAllChecks(_:))
+        uncheckAll.title = L("Uncheck All"); uncheckAll.bezelStyle = .rounded; uncheckAll.target = self; uncheckAll.action = #selector(setAllChecks(_:))
+        let top = NSStackView(views: [makeAll, restoreAll, checkAll, uncheckAll]); top.spacing = 8; top.setCustomSpacing(20, after: restoreAll)
+        let off = Set(UserDefaults.standard.stringArray(forKey: Self.uncheckedKey) ?? [])
 
         rows.orientation = .vertical
         rows.alignment = .leading
@@ -133,8 +140,12 @@ final class GeneralPane: NSObject {
             current.textColor = .secondaryLabelColor
             let b = NSButton(); b.bezelStyle = .rounded; b.controlSize = .small
             b.target = self; b.action = #selector(rowPressed(_:)); b.tag = buttons.count
-            let row = NSStackView(views: [names, current, b]); row.spacing = 8
-            names.widthAnchor.constraint(equalToConstant: 250).isActive = true
+            let c = NSButton(checkboxWithTitle: "", target: self, action: #selector(checkChanged))
+            c.state = off.contains(g.extensions[0]) ? .off : .on
+            c.setAccessibilityLabel(g.title)
+            let row = NSStackView(views: [c, names, current, b]); row.spacing = 8
+            checks.append(c)
+            names.widthAnchor.constraint(equalToConstant: 224).isActive = true
             current.widthAnchor.constraint(equalToConstant: 120).isActive = true
             b.widthAnchor.constraint(equalToConstant: 110).isActive = true
             rows.addArrangedSubview(row)
@@ -188,7 +199,7 @@ final class GeneralPane: NSObject {
                     button.title = s.allFlick ? L("Restore") : L("Use Flick")
                     button.isEnabled = !self.busy
                 }
-                self.makeAll.isEnabled = !self.busy; self.restoreAll.isEnabled = !self.busy
+                self.syncTop()
             }
         }
     }
@@ -213,11 +224,26 @@ final class GeneralPane: NSObject {
         }
     }
 
+    /// The two top buttons need something checked; Check All and Uncheck All only what they would change.
+    private func syncTop() {
+        let on = checks.filter { $0.state == .on }.count
+        makeAll.isEnabled = !busy && on > 0; restoreAll.isEnabled = !busy && on > 0
+        checkAll.isEnabled = on < checks.count; uncheckAll.isEnabled = on > 0
+    }
+    @objc private func checkChanged() {
+        UserDefaults.standard.set(zip(buttons, checks).filter { $1.state == .off }.map { $0.0.group.extensions[0] }, forKey: Self.uncheckedKey)
+        syncTop()
+    }
+    @objc private func setAllChecks(_ b: NSButton) { for c in checks { c.state = b === checkAll ? .on : .off }; checkChanged() }
+    var checkStatesForTest: [Bool] { checks.map { $0.state == .on } }
+    var topEnabledForTest: [Bool] { [makeAll, restoreAll, checkAll, uncheckAll].map(\.isEnabled) }
+    func pressForTest(checkAll all: Bool) { setAllChecks(all ? checkAll : uncheckAll) }
+
     @objc private func rowPressed(_ b: NSButton) {
         let g = buttons[b.tag].group
         run(g.types, make: !DefaultApps.status(g).allFlick)
     }
     @objc private func autoChanged() { let on = autoCheck.state == .on; MainActor.assumeIsolated { Updater.automatic = on } }
-    @objc private func makeAllDefault() { run(DefaultApps.groups.flatMap(\.types), make: true) }
-    @objc private func restoreAllDefaults() { run(DefaultApps.groups.flatMap(\.types), make: false) }
+    @objc private func makeAllDefault() { run(checkedTypes, make: true) }
+    @objc private func restoreAllDefaults() { run(checkedTypes, make: false) }
 }

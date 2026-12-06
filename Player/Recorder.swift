@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import CoreAudio
 import CLame
 import ScreenCaptureKit
 
@@ -8,12 +9,13 @@ import ScreenCaptureKit
 // list of ranges over that file (`clips`), and Save writes those ranges out in the chosen format.
 
 enum RecorderError: LocalizedError {
-    case noInput, noPermission, noSystemAudio, export(String)
+    case noInput, noPermission, noSystemAudio, appNotRunning(String), export(String)
     var errorDescription: String? {
         switch self {
         case .noInput: return L("No microphone or other sound input was found.")
         case .noPermission: return L("Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone.")
         case .noSystemAudio: return L("Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again.")
+        case .appNotRunning(let name): return String(format: L("%@ isn't open. Open it, then start again."), name)
         case .export(let why): return why
         }
     }
@@ -28,21 +30,46 @@ protocol AudioCapture: AnyObject {
     var onFailure: ((Error) -> Void)? { get set }
 }
 
-/// What the recorder listens to: the Mac's current input, one microphone by its Core Audio UID, or everything the
-/// Mac is playing. Kept in the "recordingSource" default as "", "mic:<uid>" or "system", so `rec` uses the last choice.
+/// What the recorder listens to: the Mac's current input, one microphone by its Core Audio UID, everything the Mac
+/// is playing, the sound of one app, or a microphone and everything the Mac is playing together. Kept in the
+/// "recordingSource" default as "", "mic:<uid>", "system", "app:<bundle id>" or "mix", so `rec` uses the last choice.
 enum RecordingInput: Equatable {
-    case defaultMic, mic(uid: String), system
+    case defaultMic, mic(uid: String), system, systemApp(bundleID: String), micAndSystem
 
+    private static func decode(_ v: String) -> RecordingInput {
+        v == "system" ? .system : v == "mix" ? .micAndSystem : v.hasPrefix("app:") ? .systemApp(bundleID: String(v.dropFirst(4)))
+            : v.hasPrefix("mic:") ? .mic(uid: String(v.dropFirst(4))) : .defaultMic
+    }
     static var current: RecordingInput {
-        get {
-            let v = UserDefaults.standard.string(forKey: "recordingSource") ?? ""
-            return v == "system" ? .system : v.hasPrefix("mic:") ? .mic(uid: String(v.dropFirst(4))) : .defaultMic
-        }
+        get { decode(UserDefaults.standard.string(forKey: "recordingSource") ?? "") }
         set {
             let v: String
-            switch newValue { case .defaultMic: v = ""; case .mic(let uid): v = "mic:" + uid; case .system: v = "system" }
+            switch newValue {
+            case .defaultMic: v = ""; case .mic(let uid): v = "mic:" + uid; case .system: v = "system"
+            case .systemApp(let id): v = "app:" + id; case .micAndSystem: v = "mix"
+            }
             UserDefaults.standard.set(v, forKey: "recordingSource")
+            if newValue.isMicrophone { UserDefaults.standard.set(v, forKey: "recordingMicrophone") }
         }
+    }
+    private var isMicrophone: Bool { switch self { case .defaultMic, .mic: return true; default: return false } }
+    /// The microphone chosen last ("recordingMicrophone"): the one Microphone + System Audio listens to.
+    static var lastMicrophone: RecordingInput {
+        let m = decode(UserDefaults.standard.string(forKey: "recordingMicrophone") ?? "")
+        return m.isMicrophone ? m : .defaultMic
+    }
+    /// Whether macOS's microphone permission is needed (system audio asks in its own way, when the capture starts).
+    var needsMicrophone: Bool { isMicrophone || self == .micAndSystem }
+    /// The apps that could be recorded alone: those with a Dock icon, by name. Asks for no permission.
+    static func apps() -> [(name: String, bundleID: String, icon: NSImage?)] {
+        var seen = Set<String>()
+        return NSWorkspace.shared.runningApplications.compactMap { a -> (name: String, bundleID: String, icon: NSImage?)? in
+            guard a.activationPolicy == .regular, let id = a.bundleIdentifier, id != Bundle.main.bundleIdentifier, seen.insert(id).inserted else { return nil }
+            return (a.localizedName ?? id, id, a.icon)
+        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+    static func appName(_ bundleID: String) -> String {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? bundleID
     }
     /// The microphones and other sound inputs connected now (listing them asks for no permission).
     static func microphones() -> [(name: String, uid: String)] {
@@ -53,6 +80,8 @@ enum RecordingInput: Equatable {
         case .defaultMic: return MicCapture()
         case .mic(let uid): return AVCaptureDevice(uniqueID: uid) != nil ? DeviceCapture(uid: uid) : MicCapture()     // gone: the default input
         case .system: return SystemAudioCapture()
+        case .systemApp(let id): return AppAudioCapture(bundleID: id)
+        case .micAndSystem: return MixCapture(microphone: RecordingInput.lastMicrophone.makeCapture(), system: SystemAudioCapture())
         }
     }
     /// Sensitivity in decibels (−12 to +24, 0 = as the source delivers it), kept in "recordingGainDB".
@@ -131,18 +160,27 @@ final class SystemAudioCapture: NSObject, AudioCapture, SCStreamOutput, SCStream
     var onFailure: ((Error) -> Void)?
     private var stream: SCStream?, onBuffer: ((AVAudioPCMBuffer) -> Void)?, stopped = false      // main thread
     private let queue = DispatchQueue(label: "flick.system-audio")
+    private let bundleID: String?                  // nil: everything the Mac plays; else only this app's sound
+    init(bundleID: String? = nil) { self.bundleID = bundleID }
 
     func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
         self.onBuffer = onBuffer
         Task { [self] in
             do {
                 let content: SCShareableContent
-                do { content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) } catch { throw RecorderError.noSystemAudio }
+                // one app: every running copy, also one with no window on screen (a music player playing while hidden)
+                do { content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: bundleID == nil) } catch { throw RecorderError.noSystemAudio }
                 guard let display = content.displays.first else { throw RecorderError.noInput }
+                let filter: SCContentFilter
+                if let bundleID {
+                    let apps = content.applications.filter { $0.bundleIdentifier == bundleID }
+                    guard !apps.isEmpty else { throw RecorderError.appNotRunning(RecordingInput.appName(bundleID)) }
+                    filter = SCContentFilter(display: display, including: apps, exceptingWindows: [])
+                } else { filter = SCContentFilter(display: display, excludingWindows: []) }
                 let cfg = SCStreamConfiguration()
                 cfg.capturesAudio = true; cfg.sampleRate = 48000; cfg.channelCount = 2
                 cfg.width = 2; cfg.height = 2; cfg.minimumFrameInterval = CMTime(value: 1, timescale: 1); cfg.showsCursor = false
-                let s = SCStream(filter: SCContentFilter(display: display, excludingWindows: []), configuration: cfg, delegate: self)
+                let s = SCStream(filter: filter, configuration: cfg, delegate: self)
                 try s.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
                 try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
                 try await s.startCapture()
@@ -159,6 +197,238 @@ final class SystemAudioCapture: NSObject, AudioCapture, SCStreamOutput, SCStream
         if type == .audio, let pcm = pcmBuffer(sb) { onBuffer?(pcm) }
     }
     func stream(_ s: SCStream, didStopWithError error: Error) { onFailure?(error) }
+}
+
+// MARK: one app's sound (Core Audio process tap)
+
+private func audioValue<T>(_ id: AudioObjectID, _ sel: AudioObjectPropertySelector, _ zero: T) -> T? {
+    var a = AudioObjectPropertyAddress(mSelector: sel, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    var v = zero, n = UInt32(MemoryLayout<T>.size)
+    return withUnsafeMutablePointer(to: &v) { AudioObjectGetPropertyData(id, &a, 0, nil, &n, $0) } == noErr ? v : nil
+}
+private func audioString(_ id: AudioObjectID, _ sel: AudioObjectPropertySelector) -> String? {
+    var a = AudioObjectPropertyAddress(mSelector: sel, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    var s: Unmanaged<CFString>?, n = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+    guard AudioObjectGetPropertyData(id, &a, 0, nil, &n, &s) == noErr, let s else { return nil }
+    return s.takeRetainedValue() as String
+}
+private func parentProcess(of pid: pid_t) -> pid_t {
+    var info = kinfo_proc(), n = MemoryLayout<kinfo_proc>.size
+    var mib = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+    return sysctl(&mib, 4, &info, &n, nil, 0) == 0 && n > 0 ? info.kp_eproc.e_ppid : 0
+}
+
+/// One app's sound through a Core Audio process tap (macOS 14.2): the sound of the app's audio processes (its own, the
+/// processes it started, and helpers whose bundle ID begins with its own) before it reaches the speakers, which go on
+/// playing. Unlike ScreenCaptureKit this needs no window, and macOS asks only for audio recording. The tap is read through
+/// a private aggregate device. An app that is playing nothing has no audio process and delivers nothing, so silence is
+/// filled in from the clock (the recording keeps its pauses), and the tap is rebuilt when the app's processes change
+/// (a browser starts a helper when a tab first plays). Sound comes out as plain stereo at the output device's rate.
+final class ProcessTapCapture: AudioCapture {
+    var onFailure: ((Error) -> Void)?
+    private let bundleID: String
+    private let queue = DispatchQueue(label: "flick.app-audio")
+    private var tap = AudioObjectID(kAudioObjectUnknown), device = AudioObjectID(kAudioObjectUnknown), proc: AudioDeviceIOProcID?
+    private var timer: DispatchSourceTimer?, processes: [AudioObjectID] = []
+    private var onBuffer: ((AVAudioPCMBuffer) -> Void)?, format: AVAudioFormat?
+    private var began = 0.0, delivered = 0.0                     // seconds: when the recording started, and how much sound has gone out
+    init(bundleID: String) { self.bundleID = bundleID }
+
+    /// The audio process objects that belong to the app now.
+    static func audioProcesses(of bundleID: String) -> [AudioObjectID] {
+        let pids = Set(NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).map(\.processIdentifier))
+        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var n: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &n) == noErr, n > 0 else { return [] }
+        var ids = [AudioObjectID](repeating: 0, count: Int(n) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &n, &ids) == noErr else { return [] }
+        return ids.filter { id in
+            if let b = audioString(id, kAudioProcessPropertyBundleID), b == bundleID || b.hasPrefix(bundleID + ".") { return true }
+            guard var p = audioValue(id, kAudioProcessPropertyPID, pid_t(0)) else { return false }
+            for _ in 0..<8 { if pids.contains(p) { return true }; p = parentProcess(of: p); if p <= 1 { break } }
+            return false
+        }.sorted()
+    }
+
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty else { throw RecorderError.appNotRunning(RecordingInput.appName(bundleID)) }
+        guard let out = audioValue(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultSystemOutputDevice, AudioObjectID(0)),
+              let rate = audioValue(out, kAudioDevicePropertyNominalSampleRate, 0.0), rate > 0,
+              let f = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2) else { throw RecorderError.noInput }
+        var failure: Error?
+        queue.sync {
+            self.onBuffer = onBuffer; format = f
+            processes = Self.audioProcesses(of: bundleID)
+            do { try build() } catch { failure = error; teardown() }
+        }
+        if let failure { throw failure }
+        queue.sync { began = CACurrentMediaTime(); delivered = 0 }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + 0.25, repeating: 0.25)
+        t.setEventHandler { [weak self] in self?.tick() }
+        t.resume(); timer = t
+    }
+
+    func stop() {
+        timer?.cancel(); timer = nil
+        queue.sync { onBuffer = nil; teardown() }
+    }
+
+    /// Four times a second: follow the app's processes, and fill in silence for any stretch the tap delivered nothing.
+    private var ticks = 0
+    private func tick() {
+        guard onBuffer != nil, let format else { return }
+        ticks += 1
+        if ticks % 4 == 0 {
+            let now = Self.audioProcesses(of: bundleID)
+            if now != processes {
+                processes = now
+                teardown()
+                do { try build() } catch { teardown(); let cb = onFailure; onBuffer = nil; cb?(error); return }
+            }
+        }
+        let behind = CACurrentMediaTime() - began - delivered
+        guard behind > 0.3 else { return }
+        let n = AVAudioFrameCount((behind - 0.05) * format.sampleRate)
+        guard let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n) else { return }
+        b.frameLength = n                                     // a new buffer is all zeros
+        delivered += Double(n) / format.sampleRate
+        onBuffer?(b)
+    }
+
+    /// The tap on the current processes and the device that reads it. With no audio process there is nothing to tap yet.
+    private func build() throws {
+        guard !processes.isEmpty, let format else { return }
+        func check(_ st: OSStatus) throws { if st != noErr { throw NSError(domain: NSOSStatusErrorDomain, code: Int(st)) } }
+        let d = CATapDescription(stereoMixdownOfProcesses: processes)
+        d.uuid = UUID(); d.isPrivate = true; d.muteBehavior = .unmuted; d.name = "Flick"
+        try check(AudioHardwareCreateProcessTap(d, &tap))
+        guard var asbd = audioValue(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription()), let tapFormat = AVAudioFormat(streamDescription: &asbd),
+              tapFormat.commonFormat == .pcmFormatFloat32, tapFormat.sampleRate == format.sampleRate,
+              let out = audioValue(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultSystemOutputDevice, AudioObjectID(0)),
+              let outUID = audioString(out, kAudioDevicePropertyDeviceUID) else { throw RecorderError.noInput }
+        let agg: [String: Any] = [kAudioAggregateDeviceNameKey: "Flick Recording", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceMainSubDeviceKey: outUID,
+                                  kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: true,
+                                  kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outUID]],
+                                  kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: d.uuid.uuidString]]]
+        try check(AudioHardwareCreateAggregateDevice(agg as CFDictionary, &device))
+        try check(AudioDeviceCreateIOProcIDWithBlock(&proc, device, queue) { [weak self] _, input, _, _, _ in self?.deliver(input, tapFormat) })
+        try check(AudioDeviceStart(device, proc))
+    }
+
+    /// The tap's sound (interleaved or not, one channel or more) as plain two-channel sound.
+    private func deliver(_ input: UnsafePointer<AudioBufferList>, _ tapFormat: AVAudioFormat) {
+        guard let onBuffer, let format else { return }
+        let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+        guard let first = list.first, let base = first.mData else { return }
+        let chans = Int(tapFormat.channelCount), interleaved = tapFormat.isInterleaved
+        let n = Int(first.mDataByteSize) / MemoryLayout<Float>.size / (interleaved ? max(1, chans) : 1)
+        guard n > 0, let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n)), let o = b.floatChannelData else { return }
+        b.frameLength = AVAudioFrameCount(n)
+        let l = base.assumingMemoryBound(to: Float.self)
+        if interleaved {
+            let r = chans > 1 ? 1 : 0
+            for i in 0..<n { o[0][i] = l[i * chans]; o[1][i] = l[i * chans + r] }
+        } else {
+            let r = (list.count > 1 ? list[1].mData : base)?.assumingMemoryBound(to: Float.self) ?? l
+            memcpy(o[0], l, n * MemoryLayout<Float>.size); memcpy(o[1], r, n * MemoryLayout<Float>.size)
+        }
+        delivered += Double(n) / format.sampleRate
+        onBuffer(b)
+    }
+
+    private func teardown() {
+        if device != kAudioObjectUnknown {
+            if let proc { AudioDeviceStop(device, proc); AudioDeviceDestroyIOProcID(device, proc) }
+            AudioHardwareDestroyAggregateDevice(device)
+        }
+        if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) }
+        device = AudioObjectID(kAudioObjectUnknown); tap = AudioObjectID(kAudioObjectUnknown); proc = nil
+    }
+}
+
+/// One app's sound: the process tap, or where that can't be made, ScreenCaptureKit with a filter on the app.
+final class AppAudioCapture: AudioCapture {
+    var onFailure: ((Error) -> Void)? { didSet { inner.onFailure = onFailure } }
+    private var inner: AudioCapture
+    private let bundleID: String
+    init(bundleID: String) { self.bundleID = bundleID; inner = ProcessTapCapture(bundleID: bundleID) }
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+        do { try inner.start(onBuffer) } catch let e as RecorderError { throw e } catch {
+            inner = SystemAudioCapture(bundleID: bundleID); inner.onFailure = onFailure
+            try inner.start(onBuffer)
+        }
+    }
+    func stop() { inner.stop() }
+}
+
+/// Two sources as one 48 kHz stereo sound: a microphone (any rate, its channels averaged and put in the middle) laid
+/// over what the Mac plays. The microphone sets the pace: for each stretch of it the same stretch of system sound is
+/// taken, and silence where none has come (that capture starts later, and the two run on separate clocks). Sound from
+/// the Mac that the microphone hasn't caught up with waits, half a second at most; older sound is dropped.
+final class AudioMixer {
+    static let rate = 48000.0
+    private let format = AVAudioFormat(standardFormatWithSampleRate: AudioMixer.rate, channels: 2)!
+    private let lock = NSLock()                    // the two sources call from their own threads
+    private var converter: AVAudioConverter?, converterFrom: AVAudioFormat?
+    private var sysL: [Float] = [], sysR: [Float] = []
+    private let out: (AVAudioPCMBuffer) -> Void
+    init(_ out: @escaping (AVAudioPCMBuffer) -> Void) { self.out = out }
+
+    func system(_ b: AVAudioPCMBuffer) {
+        guard let ch = b.floatChannelData, !b.format.isInterleaved, b.frameLength > 0 else { return }
+        let n = Int(b.frameLength), right = b.format.channelCount > 1 ? 1 : 0
+        lock.lock(); defer { lock.unlock() }
+        sysL.append(contentsOf: UnsafeBufferPointer(start: ch[0], count: n)); sysR.append(contentsOf: UnsafeBufferPointer(start: ch[right], count: n))
+        let over = sysL.count - Int(AudioMixer.rate / 2)
+        if over > 0 { sysL.removeFirst(over); sysR.removeFirst(over) }
+    }
+
+    func microphone(_ b: AVAudioPCMBuffer) {
+        lock.lock(); defer { lock.unlock() }
+        guard let m = at48k(b), let ch = m.floatChannelData, m.frameLength > 0, let o = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: m.frameLength), let oc = o.floatChannelData else { return }
+        let n = Int(m.frameLength), chans = Int(m.format.channelCount), have = min(n, sysL.count)
+        o.frameLength = m.frameLength
+        for i in 0..<n {
+            var v: Float = 0
+            for c in 0..<chans { v += ch[c][i] }
+            v /= Float(chans)
+            oc[0][i] = max(-1, min(1, v + (i < have ? sysL[i] : 0))); oc[1][i] = max(-1, min(1, v + (i < have ? sysR[i] : 0)))
+        }
+        sysL.removeFirst(have); sysR.removeFirst(have)
+        out(o)
+    }
+
+    /// The microphone's buffer at 48 kHz (its own channels), through one converter kept for the whole recording.
+    private func at48k(_ b: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        if b.format.sampleRate == AudioMixer.rate, b.format.commonFormat == .pcmFormatFloat32, !b.format.isInterleaved { return b }
+        guard let target = AVAudioFormat(standardFormatWithSampleRate: AudioMixer.rate, channels: b.format.channelCount) else { return nil }
+        if converterFrom != b.format { converter = AVAudioConverter(from: b.format, to: target); converterFrom = b.format }
+        let cap = AVAudioFrameCount(Double(b.frameLength) * AudioMixer.rate / max(1, b.format.sampleRate)) + 64
+        guard let converter, let o = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: cap) else { return nil }
+        var fed = false, err: NSError?
+        converter.convert(to: o, error: &err) { _, status in
+            if fed { status.pointee = .noDataNow; return nil }
+            fed = true; status.pointee = .haveData; return b
+        }
+        return err == nil ? o : nil
+    }
+}
+
+/// A microphone and what the Mac is playing, together (`AudioMixer`). Either source failing ends the recording: a
+/// refused system-audio permission must not quietly leave a microphone-only recording.
+final class MixCapture: AudioCapture {
+    var onFailure: ((Error) -> Void)?
+    private let mic: AudioCapture, system: AudioCapture
+    init(microphone: AudioCapture, system: AudioCapture) { mic = microphone; self.system = system }
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+        let mixer = AudioMixer(onBuffer)
+        mic.onFailure = { [weak self] e in self?.onFailure?(e) }
+        system.onFailure = { [weak self] e in self?.onFailure?(e) }
+        try system.start { mixer.system($0) }
+        do { try mic.start { mixer.microphone($0) } } catch { system.stop(); throw error }
+    }
+    func stop() { mic.stop(); system.stop() }
 }
 
 /// What Save can write. M4A uses macOS's AAC encoder; Ogg holds Opus sound from macOS's Opus encoder, in pages
@@ -440,7 +710,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         let sourceLabel = NSTextField(labelWithString: L("Source:")), sensLabel = NSTextField(labelWithString: L("Sensitivity:"))
         for l in [sourceLabel, sensLabel, gainLabel] { l.font = .systemFont(ofSize: 12); l.textColor = .secondaryLabelColor }
         sourcePopup.controlSize = .small; sourcePopup.font = .systemFont(ofSize: 11); sourcePopup.target = self; sourcePopup.action = #selector(sourceChanged(_:))
-        sourcePopup.setAccessibilityLabel(L("Source")); sourcePopup.toolTip = L("What to record: a microphone, or the sound the Mac is playing")
+        sourcePopup.setAccessibilityLabel(L("Source")); sourcePopup.toolTip = L("What to record: a microphone, the sound the Mac is playing, both together, or the sound of one app")
         sourcePopup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         gainSlider.controlSize = .small; gainSlider.target = self; gainSlider.action = #selector(gainChanged(_:)); gainSlider.doubleValue = RecordingInput.gainDB
         gainSlider.setAccessibilityLabel(L("Sensitivity")); gainSlider.toolTip = L("Makes the recording louder or quieter. Double-click the number to return to 0 dB.")
@@ -450,6 +720,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         setup.setViews([sourceLabel, sourcePopup, sensLabel, gainSlider, gainLabel], in: .leading)
         setup.spacing = 8; setup.setCustomSpacing(16, after: sourcePopup)
         fillSources()
+        NotificationCenter.default.addObserver(forName: NSPopUpButton.willPopUpNotification, object: sourcePopup, queue: .main) { [weak self] _ in self?.fillSources() }
         recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
         let stack = NSStackView(views: [wave, row, status])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
@@ -483,22 +754,38 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
     var hasUnsavedAudio: Bool { state == .recording || (hasAudio && !recording.saved) }
     private var rate: Double { recording.sampleRate }
 
-    /// The Source menu: the Mac's current input, each microphone connected now, then System Audio.
+    /// The Source menu: the Mac's current input, each microphone connected now, System Audio, a microphone with
+    /// System Audio, then each open app to record alone. Filled again whenever it opens (apps and microphones come and go).
     private func fillSources() {
         let mics = RecordingInput.microphones()
-        sources = [.defaultMic] + mics.map { .mic(uid: $0.uid) } + [.system]
-        sourcePopup.removeAllItems()
-        sourcePopup.addItems(withTitles: [L("Default Microphone")] + mics.map(\.name) + [L("System Audio")])
-        for (i, item) in sourcePopup.itemArray.enumerated() { item.tag = i }          // the place in `sources`, whatever separators follow
-        sourcePopup.menu?.insertItem(.separator(), at: sources.count - 1)
-        if !mics.isEmpty { sourcePopup.menu?.insertItem(.separator(), at: 1) }
+        var apps = RecordingInput.apps()
+        if case .systemApp(let id) = RecordingInput.current, !apps.contains(where: { $0.bundleID == id }) { apps.append((RecordingInput.appName(id), id, nil)) }   // closed since: still the choice
+        sources = []
+        let menu = NSMenu(); menu.autoenablesItems = false
+        func add(_ title: String, _ input: RecordingInput, icon: NSImage? = nil) {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.tag = sources.count; sources.append(input)                         // the place in `sources`, whatever separators and headings sit between
+            if let icon { let i = icon.copy() as! NSImage; i.size = NSSize(width: 16, height: 16); item.image = i }
+            menu.addItem(item)
+        }
+        add(L("Default Microphone"), .defaultMic)
+        if !mics.isEmpty { menu.addItem(.separator()); for m in mics { add(m.name, .mic(uid: m.uid)) } }
+        menu.addItem(.separator())
+        add(L("System Audio"), .system)
+        add(L("Microphone + System Audio"), .micAndSystem)
+        if !apps.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(.sectionHeader(title: L("Sound from One App")))
+            for a in apps { add(a.name, .systemApp(bundleID: a.bundleID), icon: a.icon) }
+        }
+        sourcePopup.menu = menu
         sourcePopup.selectItem(withTag: sources.firstIndex(of: RecordingInput.current) ?? 0)      // a microphone that is gone: the default
     }
     @objc private func sourceChanged(_ s: Any?) {
         let i = sourcePopup.selectedTag()
         if sources.indices.contains(i) { RecordingInput.current = sources[i] }
     }
-    var sourceTitles: [String] { sourcePopup.itemArray.filter { !$0.isSeparatorItem }.map(\.title) }
+    var sourceTitles: [String] { sourcePopup.itemArray.filter { !$0.isSeparatorItem && !$0.isSectionHeader }.map(\.title) }
     @objc private func gainChanged(_ s: Any?) {
         var db = gainSlider.doubleValue.rounded()
         if NSApp.currentEvent?.clickCount == 2 { db = 0 }
@@ -567,7 +854,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
                 refresh()
             } catch { status.stringValue = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription; refresh() }
         }
-        guard RecorderWindowController.usesMicrophone, RecordingInput.current != .system else { begin(); return }     // system audio asks in its own way
+        guard RecorderWindowController.usesMicrophone, RecordingInput.current.needsMicrophone else { begin(); return }     // system audio asks in its own way
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: begin()
         case .notDetermined:

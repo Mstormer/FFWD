@@ -288,55 +288,51 @@ func abLoopTest(_ wc: PlayerWindowController, _ what: String) {
     check(v.abA == nil && v.abB == nil, "\(what): a third ⇧A clears the A-B loop")
 }
 
-/// Picture in Picture: the floating panel carries the playing picture (read back by the burned-in counter, which moves), keeps the
-/// video's shape, plays and pauses on a click, and gives the picture back to the window. The panel is parked like a test window.
+/// Picture in Picture: the player window itself becomes small and floating (kept where the test window is parked), still
+/// shows the moving picture, keeps the video's shape, and goes back to the size it had; the touch button switches gestures off.
 func pipTest(_ wc: PlayerWindowController, _ what: String) {
-    let v = wc.view
-    PlayerView.pipPrepare = { w in
-        w.styleMask = [.borderless, .nonactivatingPanel]; w.alphaValue = 0
-        w.setFrameOrigin(parkOrigin(w)); w.level = .normal; w.orderBack(nil)
-    }
-    defer { PlayerView.pipPrepare = nil }
+    let v = wc.view, w = wc.window!
+    PlayerWindowController.pipPlace = { w, r in NSRect(origin: w.frame.origin, size: r.size) }
+    defer { PlayerWindowController.pipPlace = nil }
     guard v.backend != nil else { check(false, "\(what): opened"); return }
     if !v.isPlayingNow { v.remote(.play) }
     spin(0.8)
-    v.keyDown(with: key(35, option: true)); spin(1.0)                // ⌥P
-    check(v.inPiP, "\(what): ⌥P puts the video in the Picture in Picture panel")
-    guard let pw = v.pipWindow else { return }
-    let r = pw.frame.width / pw.frame.height
-    check(abs(r - 1.5) < 0.03, "\(what): the panel keeps the video's shape (\(r))")
+    let before = w.frame.size, level = w.level
+    v.keyDown(with: key(35, option: true)); w.setFrameOrigin(parkOrigin(w)); spin(1.0)                // ⌥P
+    check(v.inPiP && wc.inPiP, "\(what): ⌥P turns Picture in Picture on")
+    check(w.level == .floating && w.collectionBehavior.contains(.canJoinAllSpaces), "\(what): the same window floats above every app and Space")
+    let r = w.frame.width / w.frame.height
+    check(w.frame.width <= 480 && w.frame.width < before.width && abs(r - before.width / before.height) < 0.03, "\(what): it is small and keeps the video's shape (\(Int(w.frame.width)) pt wide, \(r))")
+    check(w.standardWindowButton(.closeButton)?.isHidden != false && wc.pipButtons != nil, "\(what): the window's own buttons are gone and the two hover buttons are there")
     func snap() -> Double? {
-        let cfg = SCStreamConfiguration(); cfg.width = Int(pw.frame.width * 2); cfg.height = Int(pw.frame.height * 2)
-        guard let img = capture(pw, cfg) else { return nil }
+        let cfg = SCStreamConfiguration(); cfg.width = Int(w.frame.width * 2); cfg.height = Int(w.frame.height * 2)
+        guard let img = capture(w, cfg) else { return nil }
         return ocrStamp(img)
     }
     let a = snap(); spin(1.2); let b = snap()
-    check(a != nil && b != nil && b! > a! + 0.5, "\(what): the picture in the panel moves (counter \(a.map { String($0) } ?? "unreadable") → \(b.map { String($0) } ?? "unreadable"))")
-    pw.onClick?(); spin(0.6)
-    check(!v.isPlayingNow, "\(what): a click in the panel pauses")
-    pw.onClick?(); spin(0.6)
-    check(v.isPlayingNow, "\(what): and a click plays again")
-    v.keyDown(with: key(35, option: true)); spin(1.0)
-    check(!v.inPiP, "\(what): ⌥P again brings it back")
-    let cfg = SCStreamConfiguration(); cfg.width = 1280; cfg.height = 853
-    let back = capture(wc.window!, cfg).flatMap { ocrStamp($0) }
-    check(back != nil, "\(what): the window shows the picture again (counter \(back.map { String($0) } ?? "unreadable"))")
-    // a double-click goes back to the window and must not also pause (the single click waits out the double-click time); a single click still toggles
-    if !v.isPlayingNow { v.remote(.play); spin(0.5) }
-    v.keyDown(with: key(35, option: true)); spin(1.0)
-    guard let pw2 = v.pipWindow, let content = pw2.contentView else { check(false, "\(what): in the panel again"); return }
+    check(a != nil && b != nil && b! > a! + 0.5, "\(what): the picture in it moves (counter \(a.map { String($0) } ?? "unreadable") → \(b.map { String($0) } ?? "unreadable"))")
     func mouse(_ type: NSEvent.EventType, _ n: Int) -> NSEvent {
-        NSEvent.mouseEvent(with: type, location: NSPoint(x: 40, y: 40), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: pw2.windowNumber, context: nil, eventNumber: 0, clickCount: n, pressure: 1)!
+        NSEvent.mouseEvent(with: type, location: NSPoint(x: 40, y: 40), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: n, pressure: 1)!
     }
-    content.mouseDown(with: mouse(.leftMouseDown, 1)); content.mouseUp(with: mouse(.leftMouseUp, 1)); spin(0.1)
-    check(v.isPlayingNow, "\(what): a single click is not acted on until the double-click time has passed")
-    spin(NSEvent.doubleClickInterval + 0.4)
-    check(!v.isPlayingNow, "\(what): then it pauses")
-    v.remote(.play); spin(0.5)
-    content.mouseDown(with: mouse(.leftMouseDown, 1)); content.mouseUp(with: mouse(.leftMouseUp, 1))
-    content.mouseDown(with: mouse(.leftMouseDown, 2)); content.mouseUp(with: mouse(.leftMouseUp, 2))
-    spin(NSEvent.doubleClickInterval + 0.5)
-    check(!v.inPiP && v.isPlayingNow, "\(what): a double-click returns to the window and the video keeps playing (in panel: \(v.inPiP), playing: \(v.isPlayingNow))")
+    // the touch button: no gestures, no controls; the double-click that would go back does nothing
+    wc.pipButtons?.lockButton.performClick(nil); spin(0.4)
+    check(wc.pipLocked && v.gesturesLocked, "\(what): the touch button switches gestures off")
+    v.mouseMoved(with: mouse(.mouseMoved, 0)); spin(0.3)
+    check(v.controlBarAlphaForTest == 0, "\(what): and no controls come up when the pointer moves")
+    v.mouseDown(with: mouse(.leftMouseDown, 2)); spin(0.3)
+    check(v.inPiP, "\(what): and a double-click does nothing")
+    wc.pipButtons?.lockButton.performClick(nil); spin(0.3)
+    check(!wc.pipLocked && !v.gesturesLocked, "\(what): the touch button switches them on again")
+    v.mouseDown(with: mouse(.leftMouseDown, 2)); spin(0.8)
+    check(!v.inPiP && v.isPlayingNow, "\(what): a double-click goes back to the window and the video keeps playing")
+    check(abs(w.frame.width - before.width) < 1 && w.level == level && w.standardWindowButton(.closeButton)?.isHidden != true && wc.pipButtons == nil, "\(what): at the size it had, with its own buttons (\(Int(w.frame.width)) pt)")
+    let cfg = SCStreamConfiguration(); cfg.width = 1280; cfg.height = 853
+    let back = capture(w, cfg).flatMap { ocrStamp($0) }
+    check(back != nil, "\(what): the window shows the picture (counter \(back.map { String($0) } ?? "unreadable"))")
+    // ✕ goes back too
+    v.keyDown(with: key(35, option: true)); w.setFrameOrigin(parkOrigin(w)); spin(0.6)
+    wc.pipButtons?.closeButton.performClick(nil); spin(0.6)
+    check(!v.inPiP && abs(w.frame.width - before.width) < 1, "\(what): ✕ goes back to the window")
 }
 
 // loop, A-B loop, and the hand-over to AVPlayer for Picture in Picture and AirPlay (the system windows are never opened here)
@@ -407,6 +403,10 @@ if let nativeClip, let ffClip {
         let s2 = pl.view.systemUIState
         check(s2.airPlayShown && s2.airPlayHasPlayer, "and the AirPlay button stays on the bar, bound to it")
         check(picker != nil && pl.view.airPlayPickerForTest === picker && picker?.window === pl.window && picker?.player === first, "and it is the same route picker, moved to the new bar")
+        let volBefore = pl.view.backend?.volume ?? -1, muteBefore = pl.view.backend?.isMuted ?? false
+        pl.view.keyDown(with: key(126)); pl.view.toggleMute(nil); spin(0.3)        // ↑, then Mute
+        check(pl.view.backend?.volume == volBefore && pl.view.backend?.isMuted == muteBefore, "on an AirPlay screen the volume key and Mute change nothing (a note says to use the TV's)")
+        check(pl.view.volumeGreyedForTest, "and the volume slider is greyed out")
         let fitBefore = pl.view.videoFit
         pl.view.keyDown(with: key(3, shift: true)); spin(0.3)
         check(pl.view.videoFit == fitBefore, "⇧F leaves the picture alone on an AirPlay screen (it shows a note instead)")
@@ -418,6 +418,7 @@ if let nativeClip, let ffClip {
         PlayerView.treatAsExternal = false
         pl.play(0, autoplay: true)
         check(until(15) { pl.view.backend != nil } && !(pl.view.backend is AVPlayerPlayback), "off AirPlay the next video opens in Flick's own player again")
+        spin(1.0); check(!pl.view.volumeGreyedForTest, "and the volume slider works again")
         pobs.forEach { NotificationCenter.default.removeObserver($0) }
         pl.window?.orderOut(nil); pl.view.teardown(); spin(0.3)
     }

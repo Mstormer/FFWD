@@ -132,7 +132,62 @@ do {
     check(mics.allSatisfy { AVCaptureDevice(uniqueID: $0.uid) != nil }, "source: every listed microphone can be found again by its ID")
     RecordingInput.current = .system; check(RecordingInput.current == .system, "source: System Audio is remembered")
     RecordingInput.current = .mic(uid: "x:y"); check(RecordingInput.current == .mic(uid: "x:y"), "source: a microphone is remembered by its UID")
+    RecordingInput.current = .systemApp(bundleID: "com.example.app"); check(RecordingInput.current == .systemApp(bundleID: "com.example.app") && !RecordingInput.current.needsMicrophone, "source: one app is remembered by its bundle ID and asks for no microphone")
+    RecordingInput.current = .micAndSystem
+    check(RecordingInput.current == .micAndSystem && RecordingInput.current.needsMicrophone && RecordingInput.lastMicrophone == .mic(uid: "x:y"), "source: Microphone + System Audio is remembered, needs the microphone and keeps the microphone chosen last")
     RecordingInput.current = .defaultMic
+    check(RecordingInput.lastMicrophone == .defaultMic, "source: choosing the default microphone makes it the one the mix uses")
+    print("apps:", RecordingInput.apps().map(\.name))
+}
+// the mix: a microphone tone (any rate, mono) laid over a 3 kHz stereo "system" tone, pushed as the two captures would
+func sine(_ hz: Double, amp: Float, from: Int, frames: Int) -> AVAudioPCMBuffer {
+    let b = AVAudioPCMBuffer(pcmFormat: AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!, frameCapacity: AVAudioFrameCount(frames))!
+    b.frameLength = AVAudioFrameCount(frames)
+    for c in 0..<2 { for i in 0..<frames { b.floatChannelData![c][i] = amp * Float(sin(2 * .pi * hz * Double(from + i) / 48000)) } }
+    return b
+}
+/// How strong one pitch is in a stretch of samples (its amplitude).
+func level(_ d: [Float], _ hz: Double) -> Double {
+    var re = 0.0, im = 0.0
+    for (i, v) in d.enumerated() { let a = 2 * .pi * hz * Double(i) / 48000; re += Double(v) * cos(a); im += Double(v) * sin(a) }
+    return 2 * (re * re + im * im).squareRoot() / Double(d.count)
+}
+for (rate, withSystem) in [(44100.0, true), (16000.0, true), (48000.0, true), (44100.0, false)] {
+    var l: [Float] = [], r: [Float] = [], formatOK = true
+    let m = AudioMixer { b in
+        formatOK = formatOK && b.format.sampleRate == 48000 && b.format.channelCount == 2
+        l.append(contentsOf: UnsafeBufferPointer(start: b.floatChannelData![0], count: Int(b.frameLength))); r.append(contentsOf: UnsafeBufferPointer(start: b.floatChannelData![1], count: Int(b.frameLength)))
+    }
+    let step = Int(rate) / 10
+    for k in 0..<10 {                                  // one second, a tenth at a time
+        if withSystem { m.system(sine(3000, amp: 0.3, from: k * 4800, frames: 4800)) }
+        m.microphone(tone(rate: rate, channels: 1, from: k * step, frames: step))
+    }
+    let tag = "mix \(Int(rate)) Hz microphone" + (withSystem ? "" : ", no system sound")
+    check(formatOK && abs(l.count - 48000) < 600 && l.count == r.count, "\(tag): one second of 48 kHz stereo came out (\(l.count) frames)")
+    if l.count > 40000 {
+        let mid = Array(l[9600..<38400]), a = level(mid, 440), b = level(mid, 3000), rb = level(Array(r[9600..<38400]), 440)
+        check(abs(a - 0.5) < 0.05 && abs(rb - 0.5) < 0.05 && (withSystem ? abs(b - 0.3) < 0.05 : b < 0.01), "\(tag): the microphone is in both channels\(withSystem ? " with the system sound over it" : " and nothing else") (440 Hz \(String(format: "%.2f", a)), 3 kHz \(String(format: "%.2f", b)))")
+    }
+}
+do {        // system sound that arrives with no microphone to pace it is held to half a second, then goes out with the next microphone sound
+    var n = 0
+    let m = AudioMixer { n += Int($0.frameLength) }
+    for k in 0..<20 { m.system(sine(3000, amp: 0.3, from: k * 4800, frames: 4800)) }
+    m.microphone(tone(rate: 48000, channels: 1, from: 0, frames: 4800))
+    check(n == 4800, "mix: the microphone sets the pace (\(n) frames out for 4800 in)")
+}
+// a failure in either half of the mix reaches the recorder, and starting either twice never happens
+do {
+    final class Stub: AudioCapture { var onFailure: ((Error) -> Void)?; var started = 0, stopped = 0
+        func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws { started += 1 }; func stop() { stopped += 1 } }
+    let a = Stub(), b = Stub(), mix = MixCapture(microphone: a, system: b)
+    var got: [String] = []
+    mix.onFailure = { got.append(($0 as? LocalizedError)?.errorDescription ?? "?") }
+    try? mix.start { _ in }
+    b.onFailure?(RecorderError.noSystemAudio); a.onFailure?(RecorderError.noInput)
+    mix.stop()
+    check(a.started == 1 && b.started == 1 && a.stopped == 1 && b.stopped == 1 && got.count == 2 && got[0] == RecorderError.noSystemAudio.errorDescription, "mix: both sources start and stop together, and a refusal of system audio is reported")
 }
 // system audio: only counted, never kept or written (the harness's host already holds the screen permission for its pictures)
 if CommandLine.arguments.contains("--system-audio") {
@@ -145,6 +200,23 @@ if CommandLine.arguments.contains("--system-audio") {
     cap.stop()
     l.lock(); print("system audio:", frames, "frames", rate, "Hz", chans, "ch", failure.map { "failure: \($0.localizedDescription)" } ?? ""); l.unlock()
     check(failure == nil && frames > 48000 && rate == 48000 && chans == 2, "system audio: about 3 s of 48 kHz stereo arrived")
+}
+
+// one app's sound: only counted (`--app-audio=com.apple.finder`); a silent app shows whether silence still arrives
+if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--app-audio=") }) {
+    let cap: AudioCapture = CommandLine.arguments.contains("--sck") ? SystemAudioCapture(bundleID: String(arg.dropFirst(12))) : AppAudioCapture(bundleID: String(arg.dropFirst(12)))
+    var frames = 0, failure: Error?, peak: Float = 0
+    let l = NSLock()
+    cap.onFailure = { e in l.lock(); failure = e; l.unlock() }
+    let began = Date()
+    try? cap.start { b in
+        l.lock(); frames += Int(b.frameLength)
+        if let ch = b.floatChannelData { for i in 0..<Int(b.frameLength) { peak = max(peak, abs(ch[0][i])) } }
+        l.unlock()
+    }
+    while Date() < began.addingTimeInterval(4) { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    cap.stop()
+    l.lock(); print("app audio:", frames, "frames in 4 s, loudest sample", peak, failure.map { "failure: \(($0 as? LocalizedError)?.errorDescription ?? $0.localizedDescription)" } ?? ""); l.unlock()
 }
 
 // 3. the window, recording a tone
@@ -166,7 +238,7 @@ for dark in [false, true] {
     app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     spin(0.2); shot("ready-" + (dark ? "dark" : "light"))
 }
-check(wc.sourceTitles.first == "Default Microphone" && wc.sourceTitles.last == "System Audio", "window: Source lists \(wc.sourceTitles)")
+check(wc.sourceTitles.first == "Default Microphone" && wc.sourceTitles.firstIndex(of: "System Audio").map { wc.sourceTitles[$0 + 1] == "Microphone + System Audio" } == true, "window: Source lists \(wc.sourceTitles)")
 wc.setGain(6); spin(0.1)
 wc.startRecording()
 spin(2.5)

@@ -18,7 +18,7 @@ if [[ -n $FLICK_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime 
 [[ -f $LAME/lib/libmp3lame.0.dylib ]] || Tools/build-lame.sh
 [[ -d $SPARKLE/Sparkle.framework ]] || Tools/fetch-sparkle.sh
 rm -rf $APP; mkdir -p $APP/Contents/{MacOS,Resources,Frameworks}
-swiftc -O -swift-version 5 -target arm64-apple-macos14 -o $APP/Contents/MacOS/Flick Player/*.swift \
+swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -o $APP/Contents/MacOS/Flick Player/*.swift \
   -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include -L $FF/lib -L $LAME/lib -Xlinker -rpath -Xlinker @executable_path/../Frameworks
 # the LGPL FFmpeg libraries, as separate dylibs (users may replace them with their own build)
 for l in libavformat.63 libavcodec.63 libavutil.61 libswscale.10 libswresample.7; do
@@ -61,10 +61,10 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.flick</string>
 <key>CFBundleExecutable</key><string>Flick</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.4.1</string>
-<key>CFBundleVersion</key><string>17</string>
+<key>CFBundleShortVersionString</key><string>0.4.2</string>
+<key>CFBundleVersion</key><string>18</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>14.2</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>SUFeedURL</key><string>$SU_FEED_URL</string>
 <key>SUPublicEDKey</key><string>$SU_PUBLIC_ED_KEY</string>
@@ -72,6 +72,7 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>SUVerifyUpdateBeforeExtraction</key><true/>
 <key>CFBundleLocalizations</key><array>$LANGS</array>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsForMedia</key><true/></dict>
+<key>NSAudioCaptureUsageDescription</key><string>Flick records the sound of the app you choose when you start an audio recording.</string>
 <key>NSMicrophoneUsageDescription</key><string>Flick records sound from the microphone when you start an audio recording.</string>
 <key>CFBundleURLTypes</key><array><dict>
   <key>CFBundleURLName</key><string>com.amplifyinteractions.flick</string>

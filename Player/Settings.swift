@@ -423,6 +423,7 @@ final class SettingsWindowController: NSWindowController {
 
     /// The General page's per-type button titles (harnesses: they are filled in off the main thread after the window shows).
     var generalButtonTitles: [String] { general.buttonTitles }
+    var generalPaneForTest: GeneralPane { general }
 
     private func pageChanged() {
         let page = tabs.selectedTabViewItemIndex

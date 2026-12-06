@@ -44,7 +44,10 @@ final class AVPlayerPlayback: Playback {
     private(set) var wasExternal = false
     private var externalWatch: NSKeyValueObservation?
     private let born = CACurrentMediaTime()
+    /// The player went onto, or came off, an AirPlay screen.
+    var onExternalChange: (() -> Void)?
     private func noteExternal(_ on: Bool) {
+        onExternalChange?()
         Trace.log("airplay external=\(on) was=\(wasExternal) rate=\(player.rate) item=\(player.currentItem != nil) t=\(player.currentTime().seconds)")
         if on { wasExternal = true; return }
         guard wasExternal, CACurrentMediaTime() - born > 15, let item = player.currentItem, item.status == .readyToPlay, item.duration.isNumeric else { return }
@@ -180,7 +183,7 @@ final class AVPlayerPlayback: Playback {
     func cancelSeeks() { player.currentItem?.cancelPendingSeeks() }
     func teardown() {
         if !handedOver { player.pause() }
-        rateWatch = nil; externalWatch = nil
+        rateWatch = nil; externalWatch = nil; onExternalChange = nil
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
     }
     deinit { if let o = endObserver { NotificationCenter.default.removeObserver(o) } }

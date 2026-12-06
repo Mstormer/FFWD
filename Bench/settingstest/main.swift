@@ -19,6 +19,13 @@ var waited = 0.0
 while wc.generalButtonTitles.contains("Button"), waited < 10 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)); waited += 0.05 }
 let titles = Set(wc.generalButtonTitles)
 print(titles.contains("Button") ? "FAIL  the per-type buttons never got their titles" : "ok    the per-type buttons were titled after \(String(format: "%.2f", waited)) s: \(titles.sorted())")
+let gp = wc.generalPaneForTest
+gp.pressForTest(checkAll: false)
+print(!gp.checkStatesForTest.contains(true) && gp.topEnabledForTest == [false, false, true, false] ? "ok    Uncheck All clears every row and greys the two action buttons" : "FAIL  Uncheck All: \(gp.checkStatesForTest) \(gp.topEnabledForTest)")
+print((UserDefaults.standard.stringArray(forKey: "defaultAppsUnchecked") ?? []).count == gp.checkStatesForTest.count ? "ok    and the choice is kept" : "FAIL  unchecked rows not kept")
+gp.pressForTest(checkAll: true)
+print(!gp.checkStatesForTest.contains(false) && gp.topEnabledForTest == [true, true, false, true] ? "ok    Check All checks every row" : "FAIL  Check All: \(gp.checkStatesForTest) \(gp.topEnabledForTest)")
+UserDefaults.standard.removeObject(forKey: "defaultAppsUnchecked")
 RunLoop.main.run(until: Date().addingTimeInterval(0.6))
 let done = DispatchSemaphore(value: 0)
 Task.detached {

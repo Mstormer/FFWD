@@ -5,13 +5,13 @@
 <h1 align="center">Flick</h1>
 
 <p align="center">
-  A fast video player for macOS 14 or later (Apple silicon), built for quick seeking and smooth speed changes.<br>
+  A fast video player for macOS 14.2 or later (Apple silicon), built for quick seeking and smooth speed changes.<br>
   It plays nearly any video or sound file.
 </p>
 
 <p align="center">
   <a href="https://github.com/Mstormer/Flick/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Mstormer/Flick?label=release&color=8a3ffc"></a>
-  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-222">
+  <img alt="macOS 14.2 or later" src="https://img.shields.io/badge/macOS-14.2%2B-222">
   <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-native-222">
   <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPL--3.0-222"></a>
 </p>
@@ -66,14 +66,14 @@ To build it yourself:
 - **Screenshots:** P saves the exact frame at the video's own size as a PNG in Pictures/Flick.
 - **Web videos:** File › Open URL… (⌘U) plays an http or https address, HLS included, through AVFoundation (no frame stepping or seek previews). `open -a Flick https://…` works too. A web page such as a YouTube link is played through yt-dlp when you have it installed (`brew install yt-dlp`; Flick bundles nothing and runs it only for an address macOS can't play), at the quality of one MP4 stream (usually up to 720p).
 - **Loop and A-B loop:** Playback › Loop (⇧L) repeats the video (also inside a playlist). Playback › A-B Loop (⇧A) takes three presses: set A, set B (it loops between them), clear.
-- **Picture in Picture:** View › Picture in Picture (⌥P) floats the video in a small panel above every app and Space, for every format. Click it to play or pause, double-click or close it to put the video back in the window.
+- **Picture in Picture:** View › Picture in Picture (⌥P) makes the player window small and keeps it above every app and Space, for every format, with all its gestures, keys and controls. Point at it for ✕ (top left; a double-click does the same) to put the window back as it was, and for the touch button (top right), which switches gestures and the controls off so nothing is set off by accident.
 - **AirPlay:** View › AirPlay… (⌥A) and a button on the bar, for files macOS plays itself; a playlist stays on the AirPlay screen from one video to the next (an MP4/MOV/M4V that Flick plays itself is reopened through AVPlayer at the same second; seek previews and frame stepping are then AVPlayer's). Matroska, AVI and other FFmpeg formats can't be sent over AirPlay and say so; the Mac's Screen Mirroring still works for them.
 - **Media keys:** play/pause, skip and the Now Playing widget control the video once one is playing.
 - **Languages:** the menus, Settings titles and on-screen messages come in German, French, Spanish, Italian, Brazilian Portuguese, Japanese, Korean and Simplified Chinese (machine translations, not yet reviewed by native speakers). The rest of Settings, Help, the recorder and the tour are English for now. `Tools/translations.py` holds the tables.
 - **Playlists:** open or drop several files or a folder. They play in one window with a list on the left.
 - **Default app:** Settings › General sets Flick as the app that opens each group of file types (MP4, MKV, AVI, MP3, FLAC…), one group or all, and Restore puts back the app each had before. macOS may ask you to confirm each change.
 - **Updates:** Flick › Check for Updates… looks for a new version (Sparkle), and Settings › General has a switch for a daily automatic check. It never checks while a video plays or a recording runs, and not at launch: the first check comes 45 s or more later, and Sparkle is loaded only then. Nothing is installed without asking, and every update is signature-checked. See SECURITY.md.
-- **Audio recording:** File › New Audio Recording (⇧⌘N) records from a microphone or, with Source set to System Audio, the sound the Mac is playing; Sensitivity makes the recording louder or quieter. Space starts and stops. On the waveform, pinch to zoom, swipe sideways to move along and swipe up or down to change the height of the bars. Afterwards drag on the waveform to select a part, then Trim (⌘T) keeps it or Delete removes it; Split (⌘Y) cuts at the playhead; ⌘Z undoes. Save (⌘S) writes M4A, MP3, Ogg (Opus) or WAV, as one file or one per clip. The link `flick://record` starts a recording at once: `Extras/Flick Recording.alfredworkflow` adds the Alfred keyword `rec` for it.
+- **Audio recording:** File › New Audio Recording (⇧⌘N) records from a microphone or, by the Source menu, the sound the Mac is playing (System Audio), a microphone and that sound together (Microphone + System Audio), or the sound of one open app; Sensitivity makes the recording louder or quieter. Space starts and stops. On the waveform, pinch to zoom, swipe sideways to move along and swipe up or down to change the height of the bars. Afterwards drag on the waveform to select a part, then Trim (⌘T) keeps it or Delete removes it; Split (⌘Y) cuts at the playhead; ⌘Z undoes. Save (⌘S) writes M4A, MP3, Ogg (Opus) or WAV, as one file or one per clip. The link `flick://record` starts a recording at once: `Extras/Flick Recording.alfredworkflow` adds the Alfred keyword `rec` for it.
 - **Onboarding:** a six-step tour over the player the first time a video opens; Help › Onboarding shows it again.
 - **Resume:** every video reopens where you left it. Playback › Clear Playback Cache forgets them all.
 - **File info (I):** container, codecs, resolution, frame rate, HDR, channels, bitrate, language and which decoder is playing.
