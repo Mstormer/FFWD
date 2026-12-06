@@ -29,16 +29,21 @@
   <br><sub>Click to watch the 31-second promo.</sub>
 </p>
 
+<h3 align="center">A built-in audio recorder</h3>
+
 <table>
   <tr>
-    <td width="33%"><img src=".github/readme/scrub.jpg" alt="Swiping two fingers sideways scrubs to the exact frame"></td>
-    <td width="33%"><img src=".github/readme/volume.jpg" alt="Swiping up or down anywhere on the picture changes the volume"></td>
-    <td width="33%"><img src=".github/readme/speed.jpg" alt="Changing speed while the video plays"></td>
+    <td width="50%"><img src=".github/readme/recorder-recording-dark.png" alt="Flick's recorder while recording: the waveform grows, with Source and Sensitivity below it"></td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset=".github/readme/recorder-selected-light.png">
+        <img src=".github/readme/recorder-selected-dark.png" alt="Flick's recorder after recording: a phrase is selected, with Trim, Split, Delete and Save below the waveform">
+      </picture>
+    </td>
   </tr>
   <tr>
-    <td align="center"><b>Swipe to scrub</b><br><sub>Two fingers sideways, to the exact frame</sub></td>
-    <td align="center"><b>Swipe for volume</b><br><sub>Two fingers up or down, anywhere on the picture</sub></td>
-    <td align="center"><b>Change speed as it plays</b><br><sub>No pause, and the pitch stays natural</sub></td>
+    <td align="center"><b>Record</b><br><sub>From a microphone or the sound the Mac is playing</sub></td>
+    <td align="center"><b>Edit and save</b><br><sub>Trim, split or delete, then save as M4A, MP3, Ogg or WAV</sub></td>
   </tr>
 </table>
 
