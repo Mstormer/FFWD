@@ -31,6 +31,5 @@ echo "== Gatekeeper checks"
 xcrun stapler validate $APP; xcrun stapler validate $DMG
 spctl -a -t exec -vv $APP
 spctl -a -t open --context context:primary-signature -vv $DMG
-rm -f $ZIP; (cd build && zip -q -X Flick-$VER.zip Flick-$VER.dmg)
-(cd build && shasum -a 256 Flick-$VER.zip | tee Flick-$VER.zip.sha256)
-echo "notarized: $ZIP (attach it and its .sha256 to the release)"
+(cd build && shasum -a 256 Flick-$VER.dmg)
+echo "notarized: $DMG (the only file to attach to the release)"

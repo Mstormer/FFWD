@@ -11,8 +11,9 @@ file is in scope.
 
 - Releases are built from this repository by `make-app.sh`, signed with an Apple **Developer ID** certificate with the
   **hardened runtime**, **notarized** by Apple and **stapled**, so Gatekeeper opens them without a warning, offline.
-- Each release asset is a zip holding the disk image. The release page lists the zip's **SHA-256**; check it with
-  `shasum -a 256 Flick-<version>.zip`.
+- Each release has one file, the disk image. The release page lists its **SHA-256**; check it with
+  `shasum -a 256 Flick-<version>.dmg`. The source of the bundled FFmpeg and LAME libraries is in the
+  [Third-party source](https://github.com/Mstormer/Flick/releases/tag/third-party-source) release.
 - Flick's only network connection is the update check (see Updates below); it needs no camera or Accessibility permission, uses the microphone only for File › New Audio Recording (macOS asks first), captures the sound the Mac is playing only when a recording's Source is set to System Audio (macOS asks for Screen & System Audio Recording first; the picture that comes with it is two pixels wide and is thrown away), and is not sandboxed
   (a direct download rather than an App Store app). It carries the microphone entitlement (`com.apple.security.device.audio-input`) for that. Its only hardened-runtime exception is
   `com.apple.security.cs.disable-library-validation`, so the separately shipped FFmpeg and LAME libraries can be replaced

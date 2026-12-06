@@ -46,7 +46,7 @@
 
 ## Install
 
-Download the latest `Flick-x.y.z.zip` from [Releases](../../releases), unzip it, open the disk image and drag Flick to Applications. Releases are signed with a Developer ID and notarized by Apple (see [SECURITY.md](SECURITY.md)).
+Download the latest `Flick-x.y.z.dmg` from [Releases](../../releases), open it and drag Flick to Applications. Releases are signed with a Developer ID and notarized by Apple (see [SECURITY.md](SECURITY.md)).
 
 To build it yourself:
 
