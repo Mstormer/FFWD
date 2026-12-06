@@ -1,6 +1,46 @@
-# Flick
+<p align="center">
+  <img src=".github/readme/icon.png" width="128" height="128" alt="Flick app icon">
+</p>
 
-A fast video player for macOS 14 or later (Apple silicon), built for quick seeking and smooth speed changes. It plays nearly any video or sound file.
+<h1 align="center">Flick</h1>
+
+<p align="center">
+  A fast video player for macOS 14 or later (Apple silicon), built for quick seeking and smooth speed changes.<br>
+  It plays nearly any video or sound file.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Mstormer/Flick/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Mstormer/Flick?label=release&color=8a3ffc"></a>
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-222">
+  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-native-222">
+  <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPL--3.0-222"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Mstormer/Flick/releases/latest"><b>Download</b></a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="https://amplifyinteractions.com/flick">Website</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="https://github.com/Mstormer/Flick/releases">Release notes</a>
+</p>
+
+<p align="center">
+  <a href="https://amplifyinteractions.com/flick/media/flick-promo-720p.mp4"><img src=".github/readme/promo.jpg" width="800" alt="Flick promo film, 31 seconds: click to play"></a>
+  <br><sub>Click to watch the 31-second promo.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="33%"><img src=".github/readme/scrub.jpg" alt="Swiping two fingers sideways scrubs to the exact frame"></td>
+    <td width="33%"><img src=".github/readme/volume.jpg" alt="Swiping up or down anywhere on the picture changes the volume"></td>
+    <td width="33%"><img src=".github/readme/speed.jpg" alt="Changing speed while the video plays"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Swipe to scrub</b><br><sub>Two fingers sideways, to the exact frame</sub></td>
+    <td align="center"><b>Swipe for volume</b><br><sub>Two fingers up or down, anywhere on the picture</sub></td>
+    <td align="center"><b>Change speed as it plays</b><br><sub>No pause, and the pitch stays natural</sub></td>
+  </tr>
+</table>
 
 ## Install
 
