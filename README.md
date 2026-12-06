@@ -31,21 +31,18 @@
 
 <h3 align="center">A built-in audio recorder</h3>
 
-<table>
-  <tr>
-    <td width="50%"><img src=".github/readme/recorder-recording-dark.png" alt="Flick's recorder while recording: the waveform grows, with Source and Sensitivity below it"></td>
-    <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: light)" srcset=".github/readme/recorder-selected-light.png">
-        <img src=".github/readme/recorder-selected-dark.png" alt="Flick's recorder after recording: a phrase is selected, with Trim, Split, Delete and Save below the waveform">
-      </picture>
-    </td>
-  </tr>
-  <tr>
-    <td align="center"><b>Record</b><br><sub>From a microphone or the sound the Mac is playing</sub></td>
-    <td align="center"><b>Edit and save</b><br><sub>Trim, split or delete, then save as M4A, MP3, Ogg or WAV</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src=".github/readme/recorder-recording-dark.png" width="760" alt="Flick's recorder while recording: the waveform grows, with Source and Sensitivity below it">
+  <br><sub><b>Record</b> from a microphone or the sound the Mac is playing.</sub>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset=".github/readme/recorder-selected-light.png">
+    <img src=".github/readme/recorder-selected-dark.png" width="760" alt="Flick's recorder after recording: a phrase is selected, with Trim, Split, Delete and Save below the waveform">
+  </picture>
+  <br><sub><b>Edit and save:</b> trim, split or delete, then save as M4A, MP3, Ogg or WAV.</sub>
+</p>
 
 ## Install
 
