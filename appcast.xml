@@ -7,6 +7,25 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.3</title>
+      <pubDate>Sun, 06 Dec 2026 14:30:02 +0000</pubDate>
+      <sparkle:version>19</sparkle:version>
+      <sparkle:shortVersionString>0.4.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Two switches for what the recorder hears</h3>
+<p>The recorder now has a microphone switch and a switch for the Mac's sound, in place of the Source menu. Switching one on lets you pick which microphone, or between everything the Mac is playing and a single open app. With both on, your microphone is recorded along with the Mac's sound, also when that is one app.</p>
+<h3>Start Over</h3>
+<p>After a recording, Start Over (also in the Edit menu) discards the take and readies a new one. A take you haven't saved goes to the Trash, after asking.</p>
+<h3>Fixes</h3>
+<ul>
+<li>A recording that picked up no sound now says so</li>
+<li>The Picture in Picture buttons are easier to see on bright video</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/Flick/releases/download/v0.4.3/Flick-0.4.3.dmg" type="application/x-apple-diskimage" sparkle:edSignature="komSjef2HLUiPts7iG21kk/uw+TgpKB7lV2nHgZO91sx8iFDhLAXBa0znhTpNT5qfi+JJvvs4H+7t/Na6g+cDw==" length="9612655"/>
+    </item>
+    <item>
       <title>Version 0.4.2</title>
       <pubDate>Sun, 06 Dec 2026 04:31:26 +0000</pubDate>
       <sparkle:version>18</sparkle:version>
