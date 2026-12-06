@@ -2642,23 +2642,28 @@ final class PiPChrome: NSView {
         super.init(frame: frame)
         for (b, sel) in [(closeButton, #selector(closePressed)), (lockButton, #selector(lockPressed))] {
             b.isBordered = false; b.target = self; b.action = sel; b.alphaValue = 0
-            b.contentTintColor = .white
-            b.shadow = { let s = NSShadow(); s.shadowColor = NSColor.black.withAlphaComponent(0.6); s.shadowBlurRadius = 3; return s }()
+            b.wantsLayer = true; b.layer?.cornerRadius = 12
             b.translatesAutoresizingMaskIntoConstraints = false
             addSubview(b)
-            NSLayoutConstraint.activate([b.widthAnchor.constraint(equalToConstant: 28), b.heightAnchor.constraint(equalToConstant: 28), b.topAnchor.constraint(equalTo: topAnchor, constant: 6)])
+            NSLayoutConstraint.activate([b.widthAnchor.constraint(equalToConstant: 24), b.heightAnchor.constraint(equalToConstant: 24), b.topAnchor.constraint(equalTo: topAnchor, constant: 8)])
         }
-        closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6).isActive = true
-        lockButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6).isActive = true
-        closeButton.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 18, weight: .medium))
+        closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8).isActive = true
+        lockButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8).isActive = true
+        style(closeButton, "xmark", lit: false)
         closeButton.setAccessibilityLabel(L("Exit Picture in Picture")); closeButton.toolTip = L("Exit Picture in Picture")
         setLocked(false)
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    /// White glyph on a dark disc; lit (gestures off) turns it round: dark glyph on a white disc.
+    private func style(_ b: NSButton, _ symbol: String, lit: Bool) {
+        b.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
+        b.contentTintColor = lit ? .black : .white
+        b.layer?.backgroundColor = (lit ? NSColor.white.withAlphaComponent(0.9) : NSColor.black.withAlphaComponent(0.55)).cgColor
+    }
     func setLocked(_ on: Bool) {
         let label = on ? L("Turn Gestures and Controls On") : L("Turn Gestures and Controls Off")
-        lockButton.image = NSImage(systemSymbolName: on ? "hand.raised.slash.fill" : "hand.tap.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 16, weight: .medium))
+        style(lockButton, on ? "hand.raised.slash" : "hand.tap", lit: on)
         lockButton.setAccessibilityLabel(label); lockButton.toolTip = label
     }
     @objc private func closePressed() { onClose?() }

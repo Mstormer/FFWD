@@ -88,6 +88,7 @@
 "Default Microphone" = "Microfono predefinito";
 "Delete" = "Elimina";
 "Delete Clip" = "Elimina clip";
+"Discard this recording and record again" = "Scarta questa registrazione e registra di nuovo";
 "Display size" = "Dimensione di visualizzazione";
 "Done" = "Fine";
 "Done. Flick now opens these." = "Fatto. Ora Flick apre questi file.";
@@ -168,7 +169,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "Rende la registrazione più forte o più bassa. Fai doppio clic sul numero per tornare a 0 dB.";
 "Matroska and WebM" = "Matroska e WebM";
 "Medium" = "Media";
-"Microphone + System Audio" = "Microfono + audio di sistema";
+"Microphone" = "Microfono";
 "Minimize" = "Riduci a icona";
 "Mixed" = "Misto";
 "Mono" = "Mono";
@@ -190,6 +191,7 @@
 "No chapters" = "Nessun capitolo";
 "No microphone or other sound input was found." = "Non è stato trovato alcun microfono o altro ingresso audio.";
 "No other audio track" = "Nessun’altra traccia audio";
+"No sound was recorded" = "Nessun suono registrato";
 "No subtitles found." = "Nessun sottotitolo trovato.";
 "None" = "Nessuno";
 "Normal Speed" = "Velocità normale";
@@ -252,7 +254,9 @@
 "Quit Flick" = "Esci da Flick";
 "Record" = "Registra";
 "Record (Space)" = "Registra (Space)";
+"Record a microphone" = "Registra un microfono";
 "Record sound" = "Registra suono";
+"Record the sound the Mac is playing, or the sound of one app" = "Registra l’audio riprodotto dal Mac o l’audio di una sola app";
 "Recording. Press Space or click Stop." = "Registrazione in corso. Premi Space o fai clic su Ferma.";
 "Redo" = "Ripeti";
 "Redo %@" = "Ripeti %@";
@@ -307,13 +311,13 @@
 "Skip Forward %@" = "Avanti di %@";
 "Slower" = "Più lento";
 "Sound from One App" = "Audio di una sola app";
-"Source" = "Sorgente";
-"Source:" = "Sorgente:";
 "Space to record" = "Space per registrare";
 "Spanish" = "Spagnolo";
 "Speed" = "Velocità";
 "Split" = "Dividi";
 "Split at Playhead" = "Dividi alla posizione di riproduzione";
+"Start Over" = "Ricomincia";
+"Start over?" = "Ricominciare?";
 "Stereo" = "Stereo";
 "Stop" = "Ferma";
 "Stop (Space)" = "Ferma (Space)";
@@ -340,6 +344,7 @@
 "This Mac's Opus encoder couldn't be set up." = "Non è stato possibile configurare l’encoder Opus di questo Mac.";
 "This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links." = "Questa è una pagina web, non un file video. Installa yt-dlp (brew install yt-dlp) per riprodurre i link di YouTube.";
 "This needs a file macOS can play itself (MP4, MOV, M4V…)" = "Serve un file che macOS può riprodurre da solo (MP4, MOV, M4V…)";
+"This recording hasn't been saved. Starting over moves it to the Trash." = "Questa registrazione non è stata salvata. Ricominciando verrà spostata nel Cestino.";
 "Time left" = "Tempo rimanente";
 "Time left at this speed (click for total length)" = "Tempo rimanente a questa velocità (fai clic per la durata totale)";
 "Title" = "Titolo";
@@ -377,7 +382,6 @@
 "Waiting for permission to use the microphone…" = "In attesa dell’autorizzazione a usare il microfono…";
 "Waveform of the recording" = "Forma d’onda della registrazione";
 "Welcome to Flick" = "Benvenuto in Flick";
-"What to record: a microphone, the sound the Mac is playing, both together, or the sound of one app" = "Cosa registrare: un microfono, l’audio riprodotto dal Mac, entrambi insieme o l’audio di una sola app";
 "Window" = "Finestra";
 "Windows Media" = "Windows Media";
 "Working" = "Elaborazione in corso…";

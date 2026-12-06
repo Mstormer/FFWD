@@ -97,6 +97,7 @@ enum MainMenu {
         edit.addItem(.separator())
         add(edit, rows(.trimRecording, .splitRecording))
         edit.addItem(withTitle: L("Delete"), action: #selector(RecorderWindowController.deleteSelection(_:)), keyEquivalent: "")
+        edit.addItem(withTitle: L("Start Over"), action: #selector(RecorderWindowController.startOver(_:)), keyEquivalent: "")
         // The standard text commands, sent to whatever has focus (the Open URL field, the subtitle search, the API key and
         // password fields), so ⌘V pastes there. A text field's own ⌘Z still works through its field editor.
         edit.addItem(.separator())

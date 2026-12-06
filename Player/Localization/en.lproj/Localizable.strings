@@ -87,6 +87,7 @@
 "Default Microphone" = "Default Microphone";
 "Delete" = "Delete";
 "Delete Clip" = "Delete Clip";
+"Discard this recording and record again" = "Discard this recording and record again";
 "Display size" = "Display size";
 "Done" = "Done";
 "Done. Flick now opens these." = "Done. Flick now opens these.";
@@ -167,7 +168,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "Makes the recording louder or quieter. Double-click the number to return to 0 dB.";
 "Matroska and WebM" = "Matroska and WebM";
 "Medium" = "Medium";
-"Microphone + System Audio" = "Microphone + System Audio";
+"Microphone" = "Microphone";
 "Minimize" = "Minimize";
 "Mixed" = "Mixed";
 "Mono" = "Mono";
@@ -189,6 +190,7 @@
 "No chapters" = "No chapters";
 "No microphone or other sound input was found." = "No microphone or other sound input was found.";
 "No other audio track" = "No other audio track";
+"No sound was recorded" = "No sound was recorded";
 "No subtitles found." = "No subtitles found.";
 "None" = "None";
 "Normal Speed" = "Normal Speed";
@@ -251,7 +253,9 @@
 "Quit Flick" = "Quit Flick";
 "Record" = "Record";
 "Record (Space)" = "Record (Space)";
+"Record a microphone" = "Record a microphone";
 "Record sound" = "Record sound";
+"Record the sound the Mac is playing, or the sound of one app" = "Record the sound the Mac is playing, or the sound of one app";
 "Recording. Press Space or click Stop." = "Recording. Press Space or click Stop.";
 "Redo" = "Redo";
 "Redo %@" = "Redo %@";
@@ -306,13 +310,13 @@
 "Skip Forward %@" = "Skip Forward %@";
 "Slower" = "Slower";
 "Sound from One App" = "Sound from One App";
-"Source" = "Source";
-"Source:" = "Source:";
 "Space to record" = "Space to record";
 "Spanish" = "Spanish";
 "Speed" = "Speed";
 "Split" = "Split";
 "Split at Playhead" = "Split at Playhead";
+"Start Over" = "Start Over";
+"Start over?" = "Start over?";
 "Stereo" = "Stereo";
 "Stop" = "Stop";
 "Stop (Space)" = "Stop (Space)";
@@ -339,6 +343,7 @@
 "This Mac's Opus encoder couldn't be set up." = "This Mac's Opus encoder couldn't be set up.";
 "This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links." = "This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links.";
 "This needs a file macOS can play itself (MP4, MOV, M4V…)" = "This needs a file macOS can play itself (MP4, MOV, M4V…)";
+"This recording hasn't been saved. Starting over moves it to the Trash." = "This recording hasn't been saved. Starting over moves it to the Trash.";
 "Time left" = "Time left";
 "Time left at this speed (click for total length)" = "Time left at this speed (click for total length)";
 "Title" = "Title";
@@ -376,7 +381,6 @@
 "Waiting for permission to use the microphone…" = "Waiting for permission to use the microphone…";
 "Waveform of the recording" = "Waveform of the recording";
 "Welcome to Flick" = "Welcome to Flick";
-"What to record: a microphone, the sound the Mac is playing, both together, or the sound of one app" = "What to record: a microphone, the sound the Mac is playing, both together, or the sound of one app";
 "Window" = "Window";
 "Windows Media" = "Windows Media";
 "Working" = "Working";

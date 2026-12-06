@@ -31,14 +31,26 @@ protocol AudioCapture: AnyObject {
 }
 
 /// What the recorder listens to: the Mac's current input, one microphone by its Core Audio UID, everything the Mac
-/// is playing, the sound of one app, or a microphone and everything the Mac is playing together. Kept in the
-/// "recordingSource" default as "", "mic:<uid>", "system", "app:<bundle id>" or "mix", so `rec` uses the last choice.
+/// is playing, or the sound of one app. Kept in the "recordingSource" default as "", "mic:<uid>", "system" or
+/// "app:<bundle id>", so `rec` uses the last choice. With System Audio or an app, `addMicrophone` ("recordingAddMicrophone")
+/// lays the microphone chosen last over it. ("mix", 0.4.2's Microphone + System Audio entry, reads as System Audio with that on.)
 enum RecordingInput: Equatable {
-    case defaultMic, mic(uid: String), system, systemApp(bundleID: String), micAndSystem
+    case defaultMic, mic(uid: String), system, systemApp(bundleID: String)
 
     private static func decode(_ v: String) -> RecordingInput {
-        v == "system" ? .system : v == "mix" ? .micAndSystem : v.hasPrefix("app:") ? .systemApp(bundleID: String(v.dropFirst(4)))
+        v == "system" || v == "mix" ? .system : v.hasPrefix("app:") ? .systemApp(bundleID: String(v.dropFirst(4)))
             : v.hasPrefix("mic:") ? .mic(uid: String(v.dropFirst(4))) : .defaultMic
+    }
+    /// The + Microphone checkbox: only means something while the source is System Audio or an app.
+    static var addMicrophone: Bool {
+        get { UserDefaults.standard.object(forKey: "recordingAddMicrophone") as? Bool ?? (UserDefaults.standard.string(forKey: "recordingSource") == "mix") }
+        set { UserDefaults.standard.set(newValue, forKey: "recordingAddMicrophone") }
+    }
+    /// The microphone is mixed in: a Mac-side source with the checkbox on.
+    var mixesMicrophone: Bool { !isMicrophone && RecordingInput.addMicrophone }
+    static var lastMicrophoneName: String {
+        if case .mic(let uid) = lastMicrophone, let d = AVCaptureDevice(uniqueID: uid) { return d.localizedName }
+        return L("Default Microphone")
     }
     static var current: RecordingInput {
         get { decode(UserDefaults.standard.string(forKey: "recordingSource") ?? "") }
@@ -46,20 +58,36 @@ enum RecordingInput: Equatable {
             let v: String
             switch newValue {
             case .defaultMic: v = ""; case .mic(let uid): v = "mic:" + uid; case .system: v = "system"
-            case .systemApp(let id): v = "app:" + id; case .micAndSystem: v = "mix"
+            case .systemApp(let id): v = "app:" + id
             }
+            if UserDefaults.standard.string(forKey: "recordingSource") == "mix" { addMicrophone = true }       // keep what 0.4.2's entry meant
             UserDefaults.standard.set(v, forKey: "recordingSource")
-            if newValue.isMicrophone { UserDefaults.standard.set(v, forKey: "recordingMicrophone") }
+            UserDefaults.standard.set(v, forKey: newValue.isMicrophone ? "recordingMicrophone" : "recordingSide")
         }
     }
     private var isMicrophone: Bool { switch self { case .defaultMic, .mic: return true; default: return false } }
     /// The microphone chosen last ("recordingMicrophone"): the one Microphone + System Audio listens to.
     static var lastMicrophone: RecordingInput {
-        let m = decode(UserDefaults.standard.string(forKey: "recordingMicrophone") ?? "")
-        return m.isMicrophone ? m : .defaultMic
+        get {
+            let m = decode(UserDefaults.standard.string(forKey: "recordingMicrophone") ?? "")
+            return m.isMicrophone ? m : .defaultMic
+        }
+        set { if case .mic(let uid) = newValue { UserDefaults.standard.set("mic:" + uid, forKey: "recordingMicrophone") } else { UserDefaults.standard.set("", forKey: "recordingMicrophone") } }
+    }
+    /// The Mac-side choice made last ("recordingSide"): System Audio or one app.
+    static var lastSide: RecordingInput {
+        let m = decode(UserDefaults.standard.string(forKey: "recordingSide") ?? "system")
+        return m.isMicrophone ? .system : m
+    }
+    /// The recorder's two switches. A microphone alone is `current` = that microphone; the Mac's sound is `current` =
+    /// System Audio or an app, with `addMicrophone` for the microphone beside it. Never both off: `rec` needs a source.
+    static var microphoneOn: Bool { current.needsMicrophone }
+    static var sideOn: Bool { !current.isMicrophone }
+    static func turn(microphone: Bool, side: Bool) {
+        if side { if current.isMicrophone { current = lastSide }; addMicrophone = microphone } else { current = lastMicrophone }
     }
     /// Whether macOS's microphone permission is needed (system audio asks in its own way, when the capture starts).
-    var needsMicrophone: Bool { isMicrophone || self == .micAndSystem }
+    var needsMicrophone: Bool { isMicrophone || mixesMicrophone }
     /// The apps that could be recorded alone: those with a Dock icon, by name. Asks for no permission.
     static func apps() -> [(name: String, bundleID: String, icon: NSImage?)] {
         var seen = Set<String>()
@@ -79,10 +107,12 @@ enum RecordingInput: Equatable {
         switch self {
         case .defaultMic: return MicCapture()
         case .mic(let uid): return AVCaptureDevice(uniqueID: uid) != nil ? DeviceCapture(uid: uid) : MicCapture()     // gone: the default input
-        case .system: return SystemAudioCapture()
-        case .systemApp(let id): return AppAudioCapture(bundleID: id)
-        case .micAndSystem: return MixCapture(microphone: RecordingInput.lastMicrophone.makeCapture(), system: SystemAudioCapture())
+        case .system: return mixed(SystemAudioCapture())
+        case .systemApp(let id): return mixed(AppAudioCapture(bundleID: id))
         }
+    }
+    private func mixed(_ side: AudioCapture) -> AudioCapture {
+        mixesMicrophone ? MixCapture(microphone: RecordingInput.lastMicrophone.makeCapture(), system: side) : side
     }
     /// Sensitivity in decibels (−12 to +24, 0 = as the source delivers it), kept in "recordingGainDB".
     static var gainDB: Double {
@@ -370,15 +400,15 @@ final class AudioMixer {
     static let rate = 48000.0
     private let format = AVAudioFormat(standardFormatWithSampleRate: AudioMixer.rate, channels: 2)!
     private let lock = NSLock()                    // the two sources call from their own threads
-    private var converter: AVAudioConverter?, converterFrom: AVAudioFormat?
+    private var micConverter = Resampler(), sysConverter = Resampler()
     private var sysL: [Float] = [], sysR: [Float] = []
     private let out: (AVAudioPCMBuffer) -> Void
     init(_ out: @escaping (AVAudioPCMBuffer) -> Void) { self.out = out }
 
     func system(_ b: AVAudioPCMBuffer) {
-        guard let ch = b.floatChannelData, !b.format.isInterleaved, b.frameLength > 0 else { return }
-        let n = Int(b.frameLength), right = b.format.channelCount > 1 ? 1 : 0
         lock.lock(); defer { lock.unlock() }
+        guard let b = sysConverter.at48k(b), let ch = b.floatChannelData, b.frameLength > 0 else { return }
+        let n = Int(b.frameLength), right = b.format.channelCount > 1 ? 1 : 0
         sysL.append(contentsOf: UnsafeBufferPointer(start: ch[0], count: n)); sysR.append(contentsOf: UnsafeBufferPointer(start: ch[right], count: n))
         let over = sysL.count - Int(AudioMixer.rate / 2)
         if over > 0 { sysL.removeFirst(over); sysR.removeFirst(over) }
@@ -386,7 +416,7 @@ final class AudioMixer {
 
     func microphone(_ b: AVAudioPCMBuffer) {
         lock.lock(); defer { lock.unlock() }
-        guard let m = at48k(b), let ch = m.floatChannelData, m.frameLength > 0, let o = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: m.frameLength), let oc = o.floatChannelData else { return }
+        guard let m = micConverter.at48k(b), let ch = m.floatChannelData, m.frameLength > 0, let o = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: m.frameLength), let oc = o.floatChannelData else { return }
         let n = Int(m.frameLength), chans = Int(m.format.channelCount), have = min(n, sysL.count)
         o.frameLength = m.frameLength
         for i in 0..<n {
@@ -399,11 +429,15 @@ final class AudioMixer {
         out(o)
     }
 
-    /// The microphone's buffer at 48 kHz (its own channels), through one converter kept for the whole recording.
-    private func at48k(_ b: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+}
+
+/// A source's buffers at 48 kHz, plain floats, its own channels: one converter kept for the whole recording.
+private final class Resampler {
+    private var converter: AVAudioConverter?, from: AVAudioFormat?
+    func at48k(_ b: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
         if b.format.sampleRate == AudioMixer.rate, b.format.commonFormat == .pcmFormatFloat32, !b.format.isInterleaved { return b }
         guard let target = AVAudioFormat(standardFormatWithSampleRate: AudioMixer.rate, channels: b.format.channelCount) else { return nil }
-        if converterFrom != b.format { converter = AVAudioConverter(from: b.format, to: target); converterFrom = b.format }
+        if from != b.format { converter = AVAudioConverter(from: b.format, to: target); from = b.format }
         let cap = AVAudioFrameCount(Double(b.frameLength) * AudioMixer.rate / max(1, b.format.sampleRate)) + 64
         guard let converter, let o = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: cap) else { return nil }
         var fed = false, err: NSError?
@@ -659,16 +693,17 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
 
     enum State { case ready, recording, stopped }
     private(set) var state = State.ready
-    let recording = Recording()
+    private(set) var recording = Recording()
     private var capture: AudioCapture?
     let wave = WaveformView()
     private let recordButton = NSButton(), playButton = NSButton(), saveButton = NSButton(title: L("Save…"), target: nil, action: nil)
     private let trimButton = NSButton(title: L("Trim"), target: nil, action: nil), splitButton = NSButton(title: L("Split"), target: nil, action: nil)
     private let deleteButton = NSButton(title: L("Delete"), target: nil, action: nil)
+    private let startOverButton = NSButton(title: L("Start Over"), target: nil, action: nil)
+    private let micButton = NSButton(), sideButton = NSButton()
     private let timeLabel = NSTextField(labelWithString: "0:00.0"), status = NSTextField(labelWithString: "")
-    private let sourcePopup = NSPopUpButton(), gainSlider = NSSlider(value: 0, minValue: -12, maxValue: 24, target: nil, action: nil)
+    private let gainSlider = NSSlider(value: 0, minValue: -12, maxValue: 24, target: nil, action: nil)
     private let gainLabel = NSTextField(labelWithString: ""), setup = NSStackView()
-    private var sources: [RecordingInput] = []
     private var ticker: Timer?
     private let edits = UndoManager()
     let player = ClipPlayer()
@@ -692,7 +727,8 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         symbol(recordButton, "record.circle.fill", L("Record"), #selector(toggleRecord(_:)), tint: .systemRed)
         symbol(playButton, "play.fill", L("Play"), #selector(togglePlay(_:)), tint: .labelColor)
         for (b, sel, tip) in [(trimButton, #selector(trim(_:)), L("Keep only the selection (⌘T)")), (splitButton, #selector(split(_:)), L("Cut the clip at the playhead (⌘Y)")),
-                              (deleteButton, #selector(deleteSelection(_:)), L("Remove the selection, or the clip under the playhead (⌫)")), (saveButton, #selector(saveDocument(_:)), L("Save the recording (⌘S)"))] {
+                              (deleteButton, #selector(deleteSelection(_:)), L("Remove the selection, or the clip under the playhead (⌫)")), (saveButton, #selector(saveDocument(_:)), L("Save the recording (⌘S)")),
+                              (startOverButton, #selector(startOver(_:)), L("Discard this recording and record again"))] {
             b.target = self; b.action = sel; b.toolTip = tip; b.bezelStyle = .rounded
         }
         timeLabel.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
@@ -702,25 +738,30 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         // one row: transport and time at the left; at the right the source and sensitivity before and during a
         // recording, and after it the three edits as a group, then Save, the one accented control
-        let row = NSStackView(views: [recordButton, playButton, timeLabel, spacer, setup, trimButton, splitButton, deleteButton, saveButton])
-        row.spacing = 8
+        let row = NSStackView(views: [recordButton, playButton, timeLabel, startOverButton, spacer, setup, trimButton, splitButton, deleteButton, saveButton])
+        row.spacing = 8; row.setCustomSpacing(16, after: timeLabel)
         row.setCustomSpacing(4, after: trimButton); row.setCustomSpacing(4, after: splitButton); row.setCustomSpacing(16, after: deleteButton)
         saveButton.bezelColor = .controlAccentColor
         // what to record and how sensitively: shown until the recording is over (the source is fixed once it runs)
-        let sourceLabel = NSTextField(labelWithString: L("Source:")), sensLabel = NSTextField(labelWithString: L("Sensitivity:"))
-        for l in [sourceLabel, sensLabel, gainLabel] { l.font = .systemFont(ofSize: 12); l.textColor = .secondaryLabelColor }
-        sourcePopup.controlSize = .small; sourcePopup.font = .systemFont(ofSize: 11); sourcePopup.target = self; sourcePopup.action = #selector(sourceChanged(_:))
-        sourcePopup.setAccessibilityLabel(L("Source")); sourcePopup.toolTip = L("What to record: a microphone, the sound the Mac is playing, both together, or the sound of one app")
-        sourcePopup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let sensLabel = NSTextField(labelWithString: L("Sensitivity:"))
+        for l in [sensLabel, gainLabel] { l.font = .systemFont(ofSize: 12); l.textColor = .secondaryLabelColor }
+        // two switches, pressed in while on and struck through while off; switching one on drops down its choices
+        for (b, sel, label, tip) in [(micButton, #selector(micClicked(_:)), L("Microphone"), L("Record a microphone")),
+                                     (sideButton, #selector(sideClicked(_:)), L("System Audio"), L("Record the sound the Mac is playing, or the sound of one app"))] {
+            b.setButtonType(.pushOnPushOff); b.bezelStyle = .rounded; b.controlSize = .small; b.font = .systemFont(ofSize: 11)
+            b.target = self; b.action = sel; b.setAccessibilityLabel(label); b.toolTip = tip
+            b.cell?.lineBreakMode = .byTruncatingTail
+            b.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            b.widthAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true
+        }
         gainSlider.controlSize = .small; gainSlider.target = self; gainSlider.action = #selector(gainChanged(_:)); gainSlider.doubleValue = RecordingInput.gainDB
         gainSlider.setAccessibilityLabel(L("Sensitivity")); gainSlider.toolTip = L("Makes the recording louder or quieter. Double-click the number to return to 0 dB.")
         gainSlider.widthAnchor.constraint(equalToConstant: 120).isActive = true
         gainLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         gainLabel.widthAnchor.constraint(equalToConstant: 44).isActive = true
-        setup.setViews([sourceLabel, sourcePopup, sensLabel, gainSlider, gainLabel], in: .leading)
-        setup.spacing = 8; setup.setCustomSpacing(16, after: sourcePopup)
-        fillSources()
-        NotificationCenter.default.addObserver(forName: NSPopUpButton.willPopUpNotification, object: sourcePopup, queue: .main) { [weak self] _ in self?.fillSources() }
+        setup.setViews([micButton, sideButton, sensLabel, gainSlider, gainLabel], in: .leading)
+        setup.spacing = 8; setup.setCustomSpacing(6, after: micButton); setup.setCustomSpacing(16, after: sideButton)
+        syncSources()
         recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
         let stack = NSStackView(views: [wave, row, status])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
@@ -754,38 +795,73 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
     var hasUnsavedAudio: Bool { state == .recording || (hasAudio && !recording.saved) }
     private var rate: Double { recording.sampleRate }
 
-    /// The Source menu: the Mac's current input, each microphone connected now, System Audio, a microphone with
-    /// System Audio, then each open app to record alone. Filled again whenever it opens (apps and microphones come and go).
-    private func fillSources() {
-        let mics = RecordingInput.microphones()
-        var apps = RecordingInput.apps()
-        if case .systemApp(let id) = RecordingInput.current, !apps.contains(where: { $0.bundleID == id }) { apps.append((RecordingInput.appName(id), id, nil)) }   // closed since: still the choice
-        sources = []
+    /// The two switches show what is in use: the microphone's name and the Mac-side choice while on, a struck-through symbol while off.
+    private func syncSources() {
+        func show(_ b: NSButton, _ on: Bool, _ title: String, _ onSymbol: String, _ offSymbol: String) {
+            b.state = on ? .on : .off
+            b.image = NSImage(systemSymbolName: on ? onSymbol : offSymbol, accessibilityDescription: nil)
+            b.title = on ? title : ""; b.imagePosition = on ? .imageLeading : .imageOnly
+            b.bezelColor = on ? .controlAccentColor : nil; b.contentTintColor = on ? nil : .tertiaryLabelColor     // on must read at a glance, also in a window that isn't in front
+        }
+        show(micButton, micOn, micTitle, "mic.fill", "mic.slash.fill")
+        show(sideButton, systemOn, systemTitle, "speaker.wave.2.fill", "speaker.slash.fill")
+    }
+    var micOn: Bool { RecordingInput.microphoneOn }
+    var systemOn: Bool { RecordingInput.sideOn }
+    var micTitle: String { RecordingInput.lastMicrophoneName }
+    var systemTitle: String {
+        if case .systemApp(let id) = RecordingInput.lastSide { return RecordingInput.appName(id) }
+        return L("System Audio")
+    }
+    /// Switching the only one off switches the other on: there is always something to record.
+    func setMicrophone(on: Bool) { RecordingInput.turn(microphone: on, side: on ? systemOn : true); syncSources() }
+    func setSystem(on: Bool) { RecordingInput.turn(microphone: on ? micOn : true, side: on); syncSources() }
+    func chooseMicrophone(_ input: RecordingInput) {
+        RecordingInput.lastMicrophone = input
+        if !systemOn { RecordingInput.current = RecordingInput.lastMicrophone }
+        syncSources()
+    }
+    func chooseSide(_ input: RecordingInput) { let mic = micOn; RecordingInput.current = input; RecordingInput.addMicrophone = mic; syncSources() }
+    @objc private func micClicked(_ s: Any?) { let on = !micOn; setMicrophone(on: on); if on { drop(micMenu(), under: micButton) } }
+    @objc private func sideClicked(_ s: Any?) { let on = !systemOn; setSystem(on: on); if on { drop(sideMenu(), under: sideButton) } }
+    private func drop(_ menu: NSMenu, under b: NSButton) { menu.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.height + 4), in: b) }
+    /// The Mac's current input and each microphone connected now (built when it opens: they come and go).
+    func micMenu() -> NSMenu {
         let menu = NSMenu(); menu.autoenablesItems = false
-        func add(_ title: String, _ input: RecordingInput, icon: NSImage? = nil) {
-            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            item.tag = sources.count; sources.append(input)                         // the place in `sources`, whatever separators and headings sit between
-            if let icon { let i = icon.copy() as! NSImage; i.size = NSSize(width: 16, height: 16); item.image = i }
+        func add(_ title: String, _ input: RecordingInput) {
+            let item = NSMenuItem(title: title, action: #selector(micChosen(_:)), keyEquivalent: ""); item.target = self
+            if case .mic(let uid) = input { item.representedObject = uid }
+            item.state = input == RecordingInput.lastMicrophone ? .on : .off
             menu.addItem(item)
         }
         add(L("Default Microphone"), .defaultMic)
-        if !mics.isEmpty { menu.addItem(.separator()); for m in mics { add(m.name, .mic(uid: m.uid)) } }
-        menu.addItem(.separator())
-        add(L("System Audio"), .system)
-        add(L("Microphone + System Audio"), .micAndSystem)
-        if !apps.isEmpty {
-            menu.addItem(.separator())
-            menu.addItem(.sectionHeader(title: L("Sound from One App")))
-            for a in apps { add(a.name, .systemApp(bundleID: a.bundleID), icon: a.icon) }
+        let mics = RecordingInput.microphones()
+        if !mics.isEmpty { menu.addItem(.separator()) }
+        for m in mics { add(m.name, .mic(uid: m.uid)) }
+        if !menu.items.contains(where: { $0.state == .on }) { menu.items.first?.state = .on }       // a microphone that is gone: the default
+        return menu
+    }
+    /// System Audio, then every open app under Sound from One App.
+    func sideMenu() -> NSMenu {
+        let menu = NSMenu(); menu.autoenablesItems = false
+        func add(_ title: String, _ input: RecordingInput, icon: NSImage? = nil) {
+            let item = NSMenuItem(title: title, action: #selector(sideChosen(_:)), keyEquivalent: ""); item.target = self
+            if case .systemApp(let id) = input { item.representedObject = id }
+            if let icon { let i = icon.copy() as! NSImage; i.size = NSSize(width: 16, height: 16); item.image = i }
+            item.state = input == RecordingInput.lastSide ? .on : .off
+            menu.addItem(item)
         }
-        sourcePopup.menu = menu
-        sourcePopup.selectItem(withTag: sources.firstIndex(of: RecordingInput.current) ?? 0)      // a microphone that is gone: the default
+        add(L("System Audio"), .system)
+        let apps = RecordingInput.apps()
+        if !apps.isEmpty { menu.addItem(.separator()); menu.addItem(.sectionHeader(title: L("Sound from One App"))) }
+        for a in apps { add(a.name, .systemApp(bundleID: a.bundleID), icon: a.icon) }
+        return menu
     }
-    @objc private func sourceChanged(_ s: Any?) {
-        let i = sourcePopup.selectedTag()
-        if sources.indices.contains(i) { RecordingInput.current = sources[i] }
-    }
-    var sourceTitles: [String] { sourcePopup.itemArray.filter { !$0.isSeparatorItem && !$0.isSectionHeader }.map(\.title) }
+    @objc private func micChosen(_ item: NSMenuItem) { chooseMicrophone((item.representedObject as? String).map { .mic(uid: $0) } ?? .defaultMic) }
+    @objc private func sideChosen(_ item: NSMenuItem) { chooseSide((item.representedObject as? String).map { .systemApp(bundleID: $0) } ?? .system) }
+    private func titles(_ m: NSMenu) -> [String] { m.items.filter { !$0.isSeparatorItem && !$0.isSectionHeader }.map(\.title) }
+    var micMenuTitles: [String] { titles(micMenu()) }
+    var sideMenuTitles: [String] { titles(sideMenu()) }
     @objc private func gainChanged(_ s: Any?) {
         var db = gainSlider.doubleValue.rounded()
         if NSApp.currentEvent?.clickCount == 2 { db = 0 }
@@ -802,7 +878,8 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
     func refresh() {
         let recordingNow = state == .recording
         setup.isHidden = state == .stopped
-        sourcePopup.isEnabled = state == .ready
+        micButton.isEnabled = state == .ready; sideButton.isEnabled = state == .ready
+        startOverButton.isHidden = state != .stopped
         gainLabel.stringValue = gainSlider.doubleValue == 0 ? "0 dB" : String(format: "%+.0f dB", gainSlider.doubleValue)
         recordButton.isHidden = state == .stopped
         recordButton.image = NSImage(systemSymbolName: recordingNow ? "stop.circle.fill" : "record.circle.fill", accessibilityDescription: recordingNow ? L("Stop") : L("Record"))?
@@ -967,6 +1044,34 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         setClips(c, L("Delete Clip"))
     }
 
+    /// Start Over: back to an empty recorder in the same window. An unsaved recording asks first and goes to the Trash.
+    @objc func startOver(_ s: Any?) {
+        guard state == .stopped, let w = window else { return }
+        guard hasAudio, !recording.saved else { resetRecording(trash: false); return }
+        let a = NSAlert()
+        a.messageText = L("Start over?")
+        a.informativeText = L("This recording hasn't been saved. Starting over moves it to the Trash.")
+        a.addButton(withTitle: L("Start Over")); a.addButton(withTitle: L("Cancel"))
+        a.beginSheetModal(for: w) { [self] r in if r == .alertFirstButtonReturn { resetRecording(trash: true) } }
+    }
+    func resetRecording(trash: Bool) {
+        guard state == .stopped else { return }
+        if player.isPlaying { player.stop() }
+        ticker?.invalidate(); ticker = nil
+        let old = recording.url
+        if FileManager.default.fileExists(atPath: old.path) {
+            if trash { try? FileManager.default.trashItem(at: old, resultingItemURL: nil) } else { try? FileManager.default.removeItem(at: old) }   // saved elsewhere or empty: as when the window closes
+        }
+        recording = Recording()
+        recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
+        edits.removeAllActions()
+        wave.selection = nil; pausedAt = 0
+        state = .ready
+        status.stringValue = ""
+        syncSources()
+        refresh()
+    }
+
     @objc func undoEdit(_ s: Any?) { if edits.canUndo { edits.undo() } }
     @objc func redoEdit(_ s: Any?) { if edits.canRedo { edits.redo() } }
 
@@ -977,6 +1082,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         case #selector(trim(_:)): return state == .stopped && wave.selection != nil
         case #selector(split(_:)): return state == .stopped && canSplit
         case #selector(deleteSelection(_:)), #selector(saveDocument(_:)): return state == .stopped && hasAudio
+        case #selector(startOver(_:)): return state == .stopped
         default: return true
         }
     }
@@ -1202,6 +1308,15 @@ final class WaveformView: NSView {
         }
     }
 
+    /// A line of words on the level line, on a patch of the well's own colour.
+    private func note(_ words: String, _ mid: CGFloat) {
+        let text = NSAttributedString(string: words, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
+        let size = text.size(), box = NSRect(x: bounds.midX - size.width / 2 - 12, y: mid - size.height / 2 - 4, width: size.width + 24, height: size.height + 8)
+        NSColor.windowBackgroundColor.setFill(); NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
+        NSColor.quaternaryLabelColor.setFill(); NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
+        text.draw(at: NSPoint(x: box.minX + 12, y: box.minY + 4))
+    }
+
     override func draw(_ dirty: NSRect) {
         NSColor.quaternaryLabelColor.setFill()
         let well = NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8)
@@ -1211,13 +1326,10 @@ final class WaveformView: NSView {
         if live, cols.isEmpty {                          // nothing recorded yet: a level line and what to do
             NSColor.tertiaryLabelColor.setFill()
             NSRect(x: 16, y: mid - 0.5, width: bounds.width - 32, height: 1).fill()
-            let text = NSAttributedString(string: L("Space to record"), attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
-            let size = text.size(), box = NSRect(x: bounds.midX - size.width / 2 - 12, y: mid - size.height / 2 - 4, width: size.width + 24, height: size.height + 8)
-            NSColor.windowBackgroundColor.setFill(); NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
-            NSColor.quaternaryLabelColor.setFill(); NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
-            text.draw(at: NSPoint(x: box.minX + 12, y: box.minY + 4))
+            note(L("Space to record"), mid)
             return
         }
+        if !live, !cols.isEmpty, (peaks.max() ?? 0) < 0.0005 { note(L("No sound was recorded"), mid) }       // a flat line alone reads as a fault
         if let s = selection, !live {
             NSColor.controlAccentColor.withAlphaComponent(0.25).setFill()
             NSRect(x: x(s.lowerBound), y: 0, width: max(1, x(s.upperBound) - x(s.lowerBound)), height: bounds.height).fill()

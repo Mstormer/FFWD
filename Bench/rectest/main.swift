@@ -133,8 +133,12 @@ do {
     RecordingInput.current = .system; check(RecordingInput.current == .system, "source: System Audio is remembered")
     RecordingInput.current = .mic(uid: "x:y"); check(RecordingInput.current == .mic(uid: "x:y"), "source: a microphone is remembered by its UID")
     RecordingInput.current = .systemApp(bundleID: "com.example.app"); check(RecordingInput.current == .systemApp(bundleID: "com.example.app") && !RecordingInput.current.needsMicrophone, "source: one app is remembered by its bundle ID and asks for no microphone")
-    RecordingInput.current = .micAndSystem
-    check(RecordingInput.current == .micAndSystem && RecordingInput.current.needsMicrophone && RecordingInput.lastMicrophone == .mic(uid: "x:y"), "source: Microphone + System Audio is remembered, needs the microphone and keeps the microphone chosen last")
+    RecordingInput.addMicrophone = true
+    check(RecordingInput.current.needsMicrophone && RecordingInput.current.mixesMicrophone && RecordingInput.lastMicrophone == .mic(uid: "x:y"), "source: + Microphone with an app needs the microphone and uses the one chosen last")
+    RecordingInput.current = .system; check(RecordingInput.current.mixesMicrophone, "source: + Microphone stays on for System Audio")
+    RecordingInput.addMicrophone = false; check(!RecordingInput.current.needsMicrophone, "source: off, System Audio asks for no microphone")
+    UserDefaults.standard.removeObject(forKey: "recordingAddMicrophone"); UserDefaults.standard.set("mix", forKey: "recordingSource")
+    check(RecordingInput.current == .system && RecordingInput.addMicrophone, "source: 0.4.2's Microphone + System Audio choice reads as System Audio with + Microphone on")
     RecordingInput.current = .defaultMic
     check(RecordingInput.lastMicrophone == .defaultMic, "source: choosing the default microphone makes it the one the mix uses")
     print("apps:", RecordingInput.apps().map(\.name))
@@ -151,6 +155,22 @@ func level(_ d: [Float], _ hz: Double) -> Double {
     var re = 0.0, im = 0.0
     for (i, v) in d.enumerated() { let a = 2 * .pi * hz * Double(i) / 48000; re += Double(v) * cos(a); im += Double(v) * sin(a) }
     return 2 * (re * re + im * im).squareRoot() / Double(d.count)
+}
+do {        // the Mac's side at another rate (an output device at 44.1 kHz): still one second out, with its pitch kept
+    var l: [Float] = []
+    let m = AudioMixer { b in l.append(contentsOf: UnsafeBufferPointer(start: b.floatChannelData![0], count: Int(b.frameLength))) }
+    let f = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
+    func sys(_ k: Int) {
+        let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: 4410)!; b.frameLength = 4410
+        for c in 0..<2 { for i in 0..<4410 { b.floatChannelData![c][i] = 0.3 * Float(sin(2 * .pi * 3000 * Double(k * 4410 + i) / 44100)) } }
+        m.system(b)
+    }
+    sys(0)                                    // one buffer ahead, as a running capture is: the converter hands frames out unevenly
+    for k in 0..<10 {
+        sys(k + 1); m.microphone(tone(rate: 48000, channels: 1, from: k * 4800, frames: 4800))
+    }
+    let mid = Array(l[9600..<38400])
+    check(l.count == 48000 && abs(level(mid, 3000) - 0.3) < 0.05 && abs(level(mid, 440) - 0.5) < 0.05, "mix: system sound at 44.1 kHz is brought to 48 kHz (3 kHz \(String(format: "%.2f", level(mid, 3000))))")
 }
 for (rate, withSystem) in [(44100.0, true), (16000.0, true), (48000.0, true), (44100.0, false)] {
     var l: [Float] = [], r: [Float] = [], formatOK = true
@@ -238,7 +258,27 @@ for dark in [false, true] {
     app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     spin(0.2); shot("ready-" + (dark ? "dark" : "light"))
 }
-check(wc.sourceTitles.first == "Default Microphone" && wc.sourceTitles.firstIndex(of: "System Audio").map { wc.sourceTitles[$0 + 1] == "Microphone + System Audio" } == true, "window: Source lists \(wc.sourceTitles)")
+let finder = RecordingInput.systemApp(bundleID: "com.apple.finder")
+wc.setSystem(on: false); wc.chooseMicrophone(.defaultMic); spin(0.1)
+check(wc.micOn && !wc.systemOn && RecordingInput.current == .defaultMic, "window: the microphone alone is the source")
+check(wc.micMenuTitles.first == "Default Microphone" && wc.micMenuTitles.count == RecordingInput.microphones().count + 1, "window: the microphone switch lists \(wc.micMenuTitles)")
+check(wc.sideMenuTitles.first == "System Audio" && Array(wc.sideMenuTitles.dropFirst()) == RecordingInput.apps().map(\.name), "window: the Mac's sound switch lists System Audio and the open apps (\(wc.sideMenuTitles.count - 1))")
+wc.setSystem(on: true); wc.chooseSide(finder); spin(0.1)
+check(wc.micOn && wc.systemOn && RecordingInput.current == finder && RecordingInput.current.mixesMicrophone && wc.systemTitle == "Finder", "window: both on records the app with the microphone over it")
+shot("source-both")
+w.setContentSize(NSSize(width: 600, height: 230)); spin(0.1); shot("source-both-narrow"); w.setContentSize(NSSize(width: 640, height: 230))
+if let m = RecordingInput.microphones().last {
+    wc.chooseMicrophone(.mic(uid: m.uid)); check(RecordingInput.lastMicrophone == .mic(uid: m.uid) && RecordingInput.current == finder, "window: choosing a microphone beside an app keeps the app as the source")
+    wc.chooseMicrophone(.defaultMic)
+}
+wc.setMicrophone(on: false); spin(0.1)
+check(!wc.micOn && wc.systemOn && RecordingInput.current == finder && !RecordingInput.current.needsMicrophone, "window: the microphone off leaves the app alone, with no need for the microphone")
+shot("source-app")
+wc.setSystem(on: false)
+check(wc.micOn && !wc.systemOn && RecordingInput.current == .defaultMic, "window: switching the only one off switches the other on")
+wc.setMicrophone(on: false)
+check(!wc.micOn && wc.systemOn && RecordingInput.current == finder, "window: and the other way round, back to the app chosen last")
+wc.setSystem(on: false); spin(0.1)
 wc.setGain(6); spin(0.1)
 wc.startRecording()
 spin(2.5)
@@ -280,6 +320,7 @@ check(wc.recording.clips.count == 2, "window: redo")
 app.appearance = NSAppearance(named: .aqua); spin(0.2); shot("split-light")
 
 // the menu bar's recorder items follow the window's state
+check(wc.validateMenuItem(NSMenuItem(title: "Start Over", action: #selector(RecorderWindowController.startOver(_:)), keyEquivalent: "")), "menu: Start Over is on once stopped")
 let menu = MainMenu.build(AppDelegate())
 func menuItem(_ title: String) -> NSMenuItem? { menu.items.compactMap { $0.submenu?.items.first { $0.title.hasPrefix(title) } }.first }
 func enabled(_ title: String) -> Bool { menuItem(title).map { wc.validateMenuItem($0) } ?? false }
@@ -362,6 +403,13 @@ if CommandLine.arguments.count > 2 {
     check(Tour.current == nil && Tour.seen && !pw.view.pinControls, "tour: Return on the last step closes it and marks it seen")
     watch2.forEach(NotificationCenter.default.removeObserver)
     UserDefaults.standard.removeObject(forKey: "onboardingSeen")
+}
+do {      // Start Over: the same window, empty and ready, and the old working file gone
+    let old = wc.recording.url
+    wc.resetRecording(trash: false); spin(0.1)
+    check(wc.recording.clips.isEmpty && wc.recording.url != old && !FileManager.default.fileExists(atPath: old.path) && wc.wave.selection == nil, "start over: an empty recording in the same window, the old working file removed")
+    check(!wc.validateMenuItem(NSMenuItem(title: "Start Over", action: #selector(RecorderWindowController.startOver(_:)), keyEquivalent: "")), "start over: off again until something is recorded and stopped")
+    shot("started-over")
 }
 print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED", "came on screen:", cameOnScreen)
 exit(failed == 0 ? 0 : 1)

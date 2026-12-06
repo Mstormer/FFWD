@@ -88,6 +88,7 @@
 "Default Microphone" = "기본 마이크";
 "Delete" = "삭제";
 "Delete Clip" = "클립 삭제";
+"Discard this recording and record again" = "이 녹음을 버리고 다시 녹음";
 "Display size" = "표시 크기";
 "Done" = "완료";
 "Done. Flick now opens these." = "완료되었습니다. 이제 Flick으로 이 파일들을 엽니다.";
@@ -168,7 +169,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "녹음 음량을 키우거나 줄입니다. 숫자를 더블클릭하면 0dB로 돌아갑니다.";
 "Matroska and WebM" = "Matroska 및 WebM";
 "Medium" = "보통";
-"Microphone + System Audio" = "마이크 + 시스템 오디오";
+"Microphone" = "마이크";
 "Minimize" = "최소화";
 "Mixed" = "혼합";
 "Mono" = "모노";
@@ -190,6 +191,7 @@
 "No chapters" = "챕터 없음";
 "No microphone or other sound input was found." = "마이크 또는 다른 소리 입력을 찾을 수 없습니다.";
 "No other audio track" = "다른 오디오 트랙 없음";
+"No sound was recorded" = "녹음된 소리가 없습니다";
 "No subtitles found." = "자막을 찾을 수 없습니다.";
 "None" = "없음";
 "Normal Speed" = "보통 속도";
@@ -252,7 +254,9 @@
 "Quit Flick" = "Flick 종료";
 "Record" = "녹음";
 "Record (Space)" = "녹음 (Space)";
+"Record a microphone" = "마이크 녹음";
 "Record sound" = "소리 녹음";
+"Record the sound the Mac is playing, or the sound of one app" = "Mac에서 재생되는 소리 또는 한 앱의 소리 녹음";
 "Recording. Press Space or click Stop." = "녹음 중입니다. Space 키를 누르거나 정지를 클릭하세요.";
 "Redo" = "실행 복귀";
 "Redo %@" = "%@ 다시 실행";
@@ -307,13 +311,13 @@
 "Skip Forward %@" = "%@ 앞으로";
 "Slower" = "더 느리게";
 "Sound from One App" = "한 앱의 소리";
-"Source" = "소스";
-"Source:" = "소스:";
 "Space to record" = "Space로 녹음";
 "Spanish" = "스페인어";
 "Speed" = "속도";
 "Split" = "분할";
 "Split at Playhead" = "재생 위치에서 분할";
+"Start Over" = "다시 시작";
+"Start over?" = "다시 시작할까요?";
 "Stereo" = "스테레오";
 "Stop" = "정지";
 "Stop (Space)" = "정지 (Space)";
@@ -340,6 +344,7 @@
 "This Mac's Opus encoder couldn't be set up." = "이 Mac의 Opus 인코더를 설정할 수 없습니다.";
 "This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links." = "이것은 웹 페이지이며 비디오 파일이 아닙니다. YouTube 링크를 재생하려면 yt-dlp(brew install yt-dlp)를 설치하세요.";
 "This needs a file macOS can play itself (MP4, MOV, M4V…)" = "macOS가 직접 재생할 수 있는 파일(MP4, MOV, M4V…)이 필요합니다";
+"This recording hasn't been saved. Starting over moves it to the Trash." = "이 녹음은 저장되지 않았습니다. 다시 시작하면 휴지통으로 이동합니다.";
 "Time left" = "남은 시간";
 "Time left at this speed (click for total length)" = "이 속도에서의 남은 시간(클릭하면 전체 길이 표시)";
 "Title" = "제목";
@@ -377,7 +382,6 @@
 "Waiting for permission to use the microphone…" = "마이크 사용 권한을 기다리는 중…";
 "Waveform of the recording" = "녹음의 파형";
 "Welcome to Flick" = "Flick에 오신 것을 환영합니다";
-"What to record: a microphone, the sound the Mac is playing, both together, or the sound of one app" = "녹음할 대상: 마이크, Mac에서 재생 중인 소리, 둘 다, 또는 한 앱의 소리";
 "Window" = "윈도우";
 "Windows Media" = "Windows Media";
 "Working" = "작업 중…";
