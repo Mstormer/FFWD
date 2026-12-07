@@ -61,6 +61,8 @@
 "Check the kinds of file Flick should open when you double-click them in Finder, then press Use Flick for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Check the kinds of file Flick should open when you double-click them in Finder, then press Use Flick for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before.";
 "Chinese (Simplified)" = "Chinese (Simplified)";
 "Chinese (Traditional)" = "Chinese (Traditional)";
+"Choose System Audio or one app" = "Choose System Audio or one app";
+"Choose a microphone" = "Choose a microphone";
 "Clear A-B Loop" = "Clear A-B Loop";
 "Clear Menu" = "Clear Menu";
 "Clear Playback Cache" = "Clear Playback Cache";
@@ -77,6 +79,7 @@
 "Controls Unpinned" = "Controls Unpinned";
 "Copy" = "Copy";
 "Couldn't save: %@" = "Couldn't save: %@";
+"Couldn't switch: %@" = "Couldn't switch: %@";
 "Cut" = "Cut";
 "Cut the clip at the playhead (⌘Y)" = "Cut the clip at the playhead (⌘Y)";
 "Danish" = "Danish";
@@ -140,6 +143,7 @@
 "Hide Others" = "Hide Others";
 "Hide Playlist" = "Hide Playlist";
 "High" = "High";
+"How loud this track is when played and saved. Double-click to return to 0 dB." = "How loud this track is when played and saved. Double-click to return to 0 dB.";
 "Increase Speed by %g×" = "Increase Speed by %g×";
 "Info Off" = "Info Off";
 "Info On" = "Info On";
@@ -169,6 +173,7 @@
 "Matroska and WebM" = "Matroska and WebM";
 "Medium" = "Medium";
 "Microphone" = "Microphone";
+"Microphone Level" = "Microphone Level";
 "Minimize" = "Minimize";
 "Mixed" = "Mixed";
 "Mono" = "Mono";
@@ -332,6 +337,7 @@
 "Swedish" = "Swedish";
 "Switching to the system player…" = "Switching to the system player…";
 "System Audio" = "System Audio";
+"System Audio Level" = "System Audio Level";
 "The MP3 encoder couldn't be set up." = "The MP3 encoder couldn't be set up.";
 "The MP3 encoder doesn't take this recording's format." = "The MP3 encoder doesn't take this recording's format.";
 "The MP3 encoder stopped (error %d)." = "The MP3 encoder stopped (error %d).";

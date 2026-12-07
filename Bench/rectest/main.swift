@@ -209,6 +209,58 @@ do {
     mix.stop()
     check(a.started == 1 && b.started == 1 && a.stopped == 1 && b.stopped == 1 && got.count == 2 && got[0] == RecorderError.noSystemAudio.errorDescription, "mix: both sources start and stop together, and a refusal of system audio is reported")
 }
+// two tracks: the microphone and the Mac's side written in step, their levels chosen afterwards
+func samples(_ url: URL, channel: Int = 0) -> [Float] {
+    guard let f = try? AVAudioFile(forReading: url), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { return [] }
+    return Array(UnsafeBufferPointer(start: b.floatChannelData![min(channel, Int(f.processingFormat.channelCount) - 1)], count: Int(b.frameLength)))
+}
+do {
+    let r = Recording(url: out.appendingPathComponent("work-tracks.caf")); r.removeFiles(trash: false)
+    for k in 0..<20 { r.append(tone(rate: 48000, channels: 1, from: k * 4800, frames: 4800), side: sine(3000, amp: 0.3, from: k * 4800, frames: 4800)) }
+    r.finish()
+    check(r.hasSide && r.writeError == nil && r.frames == 96000 && r.channels == 2 && r.peaks.count == r.sidePeaks.count && abs(r.peaks.count - 200) <= 1, "tracks: 2 s on two tracks, \(r.peaks.count) and \(r.sidePeaks.count) peaks")
+    check(r.peaks.allSatisfy { $0 > 0.4 && $0 < 0.6 } && r.sidePeaks.allSatisfy { $0 > 0.25 && $0 < 0.35 }, "tracks: each track's peaks follow its own level")
+    check(abs(seconds(r.url) - 2) < 0.001 && abs(seconds(r.sideURL) - 2) < 0.001, "tracks: both working files are 2 s")
+    func mixed(_ name: String, _ mic: Float, _ side: Float) -> (Double, Double) {
+        r.micLevel = mic; r.sideLevel = side
+        let u = out.appendingPathComponent("tracks-\(name).wav"); _ = try? r.export(to: u, format: .wav)
+        let d = samples(u); guard d.count >= 38400 else { return (-1, -1) }
+        let mid = Array(d[9600..<38400]); return (level(mid, 440), level(mid, 3000))
+    }
+    var v = mixed("even", 1, 1); check(abs(v.0 - 0.5) < 0.03 && abs(v.1 - 0.3) < 0.03, "tracks: saved as recorded, both are there (\(v))")
+    v = mixed("mic-only", 1, 0); check(abs(v.0 - 0.5) < 0.03 && v.1 < 0.01, "tracks: the Mac's side off leaves the microphone alone (\(v))")
+    v = mixed("mic-half", 0.5, 1); check(abs(v.0 - 0.25) < 0.03 && abs(v.1 - 0.3) < 0.03, "tracks: the microphone at half (\(v))")
+    v = mixed("side-only", 0, 2); check(v.0 < 0.01 && abs(v.1 - 0.6) < 0.03, "tracks: the microphone off, the Mac's side doubled (\(v))")
+    r.micLevel = 1; r.sideLevel = 1
+    for f in ExportFormat.allCases {
+        let u = out.appendingPathComponent("tracks.\(f.rawValue)")
+        do {
+            _ = try r.export(to: u, format: f)
+            let size = (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int) ?? 0
+            check(size > 1000 && (f == .ogg || abs(seconds(u) - 2) < 0.06), "tracks: \(f.rawValue) written, \(size) bytes")
+        } catch { check(false, "tracks: \(f.rawValue) export: \(error.localizedDescription)") }
+    }
+    r.clips = ClipEdit.delete(r.clips, 0..<48000)
+    let cutURL = out.appendingPathComponent("tracks-cut.wav"); _ = try? r.export(to: cutURL, format: .wav)
+    let tail = samples(cutURL)
+    check(tail.count == 48000 && abs(level(Array(tail[9600..<38400]), 880) - 0.5) < 0.03 && abs(level(Array(tail[9600..<38400]), 3000) - 0.3) < 0.03, "tracks: an edit cuts both tracks alike")
+    r.removeFiles(trash: false)
+    check(!FileManager.default.fileExists(atPath: r.url.path) && !FileManager.default.fileExists(atPath: r.sideURL.path), "tracks: both working files are removed together")
+}
+// another microphone taking over mid-recording: its sound is brought to the file's rate and channels
+do {
+    let r = Recording(url: out.appendingPathComponent("work-switch.caf")); r.removeFiles(trash: false)
+    for k in 0..<10 { r.append(tone(rate: 48000, channels: 2, from: k * 4800, frames: 4800)) }
+    for k in 0..<10 { r.append(tone(rate: 44100, channels: 1, from: k * 4410, frames: 4410)) }
+    r.finish()
+    let l = samples(r.url, channel: 0), rr = samples(r.url, channel: 1)
+    check(r.writeError == nil && abs(r.frames - 96000) < 600 && r.channels == 2 && l.count > 90000, "switch: a 44.1 kHz mono source continues a 48 kHz stereo recording (\(r.frames) frames)")
+    if l.count > 90000 {
+        let a = level(Array(l[62000..<88000]), 440), b = level(Array(rr[62000..<88000]), 440)
+        check(a > 0.3 && b > 0.3, "switch: its sound is in both channels at its own pitch (\(String(format: "%.2f %.2f", a, b)))")
+    }
+    r.removeFiles(trash: false)
+}
 // system audio: only counted, never kept or written (the harness's host already holds the screen permission for its pictures)
 if CommandLine.arguments.contains("--system-audio") {
     let cap = SystemAudioCapture()
@@ -410,6 +462,58 @@ do {      // Start Over: the same window, empty and ready, and the old working f
     check(wc.recording.clips.isEmpty && wc.recording.url != old && !FileManager.default.fileExists(atPath: old.path) && wc.wave.selection == nil, "start over: an empty recording in the same window, the old working file removed")
     check(!wc.validateMenuItem(NSMenuItem(title: "Start Over", action: #selector(RecorderWindowController.startOver(_:)), keyEquivalent: "")), "start over: off again until something is recorded and stopped")
     shot("started-over")
+}
+do {      // two tracks in the window: recorded apart, switched while running, levelled afterwards
+    final class SineCapture: AudioCapture {
+        private var timer: Timer?, at = 0
+        var onFailure: ((Error) -> Void)?
+        func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+            timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { [self] _ in onBuffer(sine(3000, amp: 0.3, from: at, frames: 960)); at += 960 }
+        }
+        func stop() { timer?.invalidate() }
+    }
+    var parts = 0
+    RecorderWindowController.makePart = { _ in parts += 1; return ToneCapture() }
+    RecorderWindowController.makeCapture = { MixCapture(microphone: ToneCapture(), system: SineCapture()) }
+    app.appearance = NSAppearance(named: .darkAqua)
+    wc.setGain(0); wc.setSystem(on: true); wc.setMicrophone(on: true); wc.chooseSide(finder); wc.chooseMicrophone(.defaultMic); spin(0.1)
+    check(wc.picksShown.mic && wc.picksShown.side, "start over: both switches can be chosen again, each with its menu button")
+    shot("ready-both")
+    w.setContentSize(NSSize(width: 600, height: 230)); spin(0.1); shot("ready-both-narrow"); w.setContentSize(NSSize(width: 640, height: 230))
+    wc.startRecording(); spin(1.0)
+    check(wc.state == .recording && wc.picksShown.mic && wc.picksShown.side && wc.wave.lanes == 2, "tracks: recording on two lanes, the choices still open")
+    shot("tracks-recording")
+    var before = wc.recording.frames
+    wc.chooseMicrophone(.mic(uid: "x:y")); spin(0.6)
+    check(parts == 1 && wc.state == .recording && wc.recording.frames > before + 9600 && RecordingInput.lastMicrophone == .mic(uid: "x:y"), "tracks: another microphone takes over while recording (\(wc.recording.frames - before) frames on)")
+    before = wc.recording.frames
+    wc.chooseSide(.system); spin(0.6)
+    check(parts == 2 && wc.state == .recording && wc.recording.frames > before + 9600 && RecordingInput.current == .system, "tracks: the Mac's side is switched while recording")
+    wc.stopRecording(); spin(0.2)
+    check(wc.recording.hasSide && wc.levelsShown && wc.wave.lanes == 2 && FileManager.default.fileExists(atPath: wc.recording.sideURL.path), "tracks: stopped with two tracks and their level sliders")
+    shot("tracks-dark")
+    w.setContentSize(NSSize(width: 600, height: 230)); spin(0.1); shot("tracks-narrow"); w.setContentSize(NSSize(width: 640, height: 230))
+    wc.recording.saved = true
+    wc.setLevels(micDB: -6, sideDB: -30)
+    check(!wc.recording.saved && wc.recording.sideLevel == 0 && abs(wc.recording.micLevel - 0.501) < 0.01, "tracks: a level change is unsaved work; the left end is off")
+    app.appearance = NSAppearance(named: .aqua); spin(0.2); shot("tracks-levels-light")
+    wc.wave.onSeek?(0); wc.togglePlay(nil); spin(0.4)
+    check(wc.player.isPlaying && wc.player.tracks == 2 && wc.player.position > 4800, "tracks: both play together (\(wc.player.position))")
+    wc.togglePlay(nil)
+    let side = wc.recording.sideURL
+    wc.resetRecording(trash: false); spin(0.1)
+    check(!FileManager.default.fileExists(atPath: side.path) && !wc.levelsShown && wc.wave.lanes == 1, "tracks: Start Over removes both working files and the level sliders")
+    // one source again in the same window: a switch while recording, then Play with the other format
+    RecorderWindowController.makeCapture = { ToneCapture() }
+    wc.startRecording(); spin(0.4)
+    before = wc.recording.frames
+    wc.chooseMicrophone(.defaultMic); spin(0.5)
+    check(parts == 3 && wc.state == .recording && wc.recording.frames > before + 9600, "switch: one source is replaced while recording")
+    wc.stopRecording(); spin(0.2)
+    wc.togglePlay(nil); spin(0.3)
+    check(wc.player.isPlaying && wc.player.tracks == 1 && !wc.levelsShown, "play: a one-track take plays after a two-track one in the same window")
+    wc.togglePlay(nil)
+    wc.recording.saved = true; wc.resetRecording(trash: false)
 }
 print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED", "came on screen:", cameOnScreen)
 exit(failed == 0 ? 0 : 1)

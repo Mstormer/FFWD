@@ -62,6 +62,8 @@
 "Check the kinds of file Flick should open when you double-click them in Finder, then press Use Flick for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Finder でダブルクリックしたときに Flick で開くファイルの種類にチェックを入れ、「チェックした項目に Flick を使用」を押します。macOS はファイルの種類ごとに確認を求めます。「復元」で以前の App に戻ります。";
 "Chinese (Simplified)" = "中国語(簡体字)";
 "Chinese (Traditional)" = "中国語(繁体字)";
+"Choose System Audio or one app" = "システムオーディオまたは1つのアプリを選択";
+"Choose a microphone" = "マイクを選択";
 "Clear A-B Loop" = "A-Bリピートを解除";
 "Clear Menu" = "メニューを消去";
 "Clear Playback Cache" = "再生キャッシュを消去";
@@ -78,6 +80,7 @@
 "Controls Unpinned" = "コントロールの固定を解除";
 "Copy" = "コピー";
 "Couldn't save: %@" = "保存できませんでした: %@";
+"Couldn't switch: %@" = "切り替えられませんでした: %@";
 "Cut" = "切り取り";
 "Cut the clip at the playhead (⌘Y)" = "再生位置でクリップをカットします(⌘Y)";
 "Danish" = "デンマーク語";
@@ -141,6 +144,7 @@
 "Hide Others" = "ほかを隠す";
 "Hide Playlist" = "プレイリストを隠す";
 "High" = "高";
+"How loud this track is when played and saved. Double-click to return to 0 dB." = "再生時と保存時のこのトラックの音量。ダブルクリックで 0 dB に戻ります。";
 "Increase Speed by %g×" = "速度を%g×上げる";
 "Info Off" = "情報オフ";
 "Info On" = "情報オン";
@@ -170,6 +174,7 @@
 "Matroska and WebM" = "MatroskaとWebM";
 "Medium" = "中";
 "Microphone" = "マイク";
+"Microphone Level" = "マイクのレベル";
 "Minimize" = "しまう";
 "Mixed" = "混在";
 "Mono" = "モノラル";
@@ -333,6 +338,7 @@
 "Swedish" = "スウェーデン語";
 "Switching to the system player…" = "システムプレーヤーに切り替えています…";
 "System Audio" = "システムオーディオ";
+"System Audio Level" = "システムオーディオのレベル";
 "The MP3 encoder couldn't be set up." = "MP3エンコーダを設定できませんでした。";
 "The MP3 encoder doesn't take this recording's format." = "MP3エンコーダはこの録音の形式に対応していません。";
 "The MP3 encoder stopped (error %d)." = "MP3エンコーダが停止しました(エラー%d)。";

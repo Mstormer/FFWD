@@ -62,6 +62,8 @@
 "Check the kinds of file Flick should open when you double-click them in Finder, then press Use Flick for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Markiere die Dateiarten, die Flick bei einem Doppelklick im Finder öffnen soll, und klicke dann auf „Flick für Markierte verwenden“. macOS fragt bei jedem Dateityp nach. „Wiederherstellen“ setzt die App zurück, die der Typ vorher hatte.";
 "Chinese (Simplified)" = "Chinesisch (vereinfacht)";
 "Chinese (Traditional)" = "Chinesisch (traditionell)";
+"Choose System Audio or one app" = "Systemton oder eine App wählen";
+"Choose a microphone" = "Mikrofon wählen";
 "Clear A-B Loop" = "A-B-Wiederholung löschen";
 "Clear Menu" = "Menü löschen";
 "Clear Playback Cache" = "Wiedergabe-Cache leeren";
@@ -78,6 +80,7 @@
 "Controls Unpinned" = "Steuerelemente gelöst";
 "Copy" = "Kopieren";
 "Couldn't save: %@" = "Sichern nicht möglich: %@";
+"Couldn't switch: %@" = "Wechsel nicht möglich: %@";
 "Cut" = "Ausschneiden";
 "Cut the clip at the playhead (⌘Y)" = "Den Clip an der Abspielposition schneiden (⌘Y)";
 "Danish" = "Dänisch";
@@ -141,6 +144,7 @@
 "Hide Others" = "Andere ausblenden";
 "Hide Playlist" = "Playlist ausblenden";
 "High" = "Hoch";
+"How loud this track is when played and saved. Double-click to return to 0 dB." = "Wie laut diese Spur beim Abspielen und Sichern ist. Doppelklick stellt 0 dB wieder her.";
 "Increase Speed by %g×" = "Geschwindigkeit um %g× erhöhen";
 "Info Off" = "Informationen aus";
 "Info On" = "Informationen ein";
@@ -170,6 +174,7 @@
 "Matroska and WebM" = "Matroska und WebM";
 "Medium" = "Mittel";
 "Microphone" = "Mikrofon";
+"Microphone Level" = "Mikrofonpegel";
 "Minimize" = "Im Dock ablegen";
 "Mixed" = "Gemischt";
 "Mono" = "Mono";
@@ -333,6 +338,7 @@
 "Swedish" = "Schwedisch";
 "Switching to the system player…" = "Wechsel zum Systemplayer …";
 "System Audio" = "Systemton";
+"System Audio Level" = "Systemtonpegel";
 "The MP3 encoder couldn't be set up." = "Der MP3-Encoder konnte nicht eingerichtet werden.";
 "The MP3 encoder doesn't take this recording's format." = "Der MP3-Encoder unterstützt das Format dieser Aufnahme nicht.";
 "The MP3 encoder stopped (error %d)." = "Der MP3-Encoder wurde angehalten (Fehler %d).";
