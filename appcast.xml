@@ -7,6 +7,24 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.4</title>
+      <pubDate>Mon, 07 Dec 2026 14:53:13 +0000</pubDate>
+      <sparkle:version>20</sparkle:version>
+      <sparkle:shortVersionString>0.4.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Two tracks, with levels you set afterwards</h3>
+<p>When the recorder has both the microphone and the Mac's sound switched on, each is recorded as its own track with its own waveform. After the recording, a slider per track sets how loud it is when played and saved, all the way down to off.</p>
+<h3>Change microphone or app without stopping</h3>
+<p>A small button beside each switch opens its choices again, also while a recording is running, so you can move to another microphone or another app mid-take.</p>
+<h3>Fixes</h3>
+<ul>
+<li>After Start Over, a recording from a different source plays back correctly</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/Flick/releases/download/v0.4.4/Flick-0.4.4.dmg" type="application/x-apple-diskimage" sparkle:edSignature="/UU1xpIMHG328rAceV/6lK3czBEg6AvyjKEhYFXK4IIOTNFrP2jO3IcpLymNc+/vG6XdcmyyB4PDOhLvLT7vBA==" length="9644723"/>
+    </item>
+    <item>
       <title>Version 0.4.3</title>
       <pubDate>Sun, 06 Dec 2026 14:30:02 +0000</pubDate>
       <sparkle:version>19</sparkle:version>
