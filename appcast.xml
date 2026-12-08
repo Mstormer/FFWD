@@ -7,6 +7,24 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.5</title>
+      <pubDate>Tue, 08 Dec 2026 14:11:19 +0000</pubDate>
+      <sparkle:version>21</sparkle:version>
+      <sparkle:shortVersionString>0.4.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Edit one track on its own</h3>
+<p>In a two-track recording, drag along one waveform to select only that track. Delete silences that part of it and Trim silences the rest, while the other track and the length stay as they are. Drag across both to select both.</p>
+<h3>Reduce system audio bleed</h3>
+<p>If you recorded over the speakers, the microphone heard the Mac too. After deleting part of the system or app track, tick “Reduce system audio bleed from mic track” to take that sound out of the microphone track as well. Off by default; not needed with headphones.</p>
+<h3>Fixes</h3>
+<ul>
+<li>The microphone and the Mac's sound are now recorded in step (the Mac's track could run up to a third of a second late)</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/Flick/releases/download/v0.4.5/Flick-0.4.5.dmg" type="application/x-apple-diskimage" sparkle:edSignature="CgMatLtZ7n1BX8aAvr8y7DpsiLVHErvKiwHf23bLr9GPVEzy7Zla6Ov/ypkHdL4piE5k/jkfElb6eOX+4UZXBw==" length="9700169"/>
+    </item>
+    <item>
       <title>Version 0.4.4</title>
       <pubDate>Mon, 07 Dec 2026 14:53:13 +0000</pubDate>
       <sparkle:version>20</sparkle:version>
