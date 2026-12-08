@@ -99,6 +99,7 @@
 "Download" = "Descargar";
 "Downloading…" = "Descargando…";
 "Downloads" = "Descargas";
+"Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Arrastra sobre una pista para seleccionar una parte de ella, o sobre las dos. Haz clic para mover el cursor de reproducción.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "Arrastra para seleccionar una parte; haz clic para mover el cabezal de reproducción. «Dividir» corta en el cabezal.";
 "Duration" = "Duración";
 "Dutch" = "Neerlandés";
@@ -124,6 +125,7 @@
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick pasa esta dirección al yt-dlp de tu Mac, y yt-dlp se conecta al sitio web para encontrar el vídeo. Flick en sí no envía nada. Esto se muestra una sola vez.";
 "Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again." = "Flick no tiene permiso para grabar el audio del sistema. Permítelo en Ajustes del Sistema › Privacidad y seguridad › Grabación de pantalla y audio del sistema y vuelve a empezar.";
 "Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Flick no tiene permiso para usar el micrófono. Permítelo en Ajustes del Sistema › Privacidad y seguridad › Micrófono.";
+"For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "Para grabaciones hechas con los altavoces: donde eliminas parte de la pista del Mac, ese sonido también se quita de la pista del micrófono, en lo posible. Puede adelgazar una voz que hable por encima. No hace falta con auriculares.";
 "Format" = "Formato";
 "Format:" = "Formato:";
 "Frame rate" = "Velocidad de fotogramas";
@@ -208,6 +210,7 @@
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg admite aquí uno o dos canales; esta grabación tiene %d.";
 "Onboarding" = "Introducción";
 "Online subtitles" = "Subtítulos en línea";
+"Only %@ is selected. Delete silences this part, Trim the rest." = "Solo está seleccionado %@. Eliminar silencia esta parte; Recortar, el resto.";
 "Only One Audio Track" = "Solo una pista de audio";
 "Open" = "Abrir";
 "Open Most Recent" = "Abrir el más reciente";
@@ -265,6 +268,8 @@
 "Recording. Press Space or click Stop." = "Grabando. Pulsa Space o haz clic en Detener.";
 "Redo" = "Rehacer";
 "Redo %@" = "Rehacer %@";
+"Reduce System Audio Bleed from Mic Track" = "Reducir la filtración del audio del sistema en la pista del micrófono";
+"Reduce system audio bleed from mic track" = "Reducir la filtración del audio del sistema en la pista del micrófono";
 "Release" = "Versión";
 "Remove the selection, or the clip under the playhead (⌫)" = "Quitar la selección o el clip bajo el cursor de reproducción (⌫)";
 "Remove this shortcut" = "Quitar este atajo";
@@ -339,6 +344,7 @@
 "Switching to the system player…" = "Cambiando al reproductor del sistema…";
 "System Audio" = "Audio del sistema";
 "System Audio Level" = "Nivel del audio del sistema";
+"Taking %@ out of the microphone track too…" = "Quitando %@ también de la pista del micrófono…";
 "The MP3 encoder couldn't be set up." = "No se pudo configurar el codificador MP3.";
 "The MP3 encoder doesn't take this recording's format." = "El codificador MP3 no admite el formato de esta grabación.";
 "The MP3 encoder stopped (error %d)." = "El codificador MP3 se detuvo (error %d).";

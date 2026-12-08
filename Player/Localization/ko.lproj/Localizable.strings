@@ -99,6 +99,7 @@
 "Download" = "다운로드";
 "Downloading…" = "다운로드 중…";
 "Downloads" = "다운로드";
+"Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "한 트랙 위에서 드래그하면 그 일부를, 두 트랙에 걸쳐 드래그하면 둘 다 선택합니다. 클릭하면 재생헤드가 이동합니다.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "드래그하여 구간을 선택하고, 클릭하여 재생 헤드를 이동하세요. ‘분할’은 재생 헤드 위치에서 자릅니다.";
 "Duration" = "길이";
 "Dutch" = "네덜란드어";
@@ -124,6 +125,7 @@
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick은 이 주소를 Mac의 yt-dlp에 전달하고, yt-dlp가 웹사이트에 접속해 비디오를 찾습니다. Flick 자체는 아무것도 전송하지 않습니다. 이 메시지는 한 번만 표시됩니다.";
 "Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again." = "Flick에 시스템 오디오를 녹음할 권한이 없습니다. 시스템 설정 › 개인정보 보호 및 보안 › 화면 및 시스템 오디오 녹화에서 허용한 다음 다시 시작하세요.";
 "Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Flick에 마이크를 사용할 권한이 없습니다. 시스템 설정 › 개인정보 보호 및 보안 › 마이크에서 허용하세요.";
+"For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "스피커로 재생하며 녹음한 경우용: Mac 트랙의 일부를 삭제하면 그 소리를 마이크 트랙에서도 가능한 만큼 제거합니다. 그 위에 말하는 목소리가 얇아질 수 있습니다. 헤드폰을 쓰면 필요 없습니다.";
 "Format" = "포맷";
 "Format:" = "포맷:";
 "Frame rate" = "프레임 속도";
@@ -208,6 +210,7 @@
 "Ogg can hold one or two channels here; this recording has %d." = "여기서 Ogg는 1채널 또는 2채널을 담을 수 있습니다. 이 녹음은 %d채널입니다.";
 "Onboarding" = "시작하기";
 "Online subtitles" = "온라인 자막";
+"Only %@ is selected. Delete silences this part, Trim the rest." = "%@만 선택됨. 삭제는 이 부분을, 다듬기는 나머지를 무음으로 만듭니다.";
 "Only One Audio Track" = "오디오 트랙이 하나뿐임";
 "Open" = "열기";
 "Open Most Recent" = "가장 최근 항목 열기";
@@ -265,6 +268,8 @@
 "Recording. Press Space or click Stop." = "녹음 중입니다. Space 키를 누르거나 정지를 클릭하세요.";
 "Redo" = "실행 복귀";
 "Redo %@" = "%@ 다시 실행";
+"Reduce System Audio Bleed from Mic Track" = "마이크 트랙에 섞인 시스템 오디오 줄이기";
+"Reduce system audio bleed from mic track" = "마이크 트랙에 섞인 시스템 오디오 줄이기";
 "Release" = "릴리스";
 "Remove the selection, or the clip under the playhead (⌫)" = "선택 항목 또는 재생 헤드 아래의 클립 제거 (⌫)";
 "Remove this shortcut" = "이 단축키 제거";
@@ -339,6 +344,7 @@
 "Switching to the system player…" = "시스템 플레이어로 전환하는 중…";
 "System Audio" = "시스템 오디오";
 "System Audio Level" = "시스템 오디오 레벨";
+"Taking %@ out of the microphone track too…" = "마이크 트랙에서도 %@ 제거 중…";
 "The MP3 encoder couldn't be set up." = "MP3 인코더를 설정할 수 없습니다.";
 "The MP3 encoder doesn't take this recording's format." = "MP3 인코더가 이 녹음의 형식을 지원하지 않습니다.";
 "The MP3 encoder stopped (error %d)." = "MP3 인코더가 중단되었습니다(오류 %d).";

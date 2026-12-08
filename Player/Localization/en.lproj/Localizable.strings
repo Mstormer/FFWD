@@ -98,6 +98,7 @@
 "Download" = "Download";
 "Downloading…" = "Downloading…";
 "Downloads" = "Downloads";
+"Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Drag on one track to select a part of it, or across both tracks. Click to move the playhead.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "Drag to select a part, click to move the playhead. Split cuts at the playhead.";
 "Duration" = "Duration";
 "Dutch" = "Dutch";
@@ -123,6 +124,7 @@
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once.";
 "Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again." = "Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again.";
 "Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone.";
+"For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones.";
 "Format" = "Format";
 "Format:" = "Format:";
 "Frame rate" = "Frame rate";
@@ -207,6 +209,7 @@
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg can hold one or two channels here; this recording has %d.";
 "Onboarding" = "Onboarding";
 "Online subtitles" = "Online subtitles";
+"Only %@ is selected. Delete silences this part, Trim the rest." = "Only %@ is selected. Delete silences this part, Trim the rest.";
 "Only One Audio Track" = "Only One Audio Track";
 "Open" = "Open";
 "Open Most Recent" = "Open Most Recent";
@@ -264,6 +267,8 @@
 "Recording. Press Space or click Stop." = "Recording. Press Space or click Stop.";
 "Redo" = "Redo";
 "Redo %@" = "Redo %@";
+"Reduce System Audio Bleed from Mic Track" = "Reduce System Audio Bleed from Mic Track";
+"Reduce system audio bleed from mic track" = "Reduce system audio bleed from mic track";
 "Release" = "Release";
 "Remove the selection, or the clip under the playhead (⌫)" = "Remove the selection, or the clip under the playhead (⌫)";
 "Remove this shortcut" = "Remove this shortcut";
@@ -338,6 +343,7 @@
 "Switching to the system player…" = "Switching to the system player…";
 "System Audio" = "System Audio";
 "System Audio Level" = "System Audio Level";
+"Taking %@ out of the microphone track too…" = "Taking %@ out of the microphone track too…";
 "The MP3 encoder couldn't be set up." = "The MP3 encoder couldn't be set up.";
 "The MP3 encoder doesn't take this recording's format." = "The MP3 encoder doesn't take this recording's format.";
 "The MP3 encoder stopped (error %d)." = "The MP3 encoder stopped (error %d).";

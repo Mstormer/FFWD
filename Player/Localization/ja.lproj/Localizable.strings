@@ -99,6 +99,7 @@
 "Download" = "ダウンロード";
 "Downloading…" = "ダウンロード中…";
 "Downloads" = "ダウンロード";
+"Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "1 つのトラック上をドラッグするとその一部を、両方をまたぐと両方を選択します。クリックで再生ヘッドを移動します。";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "ドラッグして範囲を選択し、クリックして再生ヘッドを移動します。「分割」は再生ヘッドの位置でカットします。";
 "Duration" = "長さ";
 "Dutch" = "オランダ語";
@@ -124,6 +125,7 @@
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flickはこのアドレスをお使いのMacのyt-dlpに渡し、yt-dlpがウェブサイトにアクセスしてビデオを探します。Flick自体は何も送信しません。この説明は一度だけ表示されます。";
 "Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again." = "Flickにはシステムオーディオを録音する許可がありません。システム設定 › プライバシーとセキュリティ › 画面とシステムオーディオの録音で許可してから、もう一度開始してください。";
 "Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Flickにはマイクを使用する許可がありません。システム設定 › プライバシーとセキュリティ › マイクで許可してください。";
+"For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "スピーカーで鳴らしながら録音した場合用: Mac のトラックの一部を削除すると、その音をマイクのトラックからもできる限り取り除きます。その上で話している声が薄くなることがあります。ヘッドフォン使用時は不要です。";
 "Format" = "フォーマット";
 "Format:" = "フォーマット:";
 "Frame rate" = "フレームレート";
@@ -208,6 +210,7 @@
 "Ogg can hold one or two channels here; this recording has %d." = "ここでOggは1または2チャンネルに対応しています。この録音は%dチャンネルです。";
 "Onboarding" = "はじめに";
 "Online subtitles" = "オンライン字幕";
+"Only %@ is selected. Delete silences this part, Trim the rest." = "%@ のみ選択中。削除はこの部分を、トリムは残りを無音にします。";
 "Only One Audio Track" = "オーディオトラックは1つだけです";
 "Open" = "開く";
 "Open Most Recent" = "最近のものを開く";
@@ -265,6 +268,8 @@
 "Recording. Press Space or click Stop." = "録音中です。Spaceキーを押すか「停止」をクリックしてください。";
 "Redo" = "やり直す";
 "Redo %@" = "%@をやり直す";
+"Reduce System Audio Bleed from Mic Track" = "マイクのトラックへのシステムオーディオのかぶりを減らす";
+"Reduce system audio bleed from mic track" = "マイクのトラックへのシステムオーディオのかぶりを減らす";
 "Release" = "リリース";
 "Remove the selection, or the clip under the playhead (⌫)" = "選択範囲または再生ヘッド位置のクリップを削除 (⌫)";
 "Remove this shortcut" = "このショートカットを削除";
@@ -339,6 +344,7 @@
 "Switching to the system player…" = "システムプレーヤーに切り替えています…";
 "System Audio" = "システムオーディオ";
 "System Audio Level" = "システムオーディオのレベル";
+"Taking %@ out of the microphone track too…" = "マイクのトラックからも %@ を取り除いています…";
 "The MP3 encoder couldn't be set up." = "MP3エンコーダを設定できませんでした。";
 "The MP3 encoder doesn't take this recording's format." = "MP3エンコーダはこの録音の形式に対応していません。";
 "The MP3 encoder stopped (error %d)." = "MP3エンコーダが停止しました(エラー%d)。";

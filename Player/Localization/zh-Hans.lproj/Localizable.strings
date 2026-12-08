@@ -99,6 +99,7 @@
 "Download" = "下载";
 "Downloading…" = "正在下载…";
 "Downloads" = "下载";
+"Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "在一条轨道上拖移可选中其中一段，拖过两条轨道可同时选中。点按可移动播放头。";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "拖移以选择一部分，点按以移动播放头。“拆分”会在播放头处剪开。";
 "Duration" = "时长";
 "Dutch" = "荷兰语";
@@ -124,6 +125,7 @@
 "Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once." = "Flick 会把此地址交给你 Mac 上的 yt-dlp，由 yt-dlp 访问该网站来查找视频。Flick 本身不会发送任何内容。此提示只显示一次。";
 "Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again." = "Flick 无权录制系统音频。请在“系统设置 › 隐私与安全性 › 屏幕与系统音频录制”中允许，然后重新开始。";
 "Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Flick 无权使用麦克风。请在“系统设置 › 隐私与安全性 › 麦克风”中允许。";
+"For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "适用于通过扬声器播放时的录音：删除 Mac 轨道的某一段时，也会尽可能从麦克风轨道中去除该声音。可能会使叠在其上的人声变薄。使用耳机时无需此项。";
 "Format" = "格式";
 "Format:" = "格式：";
 "Frame rate" = "帧率";
@@ -208,6 +210,7 @@
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg 在此只能包含一个或两个声道；此录音有 %d 个声道。";
 "Onboarding" = "新手引导";
 "Online subtitles" = "在线字幕";
+"Only %@ is selected. Delete silences this part, Trim the rest." = "仅选中 %@。“删除”将这一段静音，“修剪”将其余部分静音。";
 "Only One Audio Track" = "只有一条音轨";
 "Open" = "打开";
 "Open Most Recent" = "打开最近的";
@@ -265,6 +268,8 @@
 "Recording. Press Space or click Stop." = "正在录音。按 Space 键或点按“停止”。";
 "Redo" = "重做";
 "Redo %@" = "重做%@";
+"Reduce System Audio Bleed from Mic Track" = "减少麦克风轨道中串入的系统音频";
+"Reduce system audio bleed from mic track" = "减少麦克风轨道中串入的系统音频";
 "Release" = "版本";
 "Remove the selection, or the clip under the playhead (⌫)" = "删除所选内容或播放头所在的片段 (⌫)";
 "Remove this shortcut" = "删除此快捷键";
@@ -339,6 +344,7 @@
 "Switching to the system player…" = "正在切换到系统播放器…";
 "System Audio" = "系统音频";
 "System Audio Level" = "系统音频音量";
+"Taking %@ out of the microphone track too…" = "正在同时从麦克风轨道中去除 %@…";
 "The MP3 encoder couldn't be set up." = "无法设置 MP3 编码器。";
 "The MP3 encoder doesn't take this recording's format." = "MP3 编码器不支持此录音的格式。";
 "The MP3 encoder stopped (error %d)." = "MP3 编码器已停止（错误 %d）。";

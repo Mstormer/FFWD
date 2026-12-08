@@ -116,6 +116,12 @@ enum RecordingInput: Equatable {
         mixesMicrophone ? MixCapture(microphone: RecorderWindowController.makePart(RecordingInput.lastMicrophone), system: RecorderWindowController.makePart(self)) : RecorderWindowController.makePart(self)
     }
     /// Sensitivity in decibels (−12 to +24, 0 = as the source delivers it), kept in "recordingGainDB".
+    /// Off unless the owner ticks it: where part of the Mac's track is deleted, also take that sound out of the microphone
+    /// track (for recordings made over the speakers; with headphones there is nothing to take out).
+    static var cleanMicrophone: Bool {
+        get { UserDefaults.standard.bool(forKey: "recordingCleanMicrophone") }
+        set { UserDefaults.standard.set(newValue, forKey: "recordingCleanMicrophone") }
+    }
     static var gainDB: Double {
         get { max(-12, min(24, UserDefaults.standard.double(forKey: "recordingGainDB"))) }
         set { UserDefaults.standard.set(max(-12, min(24, newValue)), forKey: "recordingGainDB") }
@@ -394,15 +400,20 @@ final class AppAudioCapture: AudioCapture {
 }
 
 /// Two sources as one 48 kHz stereo sound: a microphone (any rate, its channels averaged and put in the middle) laid
-/// over what the Mac plays. The microphone sets the pace: for each stretch of it the same stretch of system sound is
-/// taken, and silence where none has come (that capture starts later, and the two run on separate clocks). Sound from
-/// the Mac that the microphone hasn't caught up with waits, half a second at most; older sound is dropped.
+/// over what the Mac plays. The microphone sets the pace and none of it is dropped. The two are lined up by when their
+/// sound arrived: a buffer is taken to end at the moment it came, each source is then counted on by its own samples
+/// (so the clock's jitter doesn't reach the sound), and it is put back on the clock only when it has strayed by more
+/// than `slack` (a pause, a source that started late, a burst). A stretch of microphone goes out once the Mac's sound
+/// for it has come, or after `wait` with silence in its place. Before 2026-12-07 the Mac's sound was a plain queue: what
+/// had piled up before the microphone started stayed ahead of it, so that track ran up to half a second late.
 final class AudioMixer {
     static let rate = 48000.0
+    private static let slack = Int64(0.06 * rate), wait = Int64(0.25 * rate), most = Int(rate)
     private let format = AVAudioFormat(standardFormatWithSampleRate: AudioMixer.rate, channels: 2)!
     private let lock = NSLock()                    // the two sources call from their own threads
     private var micConverter = Resampler(), sysConverter = Resampler()
-    private var sysL: [Float] = [], sysR: [Float] = []
+    private var sysL: [Float] = [], sysR: [Float] = [], mic: [Float] = []
+    private var sysEnd: Int64?, micEnd: Int64?     // the frame (on the arrival clock) just after the last one queued
     private let out: (AVAudioPCMBuffer) -> Void
     /// Set: each stretch goes out as two buffers of the same length, the microphone (mono) and the Mac's side (stereo),
     /// instead of one sum, so their levels can still be chosen after the recording.
@@ -410,41 +421,64 @@ final class AudioMixer {
     private let mono = AVAudioFormat(standardFormatWithSampleRate: AudioMixer.rate, channels: 1)!
     init(_ out: @escaping (AVAudioPCMBuffer) -> Void) { self.out = out }
 
-    func system(_ b: AVAudioPCMBuffer) {
+    func system(_ b: AVAudioPCMBuffer, at t: Double = CACurrentMediaTime()) {
         lock.lock(); defer { lock.unlock() }
         guard let b = sysConverter.at48k(b), let ch = b.floatChannelData, b.frameLength > 0 else { return }
-        let n = Int(b.frameLength), right = b.format.channelCount > 1 ? 1 : 0
-        sysL.append(contentsOf: UnsafeBufferPointer(start: ch[0], count: n)); sysR.append(contentsOf: UnsafeBufferPointer(start: ch[right], count: n))
-        let over = sysL.count - Int(AudioMixer.rate / 2)
+        let n = Int(b.frameLength), right = b.format.channelCount > 1 ? 1 : 0, now = Int64((t * AudioMixer.rate).rounded()), start = now - Int64(n)
+        var skip = 0
+        if let end = sysEnd, abs(start - end) <= AudioMixer.slack {}                               // in step: counted on by its samples
+        else if let end = sysEnd, start < end { skip = Int(min(Int64(n), end - start)) }           // a burst: no stretch twice
+        else {                                                                                     // the first, or after a pause
+            if let end = sysEnd, start - end < Int64(AudioMixer.most) { let gap = [Float](repeating: 0, count: Int(start - end)); sysL += gap; sysR += gap }
+            else { sysL.removeAll(); sysR.removeAll() }
+            sysEnd = start
+        }
+        sysL.append(contentsOf: UnsafeBufferPointer(start: ch[0] + skip, count: n - skip)); sysR.append(contentsOf: UnsafeBufferPointer(start: ch[right] + skip, count: n - skip))
+        sysEnd = (sysEnd ?? start) + Int64(n - skip)
+        let over = sysL.count - AudioMixer.most
         if over > 0 { sysL.removeFirst(over); sysR.removeFirst(over) }
+        emit(now)
     }
 
-    func microphone(_ b: AVAudioPCMBuffer) {
+    func microphone(_ b: AVAudioPCMBuffer, at t: Double = CACurrentMediaTime()) {
         lock.lock(); defer { lock.unlock() }
-        guard let m = micConverter.at48k(b), let ch = m.floatChannelData, m.frameLength > 0, let o = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: m.frameLength), let oc = o.floatChannelData else { return }
-        let n = Int(m.frameLength), chans = Int(m.format.channelCount), have = min(n, sysL.count)
-        o.frameLength = m.frameLength
-        if let separate, let mb = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: m.frameLength), let mc = mb.floatChannelData {
-            mb.frameLength = m.frameLength
-            for i in 0..<n {
-                var v: Float = 0
-                for c in 0..<chans { v += ch[c][i] }
-                mc[0][i] = v / Float(chans); oc[0][i] = i < have ? sysL[i] : 0; oc[1][i] = i < have ? sysR[i] : 0
-            }
-            sysL.removeFirst(have); sysR.removeFirst(have)
-            separate(mb, o)
-            return
-        }
+        guard let m = micConverter.at48k(b), let ch = m.floatChannelData, m.frameLength > 0 else { return }
+        let n = Int(m.frameLength), chans = Int(m.format.channelCount), now = Int64((t * AudioMixer.rate).rounded()), start = now - Int64(n)
+        if let end = micEnd, abs(start - end) <= AudioMixer.slack {} else { emit(.max); micEnd = start }   // back on the clock; what was waiting goes out first
         for i in 0..<n {
             var v: Float = 0
             for c in 0..<chans { v += ch[c][i] }
-            v /= Float(chans)
-            oc[0][i] = max(-1, min(1, v + (i < have ? sysL[i] : 0))); oc[1][i] = max(-1, min(1, v + (i < have ? sysR[i] : 0)))
+            mic.append(v / Float(chans))
         }
-        sysL.removeFirst(have); sysR.removeFirst(have)
-        out(o)
+        micEnd = (micEnd ?? start) + Int64(n)
+        emit(now)
     }
 
+    /// What is still waiting goes out (the recording is stopping).
+    func flush() { lock.lock(); emit(.max); lock.unlock() }
+
+    /// Hands on the microphone sound whose stretch of the Mac's sound has come, or that has waited long enough.
+    private func emit(_ now: Int64) {
+        guard let micEnd, !mic.isEmpty else { return }
+        let micStart = micEnd - Int64(mic.count)
+        let known = sysEnd.map { $0 - micStart } ?? 0, old = now == .max ? Int64(mic.count) : now - AudioMixer.wait - micStart
+        let n = Int(min(Int64(mic.count), max(known, old)))
+        guard n > 0, let o = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n)), let oc = o.floatChannelData else { return }
+        let off = sysEnd.map { Int(micStart - ($0 - Int64(sysL.count))) } ?? 0      // where the microphone's first frame is in the Mac's queue
+        o.frameLength = AVAudioFrameCount(n)
+        func sys(_ q: [Float], _ i: Int) -> Float { let j = off + i; return j >= 0 && j < q.count ? q[j] : 0 }
+        if let separate, let mb = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: AVAudioFrameCount(n)), let mc = mb.floatChannelData {
+            mb.frameLength = AVAudioFrameCount(n)
+            for i in 0..<n { mc[0][i] = mic[i]; oc[0][i] = sys(sysL, i); oc[1][i] = sys(sysR, i) }
+            separate(mb, o)
+        } else {
+            for i in 0..<n { oc[0][i] = max(-1, min(1, mic[i] + sys(sysL, i))); oc[1][i] = max(-1, min(1, mic[i] + sys(sysR, i))) }
+            out(o)
+        }
+        mic.removeFirst(n)
+        let used = max(0, min(sysL.count, off + n))
+        sysL.removeFirst(used); sysR.removeFirst(used)
+    }
 }
 
 /// A source's buffers at 48 kHz, plain floats, its own channels (or in any one format): one converter kept for the whole recording.
@@ -494,7 +528,7 @@ final class MixCapture: AudioCapture {
         try system.start { if sg.open { mixer.system($0) } }
         do { try mic.start { if mg.open { mixer.microphone($0) } } } catch { system.stop(); throw error }
     }
-    func stop() { mic.stop(); system.stop() }
+    func stop() { mic.stop(); system.stop(); mixer?.flush() }
     /// Another microphone, or another Mac-side source, takes over while recording. If it can't start, the old one stays.
     func swap(microphone new: AudioCapture) throws {
         guard let mixer else { throw RecorderError.noInput }
@@ -580,7 +614,29 @@ enum ClipEdit {
         slice(clips, 0..<max(0, r.lowerBound)) + slice(clips, r.upperBound..<max(r.upperBound, length(clips)))
     }
 
-    private static func slice(_ clips: [Range<Int64>], _ r: Range<Int64>) -> [Range<Int64>] {
+    /// Sorted, with touching and overlapping ranges joined.
+    static func union(_ a: [Range<Int64>], _ b: [Range<Int64>]) -> [Range<Int64>] {
+        var out: [Range<Int64>] = []
+        for r in (a + b).sorted(by: { $0.lowerBound < $1.lowerBound }) where !r.isEmpty {
+            if let l = out.last, r.lowerBound <= l.upperBound { out[out.count - 1] = l.lowerBound..<max(l.upperBound, r.upperBound) } else { out.append(r) }
+        }
+        return out
+    }
+
+    /// `r` in pieces, in order: those inside one of `cuts` (sorted, apart) and those between.
+    static func pieces(_ r: Range<Int64>, by cuts: [Range<Int64>], _ each: (Range<Int64>, Bool) -> Void) {
+        var at = r.lowerBound
+        for m in cuts where m.upperBound > at && m.lowerBound < r.upperBound {
+            let lo = max(m.lowerBound, at), hi = min(m.upperBound, r.upperBound)
+            if lo > at { each(at..<lo, false) }
+            if hi > lo { each(lo..<hi, true) }
+            at = max(at, hi)
+        }
+        if r.upperBound > at { each(at..<r.upperBound, false) }
+    }
+
+    /// The frames of the working file behind the timeline range `r`.
+    static func slice(_ clips: [Range<Int64>], _ r: Range<Int64>) -> [Range<Int64>] {
         var out: [Range<Int64>] = [], at: Int64 = 0
         for c in clips {
             let n = Int64(c.count), lo = max(r.lowerBound, at), hi = min(r.upperBound, at + n)
@@ -621,6 +677,92 @@ final class Recording {
     private(set) var hasSide = false
     var micLevel: Float = 1, sideLevel: Float = 1
     var micName = "", sideName = ""
+    /// Parts of one track silenced afterwards, as frames of the working files (so they hold through later cuts and
+    /// undo), sorted and joined. The other track sounds on there; the timeline keeps its length.
+    var micMutes: [Range<Int64>] = [], sideMutes: [Range<Int64>] = []
+    /// Where the Mac's side is silenced, the microphone is played and saved from a third working file: the microphone with
+    /// the Mac's sound taken out of it (`EchoRemover`; without headphones the microphone hears the speakers, and silencing
+    /// the Mac's track alone would leave that copy). Made once, off the main thread, when the first such part appears.
+    /// Whether the cleaned microphone is used at all (the recorder's checkbox; off, a deleted part of the Mac's track only silences that track).
+    var useClean = RecordingInput.cleanMicrophone
+    var cleanURL: URL { url.deletingPathExtension().appendingPathExtension("clean.caf") }
+    enum Clean { case none, ready, nothing }       // not made yet; made; the microphone holds none of the Mac's sound (or it couldn't be made)
+    private var _clean = Clean.none, _cleanPeaks: [Float] = [], discarded = false
+    private let cleanLock = NSLock()
+    var clean: Clean { lock.lock(); defer { lock.unlock() }; return _clean }
+    var cleanPeaks: [Float] { lock.lock(); defer { lock.unlock() }; return _cleanPeaks }
+    /// Makes the cleaned microphone file if there is none yet. Blocks until it is there (also when another caller is making it).
+    func makeClean() {
+        cleanLock.lock(); defer { cleanLock.unlock() }
+        guard hasSide, clean == .none else { return }
+        var result = Clean.nothing, peaks: [Float] = []
+        defer {
+            lock.lock(); _clean = result; _cleanPeaks = peaks; let gone = discarded; lock.unlock()
+            if gone { try? FileManager.default.removeItem(at: cleanURL) }
+        }
+        guard let m = try? AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false),
+              let s = try? AVAudioFile(forReading: sideURL, commonFormat: .pcmFormatFloat32, interleaved: false), s.processingFormat.channelCount == 2 else { return }
+        let length = Int(min(m.length, s.length))
+        func read(_ f: AVAudioFile, _ start: Int, _ count: Int) -> [[Float]] {
+            let chans = Int(f.processingFormat.channelCount)
+            var out = [[Float]](repeating: [Float](repeating: 0, count: count), count: chans)
+            let lo = max(0, start), hi = min(length, start + count)
+            guard hi > lo, let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(hi - lo)) else { return out }
+            f.framePosition = AVAudioFramePosition(lo)
+            guard (try? f.read(into: b, frameCount: AVAudioFrameCount(hi - lo))) != nil, let ch = b.floatChannelData else { return out }
+            for c in 0..<chans { out[c].withUnsafeMutableBufferPointer { memcpy($0.baseAddress! + (lo - start), ch[c], Int(b.frameLength) * MemoryLayout<Float>.size) } }
+            return out
+        }
+        let mic: EchoRemover.Mono = { read(m, $0, $1)[0] }, side: EchoRemover.Stereo = { let v = read(s, $0, $1); return (v[0], v[1]) }
+        let plan = EchoRemover.plan(length: length, mic: mic, side: side)
+        guard !plan.changesNothing else { return }
+        try? FileManager.default.removeItem(at: cleanURL)
+        var failed = false
+        do {
+            let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+            guard let out = try? AVAudioFile(forWriting: cleanURL, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false) else { return }
+            let perBin = sampleRate / Recording.binsPerSecond
+            var fill = 0.0, peak: Float = 0
+            EchoRemover.apply(plan, length: length, mic: mic, side: side) { piece in
+                guard !failed, let b = AVAudioPCMBuffer(pcmFormat: out.processingFormat, frameCapacity: AVAudioFrameCount(piece.count)), let ch = b.floatChannelData else { failed = true; return }
+                b.frameLength = AVAudioFrameCount(piece.count)
+                for (i, v) in piece.enumerated() {
+                    let v = max(-1, min(1, v)); ch[0][i] = v
+                    peak = max(peak, abs(v)); fill += 1
+                    if fill >= perBin { peaks.append(peak); peak = 0; fill -= perBin }
+                }
+                do { try out.write(from: b) } catch { failed = true }
+            }
+        }
+        if failed { try? FileManager.default.removeItem(at: cleanURL); peaks = [] } else { result = .ready }
+    }
+    /// `peaks` with `other`'s values where `parts` are (the cleaned microphone where the Mac's side is silenced).
+    static func patched(_ peaks: [Float], _ other: [Float], _ parts: [Range<Int64>], _ rate: Double) -> [Float] {
+        guard !parts.isEmpty, !other.isEmpty else { return peaks }
+        var p = peaks
+        for m in parts {
+            let lo = min(p.count, other.count, Int(Double(m.lowerBound) / rate * binsPerSecond)), hi = min(p.count, other.count, max(lo, Int(Double(m.upperBound) / rate * binsPerSecond)))
+            for i in lo..<hi { p[i] = other[i] }
+        }
+        return p
+    }
+    /// `peaks` with the silenced parts flat, for the waveform.
+    static func flat(_ peaks: [Float], _ mutes: [Range<Int64>], _ rate: Double) -> [Float] {
+        guard !mutes.isEmpty else { return peaks }
+        var p = peaks
+        for m in mutes {
+            let lo = min(p.count, Int(Double(m.lowerBound) / rate * binsPerSecond)), hi = min(p.count, max(lo, Int(Double(m.upperBound) / rate * binsPerSecond)))
+            for i in lo..<hi { p[i] = 0 }
+        }
+        return p
+    }
+    /// Zeroes the samples of `p` (which start at file frame `pos`) that fall in `mutes`.
+    static func silence(_ p: UnsafeMutablePointer<Float>, _ count: Int, at pos: Int64, _ mutes: [Range<Int64>]) {
+        for m in mutes {
+            let lo = max(m.lowerBound, pos), hi = min(m.upperBound, pos + Int64(count))
+            if hi > lo { for i in Int(lo - pos)..<Int(hi - pos) { p[i] = 0 } }
+        }
+    }
     private var file: AVAudioFile?, sideFile: AVAudioFile?
     private let lock = NSLock()                    // the capture thread appends, the main thread reads
     private var _frames: Int64 = 0
@@ -642,7 +784,8 @@ final class Recording {
     var sidePeaks: [Float] { lock.lock(); defer { lock.unlock() }; return _sidePeaks }
     /// The working files that exist: gone for good, or to the Trash.
     func removeFiles(trash: Bool) {
-        for u in [url, sideURL] where FileManager.default.fileExists(atPath: u.path) {
+        lock.lock(); discarded = true; lock.unlock()             // a cleaned file still being written removes itself
+        for u in [url, sideURL, cleanURL] where FileManager.default.fileExists(atPath: u.path) {
             if trash { try? FileManager.default.trashItem(at: u, resultingItemURL: nil) } else { try? FileManager.default.removeItem(at: u) }
         }
     }
@@ -731,7 +874,10 @@ final class Recording {
             }
             let src = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
             let side = hasSide ? try AVAudioFile(forReading: sideURL, commonFormat: .pcmFormatFloat32, interleaved: false) : nil
-            let outFormat = side?.processingFormat ?? src.processingFormat, ml = micLevel, sl = sideLevel
+            let outFormat = side?.processingFormat ?? src.processingFormat, ml = micLevel, sl = sideLevel, mm = micMutes, sm = sideMutes
+            if side != nil, !sm.isEmpty, useClean { makeClean() }                                    // what Play uses there (waits if it is still being made)
+            let cleaned = side != nil && !sm.isEmpty && useClean && clean == .ready ? try AVAudioFile(forReading: cleanURL, commonFormat: .pcmFormatFloat32, interleaved: false) : nil
+            let cleanBuf = cleaned.flatMap { AVAudioPCMBuffer(pcmFormat: $0.processingFormat, frameCapacity: 32768) }
             let write: (AVAudioPCMBuffer) throws -> Void, close: () throws -> Void
             switch format {
             case .m4a, .wav:
@@ -762,18 +908,26 @@ final class Recording {
             let sideBuf = side.flatMap { AVAudioPCMBuffer(pcmFormat: $0.processingFormat, frameCapacity: 32768) }, mix = side.flatMap { AVAudioPCMBuffer(pcmFormat: $0.processingFormat, frameCapacity: 32768) }
             for c in group {
                 src.framePosition = c.lowerBound; side?.framePosition = c.lowerBound
-                var left = Int64(c.count)
+                var left = Int64(c.count), pos = c.lowerBound
                 while left > 0 {
                     try src.read(into: buf, frameCount: AVAudioFrameCount(min(left, 32768)))
                     guard buf.frameLength > 0 else { break }
                     if let side, let sideBuf, let mix, let m = buf.floatChannelData, let o = mix.floatChannelData {     // what Play sounds like is what is written
                         try side.read(into: sideBuf, frameCount: buf.frameLength)
                         let have = Int(sideBuf.frameLength)
+                        if let cleaned, let cleanBuf, sm.contains(where: { $0.upperBound > pos && $0.lowerBound < pos + Int64(buf.frameLength) }) {
+                            cleaned.framePosition = pos
+                            try cleaned.read(into: cleanBuf, frameCount: buf.frameLength)
+                            let got = Int64(cleanBuf.frameLength)
+                            ClipEdit.pieces(pos..<pos + got, by: sm) { r, inside in if inside { for i in Int(r.lowerBound - pos)..<Int(r.upperBound - pos) { m[0][i] = cleanBuf.floatChannelData![0][i] } } }
+                        }
+                        Recording.silence(m[0], Int(buf.frameLength), at: pos, mm)
+                        for ch in 0..<2 { Recording.silence(sideBuf.floatChannelData![ch], have, at: pos, sm) }
                         mix.frameLength = buf.frameLength
                         for ch in 0..<2 { for i in 0..<Int(buf.frameLength) { o[ch][i] = max(-1, min(1, m[0][i] * ml + (i < have ? sideBuf.floatChannelData![ch][i] * sl : 0))) } }
                         try write(mix)
                     } else { try write(buf) }
-                    left -= Int64(buf.frameLength)
+                    left -= Int64(buf.frameLength); pos += Int64(buf.frameLength)
                 }
             }
             try close()
@@ -804,6 +958,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
     private let deleteButton = NSButton(title: L("Delete"), target: nil, action: nil)
     private let startOverButton = NSButton(title: L("Start Over"), target: nil, action: nil)
     private let micButton = NSButton(), sideButton = NSButton(), micPick = NSButton(), sidePick = NSButton()
+    private let cleanBox = NSButton(checkboxWithTitle: L("Reduce system audio bleed from mic track"), target: nil, action: nil)
     private let levelsRow = NSStackView(), micLevelSlider = NSSlider(value: 0, minValue: -30, maxValue: 12, target: nil, action: nil), sideLevelSlider = NSSlider(value: 0, minValue: -30, maxValue: 12, target: nil, action: nil)
     private let micLevelLabel = NSTextField(labelWithString: ""), sideLevelLabel = NSTextField(labelWithString: ""), micTrackName = NSTextField(labelWithString: ""), sideTrackName = NSTextField(labelWithString: "")
     private let timeLabel = NSTextField(labelWithString: "0:00.0"), status = NSTextField(labelWithString: "")
@@ -886,9 +1041,11 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
             levelsRow.setCustomSpacing(4, after: image); levelsRow.setCustomSpacing(20, after: label)
         }
         levelsRow.spacing = 8
+        cleanBox.target = self; cleanBox.action = #selector(toggleCleanMicrophone(_:)); cleanBox.controlSize = .small; cleanBox.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        cleanBox.toolTip = L("For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones.")
         syncSources()
         recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
-        let stack = NSStackView(views: [wave, levelsRow, row, status])
+        let stack = NSStackView(views: [wave, levelsRow, cleanBox, row, status])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
         wave.setContentHuggingPriority(.init(1), for: .vertical)             // the waveform takes the spare height
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 12, right: 16)
@@ -992,6 +1149,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         setLevels(micDB: reset && (s as? NSSlider) === micLevelSlider ? 0 : micLevelSlider.doubleValue, sideDB: reset && (s as? NSSlider) === sideLevelSlider ? 0 : sideLevelSlider.doubleValue)
     }
     var levelsShown: Bool { !levelsRow.isHidden }
+    var cleanBoxShown: Bool { !cleanBox.isHidden }
     @objc private func micClicked(_ s: Any?) { let on = !micOn; setMicrophone(on: on); if on { drop(micMenu(), under: micButton) } }
     @objc private func sideClicked(_ s: Any?) { let on = !systemOn; setSystem(on: on); if on { drop(sideMenu(), under: sideButton) } }
     private func drop(_ menu: NSMenu, under b: NSButton) { menu.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.height + 4), in: b) }
@@ -1051,6 +1209,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         micButton.isEnabled = state == .ready; sideButton.isEnabled = state == .ready
         micPick.isEnabled = state != .stopped; sidePick.isEnabled = state != .stopped
         levelsRow.isHidden = !(state == .stopped && recording.hasSide)
+        cleanBox.isHidden = levelsRow.isHidden || recording.sideMutes.isEmpty; cleanBox.state = recording.useClean ? .on : .off
         for (slider, label) in [(micLevelSlider, micLevelLabel), (sideLevelSlider, sideLevelLabel)] {
             label.stringValue = slider.doubleValue <= -30 ? L("Off") : slider.doubleValue == 0 ? "0 dB" : String(format: "%+.0f dB", slider.doubleValue)
         }
@@ -1069,7 +1228,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         splitButton.isEnabled = canSplit
         deleteButton.isEnabled = hasAudio
         saveButton.isEnabled = hasAudio
-        wave.set(peaks: recording.peaks, side: recording.hasSide ? recording.sidePeaks : nil, levels: (recording.micLevel, recording.sideLevel), names: (recording.micName, recording.sideName),
+        wave.set(peaks: Recording.flat(recording.useClean && recording.clean == .ready ? Recording.patched(recording.peaks, recording.cleanPeaks, recording.sideMutes, rate) : recording.peaks, recording.micMutes, rate), side: recording.hasSide ? Recording.flat(recording.sidePeaks, recording.sideMutes, rate) : nil, levels: (recording.micLevel, recording.sideLevel), names: (recording.micName, recording.sideName),
                  clips: recording.clips, sampleRate: rate, live: state != .stopped)
         if state == .stopped {
             wave.playhead = playheadFrames
@@ -1079,7 +1238,12 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
             t.addAttribute(.font, value: timeLabel.font as Any, range: NSRange(location: 0, length: t.length))
             timeLabel.attributedStringValue = t
             let n = recording.clips.count
-            status.stringValue = !hasAudio ? L("Nothing left. Undo with ⌘Z.") : wave.selection != nil ? L("Trim keeps the selection, Delete removes it.")
+            let lane = recording.hasSide && wave.selection != nil ? wave.selectionLane : nil
+            status.stringValue = !hasAudio ? L("Nothing left. Undo with ⌘Z.")
+                : cleaning ? String(format: L("Taking %@ out of the microphone track too…"), recording.sideName)
+                : lane != nil ? String(format: L("Only %@ is selected. Delete silences this part, Trim the rest."), lane == 0 ? recording.micName : recording.sideName)
+                : wave.selection != nil ? L("Trim keeps the selection, Delete removes it.")
+                : recording.hasSide && n <= 1 ? L("Drag on one track to select a part of it, or across both tracks. Click to move the playhead.")
                 : n > 1 ? String(format: L("%d clips. Drag to select a part, click to move the playhead."), n) : L("Drag to select a part, click to move the playhead. Split cuts at the playhead.")
         } else {
             timeLabel.stringValue = Self.clock(recording.recordedSeconds)
@@ -1161,6 +1325,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         else {
             if pausedAt >= ClipEdit.length(recording.clips) { pausedAt = 0 }
             let end = wave.selection.flatMap { $0.contains(pausedAt) ? $0.upperBound : nil }       // inside a selection: play just that
+            player.mutes = (recording.micMutes, recording.sideMutes)
             player.play(recording.clips, from: pausedAt, to: end)
             ticker = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
                 guard let self else { return }
@@ -1176,7 +1341,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         let was = player.isPlaying
         if was { player.stop() }
         pausedAt = max(0, min(t, ClipEdit.length(recording.clips)))
-        if was { player.play(recording.clips, from: pausedAt, to: nil) }
+        if was { player.mutes = (recording.micMutes, recording.sideMutes); player.play(recording.clips, from: pausedAt, to: nil) }
         refresh()
     }
 
@@ -1198,11 +1363,67 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         refresh()
     }
 
+    /// One track's silenced parts change (the other track and the length stay): its own undo step.
+    private func setMutes(_ mic: [Range<Int64>], _ side: [Range<Int64>], _ name: String) {
+        let old = (recording.micMutes, recording.sideMutes)
+        guard mic != old.0 || side != old.1 else { return }
+        if player.isPlaying { player.stop() }
+        edits.groupsByEvent = false
+        edits.beginUndoGrouping()
+        edits.registerUndo(withTarget: self) { $0.setMutes(old.0, old.1, name) }
+        edits.setActionName(name)
+        edits.endUndoGrouping()
+        recording.micMutes = mic; recording.sideMutes = side
+        recording.saved = false
+        wave.selection = nil
+        cleanIfNeeded()
+        refresh()
+    }
+    /// The first time part of the Mac's side is silenced: the microphone heard the speakers too, so a copy of it with the
+    /// Mac's sound taken out is made (off the main thread) and used for those parts. Until it is there they play as recorded.
+    private(set) var cleaning = false
+    private func cleanIfNeeded() {
+        guard recording.hasSide, recording.useClean, !recording.sideMutes.isEmpty, recording.clean == .none, !cleaning else { return }
+        let r = recording
+        cleaning = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            r.makeClean()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.cleaning = false
+                guard self.recording === r, self.state == .stopped else { return }
+                self.reloadPlayer()
+            }
+        }
+    }
+    /// The player takes up the recording's files again (the cleaned microphone came, or is no longer wanted), playing on if it was.
+    private func reloadPlayer() {
+        let was = player.isPlaying
+        if was { pausedAt = player.position }
+        player.load(recording); player.setLevels(recording.micLevel, recording.sideLevel)
+        if was { player.play(recording.clips, from: pausedAt, to: nil) }
+        refresh()
+    }
+    /// The checkbox under the level sliders, there only once part of the Mac's track has been deleted (and Edit › Reduce
+    /// System Audio Bleed from Mic Track): remembered for later recordings too.
+    @objc func toggleCleanMicrophone(_ s: Any?) { setCleanMicrophone(!recording.useClean) }
+    func setCleanMicrophone(_ on: Bool) {
+        RecordingInput.cleanMicrophone = on
+        guard recording.useClean != on else { refresh(); return }
+        recording.useClean = on
+        if state == .stopped, recording.hasSide, !recording.sideMutes.isEmpty { recording.saved = false; cleanIfNeeded(); reloadPlayer() } else { refresh() }
+    }
+    /// Silences `parts` (frames of the working file) of the track in `lane` (0 the microphone, 1 the Mac's side).
+    private func silence(_ lane: Int, _ parts: [Range<Int64>], _ name: String) {
+        setMutes(lane == 0 ? ClipEdit.union(recording.micMutes, parts) : recording.micMutes, lane == 1 ? ClipEdit.union(recording.sideMutes, parts) : recording.sideMutes, name)
+    }
+
     private var canSplit: Bool { ClipEdit.split(recording.clips, at: playheadFrames).count > recording.clips.count }
 
     /// Trim: only the selection stays.
     @objc func trim(_ s: Any?) {
         guard state == .stopped, let sel = wave.selection else { return }
+        if recording.hasSide, let lane = wave.selectionLane { silence(lane, ClipEdit.delete(recording.clips, sel), L("Trim")); return }     // one track: the rest of it falls silent
         pausedAt = 0
         setClips(ClipEdit.keep(recording.clips, sel), L("Trim"))
     }
@@ -1216,6 +1437,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
     /// Delete: the selection goes; with no selection, the clip under the playhead (when there are several).
     @objc func deleteSelection(_ s: Any?) {
         guard state == .stopped, hasAudio else { return }
+        if let sel = wave.selection, recording.hasSide, let lane = wave.selectionLane { silence(lane, ClipEdit.slice(recording.clips, sel), L("Delete")); return }
         if let sel = wave.selection { pausedAt = sel.lowerBound; setClips(ClipEdit.delete(recording.clips, sel), L("Delete")); return }
         let starts = ClipEdit.starts(recording.clips)
         guard recording.clips.count > 1, let i = starts.lastIndex(where: { $0 <= playheadFrames }) else { NSSound.beep(); return }
@@ -1242,6 +1464,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         recording = Recording()
         recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
         edits.removeAllActions()
+        cleaning = false
         wave.selection = nil; pausedAt = 0
         micLevelSlider.doubleValue = 0; sideLevelSlider.doubleValue = 0
         state = .ready
@@ -1261,6 +1484,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         case #selector(split(_:)): return state == .stopped && canSplit
         case #selector(deleteSelection(_:)), #selector(saveDocument(_:)): return state == .stopped && hasAudio
         case #selector(startOver(_:)): return state == .stopped
+        case #selector(toggleCleanMicrophone(_:)): item.state = recording.useClean ? .on : .off; return state == .stopped && recording.hasSide && !recording.sideMutes.isEmpty
         default: return true
         }
     }
@@ -1410,7 +1634,10 @@ private final class RecorderRoot: NSView {
 final class WaveformView: NSView {
     var onSeek: ((Int64) -> Void)?
     var onSelect: ((Range<Int64>?) -> Void)?
-    var selection: Range<Int64>? { didSet { needsDisplay = true } }
+    var selection: Range<Int64>? { didSet { if selection == nil { selectionLane = nil }; needsDisplay = true } }
+    /// With two tracks: the one the selection is in (0 the microphone, 1 the Mac's side), or nil for both.
+    var selectionLane: Int? { didSet { needsDisplay = true } }
+    private var dragLane: Int?
     var playhead: Int64 = 0 { didSet { if playhead != oldValue { follow(); needsDisplay = true } } }
     private var peaks: [Float] = [], clips: [Range<Int64>] = [], sampleRate = 48000.0, live = true
     /// Two tracks: the microphone in the upper lane, the Mac's side in the lower, each drawn at its level.
@@ -1514,7 +1741,8 @@ final class WaveformView: NSView {
         if !live, !cols.isEmpty, max(peaks.max() ?? 0, side?.max() ?? 0) < 0.0005 { note(L("No sound was recorded"), mid) }       // a flat line alone reads as a fault
         if let s = selection, !live {
             NSColor.controlAccentColor.withAlphaComponent(0.25).setFill()
-            NSRect(x: x(s.lowerBound), y: 0, width: max(1, x(s.upperBound) - x(s.lowerBound)), height: bounds.height).fill()
+            let half = bounds.height / 2, one = side == nil ? nil : selectionLane
+            NSRect(x: x(s.lowerBound), y: one == 1 ? half : 0, width: max(1, x(s.upperBound) - x(s.lowerBound)), height: one == nil ? bounds.height : half).fill()
         }
         NSColor.labelColor.withAlphaComponent(0.85).setFill()
         let offset = live ? CGFloat(n - cols.count) * step : 0          // a short live recording sits at the right, growing left
@@ -1553,12 +1781,15 @@ final class WaveformView: NSView {
 
     override func mouseDown(with e: NSEvent) {
         guard !live, total > 0 else { return }
-        dragStart = frame(atX: convert(e.locationInWindow, from: nil).x)
+        let p = convert(e.locationInWindow, from: nil)
+        dragStart = frame(atX: p.x); dragLane = lane(atY: p.y)
     }
+    private func lane(atY y: CGFloat) -> Int? { side == nil ? nil : y < bounds.height / 2 ? 0 : 1 }
     override func mouseDragged(with e: NSEvent) {
         guard let a = dragStart else { return }
-        let b = frame(atX: convert(e.locationInWindow, from: nil).x)
+        let p = convert(e.locationInWindow, from: nil), b = frame(atX: p.x)
         selection = abs(x(b) - x(a)) > 3 ? min(a, b)..<max(a, b) : nil
+        selectionLane = selection != nil && lane(atY: p.y) == dragLane ? dragLane : nil      // a drag that stays in one track selects only it
         onSelect?(selection)
     }
     override func mouseUp(with e: NSEvent) {
@@ -1578,16 +1809,48 @@ final class ClipPlayer {
     private let level = AVAudioUnitEQ(numberOfBands: 1), level2 = AVAudioUnitEQ(numberOfBands: 1)      // only their overall gain is used (a player node's volume stops at 1)
     /// 0 in the test harness, which plays without making a sound.
     static var volume: Float = 1
-    private var file: AVAudioFile?, file2: AVAudioFile?
+    private var file: AVAudioFile?, file2: AVAudioFile?, cleaned: AVAudioFile?      // cleaned: the microphone without the Mac's sound, for where the Mac's side is silenced
     private var startFrame: Int64 = 0, endFrame: Int64 = 0, gen = 0
     private(set) var isPlaying = false
     private var stoppedAt: Int64 = 0
 
     private var attached = false, wired = false
+    /// Parts of each track that play as silence (frames of its file, sorted): the microphone's, the Mac's side's.
+    var mutes: ([Range<Int64>], [Range<Int64>]) = ([], [])
+    private var quietBuffers: [AVAudioFormat: AVAudioPCMBuffer] = [:]
+    private func quiet(_ f: AVAudioFormat) -> AVAudioPCMBuffer? {
+        if let b = quietBuffers[f] { return b }
+        let b = ClipPlayer.empty(f, 16384); quietBuffers[f] = b; return b
+    }
+    private static func empty(_ f: AVAudioFormat, _ n: AVAudioFrameCount) -> AVAudioPCMBuffer? {
+        guard let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: n), let ch = b.floatChannelData else { return nil }
+        b.frameLength = n
+        for c in 0..<Int(f.channelCount) { memset(ch[c], 0, Int(n) * MemoryLayout<Float>.size) }
+        return b
+    }
+    /// Lays the file frames `r` on `node`, with silence of the same length where `mutes` cover them and, where `swaps`
+    /// cover them, the same frames of `other`.
+    private func lay(_ node: AVAudioPlayerNode, _ file: AVAudioFile, _ r: Range<Int64>, _ mutes: [Range<Int64>], other: AVAudioFile? = nil, swaps: [Range<Int64>] = []) {
+        ClipEdit.pieces(r, by: mutes) { a, muted in
+            guard muted else {
+                ClipEdit.pieces(a, by: other == nil ? [] : swaps) { b, swapped in node.scheduleSegment(swapped ? other! : file, startingFrame: b.lowerBound, frameCount: AVAudioFrameCount(b.count), at: nil) }
+                return
+            }
+            var left = Int64(a.count)
+            while left > 0 {                         // one empty buffer laid again and again, so a long silence holds no memory
+                let k = AVAudioFrameCount(min(left, 16384))
+                if let b = k == 16384 ? quiet(file.processingFormat) : ClipPlayer.empty(file.processingFormat, k) { node.scheduleBuffer(b, at: nil) }
+                left -= Int64(k)
+            }
+        }
+    }
     /// A two-track recording brings its second file (the Mac's side), played in step with the first.
     func load(_ r: Recording) {
         if isPlaying { halt() }
         file = try? AVAudioFile(forReading: r.url); file2 = r.hasSide ? try? AVAudioFile(forReading: r.sideURL) : nil
+        mutes = (r.micMutes, r.sideMutes)
+        cleaned = r.hasSide && r.useClean && r.clean == .ready ? try? AVAudioFile(forReading: r.cleanURL) : nil
+        if let c = cleaned, c.processingFormat != file?.processingFormat { cleaned = nil }
         wired = false                                // the next recording in this window may have another format
     }
     func setLevels(_ mic: Float, _ side: Float) {
@@ -1625,8 +1888,9 @@ final class ClipPlayer {
         for c in clips {
             let n = Int64(c.count), lo = max(t, at), hi = min(stopAt, at + n)
             if hi > lo {
-                node.scheduleSegment(file, startingFrame: c.lowerBound + lo - at, frameCount: AVAudioFrameCount(hi - lo), at: nil)
-                if let file2 { node2.scheduleSegment(file2, startingFrame: c.lowerBound + lo - at, frameCount: AVAudioFrameCount(hi - lo), at: nil) }
+                let part = (c.lowerBound + lo - at)..<(c.lowerBound + hi - at)
+                lay(node, file, part, file2 == nil ? [] : mutes.0, other: cleaned, swaps: mutes.1)
+                if let file2 { lay(node2, file2, part, mutes.1) }
                 scheduled = true
             }
             at += n

@@ -160,15 +160,15 @@ do {        // the Mac's side at another rate (an output device at 44.1 kHz): st
     var l: [Float] = []
     let m = AudioMixer { b in l.append(contentsOf: UnsafeBufferPointer(start: b.floatChannelData![0], count: Int(b.frameLength))) }
     let f = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
-    func sys(_ k: Int) {
+    func sys(_ k: Int) {                      // buffer k arrives when its sound ends
         let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: 4410)!; b.frameLength = 4410
         for c in 0..<2 { for i in 0..<4410 { b.floatChannelData![c][i] = 0.3 * Float(sin(2 * .pi * 3000 * Double(k * 4410 + i) / 44100)) } }
-        m.system(b)
+        m.system(b, at: Double(k + 1) * 0.1)
     }
-    sys(0)                                    // one buffer ahead, as a running capture is: the converter hands frames out unevenly
-    for k in 0..<10 {
-        sys(k + 1); m.microphone(tone(rate: 48000, channels: 1, from: k * 4800, frames: 4800))
+    for k in 0..<10 {                         // the converter hands frames out unevenly
+        sys(k); m.microphone(tone(rate: 48000, channels: 1, from: k * 4800, frames: 4800), at: Double(k + 1) * 0.1)
     }
+    m.flush()
     let mid = Array(l[9600..<38400])
     check(l.count == 48000 && abs(level(mid, 3000) - 0.3) < 0.05 && abs(level(mid, 440) - 0.5) < 0.05, "mix: system sound at 44.1 kHz is brought to 48 kHz (3 kHz \(String(format: "%.2f", level(mid, 3000))))")
 }
@@ -180,9 +180,10 @@ for (rate, withSystem) in [(44100.0, true), (16000.0, true), (48000.0, true), (4
     }
     let step = Int(rate) / 10
     for k in 0..<10 {                                  // one second, a tenth at a time
-        if withSystem { m.system(sine(3000, amp: 0.3, from: k * 4800, frames: 4800)) }
-        m.microphone(tone(rate: rate, channels: 1, from: k * step, frames: step))
+        if withSystem { m.system(sine(3000, amp: 0.3, from: k * 4800, frames: 4800), at: Double(k + 1) * 0.1) }
+        m.microphone(tone(rate: rate, channels: 1, from: k * step, frames: step), at: Double(k + 1) * 0.1)
     }
+    m.flush()
     let tag = "mix \(Int(rate)) Hz microphone" + (withSystem ? "" : ", no system sound")
     check(formatOK && abs(l.count - 48000) < 600 && l.count == r.count, "\(tag): one second of 48 kHz stereo came out (\(l.count) frames)")
     if l.count > 40000 {
@@ -193,9 +194,28 @@ for (rate, withSystem) in [(44100.0, true), (16000.0, true), (48000.0, true), (4
 do {        // system sound that arrives with no microphone to pace it is held to half a second, then goes out with the next microphone sound
     var n = 0
     let m = AudioMixer { n += Int($0.frameLength) }
-    for k in 0..<20 { m.system(sine(3000, amp: 0.3, from: k * 4800, frames: 4800)) }
-    m.microphone(tone(rate: 48000, channels: 1, from: 0, frames: 4800))
+    for k in 0..<20 { m.system(sine(3000, amp: 0.3, from: k * 4800, frames: 4800), at: Double(k + 1) * 0.1) }
+    m.microphone(tone(rate: 48000, channels: 1, from: 0, frames: 4800), at: 2.0); m.flush()
     check(n == 4800, "mix: the microphone sets the pace (\(n) frames out for 4800 in)")
+}
+do {        // the two tracks are in step: a click at the same moment in both lands on the same frame, though the Mac's side started
+            // 0.45 s earlier, pauses for half a second and comes in other buffer sizes
+    var mic: [Float] = [], side: [Float] = []
+    let m = AudioMixer { _ in }
+    m.separate = { a, b in mic.append(contentsOf: UnsafeBufferPointer(start: a.floatChannelData![0], count: Int(a.frameLength))); side.append(contentsOf: UnsafeBufferPointer(start: b.floatChannelData![0], count: Int(b.frameLength))) }
+    let clicks = [48000, 120000]              // at 1.0 s and 2.5 s on the clock
+    func buf(_ channels: Int, from: Int, frames: Int) -> AVAudioPCMBuffer {
+        let b = AVAudioPCMBuffer(pcmFormat: AVAudioFormat(standardFormatWithSampleRate: 48000, channels: AVAudioChannelCount(channels))!, frameCapacity: AVAudioFrameCount(frames))!; b.frameLength = AVAudioFrameCount(frames)
+        for c in 0..<channels { for i in 0..<frames { b.floatChannelData![c][i] = clicks.contains(from + i) ? 1 : 0 } }
+        return b
+    }
+    var events: [(Double, Bool, Int, Int)] = []           // when it arrives, microphone?, first frame, frames
+    var f = 0; while f < 144000 { if f < 72000 || f >= 96000 { events.append((Double(f + 3000) / 48000 + 0.002, false, f, 3000)) }; f += 3000 }      // the Mac's side: nothing from 1.5 s to 2.0 s
+    f = 21600; while f < 144000 { events.append((Double(f + 4096) / 48000 - 0.003, true, f, 4096)); f += 4096 }                                     // the microphone from 0.45 s
+    for e in events.sorted(by: { $0.0 < $1.0 }) { if e.1 { m.microphone(buf(1, from: e.2, frames: e.3), at: e.0) } else { m.system(buf(2, from: e.2, frames: e.3), at: e.0) } }
+    m.flush()
+    let a = mic.indices.filter { mic[$0] > 0.5 }, b = side.indices.filter { side[$0] > 0.5 }
+    check(mic.count == side.count && a.count == 2 && b.count == 2 && zip(a, b).allSatisfy { abs($0 - $1) <= 480 }, "mix: the two tracks are in step (clicks at \(a) and \(b))")
 }
 // a failure in either half of the mix reaches the recorder, and starting either twice never happens
 do {
@@ -240,12 +260,64 @@ do {
             check(size > 1000 && (f == .ogg || abs(seconds(u) - 2) < 0.06), "tracks: \(f.rawValue) written, \(size) bytes")
         } catch { check(false, "tracks: \(f.rawValue) export: \(error.localizedDescription)") }
     }
+    // one track silenced for a stretch: the other sounds on, the length stays, and it holds through a later cut
+    r.micMutes = ClipEdit.union([24000..<40000], [36000..<52800])
+    let mutedURL = out.appendingPathComponent("tracks-muted.wav"); _ = try? r.export(to: mutedURL, format: .wav)
+    let md = samples(mutedURL), flat = Recording.flat(r.peaks, r.micMutes, 48000)
+    check(r.micMutes == [24000..<52800] && md.count == 96000 && level(Array(md[26400..<45600]), 440) < 0.01 && abs(level(Array(md[26400..<45600]), 3000) - 0.3) < 0.03 && abs(level(Array(md[2400..<21600]), 440) - 0.5) < 0.03,
+          "tracks: a silenced part of the microphone is silent in the saved file, the Mac's side sounds on")
+    check(flat.count == r.peaks.count && flat[50..<110].allSatisfy { $0 == 0 } && flat[0..<50].allSatisfy { $0 > 0.4 } && flat[110...].allSatisfy { $0 > 0.4 }, "tracks: the silenced part is flat in the waveform")
     r.clips = ClipEdit.delete(r.clips, 0..<48000)
+    do {
+        let u = out.appendingPathComponent("tracks-muted-cut.wav"); _ = try? r.export(to: u, format: .wav); let d = samples(u)
+        check(d.count == 48000 && level(Array(d[600..<4200]), 880) < 0.01 && abs(level(Array(d[600..<4200]), 3000) - 0.3) < 0.05, "tracks: the silence stays on the same sound after a cut")
+    }
     let cutURL = out.appendingPathComponent("tracks-cut.wav"); _ = try? r.export(to: cutURL, format: .wav)
     let tail = samples(cutURL)
     check(tail.count == 48000 && abs(level(Array(tail[9600..<38400]), 880) - 0.5) < 0.03 && abs(level(Array(tail[9600..<38400]), 3000) - 0.3) < 0.03, "tracks: an edit cuts both tracks alike")
     r.removeFiles(trash: false)
     check(!FileManager.default.fileExists(atPath: r.url.path) && !FileManager.default.fileExists(atPath: r.sideURL.path), "tracks: both working files are removed together")
+}
+var echoTake: Recording?
+// without headphones the microphone hears the Mac: where the Mac's side is silenced, its sound comes out of the microphone too
+for bleed in [true, false] {
+    var seed: UInt64 = 12345
+    func noise(_ n: Int, _ amp: Float) -> [Float] { (0..<n).map { _ in seed = seed &* 6364136223846793005 &+ 1442695040888963407; return (Float((seed >> 40) & 0xFFFF) / 32768 - 1) * amp } }
+    let n = 576000, l = noise(n, 0.3), rr = noise(n, 0.3)
+    let voice = (0..<n).map { Float(0.2 * sin(2 * .pi * 440 * Double($0) / 48000)) }
+    let echo = (0..<n).map { bleed ? 0.3 * ($0 >= 100 ? l[$0 - 100] : 0) + 0.2 * ($0 >= 130 ? rr[$0 - 130] : 0) : 0 }
+    Recording(url: out.appendingPathComponent("work-echo-\(bleed).caf")).removeFiles(trash: false)       // (a removed recording never makes a cleaned file)
+    let r = Recording(url: out.appendingPathComponent("work-echo-\(bleed).caf"))
+    let mono = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!, stereo = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
+    for k in 0..<n / 4800 {
+        let m = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: 4800)!, s = AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: 4800)!; m.frameLength = 4800; s.frameLength = 4800
+        for i in 0..<4800 { let j = k * 4800 + i; m.floatChannelData![0][i] = voice[j] + echo[j]; s.floatChannelData![0][i] = l[j]; s.floatChannelData![1][i] = rr[j] }
+        r.append(m, side: s)
+    }
+    r.finish()
+    r.sideMutes = [96000..<288000]
+    if bleed {                                // not ticked (as it comes): the Mac's track is silenced and the microphone left alone
+        let off = out.appendingPathComponent("echo-off.wav"); _ = try? r.export(to: off, format: .wav)
+        let d = samples(off)
+        check(!r.useClean && r.clean == .none && d.count == n && (144000..<240000).allSatisfy { abs(d[$0] - voice[$0] - echo[$0]) < 0.001 }, "echo: unticked, the microphone is as recorded where the Mac's side is silenced")
+    }
+    r.useClean = true
+    let u = out.appendingPathComponent("echo-\(bleed).wav")
+    do { _ = try r.export(to: u, format: .wav) } catch { check(false, "echo: export bleed \(bleed) clean \(r.clean) \(error)") }
+    let d = samples(u)
+    func power(_ a: [Float]) -> Double { a.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(max(1, a.count)) }
+    guard d.count == n else { check(false, "echo: \(d.count) frames saved"); continue }
+    let inside = (144000..<240000).map { d[$0] - voice[$0] }, outside = (336000..<480000).map { d[$0] - voice[$0] - echo[$0] - l[$0] }
+    if bleed {
+        let left = 10 * log10(power(inside) / power(Array(echo[144000..<240000])))
+        check(r.clean == .ready && FileManager.default.fileExists(atPath: r.cleanURL.path) && left < -15, "echo: where the Mac's side is silenced its sound is taken out of the microphone (\(String(format: "%.0f", left)) dB left), the voice stays")
+        check(power(outside) < 1e-6, "echo: the rest of the microphone track is as recorded")
+        check(abs(r.cleanPeaks.count - r.peaks.count) <= 1 && Recording.patched(r.peaks, r.cleanPeaks, r.sideMutes, 48000)[300..<500].allSatisfy { $0 < 0.26 } && r.peaks[300..<500].allSatisfy { $0 > 0.26 }, "echo: the waveform shows the cleaned microphone there")
+    } else {
+        check(r.clean == .nothing && !FileManager.default.fileExists(atPath: r.cleanURL.path) && power(inside) < 1e-6 && power(outside) < 1e-6, "echo: with headphones (nothing of the Mac in the microphone) the microphone is left exactly as recorded")
+    }
+    if bleed { echoTake = r; continue }           // played further down, once playing is silent
+    r.removeFiles(trash: false)
 }
 // another microphone taking over mid-recording: its sound is brought to the file's rate and channels
 do {
@@ -490,9 +562,49 @@ do {      // two tracks in the window: recorded apart, switched while running, l
     wc.chooseSide(.system); spin(0.6)
     check(parts == 2 && wc.state == .recording && wc.recording.frames > before + 9600 && RecordingInput.current == .system, "tracks: the Mac's side is switched while recording")
     wc.stopRecording(); spin(0.2)
+    check(!wc.cleanBoxShown, "echo: no checkbox while nothing of the Mac's track is deleted")
     check(wc.recording.hasSide && wc.levelsShown && wc.wave.lanes == 2 && FileManager.default.fileExists(atPath: wc.recording.sideURL.path), "tracks: stopped with two tracks and their level sliders")
     shot("tracks-dark")
     w.setContentSize(NSSize(width: 600, height: 230)); spin(0.1); shot("tracks-narrow"); w.setContentSize(NSSize(width: 640, height: 230))
+    do {      // one track selected: Delete silences that part of it, Trim the rest of it; the other track and the length stay
+        let len = ClipEdit.length(wc.recording.clips), h = wc.wave.bounds.height
+        func ev(_ t: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: t, location: wc.wave.convert(NSPoint(x: x, y: y), to: nil), modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        wc.wave.mouseDown(with: ev(.leftMouseDown, 100, h * 0.75)); wc.wave.mouseDragged(with: ev(.leftMouseDragged, 300, h * 0.8))
+        check(wc.wave.selection != nil && wc.wave.selectionLane == 1, "select: a drag inside the lower track selects only it")
+        spin(0.1); shot("tracks-select-side")
+        wc.wave.mouseDragged(with: ev(.leftMouseDragged, 300, h * 0.2))
+        check(wc.wave.selection != nil && wc.wave.selectionLane == nil, "select: a drag across both tracks selects both")
+        wc.wave.mouseUp(with: ev(.leftMouseUp, 300, h * 0.2)); wc.wave.selection = nil
+        check(wc.wave.selectionLane == nil, "select: no selection, no track")
+        wc.recording.saved = true
+        wc.wave.selection = 24000..<48000; wc.wave.selectionLane = 1; wc.wave.onSelect?(wc.wave.selection)
+        wc.deleteSelection(nil); spin(0.1)
+        check(ClipEdit.length(wc.recording.clips) == len && wc.recording.sideMutes == [24000..<48000] && wc.recording.micMutes.isEmpty && wc.wave.selection == nil && !wc.recording.saved,
+              "silence: Delete on one track silences that part of it and keeps the length")
+        shot("tracks-silenced")
+        wc.wave.selection = 0..<12000; wc.deleteSelection(nil)
+        check(ClipEdit.length(wc.recording.clips) == len - 12000 && wc.recording.sideMutes == [24000..<48000], "silence: a later cut of both tracks leaves the silence where it was")
+        wc.undoEdit(nil); wc.undoEdit(nil)
+        check(ClipEdit.length(wc.recording.clips) == len && wc.recording.sideMutes.isEmpty, "silence: undo brings the sound back")
+        wc.redoEdit(nil); wc.redoEdit(nil)
+        check(ClipEdit.length(wc.recording.clips) == len - 12000 && wc.recording.sideMutes == [24000..<48000], "silence: redo silences it again")
+        wc.wave.selection = 4800..<9600; wc.wave.selectionLane = 0; wc.trim(nil)
+        check(wc.recording.micMutes == [12000..<16800, 21600..<len] && ClipEdit.length(wc.recording.clips) == len - 12000, "silence: Trim on one track silences the rest of it (\(wc.recording.micMutes))")
+        wc.wave.onSeek?(0); wc.togglePlay(nil); spin(0.5)
+        check(wc.player.isPlaying && wc.player.position > 12000, "silence: the playhead moves through the silenced microphone (\(wc.player.position))")
+        wc.togglePlay(nil)
+        wc.wave.onSeek?(len - 12000 - 9600); wc.togglePlay(nil); spin(0.7)
+        check(!wc.player.isPlaying, "silence: play reaches the end")
+        check(wc.cleanBoxShown && !wc.recording.useClean && wc.recording.clean == .none && !wc.cleaning, "echo: the checkbox is there, off, and nothing is cleaned unasked")
+        wc.setCleanMicrophone(true); spin(1.0); shot("tracks-clean-box")
+        check(RecordingInput.cleanMicrophone && wc.recording.useClean && !wc.cleaning && wc.recording.clean != .none, "echo: the window makes the cleaned microphone in the background (\(wc.recording.clean))")
+        wc.undoEdit(nil)
+        check(wc.recording.micMutes.isEmpty, "silence: undo of Trim on one track")
+        wc.setCleanMicrophone(false)
+        check(!RecordingInput.cleanMicrophone && !wc.recording.useClean, "echo: unticking is remembered")
+    }
     wc.recording.saved = true
     wc.setLevels(micDB: -6, sideDB: -30)
     check(!wc.recording.saved && wc.recording.sideLevel == 0 && abs(wc.recording.micLevel - 0.501) < 0.01, "tracks: a level change is unsaved work; the left end is off")
@@ -514,6 +626,18 @@ do {      // two tracks in the window: recorded apart, switched while running, l
     check(wc.player.isPlaying && wc.player.tracks == 1 && !wc.levelsShown, "play: a one-track take plays after a two-track one in the same window")
     wc.togglePlay(nil)
     wc.recording.saved = true; wc.resetRecording(trash: false)
+}
+if let r = echoTake {      // Play goes through the cleaned microphone where the Mac's side is silenced (96000..<288000), and out of it again
+    let p = ClipPlayer(); var ended = false
+    p.onEnd = { ended = true }
+    p.load(r)
+    p.play(r.clips, from: 91200, to: nil); spin(0.5)
+    check(p.isPlaying && p.tracks == 2 && p.position > 100000, "echo: Play runs into the cleaned part (\(p.position))")
+    p.stop()
+    p.play(r.clips, from: 283200, to: 297600); spin(0.8)
+    check(!p.isPlaying && ended, "echo: Play runs out of the cleaned part and ends")
+    r.removeFiles(trash: false)
+    check(!FileManager.default.fileExists(atPath: r.cleanURL.path) && !FileManager.default.fileExists(atPath: r.url.path), "echo: the cleaned file goes with the others")
 }
 print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED", "came on screen:", cameOnScreen)
 exit(failed == 0 ? 0 : 1)
