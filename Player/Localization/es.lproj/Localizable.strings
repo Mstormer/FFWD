@@ -15,6 +15,7 @@
 "%g Second%@" = "%g s";
 "%g×" = "%g×";
 "1 type could not be changed (macOS declined, or no other app can open it)." = "No se pudo cambiar 1 tipo (macOS lo rechazó o ninguna otra app puede abrirlo).";
+"A folder opens as a playlist." = "Una carpeta se abre como lista de reproducción.";
 "A-B Loop Off" = "Repetición A-B desactivada";
 "AAC and M4A" = "AAC y M4A";
 "API key" = "Clave de API";
@@ -101,6 +102,7 @@
 "Downloads" = "Descargas";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Arrastra sobre una pista para seleccionar una parte de ella, o sobre las dos. Haz clic para mover el cursor de reproducción.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "Arrastra para seleccionar una parte; haz clic para mover el cabezal de reproducción. «Dividir» corta en el cabezal.";
+"Drop a video here, or click to open" = "Suelta un vídeo aquí o haz clic para abrir";
 "Duration" = "Duración";
 "Dutch" = "Neerlandés";
 "Edit" = "Edición";
@@ -115,7 +117,7 @@
 "Faster" = "Más rápido";
 "File" = "Archivo";
 "File info" = "Información del archivo";
-"File › New Audio Recording records from the microphone. Trim it, split it and save it as M4A, MP3, Ogg or WAV." = "Archivo › Nueva grabación de audio graba desde el micrófono. Recórtala, divídela y guárdala como M4A, MP3, Ogg o WAV.";
+"File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "Archivo › Nueva grabación de audio (⇧⌘N) graba el micrófono, el sonido del Mac o de una app, o ambos en dos pistas con un nivel cada una. Recorta, divide y guarda como M4A, MP3, Ogg o WAV.";
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "Archivo › Buscar subtítulos en línea busca en OpenSubtitles.com. Necesita tu propia cuenta gratuita y una clave de API; Flick no envía nada hasta que pulses Buscar. La clave de API, el nombre de usuario y la contraseña se guardan en tu llavero.";
 "Finding the video…" = "Buscando el vídeo…";
 "Finnish" = "Finés";
@@ -156,6 +158,7 @@
 "It hasn't been saved. Delete moves it to the Trash." = "No se ha guardado. «Eliminar» la mueve a la Papelera.";
 "Italian" = "Italiano";
 "Japanese" = "Japonés";
+"Keep it in view" = "Siempre a la vista";
 "Keep only the selection (⌘T)" = "Conservar solo la selección (⌘T)";
 "Korean" = "Coreano";
 "Language" = "Idioma";
@@ -207,6 +210,7 @@
 "Not supported" = "No compatible";
 "Nothing left. Undo with ⌘Z." = "No queda nada. Deshaz con ⌘Z.";
 "Off" = "Desactivados";
+"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds." = "Desactivado: Flick abre un reproductor vacío donde soltar un vídeo, o en el que hacer clic para elegir uno. Activado: también aparece el cuadro Abrir, lo que puede tardar unos segundos.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg admite aquí uno o dos canales; esta grabación tiene %d.";
 "Onboarding" = "Introducción";
 "Online subtitles" = "Subtítulos en línea";
@@ -217,6 +221,8 @@
 "Open Recent" = "Abrir reciente";
 "Open URL" = "Abrir URL";
 "Open URL…" = "Abrir URL…";
+"Open dialog at launch: Off" = "Cuadro Abrir al iniciar: desactivado";
+"Open dialog at launch: On" = "Cuadro Abrir al iniciar: activado";
 "Open with Flick" = "Abrir con Flick";
 "Open-Source Licenses" = "Licencias de código abierto";
 "OpenSubtitles answered with an error (%d)." = "OpenSubtitles respondió con un error (%d).";
@@ -308,14 +314,15 @@
 "Set Loop End (B)" = "Fijar final de la repetición (B)";
 "Set Loop Start (A)" = "Fijar inicio de la repetición (A)";
 "Settings…" = "Ajustes…";
+"Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "Siete pasos rápidos. Pulsa → o Return para seguir, ← para volver y Esc para cerrar.";
 "Shortcut key" = "Tecla de atajo";
 "Shortcuts" = "Atajos";
 "Show All" = "Mostrar todo";
 "Show Controls" = "Mostrar controles";
 "Show Info" = "Mostrar información";
 "Show Playlist" = "Mostrar lista de reproducción";
+"Show the Open dialog when Flick opens" = "Mostrar el cuadro Abrir al abrir Flick";
 "Show/Hide Subtitles" = "Mostrar/ocultar subtítulos";
-"Six quick steps. Press → or Return to go on, ← to go back, Esc to close." = "Seis pasos rápidos. Pulsa → o Return para continuar, ← para volver, Esc para cerrar.";
 "Size" = "Tamaño";
 "Skip Back %@" = "Retroceder %@";
 "Skip Forward %@" = "Avanzar %@";
@@ -394,6 +401,7 @@
 "Waiting for permission to use the microphone…" = "Esperando permiso para usar el micrófono…";
 "Waveform of the recording" = "Forma de onda de la grabación";
 "Welcome to Flick" = "Te damos la bienvenida a Flick";
+"When Flick opens" = "Al abrir Flick";
 "Window" = "Ventana";
 "Windows Media" = "Windows Media";
 "Working" = "Trabajando…";
@@ -404,3 +412,4 @@
 "macOS hasn't answered yet. Look for a confirmation window, or try again." = "macOS aún no ha respondido. Busca una ventana de confirmación o inténtalo de nuevo.";
 "yt-dlp couldn't find a video at this address" = "yt-dlp no encontró ningún vídeo en esta dirección";
 "“%@” is already in that folder. Choose another name or folder." = "«%@» ya está en esa carpeta. Elige otro nombre u otra carpeta.";
+"⌥P shrinks the player to a small window that stays above every app. ⌥A sends the video to an AirPlay screen. ⇧F switches between fit, fill and stretch." = "⌥P reduce el reproductor a una ventana pequeña que queda por encima de todas las apps. ⌥A envía el vídeo a una pantalla AirPlay. ⇧F alterna entre ajustar, rellenar y estirar.";

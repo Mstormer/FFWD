@@ -21,8 +21,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !args.isEmpty { open(args.map { URL(fileURLWithPath: $0) }) }
         if CommandLine.arguments.contains("--record") { newRecording(start: true) }
         MainActor.assumeIsolated { Updater.shared.scheduleFirstCheck() }          // a timer only: nothing of Sparkle loads until it fires
+        // nothing to open: a blank player to drop a video on (Finder's open event arrives inside this wait), and the
+        // Open panel as well only when the user asked for it (it can take seconds to appear)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
-            if !openedAny { openDocument(nil) }
+            guard !openedAny else { return }
+            let wc = blankPlayer()
+            if Launch.opensPanel { openDocument(nil); tourSoon(wc) }
         }
     }
 
@@ -64,22 +68,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !items.isEmpty else { return }
         openedAny = true
         urls.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+        if fillBlank(items) { return }
         present(PlayerWindowController(urls: items))
     }
 
     private func present(_ wc: PlayerWindowController) {
         windows.append(wc)
         wc.onClose = { [weak self, weak wc] in self?.windows.removeAll { $0 === wc } }
+        wc.onOpen = { [weak self] in self?.openDocument(nil) }
         wc.showWindow(nil)
-        // the tour, the first time a video opens (never in the test harnesses, which have no bundle)
-        if !Tour.seen, Bundle.main.bundleIdentifier != nil {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak wc] in if let wc, wc.window?.isVisible == true, !Tour.seen { Tour.start(in: wc) } }
-        }
+        // not under the Open panel at launch: that case starts it once the panel has gone
+        if !(wc.isEmpty && Launch.opensPanel) { tourSoon(wc) }
     }
 
-    /// Help › Onboarding: the tour again, over the front player window.
+    /// The tour, the first time a player window shows (never in the test harnesses, which have no bundle).
+    private func tourSoon(_ wc: PlayerWindowController) {
+        guard !Tour.seen, Bundle.main.bundleIdentifier != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak wc] in if let wc, wc.window?.isVisible == true, !Tour.seen { Tour.start(in: wc) } }
+    }
+
+    /// A player window with nothing loaded: black, with a place to drop a video or click to open one.
+    @discardableResult private func blankPlayer() -> PlayerWindowController {
+        openedAny = true
+        let wc = PlayerWindowController(urls: [])
+        present(wc)
+        return wc
+    }
+
+    /// What is opened next goes into the blank window, if there is one, instead of a second window.
+    private func fillBlank(_ items: [URL]) -> Bool {
+        guard let blank = windows.first(where: \.isEmpty) else { return false }
+        blank.show(items)
+        blank.window?.makeKeyAndOrderFront(nil)
+        return true
+    }
+
+    /// Help › Onboarding: the tour again, over the front player window (a blank one, if no player is open).
     @objc func showOnboarding(_ s: Any?) {
-        guard let wc = (NSApp.mainWindow?.windowController as? PlayerWindowController) ?? windows.last else { NSSound.beep(); return }
+        let wc = (NSApp.mainWindow?.windowController as? PlayerWindowController) ?? windows.last ?? blankPlayer()
         wc.window?.makeKeyAndOrderFront(nil)
         Tour.start(in: wc)
     }
@@ -89,8 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var d: ObjCBool = false
         return FileManager.default.fileExists(atPath: u.path, isDirectory: &d) && d.boolValue
     }
-    /// Closing the last window quits, but cancelling the Open panel at launch does not: with nothing opened yet the
-    /// menu bar stays, for File › New Audio Recording or another Open.
+    /// Closing the last window quits, the blank player included. (Before the first window, at launch, nothing has
+    /// closed yet, so this isn't asked.)
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { openedAny }
     func applicationWillTerminate(_ n: Notification) {
         windows.forEach { $0.view.savePosition() }
@@ -127,10 +153,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if isFolder(url) { open([url]); return }
         openedAny = true
         if url.isFileURL { NSDocumentController.shared.noteNewRecentDocumentURL(url) }   // File › Open Recent and the Dock menu
-        if let existing = windows.first(where: { $0.url.isFileURL ? $0.url.standardizedFileURL.path == url.standardizedFileURL.path : $0.url == url }) {
+        if let existing = windows.first(where: { w in w.url.map { $0.isFileURL ? $0.standardizedFileURL.path == url.standardizedFileURL.path : $0 == url } == true }) {
             existing.window?.makeKeyAndOrderFront(nil)
             return
         }
+        if fillBlank([url]) { return }
         present(PlayerWindowController(url: url))
     }
 
@@ -181,7 +208,12 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     private(set) var items: [URL]
     private(set) var current: Int
     private var infoShown = false
-    var url: URL { items[current] }
+    /// The video in the window; nil while the window is blank.
+    var url: URL? { items.indices.contains(current) ? items[current] : nil }
+    var isEmpty: Bool { items.isEmpty }
+    /// The blank window's "click to open" (the app's own Open panel).
+    var onOpen: (() -> Void)?
+    private(set) var prompt: OpenPrompt?
     /// Picture in Picture: what the window was before it was made small and floating (nil: not in it).
     private var pipSaved: (frame: NSRect, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior, minSize: NSSize, listHidden: Bool)?
     private var pipChrome: PiPChrome?
@@ -218,7 +250,20 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         list.set(items, current: current)
         list.isHidden = items.count < 2
         install(view)
-        view.load(url)
+        if let url { view.load(url) } else { showPrompt() }
+    }
+
+    private func showPrompt() {
+        let p = OpenPrompt()
+        p.onOpen = { [weak self] in self?.onOpen?() }
+        p.onToggle = { [weak self] on in
+            Launch.opensPanel = on
+            self?.view.badge(on ? L("Open dialog at launch: On") : L("Open dialog at launch: Off"))
+        }
+        p.frame.origin = NSPoint(x: ((host.bounds.width - p.frame.width) / 2).rounded(), y: ((host.bounds.height - p.frame.height) / 2).rounded())
+        p.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
+        host.addSubview(p, positioned: .above, relativeTo: view)
+        prompt = p
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -249,14 +294,15 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             guard let list = self?.list, !list.isHidden, list.alphaValue > 0, let w = list.window else { return false }
             return list.frame.contains(list.superview!.convert(w.mouseLocationOutsideOfEventStream, from: nil))
         }
-        window?.title = url.flickName
-        window?.makeFirstResponder(v)
+        window?.title = url?.flickName ?? "Flick"
+        if let w = window, Tour.current?.window !== w { w.makeFirstResponder(v) }   // a tour over this window keeps the keys
     }
 
     /// Switch to another video in the list, keeping volume, mute and the info panel as they were. If the
     /// player was paused it stays paused, and the new video isn't opened until Play.
     func play(_ i: Int, autoplay: Bool? = nil) {
         guard items.indices.contains(i) else { return }
+        let url = items[i]
         let old = view
         let playing = autoplay ?? old.isPlayingNow
         let sound = old.soundState
@@ -286,6 +332,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     func reopenAV(_ then: PlayerView.AVThen) { reopen(audio: nil, av: then) }
 
     func reopen(audio i: Int?, av: PlayerView.AVThen? = nil) {
+        guard let url else { return }
         let old = view
         let st = old.reopenState
         let sound = old.soundState
@@ -323,7 +370,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     /// Subtitle files dropped on the video are turned on at once, whether it is loaded, playing or paused; anything else opens.
     func handleDrop(_ urls: [URL]) {
         let subs = urls.filter { CaptionParser.sidecarExtensions.contains($0.pathExtension.lowercased()) }
-        if !subs.isEmpty, subs.count == urls.count { view.addSubtitleFiles(subs); return }
+        if !subs.isEmpty, subs.count == urls.count { if !isEmpty { view.addSubtitleFiles(subs) }; return }
         replace(with: urls)
     }
 
@@ -332,6 +379,13 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         let found = Playlist.expand(urls)
         guard !found.isEmpty else { return }
         urls.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+        show(found)
+    }
+
+    /// These videos (already expanded; one may be a web address) in place of what the window had, playing the first.
+    func show(_ found: [URL]) {
+        guard !found.isEmpty else { return }
+        prompt?.removeFromSuperview(); prompt = nil
         items = found
         list.set(items, current: 0)
         list.isHidden = items.count < 2 || inPiP
@@ -396,6 +450,99 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     private func updateMenuKeys() { MainMenu.setPlaylistMode(items.count > 1, visible: !list.isHidden) }
     func windowDidBecomeKey(_ n: Notification) { updateMenuKeys() }
     func windowWillClose(_ n: Notification) { view.teardown(); onClose?() }
+}
+
+/// Whether the macOS Open panel comes up by itself when Flick opens with nothing to play (off: only the blank player).
+enum Launch {
+    static let key = "openPanelAtLaunch"
+    static var opensPanel: Bool {
+        get { UserDefaults.standard.bool(forKey: key) }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+}
+
+/// The middle of a blank player window: a dashed box to drop a video on or click (File › Open…), and under it the
+/// switch for the Open panel at launch. Only as big as its contents, so the rest of the window still drags and
+/// double-clicks as a player does.
+final class OpenPrompt: NSView {
+    var onOpen: (() -> Void)?
+    var onToggle: ((Bool) -> Void)?
+    let box = OpenBox()
+    let auto = NSButton(checkboxWithTitle: L("Show the Open dialog when Flick opens"), target: nil, action: nil)
+
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: 420, height: 222))
+        appearance = NSAppearance(named: .darkAqua)
+        box.frame = NSRect(x: 0, y: 52, width: 420, height: 170)
+        box.onPress = { [weak self] in self?.onOpen?() }
+        addSubview(box)
+        auto.state = Launch.opensPanel ? .on : .off
+        auto.target = self; auto.action = #selector(toggled)
+        auto.sizeToFit()
+        auto.frame.origin = NSPoint(x: ((420 - auto.frame.width) / 2).rounded(), y: 9)
+        // a faint pill behind it: an unchecked box on plain black is all but invisible
+        let pill = CALayer()
+        pill.frame = auto.frame.insetBy(dx: -12, dy: -7)
+        pill.cornerRadius = pill.frame.height / 2
+        pill.backgroundColor = NSColor.white.withAlphaComponent(0.10).cgColor
+        wantsLayer = true
+        layer?.addSublayer(pill)
+        addSubview(auto)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func toggled() { onToggle?(auto.state == .on) }
+    override var mouseDownCanMoveWindow: Bool { false }
+}
+
+/// The dashed box itself; it acts as one button (click, or press through accessibility).
+final class OpenBox: NSView {
+    var onPress: (() -> Void)?
+    private let edge = CAShapeLayer()
+    private let icon = NSImageView()
+    private let title = NSTextField(labelWithString: L("Drop a video here, or click to open"))
+    private let hint = NSTextField(labelWithString: L("A folder opens as a playlist."))
+    private var down = false { didSet { edge.fillColor = NSColor.white.withAlphaComponent(down ? 0.10 : hover ? 0.06 : 0.03).cgColor } }
+    private var hover = false { didSet { edge.fillColor = NSColor.white.withAlphaComponent(down ? 0.10 : hover ? 0.06 : 0.03).cgColor } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        edge.strokeColor = NSColor.white.withAlphaComponent(0.35).cgColor
+        edge.fillColor = NSColor.white.withAlphaComponent(0.03).cgColor
+        edge.lineWidth = 1.5; edge.lineDashPattern = [6, 5]
+        layer?.addSublayer(edge)
+        icon.image = NSImage(systemSymbolName: "arrow.down.to.line", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 30, weight: .regular))
+        icon.contentTintColor = NSColor.white.withAlphaComponent(0.7)
+        title.font = .systemFont(ofSize: 17, weight: .medium); title.textColor = NSColor.white.withAlphaComponent(0.92)
+        hint.font = .systemFont(ofSize: 12); hint.textColor = NSColor.white.withAlphaComponent(0.55)
+        for t in [title, hint] { t.alignment = .center; t.lineBreakMode = .byTruncatingTail }
+        let stack = NSStackView(views: [icon, title, hint]); stack.orientation = .vertical; stack.spacing = 8; stack.setCustomSpacing(14, after: icon)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo: centerXAnchor), stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+                                     stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -24)])
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        setAccessibilityElement(true); setAccessibilityRole(.button); setAccessibilityLabel(title.stringValue)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        edge.frame = bounds
+        edge.path = CGPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), cornerWidth: 14, cornerHeight: 14, transform: nil)
+    }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func hitTest(_ p: NSPoint) -> NSView? { super.hitTest(p) == nil ? nil : self }   // the labels don't take the click
+    override func mouseEntered(with e: NSEvent) { hover = true }
+    override func mouseExited(with e: NSEvent) { hover = false }
+    override func mouseDown(with e: NSEvent) { down = true }
+    override func mouseUp(with e: NSEvent) {
+        let inside = bounds.contains(convert(e.locationInWindow, from: nil))
+        down = false
+        if inside { onPress?() }
+    }
+    override func accessibilityPerformPress() -> Bool { onPress?(); return true }
 }
 
 /// The window's content: the player, the playlist over its right side, and the drop target for files.
@@ -636,6 +783,7 @@ final class PlayerView: NSView {
         controls.scrubber.onStep = { [weak self] by in self?.skip(by) }
         controls.scrubber.onHover = { [weak self] f in self?.preview(at: f) }
         controls.onPlay = { [weak self] in self?.togglePlay() }
+        controls.setRate(rate)        // before any video loads too (a blank player would show the bare word "Button")
         controls.onRate = { [weak self] v in self?.showSpeedMenu(from: v) }
         controls.onCaptions = { [weak self] v in self?.captionsTapped(v) }
         controls.onAirPlay = { [weak self] in self?.showAirPlay() }
@@ -662,7 +810,9 @@ final class PlayerView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var acceptsFirstResponder: Bool { true }
-    override func viewDidMoveToWindow() { window?.makeFirstResponder(self) }
+    override func viewDidMoveToWindow() {
+        if let w = window, Tour.current?.window !== w { w.makeFirstResponder(self) }   // a tour over this window keeps the keys
+    }
     override var mouseDownCanMoveWindow: Bool { true }
 
     override func layout() {
@@ -2041,6 +2191,7 @@ final class PlayerView: NSView {
         if !infoPinned { scheduleHide() }
         flash(hud, L(infoPinned ? "Info Pinned" : "Info Unpinned"))
     }
+    func tourView(_ t: ControlBar.TourTarget) -> NSView { controls.tourView(t) }
     func tourRect(_ t: ControlBar.TourTarget) -> NSRect? {
         let v = controls.tourView(t)
         return v.isHidden || v.window == nil ? nil : v.convert(v.bounds, to: nil)
@@ -2106,6 +2257,8 @@ final class PlayerView: NSView {
 
     /// A short message in the middle of the picture (the playlist's "3 of 12: name" when it's hidden).
     func announce(_ text: String) { flash(status, text) }
+    /// The small badge every setting change shows.
+    func badge(_ text: String) { flash(hud, text) }
 
     private func flash(_ f: NSTextField, _ text: String, hold: Bool = false, width: CGFloat? = nil) {
         f.stringValue = text

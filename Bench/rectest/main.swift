@@ -527,6 +527,75 @@ if CommandLine.arguments.count > 2 {
     check(Tour.current == nil && Tour.seen && !pw.view.pinControls, "tour: Return on the last step closes it and marks it seen")
     watch2.forEach(NotificationCenter.default.removeObserver)
     UserDefaults.standard.removeObject(forKey: "onboardingSeen")
+
+    // a blank player: the prompt, its click and switch, the tour over it, then a video into the same window
+    pwin.orderOut(nil)
+    let video = URL(fileURLWithPath: CommandLine.arguments[2])
+    let bw = PlayerWindowController(urls: [])
+    guard let bwin = bw.window else { fatalError() }
+    let watch3 = adopt(bwin)
+    bwin.setContentSize(NSSize(width: 960, height: 540))
+    bw.showWindow(nil); adopt(bwin).forEach(NotificationCenter.default.removeObserver)
+    var asked = 0
+    bw.onOpen = { asked += 1 }
+    spin(0.5)
+    check(bw.isEmpty && bw.url == nil && bw.prompt?.superview != nil && bwin.title == "Flick", "blank: a player with nothing loaded shows the prompt")
+    check(((bw.view.tourView(.speed) as? NSButton)?.title ?? "").hasSuffix("×"), "blank: the speed control shows a speed with nothing loaded")
+    _ = bw.prompt?.box.accessibilityPerformPress()
+    check(asked == 1, "blank: pressing the box asks for the Open panel")
+    check(!Launch.opensPanel && bw.prompt?.auto.state == .off, "blank: the Open panel at launch is off to begin with")
+    bw.prompt?.auto.performClick(nil)
+    check(Launch.opensPanel, "blank: the switch turns the Open panel at launch on")
+    bw.prompt?.auto.performClick(nil)
+    check(!Launch.opensPanel, "blank: and off again")
+    bw.reopen(audio: nil); bw.togglePlaylist(); bw.view.savePosition()
+    for (ch, code) in [(" ", UInt16(49)), ("c", 8), ("]", 30)] {
+        if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: bwin.windowNumber, context: nil,
+                                    characters: ch, charactersIgnoringModifiers: ch, isARepeat: false, keyCode: code) { bw.view.keyDown(with: e) }
+    }
+    spin(0.2)
+    check(bw.isEmpty, "blank: keys and commands with nothing loaded do nothing")
+    if let img = capture(bwin, cfg2) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("blank.png")) }
+    Tour.start(in: bw)
+    spin(0.4)
+    check(Tour.current != nil, "blank: the tour starts over a blank player")
+    for i in 0..<Tour.steps.count {
+        if let t = Tour.steps[i].target { check(bw.view.tourRect(t) != nil, "blank: tour step \(i + 1) has its control") }
+        if i == 1, let img = capture(bwin, cfg2) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("blank-tour-2.png")) }
+        if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: bwin.windowNumber, context: nil,
+                                    characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) { Tour.current?.keyDown(with: e) }
+        spin(0.3)
+    }
+    check(Tour.current == nil, "blank: the tour closes")
+    UserDefaults.standard.removeObject(forKey: "onboardingSeen")
+    bw.handleDrop([URL(fileURLWithPath: "/nonexistent/a.srt")])
+    check(bw.isEmpty, "blank: a subtitle file alone doesn't fill it")
+    bw.show([video])
+    spin(1.5)
+    check(!bw.isEmpty && bw.url == video && bw.prompt == nil && bw.view.isPlayingNow, "blank: a video opened next plays in the same window, the prompt gone")
+    // a video arriving while the tour is over a blank player: the tour keeps the keys, then hands them to the new view
+    let bw2 = PlayerWindowController(urls: [])
+    guard let bwin2 = bw2.window else { fatalError() }
+    let watch4 = adopt(bwin2)
+    bw2.showWindow(nil); adopt(bwin2).forEach(NotificationCenter.default.removeObserver)
+    spin(0.3)
+    Tour.start(in: bw2)
+    spin(0.3)
+    bw2.show([video])
+    spin(1)
+    check(Tour.current != nil && bwin2.firstResponder === Tour.current, "blank: a video opened under the tour leaves the tour up with the keys")
+    for _ in 0..<Tour.steps.count {
+        if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: bwin2.windowNumber, context: nil,
+                                    characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) { Tour.current?.keyDown(with: e) }
+        spin(0.2)
+    }
+    check(Tour.current == nil && bwin2.firstResponder === bw2.view, "blank: the tour then closes and the new video has the keys")
+    UserDefaults.standard.removeObject(forKey: "onboardingSeen")
+    watch4.forEach(NotificationCenter.default.removeObserver)
+    bw2.close()
+    watch3.forEach(NotificationCenter.default.removeObserver)
+    bw.close()
+    UserDefaults.standard.removeObject(forKey: Launch.key)
 }
 do {      // Start Over: the same window, empty and ready, and the old working file gone
     let old = wc.recording.url

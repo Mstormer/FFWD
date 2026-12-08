@@ -14,6 +14,7 @@
 "%g Second%@" = "%g Second%@";
 "%g×" = "%g×";
 "1 type could not be changed (macOS declined, or no other app can open it)." = "1 type could not be changed (macOS declined, or no other app can open it).";
+"A folder opens as a playlist." = "A folder opens as a playlist.";
 "A-B Loop Off" = "A-B Loop Off";
 "AAC and M4A" = "AAC and M4A";
 "API key" = "API key";
@@ -100,6 +101,7 @@
 "Downloads" = "Downloads";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Drag on one track to select a part of it, or across both tracks. Click to move the playhead.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "Drag to select a part, click to move the playhead. Split cuts at the playhead.";
+"Drop a video here, or click to open" = "Drop a video here, or click to open";
 "Duration" = "Duration";
 "Dutch" = "Dutch";
 "Edit" = "Edit";
@@ -114,7 +116,7 @@
 "Faster" = "Faster";
 "File" = "File";
 "File info" = "File info";
-"File › New Audio Recording records from the microphone. Trim it, split it and save it as M4A, MP3, Ogg or WAV." = "File › New Audio Recording records from the microphone. Trim it, split it and save it as M4A, MP3, Ogg or WAV.";
+"File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV.";
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain.";
 "Finding the video…" = "Finding the video…";
 "Finnish" = "Finnish";
@@ -155,6 +157,7 @@
 "It hasn't been saved. Delete moves it to the Trash." = "It hasn't been saved. Delete moves it to the Trash.";
 "Italian" = "Italian";
 "Japanese" = "Japanese";
+"Keep it in view" = "Keep it in view";
 "Keep only the selection (⌘T)" = "Keep only the selection (⌘T)";
 "Korean" = "Korean";
 "Language" = "Language";
@@ -206,6 +209,7 @@
 "Not supported" = "Not supported";
 "Nothing left. Undo with ⌘Z." = "Nothing left. Undo with ⌘Z.";
 "Off" = "Off";
+"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds." = "Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg can hold one or two channels here; this recording has %d.";
 "Onboarding" = "Onboarding";
 "Online subtitles" = "Online subtitles";
@@ -216,6 +220,8 @@
 "Open Recent" = "Open Recent";
 "Open URL" = "Open URL";
 "Open URL…" = "Open URL…";
+"Open dialog at launch: Off" = "Open dialog at launch: Off";
+"Open dialog at launch: On" = "Open dialog at launch: On";
 "Open with Flick" = "Open with Flick";
 "Open-Source Licenses" = "Open-Source Licenses";
 "OpenSubtitles answered with an error (%d)." = "OpenSubtitles answered with an error (%d).";
@@ -307,14 +313,15 @@
 "Set Loop End (B)" = "Set Loop End (B)";
 "Set Loop Start (A)" = "Set Loop Start (A)";
 "Settings…" = "Settings…";
+"Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "Seven quick steps. Press → or Return to go on, ← to go back, Esc to close.";
 "Shortcut key" = "Shortcut key";
 "Shortcuts" = "Shortcuts";
 "Show All" = "Show All";
 "Show Controls" = "Show Controls";
 "Show Info" = "Show Info";
 "Show Playlist" = "Show Playlist";
+"Show the Open dialog when Flick opens" = "Show the Open dialog when Flick opens";
 "Show/Hide Subtitles" = "Show/Hide Subtitles";
-"Six quick steps. Press → or Return to go on, ← to go back, Esc to close." = "Six quick steps. Press → or Return to go on, ← to go back, Esc to close.";
 "Size" = "Size";
 "Skip Back %@" = "Skip Back %@";
 "Skip Forward %@" = "Skip Forward %@";
@@ -393,6 +400,7 @@
 "Waiting for permission to use the microphone…" = "Waiting for permission to use the microphone…";
 "Waveform of the recording" = "Waveform of the recording";
 "Welcome to Flick" = "Welcome to Flick";
+"When Flick opens" = "When Flick opens";
 "Window" = "Window";
 "Windows Media" = "Windows Media";
 "Working" = "Working";
@@ -403,3 +411,4 @@
 "macOS hasn't answered yet. Look for a confirmation window, or try again." = "macOS hasn't answered yet. Look for a confirmation window, or try again.";
 "yt-dlp couldn't find a video at this address" = "yt-dlp couldn't find a video at this address";
 "“%@” is already in that folder. Choose another name or folder." = "“%@” is already in that folder. Choose another name or folder.";
+"⌥P shrinks the player to a small window that stays above every app. ⌥A sends the video to an AirPlay screen. ⇧F switches between fit, fill and stretch." = "⌥P shrinks the player to a small window that stays above every app. ⌥A sends the video to an AirPlay screen. ⇧F switches between fit, fill and stretch.";

@@ -15,6 +15,7 @@
 "%g Second%@" = "%g 秒";
 "%g×" = "%g×";
 "1 type could not be changed (macOS declined, or no other app can open it)." = "无法更改 1 种类型（macOS 拒绝了更改，或没有其他 App 可以打开）。";
+"A folder opens as a playlist." = "文件夹会作为播放列表打开。";
 "A-B Loop Off" = "已关闭 A-B 循环";
 "AAC and M4A" = "AAC 和 M4A";
 "API key" = "API 密钥";
@@ -101,6 +102,7 @@
 "Downloads" = "下载";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "在一条轨道上拖移可选中其中一段，拖过两条轨道可同时选中。点按可移动播放头。";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "拖移以选择一部分，点按以移动播放头。“拆分”会在播放头处剪开。";
+"Drop a video here, or click to open" = "将视频拖到此处，或点按打开";
 "Duration" = "时长";
 "Dutch" = "荷兰语";
 "Edit" = "编辑";
@@ -115,7 +117,7 @@
 "Faster" = "更快";
 "File" = "文件";
 "File info" = "文件信息";
-"File › New Audio Recording records from the microphone. Trim it, split it and save it as M4A, MP3, Ogg or WAV." = "“文件 › 新建录音”可通过麦克风录音。你可以修剪、拆分，并存储为 M4A、MP3、Ogg 或 WAV。";
+"File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "“文件 › 新建录音”(⇧⌘N) 可录制麦克风、Mac 的声音或某个 App 的声音，也可将两者录成各有音量的两条轨道。可修剪、分割，并存储为 M4A、MP3、Ogg 或 WAV。";
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "“文件 › 搜索在线字幕”会在 OpenSubtitles.com 上搜索。你需要自己的免费账户和 API 密钥；在你点按“搜索”之前，Flick 不会发送任何内容。API 密钥、用户名和密码保存在你的钥匙串中。";
 "Finding the video…" = "正在查找视频…";
 "Finnish" = "芬兰语";
@@ -156,6 +158,7 @@
 "It hasn't been saved. Delete moves it to the Trash." = "尚未存储。“删除”会将其移到废纸篓。";
 "Italian" = "意大利语";
 "Japanese" = "日语";
+"Keep it in view" = "始终可见";
 "Keep only the selection (⌘T)" = "仅保留所选部分（⌘T）";
 "Korean" = "韩语";
 "Language" = "语言";
@@ -207,6 +210,7 @@
 "Not supported" = "不支持";
 "Nothing left. Undo with ⌘Z." = "什么都没有了。按 ⌘Z 可撤销。";
 "Off" = "关";
+"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds." = "关：Flick 打开一个空白播放器，可将视频拖入，或点按来选取。开：同时显示“打开”对话框，可能需要几秒钟。";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg 在此只能包含一个或两个声道；此录音有 %d 个声道。";
 "Onboarding" = "新手引导";
 "Online subtitles" = "在线字幕";
@@ -217,6 +221,8 @@
 "Open Recent" = "打开最近使用的项目";
 "Open URL" = "打开 URL";
 "Open URL…" = "打开 URL…";
+"Open dialog at launch: Off" = "启动时的“打开”对话框：关";
+"Open dialog at launch: On" = "启动时的“打开”对话框：开";
 "Open with Flick" = "用 Flick 打开";
 "Open-Source Licenses" = "开源许可证";
 "OpenSubtitles answered with an error (%d)." = "OpenSubtitles 返回了错误 (%d)。";
@@ -308,14 +314,15 @@
 "Set Loop End (B)" = "设置循环终点 (B)";
 "Set Loop Start (A)" = "设置循环起点 (A)";
 "Settings…" = "设置…";
+"Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "七个简短步骤。按 → 或 Return 继续，按 ← 返回，按 Esc 关闭。";
 "Shortcut key" = "快捷键";
 "Shortcuts" = "快捷键";
 "Show All" = "全部显示";
 "Show Controls" = "显示控件";
 "Show Info" = "显示信息";
 "Show Playlist" = "显示播放列表";
+"Show the Open dialog when Flick opens" = "打开 Flick 时显示“打开”对话框";
 "Show/Hide Subtitles" = "显示/隐藏字幕";
-"Six quick steps. Press → or Return to go on, ← to go back, Esc to close." = "共六个简短步骤。按 → 或 Return 继续，按 ← 返回，按 Esc 关闭。";
 "Size" = "大小";
 "Skip Back %@" = "后退 %@";
 "Skip Forward %@" = "前进 %@";
@@ -394,6 +401,7 @@
 "Waiting for permission to use the microphone…" = "正在等待使用麦克风的权限…";
 "Waveform of the recording" = "录音的波形";
 "Welcome to Flick" = "欢迎使用 Flick";
+"When Flick opens" = "打开 Flick 时";
 "Window" = "窗口";
 "Windows Media" = "Windows Media";
 "Working" = "正在处理…";
@@ -404,3 +412,4 @@
 "macOS hasn't answered yet. Look for a confirmation window, or try again." = "macOS 尚未响应。请查找确认窗口，或重试。";
 "yt-dlp couldn't find a video at this address" = "yt-dlp 在此地址未找到视频";
 "“%@” is already in that folder. Choose another name or folder." = "“%@”已在该文件夹中。请选择其他名称或文件夹。";
+"⌥P shrinks the player to a small window that stays above every app. ⌥A sends the video to an AirPlay screen. ⇧F switches between fit, fill and stretch." = "⌥P 将播放器缩成始终位于所有 App 之上的小窗口。⌥A 将视频发送到 AirPlay 屏幕。⇧F 在适合、填充和拉伸之间切换。";

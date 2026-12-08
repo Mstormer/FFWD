@@ -286,7 +286,7 @@ extension AppDelegate: NSMenuDelegate {
     /// The most recently opened video that isn't already on screen (or the newest one, if all are).
     @objc func openMostRecent(_ s: Any?) {
         let urls = NSDocumentController.shared.recentDocumentURLs.filter { FileManager.default.fileExists(atPath: $0.path) }
-        let openPaths = Set(windows.map { $0.url.standardizedFileURL.path })
+        let openPaths = Set(windows.compactMap { $0.url?.standardizedFileURL.path })
         guard let u = urls.first(where: { !openPaths.contains($0.standardizedFileURL.path) }) ?? urls.first else { NSSound.beep(); return }
         open(u)
     }
@@ -313,7 +313,6 @@ extension AppDelegate: NSMenuDelegate {
         // keys without ⌘ only count in a player window (or with no window at all), never while typing in Settings
         if !item.keyEquivalent.isEmpty, !item.keyEquivalentModifierMask.contains(.command),
            let w = NSApp.keyWindow, !(w.windowController is PlayerWindowController) { return false }
-        if item.action == #selector(showOnboarding(_:)) { return !windows.isEmpty }
         if let c = item.representedObject as? Command, c.action == .openMostRecent { return !NSDocumentController.shared.recentDocumentURLs.isEmpty }
         return true
     }

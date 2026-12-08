@@ -15,6 +15,7 @@
 "%g Second%@" = "%g秒";
 "%g×" = "%g×";
 "1 type could not be changed (macOS declined, or no other app can open it)." = "1個の種類を変更できませんでした(macOSが拒否したか、開けるほかのAppがありません)。";
+"A folder opens as a playlist." = "フォルダはプレイリストとして開きます。";
 "A-B Loop Off" = "A-Bリピートをオフにしました";
 "AAC and M4A" = "AACとM4A";
 "API key" = "APIキー";
@@ -101,6 +102,7 @@
 "Downloads" = "ダウンロード";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "1 つのトラック上をドラッグするとその一部を、両方をまたぐと両方を選択します。クリックで再生ヘッドを移動します。";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "ドラッグして範囲を選択し、クリックして再生ヘッドを移動します。「分割」は再生ヘッドの位置でカットします。";
+"Drop a video here, or click to open" = "ここにビデオをドロップ、またはクリックして開く";
 "Duration" = "長さ";
 "Dutch" = "オランダ語";
 "Edit" = "編集";
@@ -115,7 +117,7 @@
 "Faster" = "速く";
 "File" = "ファイル";
 "File info" = "ファイル情報";
-"File › New Audio Recording records from the microphone. Trim it, split it and save it as M4A, MP3, Ogg or WAV." = "ファイル › 新規オーディオ録音 でマイクから録音できます。トリミングや分割をして、M4A、MP3、Ogg、WAVで保存できます。";
+"File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "ファイル › 新規オーディオ録音 (⇧⌘N) でマイク、Mac の音、または 1 つのアプリの音を録音します。両方を別々のトラックに録音し、それぞれの音量を調整することもできます。トリム、分割して M4A、MP3、Ogg、WAV で保存できます。";
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "ファイル › オンラインで字幕を検索 はOpenSubtitles.comで検索します。ご自身の無料アカウントとAPIキーが必要です。「検索」を押すまでFlickは何も送信しません。APIキー、ユーザ名、パスワードはキーチェーンに保存されます。";
 "Finding the video…" = "ビデオを検索中…";
 "Finnish" = "フィンランド語";
@@ -156,6 +158,7 @@
 "It hasn't been saved. Delete moves it to the Trash." = "保存されていません。「削除」するとゴミ箱に移動します。";
 "Italian" = "イタリア語";
 "Japanese" = "日本語";
+"Keep it in view" = "いつも見える場所に";
 "Keep only the selection (⌘T)" = "選択範囲だけを残します(⌘T)";
 "Korean" = "韓国語";
 "Language" = "言語";
@@ -207,6 +210,7 @@
 "Not supported" = "非対応";
 "Nothing left. Undo with ⌘Z." = "何も残っていません。⌘Zで取り消せます。";
 "Off" = "オフ";
+"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds." = "オフ: Flick は空のプレーヤーを開きます。ビデオをドロップするか、クリックして選びます。オン: 「開く」ダイアログも表示します（数秒かかることがあります）。";
 "Ogg can hold one or two channels here; this recording has %d." = "ここでOggは1または2チャンネルに対応しています。この録音は%dチャンネルです。";
 "Onboarding" = "はじめに";
 "Online subtitles" = "オンライン字幕";
@@ -217,6 +221,8 @@
 "Open Recent" = "最近使った項目を開く";
 "Open URL" = "URLを開く";
 "Open URL…" = "URLを開く…";
+"Open dialog at launch: Off" = "起動時の「開く」ダイアログ: オフ";
+"Open dialog at launch: On" = "起動時の「開く」ダイアログ: オン";
 "Open with Flick" = "Flickで開く";
 "Open-Source Licenses" = "オープンソースライセンス";
 "OpenSubtitles answered with an error (%d)." = "OpenSubtitlesがエラーを返しました(%d)。";
@@ -308,14 +314,15 @@
 "Set Loop End (B)" = "リピートの終了点(B)を設定";
 "Set Loop Start (A)" = "リピートの開始点(A)を設定";
 "Settings…" = "設定…";
+"Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "7 つの短いステップです。→ または Return で次へ、← で戻り、Esc で閉じます。";
 "Shortcut key" = "ショートカットキー";
 "Shortcuts" = "ショートカット";
 "Show All" = "すべてを表示";
 "Show Controls" = "コントロールを表示";
 "Show Info" = "情報を表示";
 "Show Playlist" = "プレイリストを表示";
+"Show the Open dialog when Flick opens" = "Flick を開いたときに「開く」ダイアログを表示";
 "Show/Hide Subtitles" = "字幕を表示/非表示";
-"Six quick steps. Press → or Return to go on, ← to go back, Esc to close." = "6つの簡単なステップです。→またはReturnで進み、←で戻り、Escで閉じます。";
 "Size" = "サイズ";
 "Skip Back %@" = "%@戻る";
 "Skip Forward %@" = "%@進む";
@@ -394,6 +401,7 @@
 "Waiting for permission to use the microphone…" = "マイクの使用許可を待っています…";
 "Waveform of the recording" = "録音の波形";
 "Welcome to Flick" = "Flickへようこそ";
+"When Flick opens" = "Flick を開いたとき";
 "Window" = "ウインドウ";
 "Windows Media" = "Windows Media";
 "Working" = "処理中…";
@@ -404,3 +412,4 @@
 "macOS hasn't answered yet. Look for a confirmation window, or try again." = "macOSからまだ応答がありません。確認ウインドウを探すか、もう一度お試しください。";
 "yt-dlp couldn't find a video at this address" = "yt-dlpはこのアドレスでビデオを見つけられませんでした";
 "“%@” is already in that folder. Choose another name or folder." = "“%@”はすでにそのフォルダにあります。別の名前またはフォルダを選んでください。";
+"⌥P shrinks the player to a small window that stays above every app. ⌥A sends the video to an AirPlay screen. ⇧F switches between fit, fill and stretch." = "⌥P でプレーヤーがすべてのアプリの手前に残る小さなウインドウになります。⌥A でビデオを AirPlay 画面に送ります。⇧F でフィット、フィル、引き伸ばしを切り替えます。";

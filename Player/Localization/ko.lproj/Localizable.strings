@@ -15,6 +15,7 @@
 "%g Second%@" = "%g초";
 "%g×" = "%g×";
 "1 type could not be changed (macOS declined, or no other app can open it)." = "1개 유형을 변경할 수 없습니다(macOS가 거부했거나 열 수 있는 다른 앱이 없습니다).";
+"A folder opens as a playlist." = "폴더는 재생 목록으로 열립니다.";
 "A-B Loop Off" = "A-B 반복 해제됨";
 "AAC and M4A" = "AAC 및 M4A";
 "API key" = "API 키";
@@ -101,6 +102,7 @@
 "Downloads" = "다운로드";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "한 트랙 위에서 드래그하면 그 일부를, 두 트랙에 걸쳐 드래그하면 둘 다 선택합니다. 클릭하면 재생헤드가 이동합니다.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "드래그하여 구간을 선택하고, 클릭하여 재생 헤드를 이동하세요. ‘분할’은 재생 헤드 위치에서 자릅니다.";
+"Drop a video here, or click to open" = "여기에 비디오를 놓거나 클릭하여 열기";
 "Duration" = "길이";
 "Dutch" = "네덜란드어";
 "Edit" = "편집";
@@ -115,7 +117,7 @@
 "Faster" = "더 빠르게";
 "File" = "파일";
 "File info" = "파일 정보";
-"File › New Audio Recording records from the microphone. Trim it, split it and save it as M4A, MP3, Ogg or WAV." = "파일 › 새 오디오 녹음으로 마이크에서 녹음합니다. 자르고 분할한 뒤 M4A, MP3, Ogg 또는 WAV로 저장할 수 있습니다.";
+"File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "파일 › 새 오디오 녹음(⇧⌘N)은 마이크, Mac의 소리 또는 한 앱의 소리를 녹음하며, 둘 다 각각 음량이 있는 두 트랙으로 녹음할 수도 있습니다. 다듬고 분할해 M4A, MP3, Ogg, WAV로 저장하세요.";
 "File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain." = "파일 › 온라인 자막 검색은 OpenSubtitles.com에서 검색합니다. 본인의 무료 계정과 API 키가 필요하며, ‘검색’을 누르기 전에는 Flick이 아무것도 전송하지 않습니다. API 키, 사용자 이름, 암호는 키체인에 보관됩니다.";
 "Finding the video…" = "비디오 찾는 중…";
 "Finnish" = "핀란드어";
@@ -156,6 +158,7 @@
 "It hasn't been saved. Delete moves it to the Trash." = "저장되지 않았습니다. ‘삭제’를 누르면 휴지통으로 이동합니다.";
 "Italian" = "이탈리아어";
 "Japanese" = "일본어";
+"Keep it in view" = "항상 보이게";
 "Keep only the selection (⌘T)" = "선택 영역만 남깁니다(⌘T)";
 "Korean" = "한국어";
 "Language" = "언어";
@@ -207,6 +210,7 @@
 "Not supported" = "지원되지 않음";
 "Nothing left. Undo with ⌘Z." = "남은 것이 없습니다. ⌘Z로 실행 취소하세요.";
 "Off" = "끔";
+"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds." = "끔: Flick이 빈 플레이어를 엽니다. 비디오를 놓거나 클릭하여 고르세요. 켬: 열기 대화상자도 표시합니다(몇 초 걸릴 수 있음).";
 "Ogg can hold one or two channels here; this recording has %d." = "여기서 Ogg는 1채널 또는 2채널을 담을 수 있습니다. 이 녹음은 %d채널입니다.";
 "Onboarding" = "시작하기";
 "Online subtitles" = "온라인 자막";
@@ -217,6 +221,8 @@
 "Open Recent" = "최근 항목 열기";
 "Open URL" = "URL 열기";
 "Open URL…" = "URL 열기…";
+"Open dialog at launch: Off" = "시작 시 열기 대화상자: 끔";
+"Open dialog at launch: On" = "시작 시 열기 대화상자: 켬";
 "Open with Flick" = "Flick로 열기";
 "Open-Source Licenses" = "오픈 소스 라이선스";
 "OpenSubtitles answered with an error (%d)." = "OpenSubtitles가 오류(%d)로 응답했습니다.";
@@ -308,14 +314,15 @@
 "Set Loop End (B)" = "반복 종료점(B) 설정";
 "Set Loop Start (A)" = "반복 시작점(A) 설정";
 "Settings…" = "설정…";
+"Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "빠른 일곱 단계입니다. → 또는 Return으로 다음, ←로 이전, Esc로 닫습니다.";
 "Shortcut key" = "단축키";
 "Shortcuts" = "단축키";
 "Show All" = "모두 보기";
 "Show Controls" = "컨트롤 보기";
 "Show Info" = "정보 보기";
 "Show Playlist" = "재생 목록 보기";
+"Show the Open dialog when Flick opens" = "Flick을 열 때 열기 대화상자 표시";
 "Show/Hide Subtitles" = "자막 보기/가리기";
-"Six quick steps. Press → or Return to go on, ← to go back, Esc to close." = "간단한 여섯 단계입니다. →나 Return을 눌러 계속하고, ←로 뒤로 가고, Esc로 닫으세요.";
 "Size" = "크기";
 "Skip Back %@" = "%@ 뒤로";
 "Skip Forward %@" = "%@ 앞으로";
@@ -394,6 +401,7 @@
 "Waiting for permission to use the microphone…" = "마이크 사용 권한을 기다리는 중…";
 "Waveform of the recording" = "녹음의 파형";
 "Welcome to Flick" = "Flick에 오신 것을 환영합니다";
+"When Flick opens" = "Flick을 열 때";
 "Window" = "윈도우";
 "Windows Media" = "Windows Media";
 "Working" = "작업 중…";
@@ -404,3 +412,4 @@
 "macOS hasn't answered yet. Look for a confirmation window, or try again." = "macOS가 아직 응답하지 않았습니다. 확인 윈도우를 찾거나 다시 시도하세요.";
 "yt-dlp couldn't find a video at this address" = "yt-dlp가 이 주소에서 비디오를 찾을 수 없었습니다";
 "“%@” is already in that folder. Choose another name or folder." = "“%@” 항목이 이미 해당 폴더에 있습니다. 다른 이름이나 폴더를 선택하세요.";
+"⌥P shrinks the player to a small window that stays above every app. ⌥A sends the video to an AirPlay screen. ⇧F switches between fit, fill and stretch." = "⌥P는 플레이어를 모든 앱 위에 머무는 작은 윈도우로 줄입니다. ⌥A는 비디오를 AirPlay 화면으로 보냅니다. ⇧F는 맞춤, 채움, 늘이기를 전환합니다.";

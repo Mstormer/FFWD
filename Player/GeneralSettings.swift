@@ -103,7 +103,7 @@ final class GeneralPane: NSObject {
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
     private var checks: [NSButton] = []                      // one per row: which kinds the two top buttons act on
-    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton()
+    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton()
     private let checkAll = NSButton(), uncheckAll = NSButton()
     private static let uncheckedKey = "defaultAppsUnchecked"  // first extension of each unchecked row; every row starts checked
     private var checkedTypes: [UTType] { zip(buttons, checks).filter { $1.state == .on }.flatMap { $0.0.group.types } }
@@ -164,7 +164,16 @@ final class GeneralPane: NSObject {
             : "This copy has no update feed set up. Get new versions from where you got Flick.")
         upHint.font = .systemFont(ofSize: 11); upHint.textColor = .secondaryLabelColor
 
-        let stack = NSStackView(views: [heading, hint, top, rows, status, upHeading, autoCheck, upHint])
+        let openHeading = NSTextField(labelWithString: L("When Flick opens"))
+        openHeading.font = .systemFont(ofSize: 15, weight: .semibold)
+        openPanel.setButtonType(.switch); openPanel.title = L("Show the Open dialog when Flick opens")
+        openPanel.state = Launch.opensPanel ? .on : .off
+        openPanel.target = self; openPanel.action = #selector(openPanelChanged)
+        let openHint = NSTextField(wrappingLabelWithString: L("Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds."))
+        openHint.font = .systemFont(ofSize: 11); openHint.textColor = .secondaryLabelColor
+        openHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
+
+        let stack = NSStackView(views: [heading, hint, top, rows, status, openHeading, openPanel, openHint, upHeading, autoCheck, upHint])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -186,6 +195,7 @@ final class GeneralPane: NSObject {
     var buttonTitles: [String] { buttons.map { $0.2.title } }
     func refresh() {
         guard view.window?.isVisible == true else { return }
+        openPanel.state = Launch.opensPanel ? .on : .off
         refreshID += 1
         let mine = refreshID
         let groups = buttons.map { $0.0 }
@@ -243,6 +253,7 @@ final class GeneralPane: NSObject {
         let g = buttons[b.tag].group
         run(g.types, make: !DefaultApps.status(g).allFlick)
     }
+    @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
     @objc private func autoChanged() { let on = autoCheck.state == .on; MainActor.assumeIsolated { Updater.automatic = on } }
     @objc private func makeAllDefault() { run(checkedTypes, make: true) }
     @objc private func restoreAllDefaults() { run(checkedTypes, make: false) }
