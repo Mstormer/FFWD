@@ -994,7 +994,7 @@ final class FFPlayback: Playback {
 
 // MARK: - Sound only
 
-/// Files with no pictures (Opus, Ogg, APE, DTS…): FFAudio through the same audio output, clocked by a
+/// Files with no pictures (MP3, M4A, FLAC, Opus, Ogg, APE, DTS…; also the ones macOS could play, for a speed change with no gap): FFAudio through the same audio output, clocked by a
 /// render synchronizer with no renderers so the seek bar and speed work as for video.
 final class FFAudioPlayback: Playback {
     private let source: FFAudio                    // keeps its demuxer

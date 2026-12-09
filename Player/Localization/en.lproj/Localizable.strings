@@ -209,7 +209,7 @@
 "Not supported" = "Not supported";
 "Nothing left. Undo with ⌘Z." = "Nothing left. Undo with ⌘Z.";
 "Off" = "Off";
-"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds." = "Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds.";
+"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg can hold one or two channels here; this recording has %d.";
 "Onboarding" = "Onboarding";
 "Online subtitles" = "Online subtitles";

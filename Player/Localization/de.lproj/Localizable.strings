@@ -210,7 +210,7 @@
 "Not supported" = "Nicht unterstützt";
 "Nothing left. Undo with ⌘Z." = "Nichts mehr übrig. Mit ⌘Z widerrufen.";
 "Off" = "Aus";
-"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds." = "Aus: Flick öffnet einen leeren Player, auf den du ein Video ziehen oder den du anklicken kannst, um eines zu wählen. Ein: Zusätzlich erscheint der Öffnen-Dialog, was einige Sekunden dauern kann.";
+"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Aus: Flick öffnet einen leeren Player, auf den du ein Video ziehen oder den du anklicken kannst, um eines zu wählen. Ein: Zusätzlich erscheint der Öffnen-Dialog.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg kann hier einen oder zwei Kanäle enthalten; diese Aufnahme hat %d.";
 "Onboarding" = "Einführung";
 "Online subtitles" = "Online-Untertitel";

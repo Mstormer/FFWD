@@ -210,7 +210,7 @@
 "Not supported" = "不支持";
 "Nothing left. Undo with ⌘Z." = "什么都没有了。按 ⌘Z 可撤销。";
 "Off" = "关";
-"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds." = "关：Flick 打开一个空白播放器，可将视频拖入，或点按来选取。开：同时显示“打开”对话框，可能需要几秒钟。";
+"Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "关：Flick 打开一个空白播放器，可将视频拖入，或点按来选取。开：同时显示“打开”对话框。";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg 在此只能包含一个或两个声道；此录音有 %d 个声道。";
 "Onboarding" = "新手引导";
 "Online subtitles" = "在线字幕";

@@ -444,7 +444,7 @@ final class HelpWindow: NSWindowController {
         let se = shortcutLabel(.subtitleDelayEarlier), sl = shortcutLabel(.subtitleDelayLater), shot = shortcutLabel(.screenshot)
         paragraph(NSAttributedString(string: "A file with several audio tracks lists them in Playback › Audio Track; \(au) goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are "
             + "in Playback › Chapters and marked on the seek bar. \(ae) and \(al) move the sound earlier or later against the picture, and \(se) and \(sl) do the same for "
-            + "subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, several audio tracks in MP4/MOV), and "
+            + "subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and "
             + "built-in captions can't be delayed. \(shot) saves the frame on screen at the video's own size as a PNG in Pictures/Flick.", attributes: b))
 
         heading("Fit, Fill or Stretch")

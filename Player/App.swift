@@ -697,6 +697,7 @@ final class PlayerView: NSView {
     static var noSystemUI = false
     var systemUIState: (airPlayShown: Bool, airPlayHasPlayer: Bool) { (controls.airPlayIsShown, controls.airPlayHasPlayer) }
     var airPlayOfferShown: Bool { controls.airPlayOfferIsShown }
+    var barFrames: [NSRect] { controls.shownFrames }
     var volumeGreyedForTest: Bool { controls.volumeOnAirPlay }
     var airPlayPickerForTest: AVRoutePickerView? { controls.airPlayPickerIfMade }
     var chromeAlpha: (controls: CGFloat, info: CGFloat) { (controls.alphaValue, infoPanel.isHidden ? 0 : infoPanel.alphaValue) }
@@ -869,9 +870,21 @@ final class PlayerView: NSView {
             let playable = try? await asset.load(.isPlayable)
             if !streamVideo, playable == true {
                 playAsset = asset
-                if !remote, !forceAVPlayer, let (native, idx) = await NativePlayback.make(asset: asset) {
+                // sound only (MP3, M4A, FLAC, Opus…): Flick's own output changes speed without a gap; AVPlayer drops the sound for a moment.
+                // AirPlay still hands the file to AVPlayer (forceAVPlayer), and AVPlayer plays what FFmpeg here can't decode.
+                if !remote, !forceAVPlayer, !hasVideo,
+                   let (d, a) = await Task.detached(operation: { [startAudio] in FFAudioPlayback.open(url, audioIndex: startAudio) }).value,
+                   let snd = FFAudioPlayback(demux: d, audio: a) {
+                    audioNames = d.siblings.count > 1 ? d.siblingNames : []
+                    audioChoice = d.ordinal
+                    chapters = d.chapters
+                    adopt(snd)
+                    duration = snd.duration
+                } else if !remote, !forceAVPlayer, let (native, idx) = await NativePlayback.make(asset: asset, audioIndex: startAudio) {
                     // decodes only a few frames ahead: about 100 MB less than AVPlayer for 4K
                     adopt(native, index: idx, url)
+                    audioNames = native.audioNames
+                    audioChoice = native.audioIndex
                     newIndex = idx
                 } else {
                     Trace.log("airplay open on \(inheritedPlayer == nil ? "a new" : "the handed-over") player")
@@ -2376,7 +2389,7 @@ final class ControlBar: NSView {
     }
     private var airPlayOfferShown = false
     @objc private func tapAirPlay() { onAirPlay?() }
-    var airPlayOfferIsShown: Bool { airPlayOfferView.map { !$0.isHidden } ?? false }
+    var airPlayOfferIsShown: Bool { airPlayOfferShown }      // not isHidden: a narrow bar hides it for lack of room
     private let fullButton = NSButton()
     var onMute: (() -> Void)?
     var onVolume: ((Float) -> Void)?
@@ -2481,10 +2494,6 @@ final class ControlBar: NSView {
         let labelW = ceil(NSAttributedString(string: Self.fmt(max(duration, 600)).replacingOccurrences(of: #"\d"#, with: "0", options: .regularExpression),
                                              attributes: [.font: timeLabel.font!]).size().width) + 4   // + the label's own 2 pt insets
         let rateW = ceil(rateButton.attributedTitle.size().width)
-        var x = edge
-        place(play, x, playW, 28); x += playW + gap
-        place(timeLabel, x - 2, labelW, 16); x += labelW - 4 + gap
-        var r = bounds.width - edge
         let fs = window?.styleMask.contains(.fullScreen) == true
         let fullName = fs ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
         if fullButton.image?.accessibilityDescription != fullName {
@@ -2493,17 +2502,45 @@ final class ControlBar: NSView {
         if fs != isFullScreen { isFullScreen = fs; refreshTips() }
         fullButton.setAccessibilityLabel(fs ? L("Exit full screen") : L("Full screen"))
         let fullW = ceil(fullButton.image?.size.width ?? 16), capW = ceil(captionsButton.image?.size.width ?? 20)
-        place(fullButton, r - fullW, fullW, 24); r -= fullW + gap
-        place(captionsButton, r - capW, capW, 24); r -= capW + gap
-        if airPlayShown { place(airPlay, r - 24, 24, 24); r -= 24 + gap }
-        else if airPlayOfferShown { place(airPlayOffer, r - 24, 24, 24); r -= 24 + gap }
-        place(volume, r - 74, 76, 20); r -= 72 + gap          // the slider draws its knob 2 pt inside its frame
-        place(muteButton, r - muteW, muteW, 24); r -= muteW + gap
-        place(rateButton, r - rateW, rateW, 24); r -= rateW + gap
         let durW = labelW + (showRemaining ? ceil(NSAttributedString(string: "-", attributes: [.font: durLabel.font!]).size().width) : 0)
-        place(durLabel, r - durW + 2, durW, 16); r -= durW - 4 + gap
+        // A narrow window: controls leave one at a time, least needed first, so what stays keeps its size and spacing and the
+        // seek bar keeps some length (before, everything stayed and overlapped). Their keys and menu items still work.
+        var on = (volume: true, dur: true, air: airPlayShown || airPlayOfferShown, captions: true, mute: true, time: true, rate: true)
+        func room() -> CGFloat {
+            var used = edge + playW + gap + edge + fullW + gap
+            if on.time { used += labelW - 4 + gap }
+            if on.captions { used += capW + gap }
+            if on.air { used += 24 + gap }
+            if on.volume { used += 72 + gap }
+            if on.mute { used += muteW + gap }
+            if on.rate { used += rateW + gap }
+            if on.dur { used += durW - 4 + gap }
+            return bounds.width - used
+        }
+        let least: CGFloat = 56
+        if room() < least { on.volume = false }
+        if room() < least { on.dur = false }
+        if room() < least { on.air = false }
+        if room() < least { on.captions = false }
+        if room() < least { on.mute = false }
+        if room() < least { on.time = false }
+        if room() < least { on.rate = false }
+        volume.isHidden = !on.volume; durLabel.isHidden = !on.dur; captionsButton.isHidden = !on.captions
+        muteButton.isHidden = !on.mute; timeLabel.isHidden = !on.time; rateButton.isHidden = !on.rate
+        if airPlayShown { airPlay.isHidden = !on.air } else if airPlayOfferShown { airPlayOffer.isHidden = !on.air }
+        var x = edge
+        place(play, x, playW, 28); x += playW + gap
+        if on.time { place(timeLabel, x - 2, labelW, 16); x += labelW - 4 + gap }
+        var r = bounds.width - edge
+        place(fullButton, r - fullW, fullW, 24); r -= fullW + gap
+        if on.captions { place(captionsButton, r - capW, capW, 24); r -= capW + gap }
+        if on.air { if airPlayShown { place(airPlay, r - 24, 24, 24) } else { place(airPlayOffer, r - 24, 24, 24) }; r -= 24 + gap }
+        if on.volume { place(volume, r - 74, 76, 20); r -= 72 + gap }          // the slider draws its knob 2 pt inside its frame
+        if on.mute { place(muteButton, r - muteW, muteW, 24); r -= muteW + gap }
+        if on.rate { place(rateButton, r - rateW, rateW, 24); r -= rateW + gap }
+        if on.dur { place(durLabel, r - durW + 2, durW, 16); r -= durW - 4 + gap }
         // the bar's track is inset 6 pt inside its frame
-        place(scrubber, x - 6, max(40, r - x + 12), 28)
+        place(scrubber, x - 6, max(24, r - x + 12), 28)
     }
 
     static let playWidth: CGFloat = ["play.fill", "pause.fill"]
@@ -2546,7 +2583,7 @@ final class ControlBar: NSView {
 
     @objc private func tapPlay() { onPlay?() }
     @objc private func tapRate() { onRate?(rateButton) }
-    var airPlayIsShown: Bool { airPlayView.map { !$0.isHidden } ?? false }
+    var airPlayIsShown: Bool { airPlayShown }
     /// The picker leaves with its player for the next video's bar (still bound to the player, so the connection stays).
     var airPlayPickerIfMade: AVRoutePickerView? { airPlayView }
     func takeAirPlayView() -> AVRoutePickerView? {
@@ -2561,6 +2598,8 @@ final class ControlBar: NSView {
         airPlayView = v; airPlayShown = false
     }
     var airPlayHasPlayer: Bool { airPlayView?.player != nil }
+    /// The frames of the controls on the bar now (a harness checks that none overlap at any width).
+    var shownFrames: [NSRect] { layoutSubtreeIfNeeded(); return subviews.filter { !$0.isHidden }.map(\.frame) }
     func setAirPlay(player: AVPlayer?, available: Bool = false) {
         let on = player != nil, offer = !on && available
         if offer != airPlayOfferShown, offer || airPlayOfferView != nil {

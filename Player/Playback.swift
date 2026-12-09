@@ -398,10 +398,14 @@ final class NativePlayback: Playback {
     /// A plain MP4/MOV (one video track, at most one audio track, no embedded subtitles, no rotation, SDR)
     /// plays here too; anything fancier stays with AVPlayer. `defaults write com.amplifyinteractions.flick avplayer -bool YES`
     /// sends everything to AVPlayer.
-    static func make(asset: AVURLAsset) async -> (NativePlayback, MediaIndex)? {
+    /// Names for the Audio Track menu when the file has more than one (set by `make`).
+    private(set) var audioNames: [String] = []
+
+    /// `audioIndex`: the audio track to play (a reopen for another track); nil picks the first one the file has switched on.
+    static func make(asset: AVURLAsset, audioIndex want: Int? = nil) async -> (NativePlayback, MediaIndex)? {
         guard !UserDefaults.standard.bool(forKey: "avplayer"),
               let videos = try? await asset.loadTracks(withMediaType: .video), videos.count == 1, let v = videos.first,
-              let audios = try? await asset.loadTracks(withMediaType: .audio), audios.count <= 1,
+              let audios = try? await asset.loadTracks(withMediaType: .audio),
               (try? await asset.loadMediaSelectionGroup(for: .legible))?.embeddedCaptions.isEmpty ?? true,
               let transform = try? await v.load(.preferredTransform), transform.isIdentity,
               let vfmt = try? await v.load(.formatDescriptions).first
@@ -409,20 +413,39 @@ final class NativePlayback: Playback {
         let tf = CMFormatDescriptionGetExtension(vfmt, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String
         if tf == (kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ as String) || tf == (kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG as String) { return nil }
         var source: AudioSource?
-        if let a = audios.first {
-            guard let afmt = try? await a.load(.formatDescriptions).first else { return nil }
+        var names: [String] = [], choice = 0
+        if !audios.isEmpty {
             let ok: [AudioFormatID] = [kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2, kAudioFormatAppleLossless,
                                        kAudioFormatAC3, kAudioFormatEnhancedAC3, kAudioFormatMPEGLayer3, kAudioFormatOpus,
                                        kAudioFormatFLAC, kAudioFormatLinearPCM]
-            guard ok.contains(CMFormatDescriptionGetMediaSubType(afmt)) else { return nil }
+            // several audio tracks (since 2026-12-09; AVPlayer took these before and dropped the sound on a speed change): every
+            // one must be a kind decoded here, or the menu would offer a track that can't play
+            var fmts: [CMAudioFormatDescription] = []
+            for t in audios {
+                guard let f = try? await t.load(.formatDescriptions).first, ok.contains(CMFormatDescriptionGetMediaSubType(f)) else { return nil }
+                fmts.append(f)
+            }
+            if let w = want, audios.indices.contains(w) { choice = w }
+            else { for (i, t) in audios.enumerated() where (try? await t.load(.isEnabled)) == true { choice = i; break } }
+            if audios.count > 1 {
+                for (i, t) in audios.enumerated() {
+                    let title = (try? await AVMetadataItem.metadataItems(from: t.load(.commonMetadata), filteredByIdentifier: .commonIdentifierTitle).first?.load(.stringValue)) ?? nil
+                    let tag = (try? await t.load(.extendedLanguageTag)) ?? nil, code = (try? await t.load(.languageCode)) ?? nil
+                    let lang = tag ?? code ?? ""
+                    let ch = CMAudioFormatDescriptionGetStreamBasicDescription(fmts[i])?.pointee.mChannelsPerFrame ?? 0
+                    names.append(TrackName.make(i + 1, title: title, language: MediaInfo.language(lang), codec: MediaInfo.audioCodec(fmts[i]), channels: Int(ch)))
+                }
+            }
             // audio comes out on the movie timeline; the video index is on the track's own timeline
             let seg = (try? await v.load(.segments))?.first { !$0.isEmpty }
             let shift = seg.map { CMTimeSubtract($0.timeMapping.source.start, $0.timeMapping.target.start) } ?? .zero
-            guard let src = AssetAudio(asset: asset, track: a, format: afmt, shift: shift) else { return nil }
+            guard let src = AssetAudio(asset: asset, track: audios[choice], format: fmts[choice], shift: shift) else { return nil }
             source = src
         }
         guard let idx = await MediaIndex(asset: asset), ScrubEngine.canDecode(idx) else { return nil }
-        return (NativePlayback(index: idx, audio: source), idx)
+        let p = NativePlayback(index: idx, audio: source)
+        p.audioNames = names; p.audioIndex = choice
+        return (p, idx)
     }
 
     var currentSeconds: Double { max(0, sync.currentTime().seconds - Double(index.startPTS) / Double(index.timescale)) }

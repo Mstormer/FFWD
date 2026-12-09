@@ -145,6 +145,7 @@ final class AudioOut {
         engine.connect(node, to: pitch, format: d.output)
         engine.connect(pitch, to: limiter, format: d.output)
         engine.connect(limiter, to: engine.mainMixerNode, format: d.output)
+        if let probe = Self.probe { limiter.installTap(onBus: 0, bufferSize: 1024, format: d.output) { b, _ in probe(b) } }
         engine.prepare()
         guard (try? engine.start()) != nil else { return nil }
         engine.pause()                              // runs only while playing
@@ -165,6 +166,9 @@ final class AudioOut {
         node.stop()
         engine.stop()
     }
+
+    /// Test harnesses only: handed the sound on its way out, before the volume and mute (so a muted test still sees it).
+    static var probe: ((AVAudioPCMBuffer) -> Void)?
 
     static func now() -> Double { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
 

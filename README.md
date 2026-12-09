@@ -117,7 +117,7 @@ Also set in Settings by default: A and S change the speed by 0.1× and 0.2×, Z 
 
 Each file is played by one of four backends, chosen when it opens:
 
-1. **AVFoundation:** MP4/MOV/M4V. Flick's own player is used when it can; AVPlayer takes over for HDR, rotated video, several audio tracks, embedded captions and sound-only files.
+1. **AVFoundation:** MP4/MOV/M4V. Flick's own player is used when it can; AVPlayer takes over for HDR, rotated video and embedded captions.
 2. **Matroska/WebM:** read by a built-in parser, with H.264, HEVC, AV1 and VP9 decoded by the system.
 3. **FFmpeg:** software decoding for the rest (AVI, VOB, TS, FLV, WMV, VC-1…), with exact seeking and previews.
 4. **FFmpeg audio:** sound-only files.

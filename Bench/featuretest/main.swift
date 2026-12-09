@@ -564,7 +564,9 @@ do {
 }
 // an AVPlayer clip paused with the UI clock stopped: a rate change from outside (an AirPlay receiver, the system) restarts the clock
 do {
-    let (wc, obs) = open(URL(fileURLWithPath: a[1]).appendingPathComponent("tone.m4a"))   // audio only: AVPlayer, no scrub engine, so no idle trim holds a target
+    let (wc, obs) = open(URL(fileURLWithPath: a[1]).appendingPathComponent("tone.m4a"))   // audio only: no scrub engine, so no idle trim holds a target
+    // sound-only files play on Flick's own output since 2026-12-09: handed to AVPlayer as the AirPlay command does
+    wc.reopenAV(.airPlay); _ = until(15) { wc.view.backend is AVPlayerPlayback }; spin(1.0)
     if let av = wc.view.backend as? AVPlayerPlayback {
         wc.view.keyDown(with: key(49)); spin(4)                                 // Space: pause; the clock stops once the controls are gone
         spin(0.6)
@@ -597,6 +599,8 @@ do {
 if a.count > 2 {
     // AVPlayer files (several audio tracks): the tap adds the gain past 100% (read inside the tap, so no sound is needed)
     let (wc, obs) = open(URL(fileURLWithPath: a[2]))
+    // several audio tracks play on Flick's own player since 2026-12-09: handed to AVPlayer as the AirPlay command does
+    if !(wc.view.backend is AVPlayerPlayback) { wc.reopenAV(.airPlay); _ = until(15) { wc.view.backend is AVPlayerPlayback }; spin(1.0) }
     if let av = wc.view.backend as? AVPlayerPlayback {
         av.volume = 2.0; spin(4.0)
         let st = av.boostStats

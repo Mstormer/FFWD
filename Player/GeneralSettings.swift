@@ -169,7 +169,7 @@ final class GeneralPane: NSObject {
         openPanel.setButtonType(.switch); openPanel.title = L("Show the Open dialog when Flick opens")
         openPanel.state = Launch.opensPanel ? .on : .off
         openPanel.target = self; openPanel.action = #selector(openPanelChanged)
-        let openHint = NSTextField(wrappingLabelWithString: L("Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well, which can take a few seconds."))
+        let openHint = NSTextField(wrappingLabelWithString: L("Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well."))
         openHint.font = .systemFont(ofSize: 11); openHint.textColor = .secondaryLabelColor
         openHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
 
