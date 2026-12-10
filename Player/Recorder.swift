@@ -4,7 +4,7 @@ import CoreAudio
 import CLame
 import ScreenCaptureKit
 
-// Audio recording: File › New Audio Recording, `flick://record` (the Alfred "rec" workflow) or `--record`.
+// Audio recording: File › New Audio Recording, `ffwd://record` (and the old `flick://record`; the Alfred "rec" workflow) or `--record`.
 // Sound is written as it arrives to a working file that survives a crash; trimming and splitting only change a
 // list of ranges over that file (`clips`), and Save writes those ranges out in the chosen format.
 
@@ -13,8 +13,8 @@ enum RecorderError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noInput: return L("No microphone or other sound input was found.")
-        case .noPermission: return L("Flick isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone.")
-        case .noSystemAudio: return L("Flick isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again.")
+        case .noPermission: return L("FFWD isn't allowed to use the microphone. Allow it in System Settings › Privacy & Security › Microphone.")
+        case .noSystemAudio: return L("FFWD isn't allowed to record system audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording, then start again.")
         case .appNotRunning(let name): return String(format: L("%@ isn't open. Open it, then start again."), name)
         case .export(let why): return why
         }
@@ -338,13 +338,13 @@ final class ProcessTapCapture: AudioCapture {
         guard !processes.isEmpty, let format else { return }
         func check(_ st: OSStatus) throws { if st != noErr { throw NSError(domain: NSOSStatusErrorDomain, code: Int(st)) } }
         let d = CATapDescription(stereoMixdownOfProcesses: processes)
-        d.uuid = UUID(); d.isPrivate = true; d.muteBehavior = .unmuted; d.name = "Flick"
+        d.uuid = UUID(); d.isPrivate = true; d.muteBehavior = .unmuted; d.name = "FFWD"
         try check(AudioHardwareCreateProcessTap(d, &tap))
         guard var asbd = audioValue(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription()), let tapFormat = AVAudioFormat(streamDescription: &asbd),
               tapFormat.commonFormat == .pcmFormatFloat32, tapFormat.sampleRate == format.sampleRate,
               let out = audioValue(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultSystemOutputDevice, AudioObjectID(0)),
               let outUID = audioString(out, kAudioDevicePropertyDeviceUID) else { throw RecorderError.noInput }
-        let agg: [String: Any] = [kAudioAggregateDeviceNameKey: "Flick Recording", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceMainSubDeviceKey: outUID,
+        let agg: [String: Any] = [kAudioAggregateDeviceNameKey: "FFWD Recording", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceMainSubDeviceKey: outUID,
                                   kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: true,
                                   kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outUID]],
                                   kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: d.uuid.uuidString]]]
@@ -656,7 +656,7 @@ enum ClipEdit {
 /// One recording: the working file, how loud each 1/100 s was (for the waveform) and the clips kept.
 final class Recording {
     static let directory: URL = {
-        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Flick/Recordings")
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("FFWD/Recordings")
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d
     }()
@@ -1945,7 +1945,7 @@ final class OggOpusWriter {
         head.append(le: UInt16(preSkip)); head.append(le: UInt32(format.sampleRate)); head.append(le: UInt16(0)); head.append(0)
         try page([head], granule: 0, flags: 2)
         var tags = Data("OpusTags".utf8)
-        let vendor = Data("Flick".utf8)
+        let vendor = Data("FFWD".utf8)
         tags.append(le: UInt32(vendor.count)); tags.append(vendor); tags.append(le: UInt32(0))
         try page([tags], granule: 0, flags: 0)
     }

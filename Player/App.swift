@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ n: Notification) {
         // 0.2.2 and earlier kept ffmpeg remux copies here
-        try? FileManager.default.removeItem(at: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Flick"))
+        try? FileManager.default.removeItem(at: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Flick"))   // the old name: 0.2.2 leftovers
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -30,12 +30,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// `flick://record` (the Alfred "rec" workflow: `open -b com.amplifyinteractions.flick flick://record`) opens the
-    /// recorder and starts at once; anything else under the scheme is ignored.
+    /// `ffwd://record` (the Alfred "rec" workflow: `open -b com.amplifyinteractions.ffwd ffwd://record`) opens the
+    /// recorder and starts at once; anything else under the scheme is ignored. `flick://` (the old name) still works.
     func application(_ app: NSApplication, open urls: [URL]) {
-        let files = urls.filter { $0.scheme?.lowercased() != "flick" }
+        let schemes: Set<String> = ["ffwd", "flick"]
+        let files = urls.filter { !schemes.contains($0.scheme?.lowercased() ?? "") }
 
-        if urls.contains(where: { $0.scheme?.lowercased() == "flick" && $0.host?.lowercased() == "record" }) { newRecording(start: true) }
+        if urls.contains(where: { schemes.contains($0.scheme?.lowercased() ?? "") && $0.host?.lowercased() == "record" }) { newRecording(start: true) }
         if !files.isEmpty { open(files) }
     }
 
@@ -168,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsWindowController.shared.window?.makeFirstResponder(nil)   // don't open with a value field selected
     }
 
-    /// Flick's Open and Save panels are each made once and kept for the life of the app. macOS (27.2) makes the next
+    /// FFWD's Open and Save panels are each made once and kept for the life of the app. macOS (27.2) makes the next
     /// panel wait about 4 s, with the app frozen, when an earlier panel was used and then released; with the used
     /// one kept, a new panel takes a quarter of a second (measured 2026-12-01, see CLAUDE.md).
     private lazy var mediaPanel = NSOpenPanel()
@@ -294,7 +295,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             guard let list = self?.list, !list.isHidden, list.alphaValue > 0, let w = list.window else { return false }
             return list.frame.contains(list.superview!.convert(w.mouseLocationOutsideOfEventStream, from: nil))
         }
-        window?.title = url?.flickName ?? "Flick"
+        window?.title = url?.flickName ?? "FFWD"
         if let w = window, Tour.current?.window !== w { w.makeFirstResponder(v) }   // a tour over this window keeps the keys
     }
 
@@ -452,7 +453,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ n: Notification) { view.teardown(); onClose?() }
 }
 
-/// Whether the macOS Open panel comes up by itself when Flick opens with nothing to play (off: only the blank player).
+/// Whether the macOS Open panel comes up by itself when FFWD opens with nothing to play (off: only the blank player).
 enum Launch {
     static let key = "openPanelAtLaunch"
     static var opensPanel: Bool {
@@ -468,7 +469,7 @@ final class OpenPrompt: NSView {
     var onOpen: (() -> Void)?
     var onToggle: ((Bool) -> Void)?
     let box = OpenBox()
-    let auto = NSButton(checkboxWithTitle: L("Show the Open dialog when Flick opens"), target: nil, action: nil)
+    let auto = NSButton(checkboxWithTitle: L("Show the Open dialog when FFWD opens"), target: nil, action: nil)
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: 420, height: 222))
@@ -857,7 +858,7 @@ final class PlayerView: NSView {
                     YTDLP.noticeShown = true
                     let a = NSAlert()
                     a.messageText = L("Play this page with yt-dlp?")
-                    a.informativeText = L("Flick gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. Flick itself sends nothing. This is shown once.")
+                    a.informativeText = L("FFWD gives this address to the yt-dlp on your Mac, and yt-dlp contacts the website to find the video. FFWD itself sends nothing. This is shown once.")
                     a.addButton(withTitle: L("Continue")); a.addButton(withTitle: L("Cancel"))
                     if a.runModal() != .alertFirstButtonReturn { openFailed = true; flash(status, L("Not opened: the page needs yt-dlp"), hold: true, width: 400); return }
                 }
@@ -870,7 +871,7 @@ final class PlayerView: NSView {
             let playable = try? await asset.load(.isPlayable)
             if !streamVideo, playable == true {
                 playAsset = asset
-                // sound only (MP3, M4A, FLAC, Opus…): Flick's own output changes speed without a gap; AVPlayer drops the sound for a moment.
+                // sound only (MP3, M4A, FLAC, Opus…): FFWD's own output changes speed without a gap; AVPlayer drops the sound for a moment.
                 // AirPlay still hands the file to AVPlayer (forceAVPlayer), and AVPlayer plays what FFmpeg here can't decode.
                 if !remote, !forceAVPlayer, !hasVideo,
                    let (d, a) = await Task.detached(operation: { [startAudio] in FFAudioPlayback.open(url, audioIndex: startAudio) }).value,
@@ -1438,7 +1439,7 @@ final class PlayerView: NSView {
     private func changeVolume(_ by: Float) {
         guard let b = backend else { return }
         if onAirPlayScreen { flash(hud, L("Use the TV's volume on AirPlay")); return }
-        // past 100% Flick's own gain goes on (to 200%), never the Mac's volume
+        // past 100% FFWD's own gain goes on (to 200%), never the Mac's volume
         // whole steps (keys, a wheel) land on whole percents; a trackpad's small steps (0.003) are kept as they are, or a slow swipe
         // would round away to nothing, except that crossing 100% stops there once (the detent between the system range and the boost)
         let old = b.volume, raw = max(0, min(Boost.maxVolume, old + by))
@@ -1756,7 +1757,7 @@ final class PlayerView: NSView {
     }
     var abLoopTitle: String { abA == nil ? L("Set Loop Start (A)") : abB == nil ? L("Set Loop End (B)") : L("Clear A-B Loop") }
 
-    /// A file AVFoundation can play. Picture in Picture and AirPlay belong to AVPlayer, so Flick's own player
+    /// A file AVFoundation can play. Picture in Picture and AirPlay belong to AVPlayer, so FFWD's own player
     /// (native MP4, Matroska, FFmpeg) hands the file over to it where it can.
     private func avCapable() -> Bool { screenshotAsset != nil }
 
@@ -1829,7 +1830,7 @@ final class PlayerView: NSView {
         flash(hud, String(format: L("Subtitle delay %@"), Self.delayText(subtitleDelay)))
     }
 
-    /// The frame on screen, at the video's own size, as a PNG in Pictures/Flick.
+    /// The frame on screen, at the video's own size, as a PNG in Pictures/FFWD.
     func takeScreenshot() {
         guard let b = backend, let url = loadedURL, !tornDown, duration > 0 || screenshotAsset != nil else { return }
         let t = shownSeconds
@@ -1847,7 +1848,7 @@ final class PlayerView: NSView {
                 image = await Task.detached { FFStill.frame(url: url, at: t) }.value
             } else { image = nil }
             guard let image, !tornDown else { flash(hud, L("Can't save a screenshot of this")); return }
-            if let name = Screenshot.save(image, for: url, at: t) { flash(hud, String(format: L("Saved to Pictures/Flick: %@"), name)) } else { flash(hud, L("Can't save the screenshot")) }
+            if let name = Screenshot.save(image, for: url, at: t) { flash(hud, String(format: L("Saved to Pictures/FFWD: %@"), name)) } else { flash(hud, L("Can't save the screenshot")) }
         }
     }
 
@@ -2157,7 +2158,7 @@ final class PlayerView: NSView {
     var pinControls = false { didSet { if pinControls { showControls() } else { scheduleHide() } } }
     /// ⇧V and ⇧I: the user keeps the control bar, or the info panel, on screen instead of letting them fade while playing.
     /// How the picture sits where the window isn't the video's shape (full screen, mostly): whole with bars, filling with the
-    /// edges cut, or stretched to the corners. Kept for every video. An AirPlay screen is not Flick's to shape (macOS has no setting).
+    /// edges cut, or stretched to the corners. Kept for every video. An AirPlay screen is not FFWD's to shape (macOS has no setting).
     enum VideoFit: Int {
         case fit, fill, stretch
         var gravity: AVLayerVideoGravity { self == .fit ? .resizeAspect : self == .fill ? .resizeAspectFill : .resize }
@@ -2165,7 +2166,7 @@ final class PlayerView: NSView {
         var next: VideoFit { VideoFit(rawValue: (rawValue + 1) % 3)! }
     }
     private(set) var videoFit = VideoFit(rawValue: UserDefaults.standard.integer(forKey: "videoFit")) ?? .fit
-    /// The video is playing on an AirPlay screen: the screen plays the file itself, so Flick's volume, mute and picture shape don't reach it.
+    /// The video is playing on an AirPlay screen: the screen plays the file itself, so FFWD's volume, mute and picture shape don't reach it.
     var onAirPlayScreen: Bool { (backend as? AVPlayerPlayback).map { $0.player.isExternalPlaybackActive || Self.treatAsExternal } ?? false }
     func cycleVideoFit() {
         // an AirPlay screen shows the file itself, whole: saying so beats a key that seems to do nothing
@@ -2373,7 +2374,7 @@ final class ControlBar: NSView {
         return v
     }
     private var airPlayShown = false
-    /// The same symbol for a file macOS can play that Flick's own player has: a click hands it over, then opens the picker.
+    /// The same symbol for a file macOS can play that FFWD's own player has: a click hands it over, then opens the picker.
     var onAirPlay: (() -> Void)?
     private var airPlayOfferView: NSButton?
     private var airPlayOffer: NSButton {
