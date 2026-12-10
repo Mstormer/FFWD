@@ -15,7 +15,7 @@ enum OpenSubtitles {
             case .login: return L("OpenSubtitles didn't accept the user name and password.")
             case .quota: return L("The daily download limit of this OpenSubtitles account is used up.")
             case .status(let c): return String(format: L("OpenSubtitles answered with an error (%d)."), c)
-            case .bad: return L("OpenSubtitles sent something Flick can't read.")
+            case .bad: return L("OpenSubtitles sent something FFWD can't read.")
             }
         }
     }
@@ -26,8 +26,8 @@ enum OpenSubtitles {
 
     static var base = URL(string: "https://api.opensubtitles.com/api/v1")!
     static var session = URLSession(configuration: .ephemeral)              // a harness swaps in one with a stand-in server
-    static var service = "com.amplifyinteractions.flick.opensubtitles"     // a harness uses its own, so the real Keychain is never touched
-    static var agent: String { "Flick v" + ((Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.4") }
+    static var service = "com.amplifyinteractions.ffwd.opensubtitles"     // a harness uses its own, so the real Keychain is never touched
+    static var agent: String { "FFWD v" + ((Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.4") }
 
     // MARK: account (Settings › Subtitles)
     /// The API key, user name and password all live in the Keychain, one entry each.
@@ -59,6 +59,19 @@ enum OpenSubtitles {
         let ud = UserDefaults.standard
         if let k = ud.string(forKey: "osApiKey") { if apiKey.isEmpty { apiKey = k }; ud.removeObject(forKey: "osApiKey") }
         if let u = ud.string(forKey: "osUser") { if user.isEmpty { user = u }; ud.removeObject(forKey: "osUser") }
+    }
+    /// The rename from FFWD to FFWD changed the Keychain service: copy each entry the old service holds and the new one lacks.
+    /// The old entries are left where they are.
+    static func copyKeychain(from old: String, to new: String) {
+        for account in ["apiKey", "user", "password"] {
+            func read(_ service: String) -> Data? {
+                let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account, kSecReturnData: true]
+                var out: AnyObject?
+                return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
+            }
+            guard read(new) == nil, let d = read(old) else { continue }
+            SecItemAdd([kSecClass: kSecClassGenericPassword, kSecAttrService: new, kSecAttrAccount: account, kSecValueData: d] as CFDictionary, nil)
+        }
     }
     static var configured: Bool { !apiKey.isEmpty && !user.isEmpty && !password.isEmpty }
     private static var token: String?                                  // from the last login, this run only
@@ -144,13 +157,13 @@ enum OpenSubtitles {
         return n.replacingOccurrences(of: ".", with: " ").replacingOccurrences(of: "_", with: " ").trimmingCharacters(in: .whitespaces)
     }
 
-    /// Where a downloaded subtitle goes: beside the video if that folder takes files, else Application Support/Flick/Subtitles.
+    /// Where a downloaded subtitle goes: beside the video if that folder takes files, else Application Support/FFWD/Subtitles.
     static func destination(for video: URL, language: String) -> URL {
         let base = video.isFileURL ? video.deletingPathExtension().lastPathComponent : (video.host ?? "stream")
         // the language comes from the server: letters and hyphens only, so it can't hold a path, and an existing file is never overwritten
         let lang = language.range(of: "^[A-Za-z-]{1,8}$", options: .regularExpression) != nil ? "." + language : ""
         let beside = video.deletingLastPathComponent()
-        var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Flick/Subtitles")
+        var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("FFWD/Subtitles")
         if video.isFileURL, FileManager.default.isWritableFile(atPath: beside.path) { dir = beside }
         else { try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
         var n = 1, file = dir.appendingPathComponent(base + lang + ".srt")
@@ -176,7 +189,7 @@ final class SubtitleSettingsPane: NSObject, NSTextFieldDelegate {
         super.init()
         let heading = NSTextField(labelWithString: L("Online subtitles"))
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
-        let hint = NSTextField(wrappingLabelWithString: L("File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; Flick sends nothing until you press Search. The API key, user name and password are kept in your Keychain."))
+        let hint = NSTextField(wrappingLabelWithString: L("File › Search Online Subtitles looks on OpenSubtitles.com. It needs your own free account and API key; FFWD sends nothing until you press Search. The API key, user name and password are kept in your Keychain."))
         hint.font = .systemFont(ofSize: 11); hint.textColor = .secondaryLabelColor
         func row(_ label: String, _ field: NSView) -> NSStackView {
             let l = NSTextField(labelWithString: label); l.alignment = .right
