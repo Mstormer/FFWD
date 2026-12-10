@@ -1,6 +1,11 @@
-// Renders Player/AppIcon.icns: a deep-violet squircle with a forward "flick" play glyph and motion streaks.
 import AppKit
 _ = NSApplication.shared
+// Renders Player/AppIcon.icns: FFWD's dark squircle with a fast-forward mark (two triangles) in an orange-to-pink gradient.
+// Usage: make-icon <iconset dir>, then iconutil -c icns <dir>.iconset -o Player/AppIcon.icns
+let asp: CGFloat = 0.62, stepF: CGFloat = 0.92, streaks = false, glow = false, round = false, g = 2
+let grads: [[NSColor]] = [[NSColor(red: 0.45, green: 0.35, blue: 1, alpha: 1), NSColor(red: 1, green: 0.30, blue: 0.60, alpha: 1)],
+                          [NSColor(red: 0.25, green: 0.80, blue: 1, alpha: 1), NSColor(red: 0.55, green: 0.35, blue: 1, alpha: 1)],
+                          [NSColor(red: 1, green: 0.60, blue: 0.20, alpha: 1), NSColor(red: 1, green: 0.25, blue: 0.50, alpha: 1)]]
 func render(_ px: Int) -> Data {
     let s = CGFloat(px)
     let img = NSImage(size: NSSize(width: s, height: s), flipped: false) { _ in
@@ -10,34 +15,34 @@ func render(_ px: Int) -> Data {
         let sh = NSShadow(); sh.shadowColor = NSColor(white: 0, alpha: 0.35); sh.shadowBlurRadius = s * 0.025; sh.shadowOffset = NSSize(width: 0, height: -s * 0.012); sh.set()
         NSColor.black.setFill(); shape.fill()
         NSGraphicsContext.current?.restoreGraphicsState()
-        NSGradient(colors: [NSColor(red: 0.32, green: 0.16, blue: 0.95, alpha: 1), NSColor(red: 0.95, green: 0.22, blue: 0.55, alpha: 1)])!
-            .draw(in: shape, angle: -55)
-        NSGradient(colors: [NSColor(white: 1, alpha: 0.22), NSColor(white: 1, alpha: 0)])!
-            .draw(in: NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: r.width * 0.22, yRadius: r.width * 0.22), angle: -90)
-        // play triangle, slightly right of centre
-        let c = NSPoint(x: r.midX + r.width * 0.07, y: r.midY), h = r.width * 0.42
-        let tri = NSBezierPath()
-        tri.move(to: NSPoint(x: c.x - h * 0.42, y: c.y + h / 2))
-        tri.line(to: NSPoint(x: c.x + h * 0.5, y: c.y))
-        tri.line(to: NSPoint(x: c.x - h * 0.42, y: c.y - h / 2))
-        tri.close()
-        tri.lineJoinStyle = .round; tri.lineWidth = h * 0.12
-        NSColor.white.setFill(); NSColor.white.setStroke(); tri.fill(); tri.stroke()
-        // motion streaks
-        for (i, len) in [0.16, 0.23, 0.16].enumerated() {
-            let y = c.y + CGFloat(i - 1) * h * 0.26
-            let x1 = c.x - h * 0.62, x0 = x1 - r.width * CGFloat(len)
-            let p = NSBezierPath(); p.move(to: NSPoint(x: x0, y: y)); p.line(to: NSPoint(x: x1, y: y))
-            p.lineWidth = h * 0.085; p.lineCapStyle = .round
-            NSColor(white: 1, alpha: 0.55 + 0.2 * Double(1 - abs(i - 1))).setStroke(); p.stroke()
+        NSGradient(colors: [NSColor(red: 0.20, green: 0.17, blue: 0.30, alpha: 1), NSColor(red: 0.07, green: 0.06, blue: 0.11, alpha: 1)])!.draw(in: shape, angle: -90)
+        NSGradient(colors: [NSColor(white: 1, alpha: 0.10), NSColor(white: 1, alpha: 0)])!.draw(in: NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: r.width * 0.22, yRadius: r.width * 0.22), angle: -90)
+        let h = r.width * 0.40, w = h * asp, step = w * stepF, cy = r.midY
+        let sl = streaks ? r.width * 0.16 : 0
+        let total = step + w + sl, x0 = r.midX - total / 2 + sl + r.width * 0.029  // optical centre: a fast-forward mark carries its weight on the left
+        let mark = NSBezierPath()
+        for k in 0..<2 {
+            let x = x0 + CGFloat(k) * step
+            let t = NSBezierPath(); t.move(to: NSPoint(x: x, y: cy + h / 2)); t.line(to: NSPoint(x: x + w, y: cy)); t.line(to: NSPoint(x: x, y: cy - h / 2)); t.close()
+            if round { t.lineJoinStyle = .round; t.lineWidth = h * 0.09; let c = t.copy() as! NSBezierPath; mark.append(c) } else { mark.append(t) }
         }
+        let bars = NSBezierPath()
+        if streaks { for (i, len) in [0.09, 0.14, 0.09].enumerated() {
+            let y = cy + CGFloat(i - 1) * h * 0.24, x1 = x0 - h * 0.10, xs = x1 - r.width * CGFloat(len), bh = h * 0.075
+            bars.append(round ? NSBezierPath(roundedRect: NSRect(x: xs, y: y - bh / 2, width: x1 - xs, height: bh), xRadius: bh / 2, yRadius: bh / 2) : NSBezierPath(rect: NSRect(x: xs, y: y - bh / 2, width: x1 - xs, height: bh)))
+        } }
+        let cg = NSGraphicsContext.current!.cgContext
+        if glow { cg.saveGState(); cg.setShadow(offset: .zero, blur: s * 0.06, color: grads[g][1].withAlphaComponent(0.65).cgColor); grads[g][0].setFill(); mark.fill(); cg.restoreGState() }
+        cg.beginTransparencyLayer(auxiliaryInfo: nil)
+        NSColor.white.setFill(); mark.fill(); if round { NSColor.white.setStroke(); for p in [mark] { p.lineJoinStyle = .round; p.lineWidth = h * 0.09; p.stroke() } }
+        NSColor(white: 1, alpha: 0.7).setFill(); bars.fill()
+        cg.setBlendMode(.sourceIn); NSGradient(colors: grads[g])!.draw(in: NSRect(x: r.minX + r.width * 0.15, y: r.minY, width: r.width * 0.7, height: r.height), angle: -25)
+        cg.endTransparencyLayer()
         return true
     }
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    img.draw(in: NSRect(x: 0, y: 0, width: s, height: s))
-    NSGraphicsContext.restoreGraphicsState()
+    NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    img.draw(in: NSRect(x: 0, y: 0, width: s, height: s)); NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
 let dir = CommandLine.arguments[1]
