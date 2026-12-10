@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the trimmed FFmpeg libraries Flick bundles: the demuxers for what macOS can't open (AVI, VOB/MPEG-PS,
+# Builds the trimmed FFmpeg libraries FFWD bundles: the demuxers for what macOS can't open (AVI, VOB/MPEG-PS,
 # MPEG-TS, Ogg/Opus, FLV, RealMedia, WMV/ASF, Matroska…, plus MP4/MOV for damaged files AVFoundation refuses),
 # their video and audio decoders, swscale for unusual pixel formats and swresample (Opus needs it). LGPL 2.1: no --enable-gpl,
 # no --enable-version3, no --enable-nonfree. Shared libraries, so users can swap in their own build.

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the LAME MP3 encoder Flick bundles for saving recordings as MP3 (LGPL 2 or later). Encoder only: no command-line
+# Builds the LAME MP3 encoder FFWD bundles for saving recordings as MP3 (LGPL 2 or later). Encoder only: no command-line
 # program, no decoder. The source tree stays untouched: configure builds a static library and this script links it into
 # the dynamic library the app ships, so users can swap in their own build.
 # Output: Vendor/lame/{include,lib}. Source: the unmodified release tarball, kept in Vendor/src.

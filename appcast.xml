@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Flick</title>
-    <link>https://github.com/Mstormer/Flick</link>
-    <description>Flick releases</description>
+    <title>FFWD</title>
+    <link>https://github.com/Mstormer/FFWD</link>
+    <description>FFWD releases</description>
     <language>en</language>
     <!-- items: newest first -->
     <item>

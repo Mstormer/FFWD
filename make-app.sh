@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Builds build/Flick.app from Player/*.swift
+# Builds build/FFWD.app from Player/*.swift
 set -e
 cd "${0:A:h}"
-APP=build/Flick.app
+APP=build/FFWD.app
 FF=Vendor/ffmpeg
 LAME=Vendor/lame
 SPARKLE=Vendor/sparkle
@@ -10,15 +10,15 @@ SPARKLE=Vendor/sparkle
 # (Made 2026-12-03; the private key is in the login keychain, account flick.) FLICK_UPDATE_PUBLIC_KEY overrides it. With anything other than
 # 44 characters here, this build's updater is inert: it never loads Sparkle, and Check for Updates… says updates are not set up.
 SU_PUBLIC_ED_KEY=${FLICK_UPDATE_PUBLIC_KEY:-/XUIPOFvyocSqoOXn0LZuE8SaxJTjwO+r3MXVSAzzc8=}
-SU_FEED_URL=https://raw.githubusercontent.com/Mstormer/Flick/main/appcast.xml
-# FLICK_SIGN_IDENTITY="Developer ID Application: …" signs for distribution (hardened runtime, secure timestamp, Tools/Flick.entitlements);
+SU_FEED_URL=https://raw.githubusercontent.com/Mstormer/FFWD/main/appcast.xml
+# FLICK_SIGN_IDENTITY="Developer ID Application: …" signs for distribution (hardened runtime, secure timestamp, Tools/FFWD.entitlements);
 # without it the build is ad-hoc signed for this Mac only. Tools/notarize.sh then notarizes it (see SECURITY.md).
 if [[ -n $FLICK_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime --timestamp -s "$FLICK_SIGN_IDENTITY"); else SIGN=(codesign --force -s -); fi
 [[ -f $FF/lib/libavcodec.dylib ]] || Tools/build-ffmpeg.sh
 [[ -f $LAME/lib/libmp3lame.0.dylib ]] || Tools/build-lame.sh
 [[ -d $SPARKLE/Sparkle.framework ]] || Tools/fetch-sparkle.sh
 rm -rf $APP; mkdir -p $APP/Contents/{MacOS,Resources,Frameworks}
-swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -o $APP/Contents/MacOS/Flick Player/*.swift \
+swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -o $APP/Contents/MacOS/FFWD Player/*.swift \
   -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include -L $FF/lib -L $LAME/lib -Xlinker -rpath -Xlinker @executable_path/../Frameworks
 # the LGPL FFmpeg libraries, as separate dylibs (users may replace them with their own build)
 for l in libavformat.63 libavcodec.63 libavutil.61 libswscale.10 libswresample.7; do
@@ -48,7 +48,7 @@ CONF="$CONF" awk '{ gsub("@FFMPEG_CONFIGURATION@", ENVIRON["CONF"]); print }' Pl
 LAMEVER=$(sed -n 's/^VER=//p' Tools/build-lame.sh)
 { printf '\n------------------------------------------------------------------------------\nLAME: GNU Library General Public License version 2 (COPYING)\n------------------------------------------------------------------------------\n\n'; cat Vendor/src/lame-$LAMEVER/COPYING; } >> $APP/Contents/Resources/Licenses.txt
 { printf '\n------------------------------------------------------------------------------\nSparkle: MIT licence (LICENSE, with the licences of the code it includes)\n------------------------------------------------------------------------------\n\n'; cat $SPARKLE/LICENSE; } >> $APP/Contents/Resources/Licenses.txt
-{ printf '\n------------------------------------------------------------------------------\nFlick: GNU General Public License version 3\n\n'; cat LICENSE; } >> $APP/Contents/Resources/Licenses.txt
+{ printf '\n------------------------------------------------------------------------------\nFFWD: GNU General Public License version 3\n\n'; cat LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 cp Player/Credits.html $APP/Contents/Resources/                 # shown in the About box
 [[ -f Player/AppIcon.icns ]] && cp Player/AppIcon.icns $APP/Contents/Resources/
 cp -R Player/Localization/*.lproj $APP/Contents/Resources/     # interface languages (Localizable.strings; see Tools/extract-strings.py)
@@ -57,9 +57,10 @@ cat > $APP/Contents/Info.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Flick</string>
-<key>CFBundleIdentifier</key><string>com.amplifyinteractions.flick</string>
-<key>CFBundleExecutable</key><string>Flick</string>
+<key>CFBundleName</key><string>FFWD</string>
+<key>CFBundleDisplayName</key><string>FFWD</string>
+<key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd</string>
+<key>CFBundleExecutable</key><string>FFWD</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.4.7</string>
 <key>CFBundleVersion</key><string>23</string>
@@ -72,11 +73,11 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>SUVerifyUpdateBeforeExtraction</key><true/>
 <key>CFBundleLocalizations</key><array>$LANGS</array>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsForMedia</key><true/></dict>
-<key>NSAudioCaptureUsageDescription</key><string>Flick records the sound of the app you choose when you start an audio recording.</string>
-<key>NSMicrophoneUsageDescription</key><string>Flick records sound from the microphone when you start an audio recording.</string>
+<key>NSAudioCaptureUsageDescription</key><string>FFWD records the sound of the app you choose when you start an audio recording.</string>
+<key>NSMicrophoneUsageDescription</key><string>FFWD records sound from the microphone when you start an audio recording.</string>
 <key>CFBundleURLTypes</key><array><dict>
-  <key>CFBundleURLName</key><string>com.amplifyinteractions.flick</string>
-  <key>CFBundleURLSchemes</key><array><string>flick</string></array>
+  <key>CFBundleURLName</key><string>com.amplifyinteractions.ffwd</string>
+  <key>CFBundleURLSchemes</key><array><string>ffwd</string><string>flick</string></array>
 </dict></array>
 <key>CFBundleDocumentTypes</key><array><dict>
   <key>CFBundleTypeName</key><string>Video</string>
@@ -205,6 +206,6 @@ cat > $APP/Contents/Info.plist <<PLIST
 </array>
 </dict></plist>
 PLIST
-"${SIGN[@]}" --entitlements Tools/Flick.entitlements $APP
+"${SIGN[@]}" --entitlements Tools/FFWD.entitlements $APP
 codesign --verify --strict $APP
 echo built $APP
