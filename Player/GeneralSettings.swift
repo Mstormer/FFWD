@@ -1,7 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// Which app opens each kind of file. Flick never changes this by itself: only a button in Settings › General does,
+/// Which app opens each kind of file. FFWD never changes this by itself: only a button in Settings › General does,
 /// and the app that held each type before is remembered so the change can be undone.
 enum DefaultApps {
     struct Group {
@@ -40,7 +40,7 @@ enum DefaultApps {
         Group(title: L("Other audio"), extensions: ["ape", "wv", "tta", "mpc", "tak", "dts", "ac3", "eac3", "mka", "amr", "mlp", "thd"]),
     ]
 
-    private static let storeKey = "previousDefaultApps"      // type identifier → path of the app that held it before Flick
+    private static let storeKey = "previousDefaultApps"      // type identifier → path of the app that held it before FFWD
     private static var previous: [String: String] {
         get { UserDefaults.standard.dictionary(forKey: storeKey) as? [String: String] ?? [:] }
         set { UserDefaults.standard.set(newValue, forKey: storeKey) }
@@ -56,12 +56,12 @@ enum DefaultApps {
     static func handler(_ t: UTType) -> URL? { NSWorkspace.shared.urlForApplication(toOpen: t) }
     static func name(_ u: URL) -> String { FileManager.default.displayName(atPath: u.path).replacingOccurrences(of: ".app", with: "") }
 
-    /// "Flick", another app's name, "Mixed" or "None" for a group.
+    /// "FFWD", another app's name, "Mixed" or "None" for a group.
     static func status(_ g: Group) -> (text: String, allFlick: Bool, anyFlick: Bool) {
         let hs = g.types.map { handler($0) }
         guard !hs.isEmpty else { return (L("Not available"), false, false) }
         let flick = hs.filter { isFlick($0) }.count
-        if flick == hs.count { return ("Flick", true, true) }
+        if flick == hs.count { return ("FFWD", true, true) }
         let names = Set(hs.map { $0.map(name) ?? L("None") })
         return (names.count == 1 ? names.first! : L("Mixed"), false, flick > 0)
     }
@@ -69,7 +69,7 @@ enum DefaultApps {
     /// Returns how many types could not be changed.
     @MainActor static func makeFlickDefault(_ types: [UTType]) async -> Int {
         var failed = 0
-        for t in types where !isFlick(handler(t)) {      // one Flick already opens would only cost another confirmation window
+        for t in types where !isFlick(handler(t)) {      // one FFWD already opens would only cost another confirmation window
             // the app to go back to is whatever holds the type now, noted afresh each time: an older note may name
             // an app the user has since replaced (or one from a change macOS never made)
             if let cur = handler(t), !isFlick(cur), previous[t.identifier] != cur.path {
@@ -80,7 +80,7 @@ enum DefaultApps {
         return failed
     }
 
-    /// Puts back the app that held each type before (or, if Flick was set outside Settings, the next app that can open it).
+    /// Puts back the app that held each type before (or, if FFWD was set outside Settings, the next app that can open it).
     @MainActor static func restore(_ types: [UTType]) async -> Int {
         var failed = 0
         for t in types where isFlick(handler(t)) {
@@ -96,7 +96,7 @@ enum DefaultApps {
     }
 }
 
-/// Settings › General: which file types open in Flick.
+/// Settings › General: which file types open in FFWD.
 final class GeneralPane: NSObject {
     let view = NSView()
     private let rows = NSStackView()
@@ -112,13 +112,13 @@ final class GeneralPane: NSObject {
 
     override init() {
         super.init()
-        let heading = NSTextField(labelWithString: L("Open with Flick"))
+        let heading = NSTextField(labelWithString: L("Open with FFWD"))
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
-        let hint = NSTextField(wrappingLabelWithString: L("Check the kinds of file Flick should open when you double-click them in Finder, then press Use Flick for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before."))
+        let hint = NSTextField(wrappingLabelWithString: L("Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before."))
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
 
-        makeAll.title = L("Use Flick for Checked"); makeAll.bezelStyle = .rounded
+        makeAll.title = L("Use FFWD for Checked"); makeAll.bezelStyle = .rounded
         makeAll.target = self; makeAll.action = #selector(makeAllDefault)
         restoreAll.title = L("Restore Checked"); restoreAll.bezelStyle = .rounded
         restoreAll.target = self; restoreAll.action = #selector(restoreAllDefaults)
@@ -160,16 +160,16 @@ final class GeneralPane: NSObject {
         autoCheck.state = autoOn ? .on : .off; autoCheck.isEnabled = feed
         autoCheck.target = self; autoCheck.action = #selector(autoChanged)
         let upHint = NSTextField(wrappingLabelWithString: feed
-            ? "Flick looks for a new version about once a day, never while a video plays or a recording runs, and asks before installing. Flick › Check for Updates… looks now."
-            : "This copy has no update feed set up. Get new versions from where you got Flick.")
+            ? "FFWD looks for a new version about once a day, never while a video plays or a recording runs, and asks before installing. FFWD › Check for Updates… looks now."
+            : "This copy has no update feed set up. Get new versions from where you got FFWD.")
         upHint.font = .systemFont(ofSize: 11); upHint.textColor = .secondaryLabelColor
 
-        let openHeading = NSTextField(labelWithString: L("When Flick opens"))
+        let openHeading = NSTextField(labelWithString: L("When FFWD opens"))
         openHeading.font = .systemFont(ofSize: 15, weight: .semibold)
-        openPanel.setButtonType(.switch); openPanel.title = L("Show the Open dialog when Flick opens")
+        openPanel.setButtonType(.switch); openPanel.title = L("Show the Open dialog when FFWD opens")
         openPanel.state = Launch.opensPanel ? .on : .off
         openPanel.target = self; openPanel.action = #selector(openPanelChanged)
-        let openHint = NSTextField(wrappingLabelWithString: L("Off: Flick opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well."))
+        let openHint = NSTextField(wrappingLabelWithString: L("Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well."))
         openHint.font = .systemFont(ofSize: 11); openHint.textColor = .secondaryLabelColor
         openHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
 
@@ -189,7 +189,7 @@ final class GeneralPane: NSObject {
     /// The page's height; it never changes, so it is measured once.
     private(set) lazy var fittingHeight: CGFloat = { view.layoutSubtreeIfNeeded(); return view.fittingSize.height }()
 
-    /// Handlers can change outside Flick (Finder's Get Info), so this runs whenever the page comes forward, and
+    /// Handlers can change outside FFWD (Finder's Get Info), so this runs whenever the page comes forward, and
     /// only then: it asks LaunchServices about every type, which is no work to do for a page nobody is looking at.
     private var refreshID = 0
     var buttonTitles: [String] { buttons.map { $0.2.title } }
@@ -206,7 +206,7 @@ final class GeneralPane: NSObject {
                 guard let self, mine == self.refreshID else { return }
                 for ((_, label, button), s) in zip(self.buttons, all) {
                     label.stringValue = s.text
-                    button.title = s.allFlick ? L("Restore") : L("Use Flick")
+                    button.title = s.allFlick ? L("Restore") : L("Use FFWD")
                     button.isEnabled = !self.busy
                 }
                 self.syncTop()
@@ -223,7 +223,7 @@ final class GeneralPane: NSObject {
             let failed = make ? await DefaultApps.makeFlickDefault(types) : await DefaultApps.restore(types)
             guard mine == runID else { refresh(); return }             // given up on below, and another change started since
             busy = false; refresh()
-            status.stringValue = failed == 0 ? (make ? L("Done. Flick now opens these.") : L("Done. The earlier apps are back."))
+            status.stringValue = failed == 0 ? (make ? L("Done. FFWD now opens these.") : L("Done. The earlier apps are back."))
                                              : (failed == 1 ? L("1 type could not be changed (macOS declined, or no other app can open it).") : String(format: L("%d types could not be changed (macOS declined, or no other app can open it)."), failed))
         }
         // macOS may be waiting on a confirmation window, or may never answer: the buttons must not stay dead

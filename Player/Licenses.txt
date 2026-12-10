@@ -1,8 +1,8 @@
-Flick
+FFWD
 =====
 Copyright (C) 2026 Mstormer
 
-Flick is free software: you can redistribute it and/or modify it under the
+FFWD is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
 version. It is distributed in the hope that it will be useful, but WITHOUT ANY
@@ -10,9 +10,9 @@ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE. The full text of the GNU General Public License version 3
 is at the end of this file.
 
-  Source code:    https://github.com/Mstormer/Flick (each release is tagged)
+  Source code:    https://github.com/Mstormer/FFWD (each release is tagged)
 
-Third-party software in Flick
+Third-party software in FFWD
 =============================
 
 FFmpeg
@@ -22,10 +22,10 @@ GNU Lesser General Public License version 2.1 or later (LGPL v2.1+).
 
   Libraries:      libavformat, libavcodec, libavutil, libswscale and
                   libswresample, FFmpeg version 9.0.2, unmodified. Built as LGPL: no GPL, version-3 or nonfree parts.
-  Location:       Flick.app/Contents/Frameworks/ (separate dynamic libraries)
+  Location:       FFWD.app/Contents/Frameworks/ (separate dynamic libraries)
   Source code:    ffmpeg-9.0.2.tar.xz, at
-                  https://github.com/Mstormer/Flick/releases/tag/third-party-source
-                  (where Flick itself is downloaded) and at
+                  https://github.com/Mstormer/FFWD/releases/tag/third-party-source
+                  (where FFWD itself is downloaded) and at
                   https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
                   (SHA-256 8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e)
   Built with:     ./configure @FFMPEG_CONFIGURATION@
@@ -34,9 +34,9 @@ GNU Lesser General Public License version 2.1 or later (LGPL v2.1+).
 
 Your rights under the LGPL (section 6): you may modify these libraries or
 replace them with your own compatible build of the same FFmpeg version, and you
-may reverse engineer Flick to the extent needed to debug such modifications.
-Flick loads them from Contents/Frameworks by name; after replacing them, re-sign
-the app (codesign -s - --force --deep Flick.app).
+may reverse engineer FFWD to the extent needed to debug such modifications.
+FFWD loads them from Contents/Frameworks by name; after replacing them, re-sign
+the app (codesign -s - --force --deep FFWD.app).
 
 FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.
 FFmpeg's own license summary (LICENSE.md) and the full text of the GNU Lesser
@@ -44,29 +44,29 @@ General Public License version 2.1 follow the LAME notice below.
 
 Sparkle
 -------
-Flick checks for updates with Sparkle 2.10.1 (https://sparkle-project.org), unmodified,
+FFWD checks for updates with Sparkle 2.10.1 (https://sparkle-project.org), unmodified,
 under the MIT licence; its full licence text, with the licences of the code it
 includes, follows the LAME and FFmpeg notices below.
 
-  Location:       Flick.app/Contents/Frameworks/Sparkle.framework (opened only when
-                  an update check is due; it is not linked into Flick)
+  Location:       FFWD.app/Contents/Frameworks/Sparkle.framework (opened only when
+                  an update check is due; it is not linked into FFWD)
   Source code:    https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1
 
 LAME
 ----
-Flick saves MP3 files with the LAME MP3 encoder (https://lame.sourceforge.io),
+FFWD saves MP3 files with the LAME MP3 encoder (https://lame.sourceforge.io),
 licensed under the GNU Library General Public License version 2 or later (LGPL).
 
   Library:        libmp3lame, LAME version 4.0, unmodified. Encoder only: no
                   decoder and no command-line program.
-  Location:       Flick.app/Contents/Frameworks/libmp3lame.0.dylib (a separate
+  Location:       FFWD.app/Contents/Frameworks/libmp3lame.0.dylib (a separate
                   dynamic library)
   Source code:    lame-4.0.tar.gz, at
-                  https://github.com/Mstormer/Flick/releases/tag/third-party-source
-                  (where Flick itself is downloaded) and at
+                  https://github.com/Mstormer/FFWD/releases/tag/third-party-source
+                  (where FFWD itself is downloaded) and at
                   https://downloads.sourceforge.net/project/lame/lame/4.0/lame-4.0.tar.gz
                   (SHA-256 3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb)
-  Built with:     Tools/build-lame.sh in Flick's source: ./configure
+  Built with:     Tools/build-lame.sh in FFWD's source: ./configure
                   --enable-static --disable-shared --disable-frontend
                   --disable-decoder --disable-gtktest --disable-analyzer-hooks,
                   make, then the static library linked into the dynamic one
@@ -76,7 +76,7 @@ licensed under the GNU Library General Public License version 2 or later (LGPL).
 The same rights apply as for FFmpeg above: you may modify this library or
 replace it with your own compatible build, and re-sign the app afterwards. The
 full text of the GNU Library General Public License version 2 (LAME's COPYING
-file) is near the end of this file, before Flick's own license.
+file) is near the end of this file, before FFWD's own license.
 
 ------------------------------------------------------------------------------
 FFmpeg LICENSE.md

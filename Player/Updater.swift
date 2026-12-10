@@ -2,13 +2,13 @@ import AppKit
 import ObjectiveC
 
 /// Automatic updates through Sparkle 2 (MIT; Contents/Frameworks/Sparkle.framework, put there by make-app.sh). Sparkle is never
-/// linked: the framework is opened by hand, so launching Flick loads, runs and costs nothing of it, and the harnesses build
+/// linked: the framework is opened by hand, so launching FFWD loads, runs and costs nothing of it, and the harnesses build
 /// without it. What happens when:
 /// - Launch: one 45 s timer, and only when the build has a feed and a key and automatic checks are on. Nothing else.
 /// - The timer: loads Sparkle off the main thread, then makes its controller on the main thread, but only while nothing plays and no
 ///   recording runs (otherwise it asks again in two minutes). Sparkle then checks about once a day by itself and asks
 ///   `updaterMayCheckForUpdates:` each time, which says no while a video plays or a recording runs.
-/// - Flick › Check for Updates…: the same controller, made on the spot, and a check at once (the user asked).
+/// - FFWD › Check for Updates…: the same controller, made on the spot, and a check at once (the user asked).
 /// - The switch (Settings › General) is Sparkle's own `SUEnableAutomaticChecks` default; Info.plist turns it on.
 /// A build with no real public key (make-app.sh has a placeholder until the owner pastes one) never makes a controller.
 @MainActor
@@ -73,12 +73,12 @@ final class Updater: NSObject {
         return controller
     }
 
-    /// Flick › Check for Updates…
+    /// FFWD › Check for Updates…
     func checkNow() {
         guard let c = make() else {
             let a = NSAlert()
-            a.messageText = "Updates aren\u{2019}t set up in this copy of Flick"
-            a.informativeText = "Get new versions from where you got Flick: github.com/Mstormer/Flick/releases, or brew upgrade --cask mstormer/tap/flick-player."
+            a.messageText = "Updates aren\u{2019}t set up in this copy of FFWD"
+            a.informativeText = "Get new versions from where you got FFWD: github.com/Mstormer/FFWD/releases, or brew upgrade --cask mstormer/tap/ffwd."
             a.runModal(); return
         }
         c.perform(NSSelectorFromString("checkForUpdates:"), with: nil)

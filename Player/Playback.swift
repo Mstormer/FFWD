@@ -73,7 +73,7 @@ final class AVPlayerPlayback: Playback {
     /// Picture in Picture shows this item: it must not be released while paused (the idle trim).
     var keepsItem = false
     var onEnd: (() -> Void)?
-    /// The player's rate changed (also when AirPlay or the system, not Flick, started or stopped it): the UI clock wakes.
+    /// The player's rate changed (also when AirPlay or the system, not FFWD, started or stopped it): the UI clock wakes.
     var onRateChange: (() -> Void)? { didSet { rateWatch = onRateChange == nil ? nil : player.observe(\.rate) { [weak self] _, _ in DispatchQueue.main.async { self?.onRateChange?() } } } }
     private var rateWatch: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
@@ -396,7 +396,7 @@ final class NativePlayback: Playback {
     }
 
     /// A plain MP4/MOV (one video track, at most one audio track, no embedded subtitles, no rotation, SDR)
-    /// plays here too; anything fancier stays with AVPlayer. `defaults write com.amplifyinteractions.flick avplayer -bool YES`
+    /// plays here too; anything fancier stays with AVPlayer. `defaults write com.amplifyinteractions.ffwd avplayer -bool YES`
     /// sends everything to AVPlayer.
     /// Names for the Audio Track menu when the file has more than one (set by `make`).
     private(set) var audioNames: [String] = []

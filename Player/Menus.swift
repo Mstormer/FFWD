@@ -1,8 +1,8 @@
 import AppKit
 
-/// Menu bar, following the HIG order: Flick, File, Edit (the audio recorder's edits), View, Playback, Window, Help.
+/// Menu bar, following the HIG order: FFWD, File, Edit (the audio recorder's edits), View, Playback, Window, Help.
 /// Every player command lives here, so each one has a visible shortcut and works with Full Keyboard Access.
-/// The Flick and Window menus are the system's and keep their keys. Every other command is a row of the
+/// The FFWD and Window menus are the system's and keep their keys. Every other command is a row of the
 /// Settings shortcut table (`Shortcuts`): its key, its wording and its place in the menu come from there, and
 /// the menu is rebuilt when the table or the playlist state changes. Player commands go to the first responder
 /// (the key PlayerView); items without ⌘ disable themselves when no player window is key, so single-key
@@ -59,9 +59,9 @@ enum MainMenu {
             }
         }
 
-        // Flick
-        let appMenu = submenu(main, "Flick")
-        appMenu.addItem(withTitle: L("About Flick"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        // FFWD
+        let appMenu = submenu(main, "FFWD")
+        appMenu.addItem(withTitle: L("About FFWD"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         add(appMenu, rows(.checkForUpdates))
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: L("Settings…"), action: #selector(AppDelegate.showSettings), keyEquivalent: ",").target = app
@@ -69,11 +69,11 @@ enum MainMenu {
         let services = appMenu.addItem(withTitle: L("Services"), action: nil, keyEquivalent: "")
         services.submenu = NSMenu(title: "Services"); NSApp.servicesMenu = services.submenu
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: L("Hide Flick"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: L("Hide FFWD"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         item(appMenu, L("Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.option, .command])
         appMenu.addItem(withTitle: L("Show All"), action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: L("Quit Flick"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("Quit FFWD"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         // File
         let file = submenu(main, L("File"))
@@ -166,7 +166,7 @@ enum MainMenu {
         // ⌘? is the system's key for Help, kept on a hidden item beside the table's own key (? by default). Not verified
         // with real keys: in an off-screen test the item answers ⌘? until a plain ? has gone through the menu bar, after
         // which AppKit has cleared its key. If ⌘? matters more than ?, give the Help row ⌘? in Settings instead.
-        let std = item(help, L("Flick Help"), #selector(AppDelegate.showHelp(_:)), "?", [.command])
+        let std = item(help, L("FFWD Help"), #selector(AppDelegate.showHelp(_:)), "?", [.command])
         std.target = app; std.isHidden = true; std.allowsKeyEquivalentWhenHidden = true
         help.addItem(withTitle: L("Onboarding"), action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "").target = app
         help.addItem(.separator())
@@ -332,7 +332,7 @@ final class HelpWindow: NSWindowController {
     private init() {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 560), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
-        w.title = L("Flick Help")
+        w.title = L("FFWD Help")
         w.minSize = NSSize(width: 380, height: 300)
         super.init(window: w)
         w.center()
@@ -447,29 +447,29 @@ final class HelpWindow: NSWindowController {
         paragraph(NSAttributedString(string: "A file with several audio tracks lists them in Playback › Audio Track; \(au) goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are "
             + "in Playback › Chapters and marked on the seek bar. \(ae) and \(al) move the sound earlier or later against the picture, and \(se) and \(sl) do the same for "
             + "subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and "
-            + "built-in captions can't be delayed. \(shot) saves the frame on screen at the video's own size as a PNG in Pictures/Flick.", attributes: b))
+            + "built-in captions can't be delayed. \(shot) saves the frame on screen at the video's own size as a PNG in Pictures/FFWD.", attributes: b))
 
         heading("Fit, Fill or Stretch")
         paragraph(NSAttributedString(string: "In full screen the picture is shown whole, with black bars where the screen is a different shape. View › Picture (⇧F) changes that: "
             + "Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. "
-            + "It shapes Flick's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
+            + "It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
 
         heading("Loop, Picture in Picture and AirPlay")
         paragraph(NSAttributedString(string: "Loop repeats the video; A-B Loop sets a start, then an end, then clears. Picture in Picture makes the player window small and keeps it above everything, with all its gestures and controls "
-            + "(point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file Flick plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it "
-            + "at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats Flick decodes itself can't use it (use the Mac's Screen Mirroring).", attributes: b))
+            + "(point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it "
+            + "at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring).", attributes: b))
 
         heading("Web Videos")
         paragraph(NSAttributedString(string: "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). "
-            + "A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, Flick tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box.", attributes: b))
+            + "A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box.", attributes: b))
 
         heading("Open-Source Software")
-        let text = NSMutableAttributedString(string: "Flick is free software under the GNU General Public License version 3; its source is at "
-            + "github.com/Mstormer/Flick. "
+        let text = NSMutableAttributedString(string: "FFWD is free software under the GNU General Public License version 3; its source is at "
+            + "github.com/Mstormer/FFWD. "
             + "AVI, VOB, MPEG and transport streams, FLV, RealMedia, Ogg, WMV and other formats macOS can't play (DivX, "
             + "MPEG-1/2, VC-1, DV, Opus, DTS, TrueHD, Vorbis, WMA…), sound-only files, and damaged MP4/MKV files are read and decoded with "
             + "libavformat, libavcodec, libavutil, libswscale and libswresample from the FFmpeg project (version 9.0.2, unmodified), licensed under the GNU Lesser "
-            + "General Public License version 2.1 or later. They are separate libraries inside Flick.app/Contents/Frameworks "
+            + "General Public License version 2.1 or later. They are separate libraries inside FFWD.app/Contents/Frameworks "
             + "and can be replaced with your own build. ", attributes: b)
         var link: [NSAttributedString.Key: Any] = b
         if let u = Self.licenses { link[.link] = u }

@@ -61,10 +61,10 @@ final class NowPlaying {
     }
 }
 
-/// Where screenshots go: Pictures/Flick (no permission prompt, unlike Desktop or Documents).
+/// Where screenshots go: Pictures/FFWD (no permission prompt, unlike Desktop or Documents).
 enum Screenshot {
     /// A harness points this somewhere of its own.
-    static var folder = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("Flick")
+    static var folder = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("FFWD")
 
     /// Saves `image` as "Title 0-12-34.png" (a number is added if the name exists); returns the file name.
     static func save(_ image: CGImage, for url: URL, at t: Double) -> String? {

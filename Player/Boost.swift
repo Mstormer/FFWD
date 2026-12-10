@@ -2,7 +2,7 @@ import AVFoundation
 import AudioToolbox
 import MediaToolbox
 
-/// Volume past 100% (up to 200%, +6 dB) is Flick's own gain, never the Mac's volume. Behind a peak limiter, so the extra
+/// Volume past 100% (up to 200%, +6 dB) is FFWD's own gain, never the Mac's volume. Behind a peak limiter, so the extra
 /// level can't clip. Below 100% nothing here is in the signal path (the units are bypassed; AVPlayer has no tap).
 enum Boost {
     static let maxVolume: Float = 2

@@ -1,4 +1,4 @@
-// The parts of FFmpeg Flick uses, plus the macros Swift can't import.
+// The parts of FFmpeg FFWD uses, plus the macros Swift can't import.
 #include <libavformat/avformat.h>
 #include <libavcodec/avcodec.h>
 #include <libavutil/avutil.h>

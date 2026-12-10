@@ -133,7 +133,7 @@ struct Shortcut: Codable, Equatable {
 }
 
 extension NSEvent.ModifierFlags {
-    /// "⌃⌥⇧⌘", in the order the HIG lists modifiers (Settings key boxes and Flick Help).
+    /// "⌃⌥⇧⌘", in the order the HIG lists modifiers (Settings key boxes and FFWD Help).
     var glyphs: String {
         (contains(.control) ? "⌃" : "") + (contains(.option) ? "⌥" : "") + (contains(.shift) ? "⇧" : "") + (contains(.command) ? "⌘" : "")
     }
@@ -324,7 +324,7 @@ final class Shortcuts {
         case .nextVideo: return L("Next Video")
         case .volumeUp: return L("Volume Up")
         case .volumeDown: return L("Volume Down")
-        case .showHelp: return L("Flick Help")
+        case .showHelp: return L("FFWD Help")
         case .newRecording: return L("New Audio Recording")
         case .trimRecording: return L("Trim to Selection")
         case .splitRecording: return L("Split at Playhead")
@@ -697,7 +697,7 @@ private final class KeyRecorder: NSButton {
             self.onRecord?(key, mods)
             return nil
         }
-        // Closing Settings (or switching to a player) cancels: otherwise the next key pressed anywhere in Flick
+        // Closing Settings (or switching to a player) cancels: otherwise the next key pressed anywhere in FFWD
         // would be taken as this shortcut and swallowed.
         resign = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
             self?.stop(); self?.cancel()

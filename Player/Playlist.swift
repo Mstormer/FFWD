@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// The videos a window plays through: dropped or opened files, with folders expanded (recursively, in
 /// Finder's name order).
 enum Playlist {
-    /// Containers Flick plays beyond what macOS declares as movies or audio (on a Mac without other players).
+    /// Containers FFWD plays beyond what macOS declares as movies or audio (on a Mac without other players).
     static let extraExtensions: Set<String> = [
         "mkv", "mk3d", "mka", "webm", "wmv", "wma", "asf", "avi", "divx", "xvid", "vob", "mpg", "mpeg", "m1v", "m2v", "mpv",
         "ts", "m2t", "tp", "trp", "mts", "m2ts", "ogv", "ogg", "oga", "ogm", "opus", "spx", "flv", "f4v", "rm", "rmvb", "ra",
@@ -13,7 +13,7 @@ enum Playlist {
         "flac", "ape", "wv", "tta", "mpc", "tak", "dts", "dtshd", "ac3", "eac3", "thd", "mlp", "dsf", "w64", "voc", "amr",
         "shn", "xwma", "au", "snd", "caf", "aif", "aiff", "wav", "mp2", "mp3", "m4a", "aac"]
 
-    /// Anything Flick opens: video, and sound on its own.
+    /// Anything FFWD opens: video, and sound on its own.
     static func isVideo(_ url: URL) -> Bool {
         if extraExtensions.contains(url.pathExtension.lowercased()) { return true }
         guard let t = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension) else { return false }

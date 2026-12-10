@@ -1,7 +1,7 @@
 import Foundation
 
 /// YouTube and other video pages: not video files, so AVFoundation can't play them. Where the user has yt-dlp installed
-/// (Homebrew, pipx…) Flick asks it for the direct stream address and plays that. Nothing is bundled and nothing runs unless
+/// (Homebrew, pipx…) FFWD asks it for the direct stream address and plays that. Nothing is bundled and nothing runs unless
 /// an address AVFoundation can't play is opened.
 enum YTDLP {
     /// A harness points this at a stand-in script.
