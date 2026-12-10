@@ -25,8 +25,8 @@
 </p>
 
 <p align="center">
-  <a href="https://amplifyinteractions.com/ffwd/media/ffwd-promo-720p.mp4"><img src=".github/readme/promo.jpg" width="800" alt="FFWD promo film, 30 seconds: click to play"></a>
-  <br><sub>Click to watch the 30-second promo.</sub>
+  <a href="https://amplifyinteractions.com/ffwd/media/ffwd-promo-720p.mp4"><img src=".github/readme/promo.jpg" width="800" alt="FFWD promo film, 29 seconds: click to play"></a>
+  <br><sub>Click to watch the 29-second promo.</sub>
 </p>
 
 <h3 align="center">A built-in audio recorder</h3>
