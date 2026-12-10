@@ -109,6 +109,8 @@
 "Finding the video…" = "正在查找视频…";
 "Fit, Fill and Stretch don't apply on AirPlay" = "适应、填充和拉伸不适用于 AirPlay";
 "Flash and RealMedia" = "Flash 和 RealMedia";
+"Flick is now FFWD" = "Flick 现已更名为 FFWD";
+"Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind." = "Flick 曾打开 %d 种文件。改用 FFWD 打开吗？macOS 会要求逐一确认每种类型。";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "适用于通过扬声器播放时的录音：删除 Mac 轨道的某一段时，也会尽可能从麦克风轨道中去除该声音。可能会使叠在其上的人声变薄。使用耳机时无需此项。";
 "Format" = "格式";
 "Format:" = "格式：";
@@ -178,6 +180,7 @@
 "No sound was recorded" = "未录到声音";
 "None" = "无";
 "Normal Speed" = "正常速度";
+"Not Now" = "以后再说";
 "Not available" = "不可用";
 "Not opened: the page needs yt-dlp" = "未打开：此页面需要 yt-dlp";
 "Not supported" = "不支持";
@@ -195,6 +198,7 @@
 "Open URL…" = "打开 URL…";
 "Open dialog at launch: Off" = "启动时的“打开”对话框：关";
 "Open dialog at launch: On" = "启动时的“打开”对话框：开";
+"Open in FFWD" = "在 FFWD 中打开";
 "Open with FFWD" = "用 FFWD 打开";
 "Open-Source Licenses" = "开源许可证";
 "Open…" = "打开…";

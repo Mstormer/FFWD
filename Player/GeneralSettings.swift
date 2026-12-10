@@ -67,17 +67,49 @@ enum DefaultApps {
     }
 
     /// Returns how many types could not be changed.
-    @MainActor static func makeFlickDefault(_ types: [UTType]) async -> Int {
+    @MainActor static func makeFlickDefault(_ types: [UTType], noting: Bool = true) async -> Int {
         var failed = 0
         for t in types where !isFlick(handler(t)) {      // one FFWD already opens would only cost another confirmation window
             // the app to go back to is whatever holds the type now, noted afresh each time: an older note may name
             // an app the user has since replaced (or one from a change macOS never made)
-            if let cur = handler(t), !isFlick(cur), previous[t.identifier] != cur.path {
+            if noting, let cur = handler(t), !isFlick(cur), previous[t.identifier] != cur.path {
                 var p = previous; p[t.identifier] = cur.path; previous = p
             }
             do { try await NSWorkspace.shared.setDefaultApplication(at: flickURL, toOpen: t) } catch { failed += 1 }
         }
         return failed
+    }
+
+    /// The file types macOS still assigns to Flick (`com.amplifyinteractions.flick`, FFWD's identifier until the rename).
+    /// No app has that identifier any more, so each opened in whatever other app macOS picked (owner, 2026-12-10: "all
+    /// file associations with flick should transition to FFWD however it was set in flick"). Read from LaunchServices'
+    /// own preferences through CFPreferences (read only; there is no public call that lists an app's assignments).
+    static func flickTypes() -> [UTType] {
+        let hs = CFPreferencesCopyAppValue("LSHandlers" as CFString, "com.apple.LaunchServices/com.apple.launchservices.secure" as CFString) as? [[String: Any]] ?? []
+        return hs.compactMap { h in
+            guard ["LSHandlerRoleAll", "LSHandlerRoleViewer"].contains(where: { h[$0] as? String == "com.amplifyinteractions.flick" }),
+                  let id = h["LSHandlerContentType"] as? String else { return nil }
+            return UTType(id)
+        }
+    }
+
+    /// Once, in the real app: if Flick was the default for any type FFWD isn't yet, says so in one alert and, on yes,
+    /// makes FFWD the default for exactly those (macOS asks the user to confirm each type itself; measured on 27).
+    /// "Not Now" leaves them; Settings › General can still do it.
+    @MainActor static func takeOverFromFlick() {
+        let key = "defaultAppsFromFlick"
+        guard Bundle.main.bundleIdentifier == "com.amplifyinteractions.ffwd", !UserDefaults.standard.bool(forKey: key) else { return }
+        let types = flickTypes().filter { !isFlick(handler($0)) }
+        UserDefaults.standard.set(true, forKey: key)
+        guard !types.isEmpty else { return }
+        let a = NSAlert()
+        a.messageText = L("Flick is now FFWD")
+        a.informativeText = String(format: L("Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind."), types.count)
+        a.addButton(withTitle: L("Open in FFWD"))
+        a.addButton(withTitle: L("Not Now"))
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        // noting: false keeps the app noted from before Flick (copied with Flick's settings), not the stand-in macOS picked since
+        Task { @MainActor in _ = await makeFlickDefault(types, noting: false) }
     }
 
     /// Puts back the app that held each type before (or, if FFWD was set outside Settings, the next app that can open it).

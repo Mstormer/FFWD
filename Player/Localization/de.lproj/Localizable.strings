@@ -109,6 +109,8 @@
 "Finding the video…" = "Video wird gesucht …";
 "Fit, Fill and Stretch don't apply on AirPlay" = "Einpassen, Füllen und Strecken wirken nicht bei AirPlay";
 "Flash and RealMedia" = "Flash und RealMedia";
+"Flick is now FFWD" = "Flick heißt jetzt FFWD";
+"Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind." = "Flick hat %d Dateiarten geöffnet. Sollen sie stattdessen in FFWD geöffnet werden? macOS fragt für jede Art einzeln nach.";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "Für Aufnahmen über die Lautsprecher: Wo du einen Teil der Mac-Spur löschst, wird dieser Ton so weit wie möglich auch aus der Mikrofonspur entfernt. Eine Stimme, die darüber spricht, kann dünner klingen. Mit Kopfhörern nicht nötig.";
 "Format" = "Format";
 "Format:" = "Format:";
@@ -178,6 +180,7 @@
 "No sound was recorded" = "Es wurde kein Ton aufgenommen";
 "None" = "Keine";
 "Normal Speed" = "Normale Geschwindigkeit";
+"Not Now" = "Nicht jetzt";
 "Not available" = "Nicht verfügbar";
 "Not opened: the page needs yt-dlp" = "Nicht geöffnet: Die Seite braucht yt-dlp";
 "Not supported" = "Nicht unterstützt";
@@ -195,6 +198,7 @@
 "Open URL…" = "URL öffnen …";
 "Open dialog at launch: Off" = "Öffnen-Dialog beim Start: Aus";
 "Open dialog at launch: On" = "Öffnen-Dialog beim Start: Ein";
+"Open in FFWD" = "In FFWD öffnen";
 "Open with FFWD" = "Mit FFWD öffnen";
 "Open-Source Licenses" = "Open-Source-Lizenzen";
 "Open…" = "Öffnen …";

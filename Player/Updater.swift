@@ -21,6 +21,41 @@ final class Updater: NSObject {
     /// Sparkle's delegate (it asks with `respondsToSelector`, so no protocol is needed).
     private final class Gate: NSObject {
         @objc func updaterMayCheckForUpdates(_ u: AnyObject) -> Bool { MainActor.assumeIsolated { Updater.idle } }
+        /// A failed update leaves Sparkle's download and unpacked files in the cache, and the next try reused them ("bookmark
+        /// data for update download is stale.. but still continuing": owner, 2026-12-10, a fixed feed kept failing on the old
+        /// file). So any error that ends an update clears FFWD's own Sparkle cache folder and the next try starts clean.
+        @objc(updater:didAbortWithError:) func updater(_ u: AnyObject, didAbortWithError error: NSError) { Updater.clearCache() }
+        /// An update is about to replace the app (now, or when it quits): the quit must not rename the bundle under it.
+        @objc(updater:willInstallUpdate:) func updater(_ u: AnyObject, willInstallUpdate item: AnyObject) { Updater.installing = true }
+        @objc(updater:willInstallUpdateOnQuit:immediateInstallationBlock:)
+        func updater(_ u: AnyObject, willInstallUpdateOnQuit item: AnyObject, immediateInstallationBlock: @escaping () -> Void) -> Bool {
+            Updater.installing = true
+            return false                                  // Sparkle installs on quit as usual
+        }
+    }
+
+    /// Set once Sparkle is about to install; read at quit (`renameFromFlick`).
+    nonisolated(unsafe) static var installing = false
+
+    /// A Flick copy that Sparkle updated to FFWD keeps its old file name, Flick.app (Sparkle installs at the same path),
+    /// so the system named it "Flick.app" in permission prompts and Homebrew's cask (`FFWD.app`) couldn't see it (owner,
+    /// 2026-12-10: "it should have renamed itself!"). At quit, never during an install, the bundle renames itself to FFWD.app
+    /// beside it when no FFWD.app is there and the folder is writable; the Dock's and Finder's references follow a rename.
+    /// Done at quit, not launch: the running app still loads files from its bundle by path (Sparkle, translations).
+    static func renameFromFlick() {
+        let url = Bundle.main.bundleURL
+        guard !installing, url.lastPathComponent == "Flick.app", Bundle.main.bundleIdentifier == "com.amplifyinteractions.ffwd" else { return }
+        let dest = url.deletingLastPathComponent().appendingPathComponent("FFWD.app")
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: dest.path), fm.isWritableFile(atPath: url.deletingLastPathComponent().path) else { return }
+        do { try fm.moveItem(at: url, to: dest); LSRegisterURL(dest as CFURL, true) } catch {}
+    }
+
+    /// Removes `Caches/<bundle id>/org.sparkle-project.Sparkle` (downloads and unpacked updates only; Sparkle remakes it).
+    nonisolated static func clearCache() {
+        guard let id = Bundle.main.bundleIdentifier,
+              let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent(id).appendingPathComponent("org.sparkle-project.Sparkle"))
     }
 
     private static func info(_ k: String) -> String { Bundle.main.object(forInfoDictionaryKey: k) as? String ?? "" }

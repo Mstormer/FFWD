@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !args.isEmpty { open(args.map { URL(fileURLWithPath: $0) }) }
         if CommandLine.arguments.contains("--record") { newRecording(start: true) }
         MainActor.assumeIsolated { Updater.shared.scheduleFirstCheck() }          // a timer only: nothing of Sparkle loads until it fires
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { DefaultApps.takeOverFromFlick() } }   // a Flick install's file types, once
         // nothing to open: a blank player to drop a video on (Finder's open event arrives inside this wait), and the
         // Open panel as well only when the user asked for it (it can take seconds to appear)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
@@ -123,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.forEach { $0.view.savePosition() }
         PlaybackMemory.flush(wait: true)
         RecorderWindowController.all.forEach { $0.removeWorkingFileIfDone() }
+        Updater.renameFromFlick()
     }
 
     @objc func clearPlaybackCache(_ s: Any?) { PlaybackMemory.clear() }

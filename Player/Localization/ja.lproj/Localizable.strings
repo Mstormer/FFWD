@@ -109,6 +109,8 @@
 "Finding the video…" = "ビデオを検索中…";
 "Fit, Fill and Stretch don't apply on AirPlay" = "フィット、フィル、引き伸ばしはAirPlayでは使えません";
 "Flash and RealMedia" = "FlashとRealMedia";
+"Flick is now FFWD" = "Flick は FFWD になりました";
+"Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind." = "Flick は %d 種類のファイルを開いていました。代わりに FFWD で開きますか？ 種類ごとに macOS が確認を求めます。";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "スピーカーで鳴らしながら録音した場合用: Mac のトラックの一部を削除すると、その音をマイクのトラックからもできる限り取り除きます。その上で話している声が薄くなることがあります。ヘッドフォン使用時は不要です。";
 "Format" = "フォーマット";
 "Format:" = "フォーマット:";
@@ -178,6 +180,7 @@
 "No sound was recorded" = "音は録音されませんでした";
 "None" = "なし";
 "Normal Speed" = "通常の速度";
+"Not Now" = "今はしない";
 "Not available" = "利用できません";
 "Not opened: the page needs yt-dlp" = "開けませんでした：このページにはyt-dlpが必要です";
 "Not supported" = "非対応";
@@ -195,6 +198,7 @@
 "Open URL…" = "URLを開く…";
 "Open dialog at launch: Off" = "起動時の「開く」ダイアログ: オフ";
 "Open dialog at launch: On" = "起動時の「開く」ダイアログ: オン";
+"Open in FFWD" = "FFWD で開く";
 "Open with FFWD" = "FFWDで開く";
 "Open-Source Licenses" = "オープンソースライセンス";
 "Open…" = "開く…";

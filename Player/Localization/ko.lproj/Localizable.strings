@@ -109,6 +109,8 @@
 "Finding the video…" = "비디오 찾는 중…";
 "Fit, Fill and Stretch don't apply on AirPlay" = "맞춤, 채우기, 늘이기는 AirPlay에 적용되지 않습니다";
 "Flash and RealMedia" = "Flash 및 RealMedia";
+"Flick is now FFWD" = "Flick이 FFWD가 되었습니다";
+"Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind." = "Flick은 %d가지 파일을 열었습니다. 대신 FFWD에서 열까요? macOS가 종류마다 확인을 요청합니다.";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "스피커로 재생하며 녹음한 경우용: Mac 트랙의 일부를 삭제하면 그 소리를 마이크 트랙에서도 가능한 만큼 제거합니다. 그 위에 말하는 목소리가 얇아질 수 있습니다. 헤드폰을 쓰면 필요 없습니다.";
 "Format" = "포맷";
 "Format:" = "포맷:";
@@ -178,6 +180,7 @@
 "No sound was recorded" = "녹음된 소리가 없습니다";
 "None" = "없음";
 "Normal Speed" = "보통 속도";
+"Not Now" = "나중에";
 "Not available" = "사용할 수 없음";
 "Not opened: the page needs yt-dlp" = "열지 못함: 이 페이지에는 yt-dlp가 필요합니다";
 "Not supported" = "지원되지 않음";
@@ -195,6 +198,7 @@
 "Open URL…" = "URL 열기…";
 "Open dialog at launch: Off" = "시작 시 열기 대화상자: 끔";
 "Open dialog at launch: On" = "시작 시 열기 대화상자: 켬";
+"Open in FFWD" = "FFWD에서 열기";
 "Open with FFWD" = "FFWD로 열기";
 "Open-Source Licenses" = "오픈 소스 라이선스";
 "Open…" = "열기…";

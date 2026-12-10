@@ -218,4 +218,8 @@ MORE = {
 "+ Microphone": ["+ Mikrofon","+ Micro","+ Micrófono","+ Microfono","+ Microfone","+ マイク","+ 마이크","+ 麦克风"],
 "Also record %@": ["Auch %@ aufnehmen","Enregistrer aussi %@","Grabar también %@","Registra anche %@","Gravar também %@","%@ も録音","%@도 녹음","同时录制 %@"],
 "No sound was recorded": ["Es wurde kein Ton aufgenommen","Aucun son n’a été enregistré","No se grabó ningún sonido","Nessun suono registrato","Nenhum som foi gravado","音は録音されませんでした","녹음된 소리가 없습니다","未录到声音"],
+"Flick is now FFWD": ["Flick heißt jetzt FFWD","Flick s’appelle désormais FFWD","Flick ahora es FFWD","Flick ora si chiama FFWD","Flick agora é FFWD","Flick は FFWD になりました","Flick이 FFWD가 되었습니다","Flick 现已更名为 FFWD"],
+"Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind.": ["Flick hat %d Dateiarten geöffnet. Sollen sie stattdessen in FFWD geöffnet werden? macOS fragt für jede Art einzeln nach.","Flick ouvrait %d types de fichiers. Les ouvrir plutôt dans FFWD ? macOS vous demande de confirmer chaque type.","Flick abría %d tipos de archivo. ¿Abrirlos en FFWD? macOS te pedirá confirmar cada tipo.","Flick apriva %d tipi di file. Aprirli invece in FFWD? macOS chiede di confermare ogni tipo.","O Flick abria %d tipos de arquivo. Abri-los no FFWD? O macOS pede para confirmar cada tipo.","Flick は %d 種類のファイルを開いていました。代わりに FFWD で開きますか？ 種類ごとに macOS が確認を求めます。","Flick은 %d가지 파일을 열었습니다. 대신 FFWD에서 열까요? macOS가 종류마다 확인을 요청합니다.","Flick 曾打开 %d 种文件。改用 FFWD 打开吗？macOS 会要求逐一确认每种类型。"],
+"Open in FFWD": ["In FFWD öffnen","Ouvrir dans FFWD","Abrir en FFWD","Apri in FFWD","Abrir no FFWD","FFWD で開く","FFWD에서 열기","在 FFWD 中打开"],
+"Not Now": ["Nicht jetzt","Plus tard","Ahora no","Non ora","Agora não","今はしない","나중에","以后再说"],
 }
