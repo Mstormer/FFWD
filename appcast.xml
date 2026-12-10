@@ -7,6 +7,20 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.10</title>
+      <pubDate>Thu, 10 Dec 2026 23:34:34 +0000</pubDate>
+      <sparkle:version>26</sparkle:version>
+      <sparkle:shortVersionString>0.4.10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Fixes</h3>
+<ul>
+<li>Coming from Flick, FFWD now offers to open just the common video and audio files (MP4, MOV, MKV, WebM, AVI, M4V, MP3, M4A, FLAC and WAV), so macOS asks far fewer times. Other kinds can be set in Settings › General</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.4.10-update.zip" type="application/zip" sparkle:edSignature="OteyCg6JxV3efPqGgh+jnbyVqUX7tr/GbWLt2ucZDrPX1rOb4sRa5xN+yC7UQ9Pyd05ZkmrnSLjPDJErgq4jCg==" length="14769780"/>
+    </item>
+    <item>
       <title>Version 0.4.9</title>
       <pubDate>Thu, 10 Dec 2026 22:23:40 +0000</pubDate>
       <sparkle:version>25</sparkle:version>
