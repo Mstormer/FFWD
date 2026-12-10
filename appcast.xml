@@ -22,7 +22,7 @@
 <ul>
 <li>FFWD now looks for updates each time it opens, unless you turn that off in Settings</li>
 </ul>]]></description>
-      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/v0.4.8/FFWD-0.4.8.dmg" type="application/x-apple-diskimage" sparkle:edSignature="ZAD57TYWVpa8zZsUebvOPeljktu3Ik4Rn1zvqMgCF7mmypTK2SCDuZB6XjpkVT9qKLF4W1ZsHqEGbE0NxOJdBQ==" length="8848102"/>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.4.8-update.zip" type="application/zip" sparkle:edSignature="nuzeQaiqRI6aIVuaLC/PcLaZA7woWpSHdYCY68pR7s376K8pF32fo94xKGWPT8ITqvMDwsxQPdA0Yj6sODYHCw==" length="14756696"/>
     </item>
     <item>
       <title>Version 0.4.7</title>
