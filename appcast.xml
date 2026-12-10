@@ -7,6 +7,22 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.9</title>
+      <pubDate>Thu, 10 Dec 2026 22:23:40 +0000</pubDate>
+      <sparkle:version>25</sparkle:version>
+      <sparkle:shortVersionString>0.4.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Coming from Flick</h3>
+<p>If you updated from Flick, the app takes the name FFWD the next time you quit it. FFWD also offers to open the kinds of files Flick used to open; macOS asks you to confirm each kind.</p>
+<h3>Fixes</h3>
+<ul>
+<li>A failed update no longer keeps failing: the next try downloads it afresh</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.4.9-update.zip" type="application/zip" sparkle:edSignature="VphcwNWPDapPBK16f0vZ30mxlqMJEDA0cgfu5KGjQpUm6v+Nv34PffN+A9DmR7DLwB1rZUWLDHcqBLmjby0sAw==" length="14767128"/>
+    </item>
+    <item>
       <title>Version 0.4.8</title>
       <pubDate>Thu, 10 Dec 2026 22:01:38 +0000</pubDate>
       <sparkle:version>24</sparkle:version>
