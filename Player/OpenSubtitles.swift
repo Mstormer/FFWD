@@ -22,7 +22,7 @@ enum OpenSubtitles {
 
     /// Switched off until the owner decides about the service (one API key shared by every user, 2026-12-03): no menu item,
     /// no key row, no Settings page. The client, the sheet and the page are built and tested against a stand-in server.
-    static let enabled = false
+    static let enabled = true
 
     static var base = URL(string: "https://api.opensubtitles.com/api/v1")!
     static var session = URLSession(configuration: .ephemeral)              // a harness swaps in one with a stand-in server
