@@ -229,6 +229,7 @@
 "OpenSubtitles didn't accept the user name and password." = "OpenSubtitlesがユーザ名とパスワードを受け付けませんでした。";
 "OpenSubtitles sent something Flick can't read." = "OpenSubtitlesがFlickで読み取れないデータを返しました。";
 "Open…" = "開く…";
+"Other Projects" = "その他のプロジェクト";
 "Other audio" = "その他のオーディオ";
 "Other video" = "その他のビデオ";
 "Out of memory." = "メモリが足りません。";

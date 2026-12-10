@@ -1105,7 +1105,7 @@ final class FFThumbnailer: PreviewSource {
             let k = key(t)
             if let k, let img = cache[k] { DispatchQueue.main.async { done(img, k) }; return }
             wanted = (t, done)
-            if !busy { next(gap) }
+            if !busy { busy = true; q.async { [self] in next(gap) } }   // a later block, so waiting requests replace `wanted` first (see Thumbnailer)
         }
     }
 
@@ -1134,7 +1134,7 @@ final class FFThumbnailer: PreviewSource {
                 DispatchQueue.main.async { done(img, k) }
             }
         }
-        if gap > 0 { q.asyncAfter(deadline: .now() + gap) { [self] in next(spacing) } } else { next(0) }
+        if gap > 0 { q.asyncAfter(deadline: .now() + gap) { [self] in next(spacing) } } else { q.async { [self] in next(0) } }
     }
 
     private func image(_ px: CVPixelBuffer, _ v: FFVideo) -> CGImage? {

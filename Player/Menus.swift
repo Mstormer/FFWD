@@ -171,6 +171,7 @@ enum MainMenu {
         help.addItem(withTitle: L("Onboarding"), action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "").target = app
         help.addItem(.separator())
         help.addItem(withTitle: L("Open-Source Licenses"), action: #selector(AppDelegate.showLicenses(_:)), keyEquivalent: "").target = app
+        help.addItem(withTitle: L("Other Projects"), action: #selector(AppDelegate.showOtherProjects(_:)), keyEquivalent: "").target = app
         NSApp.helpMenu = help
         return main
     }
@@ -321,6 +322,7 @@ extension AppDelegate: NSMenuDelegate {
     @objc func showLicenses(_ s: Any?) {
         if let u = HelpWindow.licenses { NSWorkspace.shared.open(u) }
     }
+    @objc func showOtherProjects(_ s: Any?) { NSWorkspace.shared.open(URL(string: "https://amplifyinteractions.com")!) }
 }
 
 /// A list of every shortcut, one ruled row each, generated from the menu bar so it can't drift out of date.

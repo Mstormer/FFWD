@@ -48,7 +48,10 @@ final class Thumbnailer: PreviewSource {
                 return
             }
             wanted = (k, done)
-            if !busy { next(gap) }
+            // decode from a later block, never from this one: requests already waiting on q then replace `wanted`
+            // first, so only the newest is decoded (decoding here made each waiting request decode in turn, and
+            // the picture ran a quarter second behind a quick pointer; owner saw it in the promo, 2026-12-10)
+            if !busy { busy = true; q.async { [self] in next(gap) } }
         }
     }
 
@@ -67,7 +70,7 @@ final class Thumbnailer: PreviewSource {
             while order.count > 24 { cache[order.removeFirst()] = nil }   // ~8 MB at 384 px
             DispatchQueue.main.async { done(img, k) }
         }
-        if gap > 0 { q.asyncAfter(deadline: .now() + gap) { [self] in next(spacing) } } else { next(0) }
+        if gap > 0 { q.asyncAfter(deadline: .now() + gap) { [self] in next(spacing) } } else { q.async { [self] in next(0) } }
     }
 
     private func decode(_ k: Int) -> CGImage? {
