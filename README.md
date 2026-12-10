@@ -73,7 +73,7 @@ To build it yourself:
 - **Playlists:** open or drop several files or a folder. They play in one window with a list on the left.
 - **Default app:** Settings › General makes FFWD the app for each group of file types (MP4, MKV, AVI, MP3…), and Restore puts the old app back.
 - **Updates:** FFWD › Check for Updates…, plus an optional daily check that never runs during playback or recording. Nothing installs without asking, and every update is signature-checked.
-- **Audio recording:** File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound, or both on two tracks. Trim, split or delete, then save M4A, MP3, Ogg or WAV.
+- **Audio recording:** File › New Audio Recording (⇧⌘N) or `ffwd://record` ([Alfred workflow](Extras/FFWD%20Recording.alfredworkflow)) records the microphone, the Mac's sound, or both. Trim, split or delete, save M4A, MP3, Ogg or WAV.
 - **Onboarding:** a seven-step tour over the player the first time FFWD opens; Help › Onboarding shows it again, with or without a video open.
 - **Opening FFWD by itself:** a blank player to drop a video or folder on, or click to choose one. A checkbox brings back the Open dialog at launch.
 - **Resume:** every video reopens where you left it. Playback › Clear Playback Cache forgets them all.
