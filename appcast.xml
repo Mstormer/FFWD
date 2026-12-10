@@ -7,6 +7,24 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.8</title>
+      <pubDate>Thu, 10 Dec 2026 22:01:38 +0000</pubDate>
+      <sparkle:version>24</sparkle:version>
+      <sparkle:shortVersionString>0.4.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Flick is now FFWD</h3>
+<p>Same app, new name. Your settings, recordings and screenshots come along on their own.</p>
+<h3>A preview that keeps up</h3>
+<p>The picture above the timeline now follows the pointer as you hover across it, even in 4K videos with few keyframes.</p>
+<h3>Fixes</h3>
+<ul>
+<li>FFWD now looks for updates each time it opens, unless you turn that off in Settings</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/v0.4.8/FFWD-0.4.8.dmg" type="application/x-apple-diskimage" sparkle:edSignature="ZAD57TYWVpa8zZsUebvOPeljktu3Ik4Rn1zvqMgCF7mmypTK2SCDuZB6XjpkVT9qKLF4W1ZsHqEGbE0NxOJdBQ==" length="8848102"/>
+    </item>
+    <item>
       <title>Version 0.4.7</title>
       <pubDate>Wed, 09 Dec 2026 23:38:30 +0000</pubDate>
       <sparkle:version>23</sparkle:version>
