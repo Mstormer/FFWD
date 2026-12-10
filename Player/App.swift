@@ -1791,21 +1791,6 @@ final class PlayerView: NSView {
         controls.setAirPlay(player: (backend as? AVPlayerPlayback)?.player, available: backend != nil && avCapable() && !isRemote)
     }
 
-    private var searchSheet: SubtitleSearchSheet?
-    /// Playback › Search Online Subtitles…: a sheet over the player; without an account it sends the user to Settings.
-    func searchOnline() {
-        guard OpenSubtitles.enabled, let w = window, let url = loadedURL, backend != nil else { return }
-        guard OpenSubtitles.configured else {
-            flash(hud, L("Add your OpenSubtitles account in Settings › Subtitles"))
-            (NSApp.delegate as? AppDelegate)?.showSettings()
-            SettingsWindowController.shared.select(tab: 2)
-            return
-        }
-        let sheet = SubtitleSearchSheet(video: url) { [weak self] dest in self?.addSubtitleFiles([dest]) }
-        searchSheet = sheet
-        w.beginSheet(sheet.panel) { [weak self] _ in self?.searchSheet = nil }
-    }
-
     private static func delayText(_ d: Double) -> String { d == 0 ? "0 s" : String(format: "%+.1f s", d) }
 
     /// `by` nil resets. Kept per file.
@@ -1956,7 +1941,7 @@ final class PlayerView: NSView {
             case .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay: return captionChoice != nil
             case .nextChapter, .previousChapter: return !chapters.isEmpty
             case .openURL: return true
-            case .searchSubtitles: return backend != nil
+            case .searchSubtitles: return false
             case .toggleLoop: item.state = loopOne ? .on : .off; return true
             case .toggleABLoop: item.title = abLoopTitle; item.state = abB != nil ? .on : .off; return backend != nil
             case .pictureInPicture:
@@ -2032,7 +2017,7 @@ final class PlayerView: NSView {
         case .previousChapter: goToChapter(next: false)
         case .screenshot: takeScreenshot()
         case .openURL: (NSApp.delegate as? AppDelegate)?.performApp(.openURL)
-        case .searchSubtitles: searchOnline()
+        case .searchSubtitles: break                 // retired with online subtitles (owner, 2026-12-10)
         case .toggleLoop: toggleLoop()
         case .toggleABLoop: toggleABLoop()
         case .pictureInPicture: togglePiP()

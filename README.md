@@ -108,7 +108,7 @@ Every command has a row in Settings (⌘,), where you can change its key, add mo
 | P | Save a screenshot |
 | ⇧L, ⇧A | Loop; A-B loop (set A, set B, clear) |
 | ⌥P, ⌥A | Picture in Picture; AirPlay |
-| ⌘U, ⇧⌘D | Open a web address; search online subtitles |
+| ⌘U | Open a web address |
 | ? | This list, in FFWD Help (every key above, one ruled row each) |
 
 Also set in Settings by default: A and S change the speed by 0.1× and 0.2×, Z and X skip 10 s, D resets the speed (and goes back), R jumps to 2× (and back).
@@ -132,7 +132,7 @@ Tests are small command-line harnesses in `Bench/`. `CLAUDE.md` has the build co
 Bench/make-formats.sh                    # test clips, including truncated and corrupt ones
 Bench/opentest/opentest file…            # opens each file off screen and checks clock and picture move, before and after a seek
 Bench/colortest/colortest Media/color/*  # compares colour with mpv
-Bench/build-harness.sh featuretest      # audio tracks, chapters, delays, screenshots, web addresses and the OpenSubtitles client (see its header)
+Bench/build-harness.sh featuretest      # audio tracks, chapters, delays, screenshots and web addresses (see its header)
 ```
 
 ## License

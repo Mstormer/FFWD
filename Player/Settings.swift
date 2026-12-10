@@ -3,12 +3,15 @@ import AppKit
 // MARK: - Shortcut model
 
 enum ShortcutAction: String, CaseIterable, Codable {
+    /// The commands offered in Settings (every case but the retired ones).
+    static var listed: [ShortcutAction] { allCases.filter { $0 != .searchSubtitles } }
     case toggleController, slower, faster, rewind, advance, resetSpeed, preferredSpeed, playPause, mute, toggleSubtitles
     case openFile, openMostRecent, addSubtitleFile, closeWindow, toggleFullScreen, togglePlaylist, toggleInfo
     case nextFrame, previousFrame, stepFaster, stepSlower, setSpeed, previousVideo, nextVideo, volumeUp, volumeDown, showHelp
     case newRecording, trimRecording, splitRecording
     case cycleAudioTrack, audioDelayEarlier, audioDelayLater, resetAudioDelay, subtitleDelayEarlier, subtitleDelayLater, resetSubtitleDelay
-    case nextChapter, previousChapter, screenshot, openURL, searchSubtitles
+    case nextChapter, previousChapter, screenshot, openURL
+    case searchSubtitles                        // retired with online subtitles (owner, 2026-12-10): kept so a saved table still decodes; never listed or run
     case toggleLoop, toggleABLoop, pictureInPicture, airPlay
     case pinInfo, pinControlBar
     case videoFit
@@ -176,7 +179,7 @@ final class Shortcuts {
             row(.toggleLoop, "l", shift), row(.toggleABLoop, "a", shift), row(.pictureInPicture, "p", opt), row(.airPlay, "a", opt), row(.pinInfo, "i", shift), row(.pinControlBar, "v", shift),
             row(.videoFit, "f", shift),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
-        ] + (OpenSubtitles.enabled ? [row(.searchSubtitles, "d", cmd | shift)] : [])
+        ]
     }()
 
     /// Combinations the fixed system items own; the key recorder refuses them.
@@ -202,7 +205,7 @@ final class Shortcuts {
     private init() {
         let ud = UserDefaults.standard
         if let d = ud.data(forKey: "shortcuts"), let saved = try? JSONDecoder().decode([Shortcut].self, from: d) {
-            items = saved
+            items = saved.filter { $0.action != .searchSubtitles }
             // 0.2.10 (version 2): every menu command became a row, added once to a table saved before that. A key that
             // used to be built in arrives whenever the key itself is free (0.2.10 itself skipped it if the table had the
             // same command on another key, so Play on P lost Space); one of the table's own older defaults arrives only
@@ -392,8 +395,6 @@ final class SettingsWindowController: NSWindowController {
     private let tabs = SettingsTabs()
     private let generalVC = NSViewController(), shortcutsVC = NSViewController()
     private let general = GeneralPane()
-    private let subtitlesVC = NSViewController()
-    private let subtitles: SubtitleSettingsPane? = OpenSubtitles.enabled ? SubtitleSettingsPane() : nil          // (three Keychain reads: only when the feature is on)
     private static let width: CGFloat = 560
     private var rows: [ShortcutRow] = []
     private var shownItems: [Shortcut] = []                   // the table the rows show once all are made (see pageChanged)
@@ -405,10 +406,8 @@ final class SettingsWindowController: NSWindowController {
         super.init(window: win)
         generalVC.view = general.view
         shortcutsVC.view = buildContent()
-        subtitlesVC.view = subtitles?.view ?? NSView()
         tabs.tabStyle = .toolbar
-        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble")]
-            where OpenSubtitles.enabled || vc !== subtitlesVC {
+        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard")] {
             let item = NSTabViewItem(viewController: vc)
             item.label = label
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
@@ -452,7 +451,7 @@ final class SettingsWindowController: NSWindowController {
     private func fitSelectedTab() {
         guard let w = window else { return }
         let i = tabs.selectedTabViewItemIndex
-        let h = i == 1 ? shortcutsVC.preferredContentSize.height : i == 2 ? (subtitles?.fittingHeight ?? 0) : general.fittingHeight        // (measured once: that page never changes size)
+        let h = i == 1 ? shortcutsVC.preferredContentSize.height : general.fittingHeight        // (measured once: that page never changes size)
         guard h > 0, lastFitted != (i, h) else { return }
         var f = w.frame
         let newH = w.frameRect(forContentRect: NSRect(x: 0, y: 0, width: Self.width, height: h)).height
@@ -568,7 +567,7 @@ private final class ShortcutRow: NSStackView {
     /// Shows another table row in these controls.
     func show(index i: Int, _ s: Shortcut) {
         index = i
-        actionPopup.selectItem(at: ShortcutAction.allCases.firstIndex(of: s.action) ?? 0)
+        actionPopup.selectItem(at: ShortcutAction.listed.firstIndex(of: s.action) ?? 0)
         keyField.set(s)
         if valueField.currentEditor() == nil { setValueField(s) }      // not under the user's cursor
     }
@@ -581,8 +580,8 @@ private final class ShortcutRow: NSStackView {
         orientation = .horizontal
         spacing = 8
 
-        actionPopup.addItems(withTitles: ShortcutAction.allCases.map(\.title))
-        actionPopup.selectItem(at: ShortcutAction.allCases.firstIndex(of: shortcut.action) ?? 0)
+        actionPopup.addItems(withTitles: ShortcutAction.listed.map(\.title))
+        actionPopup.selectItem(at: ShortcutAction.listed.firstIndex(of: shortcut.action) ?? 0)
         actionPopup.target = self; actionPopup.action = #selector(actionChanged)
 
         keyField.onRecord = { [weak self] key, mods in
@@ -634,7 +633,7 @@ private final class ShortcutRow: NSStackView {
 
     @objc private func actionChanged() {
         guard Shortcuts.shared.items.indices.contains(index) else { return }
-        let a = ShortcutAction.allCases[actionPopup.indexOfSelectedItem]
+        let a = ShortcutAction.listed[actionPopup.indexOfSelectedItem]
         var row = Shortcuts.shared.items[index]
         row.action = a; row.value = a.defaultValue
         Shortcuts.shared.items[index] = row                      // one write: one save, one menu rebuild

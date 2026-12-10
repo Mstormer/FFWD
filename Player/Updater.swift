@@ -44,8 +44,10 @@ final class Updater: NSObject {
         }
     }
 
-    /// Called at launch: arms the timer, nothing more.
-    func scheduleFirstCheck(after: TimeInterval = 45) {
+    /// Called at launch: arms the timer, nothing more. When it fires (FFWD idle) Sparkle is loaded and checks once in the
+    /// background, on every launch (owner, 2026-12-10: "check for updates should happen on open unless disabled in the
+    /// settings"; before, Sparkle's own daily schedule skipped most launches). 3 s, so the first window is up first.
+    func scheduleFirstCheck(after: TimeInterval = 3) {
         guard Updater.configured, Updater.automatic, controller == nil, !waiting else { return }
         waiting = true
         DispatchQueue.main.asyncAfter(deadline: .now() + after) { [self] in
@@ -54,7 +56,12 @@ final class Updater: NSObject {
             guard Updater.idle else { scheduleFirstCheck(after: 120); return }
             Task.detached(priority: .utility) {
                 let ok = Updater.frameworkURL.flatMap { Bundle(url: $0)?.load() } ?? false     // the slow part, off the main thread
-                await MainActor.run { if ok, Updater.shared.controller == nil, Updater.idle { _ = Updater.shared.make() } else { Updater.shared.scheduleFirstCheck(after: 120) } }
+                await MainActor.run {
+                    if ok, Updater.shared.controller == nil, Updater.idle, let c = Updater.shared.make() {
+                        // a quiet check: Sparkle shows something only if there is an update
+                        (c.value(forKey: "updater") as? NSObject)?.perform(NSSelectorFromString("checkForUpdatesInBackground"))
+                    } else { Updater.shared.scheduleFirstCheck(after: 120) }
+                }
             }
         }
     }

@@ -85,7 +85,7 @@ enum MainMenu {
               recent.delegate = app
               recentItem.submenu = recent
               add(file, rows(.openMostRecent)) },
-            { add(file, rows(.addSubtitleFile, .searchSubtitles)) },
+            { add(file, rows(.addSubtitleFile)) },
             { add(file, rows(.closeWindow))
               item(file, L("Save…"), #selector(RecorderWindowController.saveDocument(_:)), "s", [.command]) },
         ])
