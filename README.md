@@ -73,12 +73,7 @@ To build it yourself:
 - **Playlists:** open or drop several files or a folder. They play in one window with a list on the left.
 - **Default app:** Settings › General makes FFWD the app for each group of file types (MP4, MKV, AVI, MP3…), and Restore puts the old app back.
 - **Updates:** FFWD › Check for Updates…, plus an optional daily check that never runs during playback or recording. Nothing installs without asking, and every update is signature-checked.
-- **Audio recording:** File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound (System Audio or one app), or both. The button beside each switch changes the source mid-recording.
-- **Two tracks:** with both on, the microphone and the Mac's sound get a waveform and level slider each. A drag inside one track selects only that track.
-- **Editing recordings:** select a part, then Trim (⌘T) keeps it, Delete removes it, Split (⌘Y) cuts at the playhead and ⌘Z undoes. On one track, Delete and Trim silence instead.
-- **Bleed reduction:** recorded over speakers? After deleting part of the Mac's track, tick “Reduce system audio bleed from mic track” to take that sound out of the microphone too.
-- **Saving recordings:** Save (⌘S) writes M4A, MP3, Ogg (Opus) or WAV, as one file or one per clip. Start Over discards the take and readies a new one.
-- **Quick recording:** the link `ffwd://record` starts recording at once; `Extras/FFWD Recording.alfredworkflow` adds the Alfred keyword `rec`. Pinch, swipe and scroll the waveform to zoom and move.
+- **Audio recording:** File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound, or both on two tracks. Trim, split or delete, then save M4A, MP3, Ogg or WAV.
 - **Onboarding:** a seven-step tour over the player the first time FFWD opens; Help › Onboarding shows it again, with or without a video open.
 - **Opening FFWD by itself:** a blank player to drop a video or folder on, or click to choose one. A checkbox brings back the Open dialog at launch.
 - **Resume:** every video reopens where you left it. Playback › Clear Playback Cache forgets them all.
