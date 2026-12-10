@@ -110,7 +110,6 @@
 "Fit, Fill and Stretch don't apply on AirPlay" = "フィット、フィル、引き伸ばしはAirPlayでは使えません";
 "Flash and RealMedia" = "FlashとRealMedia";
 "Flick is now FFWD" = "Flick は FFWD になりました";
-"Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind." = "Flick は %d 種類のファイルを開いていました。代わりに FFWD で開きますか？ 種類ごとに macOS が確認を求めます。";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "スピーカーで鳴らしながら録音した場合用: Mac のトラックの一部を削除すると、その音をマイクのトラックからもできる限り取り除きます。その上で話している声が薄くなることがあります。ヘッドフォン使用時は不要です。";
 "Format" = "フォーマット";
 "Format:" = "フォーマット:";
@@ -199,6 +198,7 @@
 "Open dialog at launch: Off" = "起動時の「開く」ダイアログ: オフ";
 "Open dialog at launch: On" = "起動時の「開く」ダイアログ: オン";
 "Open in FFWD" = "FFWD で開く";
+"Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "Flick が開いていた一般的なビデオとオーディオのファイル（%d 種類）を FFWD で開きますか？ 種類ごとに macOS が確認を求めます。その他の種類は「設定」›「一般」で設定できます。";
 "Open with FFWD" = "FFWDで開く";
 "Open-Source Licenses" = "オープンソースライセンス";
 "Open…" = "開く…";

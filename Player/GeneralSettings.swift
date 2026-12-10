@@ -93,18 +93,22 @@ enum DefaultApps {
         }
     }
 
-    /// Once, in the real app: if Flick was the default for any type FFWD isn't yet, says so in one alert and, on yes,
+    /// Once, in the real app: if Flick was the default for any of the `common` types FFWD isn't yet, says so in one alert and, on yes,
     /// makes FFWD the default for exactly those (macOS asks the user to confirm each type itself; measured on 27).
     /// "Not Now" leaves them; Settings › General can still do it.
+    static let common: Set<String> = ["public.mpeg-4", "com.apple.quicktime-movie", "org.matroska.mkv", "org.webmproject.webm", "public.avi",
+                                      "com.apple.m4v-video", "public.mp3", "com.apple.m4a-audio", "org.xiph.flac", "com.microsoft.waveform-audio"]
     @MainActor static func takeOverFromFlick() {
         let key = "defaultAppsFromFlick"
         guard Bundle.main.bundleIdentifier == "com.amplifyinteractions.ffwd", !UserDefaults.standard.bool(forKey: key) else { return }
-        let types = flickTypes().filter { !isFlick(handler($0)) }
+        // only the common kinds: macOS confirms every type in its own dialog, and all 49 of Flick's meant 49 dialogs
+        // (owner, 2026-12-10, chose the common ones); the rest are in Settings › General
+        let types = flickTypes().filter { common.contains($0.identifier) && !isFlick(handler($0)) }
         UserDefaults.standard.set(true, forKey: key)
         guard !types.isEmpty else { return }
         let a = NSAlert()
         a.messageText = L("Flick is now FFWD")
-        a.informativeText = String(format: L("Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind."), types.count)
+        a.informativeText = String(format: L("Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General."), types.count)
         a.addButton(withTitle: L("Open in FFWD"))
         a.addButton(withTitle: L("Not Now"))
         guard a.runModal() == .alertFirstButtonReturn else { return }

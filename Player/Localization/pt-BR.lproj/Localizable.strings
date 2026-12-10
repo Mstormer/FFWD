@@ -110,7 +110,6 @@
 "Fit, Fill and Stretch don't apply on AirPlay" = "Ajustar, Preencher e Esticar não se aplicam ao AirPlay";
 "Flash and RealMedia" = "Flash e RealMedia";
 "Flick is now FFWD" = "Flick agora é FFWD";
-"Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind." = "O Flick abria %d tipos de arquivo. Abri-los no FFWD? O macOS pede para confirmar cada tipo.";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "Para gravações feitas com os alto-falantes: onde você exclui parte da faixa do Mac, esse som também é retirado da faixa do microfone, na medida do possível. Pode afinar uma voz que fale por cima. Desnecessário com fones de ouvido.";
 "Format" = "Formato";
 "Format:" = "Formato:";
@@ -199,6 +198,7 @@
 "Open dialog at launch: Off" = "Janela Abrir ao iniciar: desativada";
 "Open dialog at launch: On" = "Janela Abrir ao iniciar: ativada";
 "Open in FFWD" = "Abrir no FFWD";
+"Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "Abrir no FFWD os arquivos de vídeo e áudio comuns que o Flick abria (%d tipos)? O macOS pede para confirmar cada tipo. Os outros tipos podem ser definidos em Ajustes › Geral.";
 "Open with FFWD" = "Abrir com o FFWD";
 "Open-Source Licenses" = "Licenças de código aberto";
 "Open…" = "Abrir…";

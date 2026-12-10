@@ -110,7 +110,6 @@
 "Fit, Fill and Stretch don't apply on AirPlay" = "适应、填充和拉伸不适用于 AirPlay";
 "Flash and RealMedia" = "Flash 和 RealMedia";
 "Flick is now FFWD" = "Flick 现已更名为 FFWD";
-"Flick opened %d kinds of files. Open them in FFWD instead? macOS asks you to confirm each kind." = "Flick 曾打开 %d 种文件。改用 FFWD 打开吗？macOS 会要求逐一确认每种类型。";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "适用于通过扬声器播放时的录音：删除 Mac 轨道的某一段时，也会尽可能从麦克风轨道中去除该声音。可能会使叠在其上的人声变薄。使用耳机时无需此项。";
 "Format" = "格式";
 "Format:" = "格式：";
@@ -199,6 +198,7 @@
 "Open dialog at launch: Off" = "启动时的“打开”对话框：关";
 "Open dialog at launch: On" = "启动时的“打开”对话框：开";
 "Open in FFWD" = "在 FFWD 中打开";
+"Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "在 FFWD 中打开 Flick 曾打开的常见视频和音频文件（%d 种）吗？macOS 会要求逐一确认每种类型。其他类型可在“设置”›“通用”中设定。";
 "Open with FFWD" = "用 FFWD 打开";
 "Open-Source Licenses" = "开源许可证";
 "Open…" = "打开…";
