@@ -17,7 +17,7 @@ mkdir -p $OUT/raw
 typeset -A BAR; source ./bars.env
 log() { print -r -- "$(date +%H:%M:%S) $*" | tee -a $OUT/suite.log; }
 
-closeall() { for a in Flick Leah IINA mpv VLC; do pkill -x $a 2>/dev/null; done; sleep 1; }
+closeall() { for a in FFWD Flick Leah IINA mpv VLC; do pkill -x $a 2>/dev/null; done; sleep 1; }
 
 # Per-run copies live outside Documents/Desktop/Downloads, so opening them never triggers a
 # folder-access privacy prompt (Flick scans the video's folder for subtitle files).
@@ -33,8 +33,8 @@ skip() {
 }
 
 # The play tests change Flick's remembered speed; put the user's back at the end.
-FLICK_RATE=$(defaults read com.amplifyinteractions.flick rate 2>/dev/null)
-restore_rate() { [[ -n $FLICK_RATE ]] && defaults write com.amplifyinteractions.flick rate -float $FLICK_RATE || defaults delete com.amplifyinteractions.flick rate 2>/dev/null; true; }
+FLICK_RATE=$(defaults read com.amplifyinteractions.ffwd rate 2>/dev/null)
+restore_rate() { [[ -n $FLICK_RATE ]] && defaults write com.amplifyinteractions.ffwd rate -float $FLICK_RATE || defaults delete com.amplifyinteractions.ffwd rate 2>/dev/null; true; }
 trap 'closeall; restore_rate; log "stopped"; exit 130' INT TERM
 
 swiftc -O -swift-version 5 -o bench bench.swift 2>&1 | grep error: && { log "bench failed to build"; exit 1; }

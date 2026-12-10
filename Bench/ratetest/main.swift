@@ -12,7 +12,7 @@ PlayerView.startMuted = true
 let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "rate test")
 let args = CommandLine.arguments
 let url = URL(fileURLWithPath: args[1]), from = Float(args[2]) ?? 1, to = Float(args[3]) ?? 1.5
-// the sound on its way out (Flick's own output only; AVPlayer's can't be tapped here): the peak of every 5 ms
+// the sound on its way out (FFWD's own output only; AVPlayer's can't be tapped here): the peak of every 5 ms
 let peaks = Locked([Float]())
 AudioOut.probe = { b in
     guard let d = b.floatChannelData else { return }
@@ -60,7 +60,7 @@ var k = 0
 for s in samples where s.0 > changedAt + 0.8 || s.0 < changedAt - 0.1 { k += 1 }
 var failed = false
 let p = peaks.value
-if p.isEmpty { print("sound: not Flick's own output, nothing to measure") } else {
+if p.isEmpty { print("sound: not FFWD's own output, nothing to measure") } else {
     // longest quiet stretch from half a second before the change to the end (the clips are steady tones)
     var run = 0, worst = 0
     for v in p[max(0, changedPeak - 100)...] { if v < 0.002 { run += 1; worst = max(worst, run) } else { run = 0 } }

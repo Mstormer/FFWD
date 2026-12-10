@@ -539,7 +539,7 @@ if CommandLine.arguments.count > 2 {
     var asked = 0
     bw.onOpen = { asked += 1 }
     spin(0.5)
-    check(bw.isEmpty && bw.url == nil && bw.prompt?.superview != nil && bwin.title == "Flick", "blank: a player with nothing loaded shows the prompt")
+    check(bw.isEmpty && bw.url == nil && bw.prompt?.superview != nil && bwin.title == "FFWD", "blank: a player with nothing loaded shows the prompt")
     check(((bw.view.tourView(.speed) as? NSButton)?.title ?? "").hasSuffix("×"), "blank: the speed control shows a speed with nothing loaded")
     _ = bw.prompt?.box.accessibilityPerformPress()
     check(asked == 1, "blank: pressing the box asks for the Open panel")

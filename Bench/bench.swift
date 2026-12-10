@@ -38,13 +38,13 @@ let launch: Launch = {
     case "IINA": return Launch(ownerName: "IINA", bundleID: "com.colliderli.iina")
     case "VLC": return Launch(ownerName: "VLC", bundleID: "org.videolan.vlc")
     case "Leah": return Launch(ownerName: "Leah", bundleID: nil)
-    default: return Launch(ownerName: "Flick", bundleID: "com.amplifyinteractions.flick")
+    default: return Launch(ownerName: "FFWD", bundleID: "com.amplifyinteractions.ffwd")   // the player label "Flick" is kept for result names
     }
 }()
 
 func appPath() -> String {
     switch playerName {
-    case "Flick": return URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/../build/Flick.app").standardizedFileURL.path
+    case "Flick": return URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/../build/FFWD.app").standardizedFileURL.path
     default: return "/Applications/\(playerName).app"
     }
 }

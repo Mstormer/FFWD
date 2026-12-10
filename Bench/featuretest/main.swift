@@ -25,7 +25,7 @@ func key(_ code: CGKeyCode, shift: Bool = false, option: Bool = false, command: 
 func until(_ secs: Double, _ cond: () -> Bool) -> Bool { var t = 0.0; while !cond() && t < secs { spin(0.05); t += 0.05 }; return cond() }
 
 var a = Array(CommandLine.arguments.dropFirst())
-// --native=file: a 12 s or longer MP4 Flick's own player takes (one audio track); --ff=file: a file only FFmpeg plays (loop, PiP and AirPlay checks)
+// --native=file: a 12 s or longer MP4 FFWD's own player takes (one audio track); --ff=file: a file only FFmpeg plays (loop, PiP and AirPlay checks)
 let nativeClip = a.first { $0.hasPrefix("--native=") }.map { String($0.dropFirst(9)) }
 let ffClip = a.first { $0.hasPrefix("--ff=") }.map { String($0.dropFirst(5)) }
 a.removeAll { $0.hasPrefix("--") }
@@ -357,7 +357,7 @@ if let nativeClip, let ffClip {
         abLoopTest(wc, "native")
         pipTest(wc, "native")
     } else { check(false, "the loop clip opened") }
-    // Picture in Picture / AirPlay on a file Flick's own player has: reopened through AVPlayer
+    // Picture in Picture / AirPlay on a file FFWD's own player has: reopened through AVPlayer
     let wasNative = !(wc.view.backend is AVPlayerPlayback)
     if wasNative { check(until(5) { wc.view.airPlayOfferShown } && !wc.view.systemUIState.airPlayShown, "a file macOS can play shows the AirPlay button before it is handed over") }
     wc.reopenAV(.airPlay)
@@ -412,17 +412,17 @@ if let nativeClip, let ffClip {
         check(pl.view.videoFit == fitBefore, "⇧F leaves the picture alone on an AirPlay screen (it shows a note instead)")
         check((pl.view.backend?.isPlaying ?? false) && first?.currentItem != nil, "and it plays (rate \(first?.rate ?? -1))")
         pl.play(2, autoplay: true)
-        check(until(15) { pl.view.backend != nil && !(pl.view.backend is AVPlayerPlayback) }, "a next video macOS can't play goes back to Flick's own player")
+        check(until(15) { pl.view.backend != nil && !(pl.view.backend is AVPlayerPlayback) }, "a next video macOS can't play goes back to FFWD's own player")
         spin(1.0)
         check(first?.currentItem == nil, "and the handed-over player is emptied")
         PlayerView.treatAsExternal = false
         pl.play(0, autoplay: true)
-        check(until(15) { pl.view.backend != nil } && !(pl.view.backend is AVPlayerPlayback), "off AirPlay the next video opens in Flick's own player again")
+        check(until(15) { pl.view.backend != nil } && !(pl.view.backend is AVPlayerPlayback), "off AirPlay the next video opens in FFWD's own player again")
         spin(1.0); check(!pl.view.volumeGreyedForTest, "and the volume slider works again")
         pobs.forEach { NotificationCenter.default.removeObserver($0) }
         pl.window?.orderOut(nil); pl.view.teardown(); spin(0.3)
     }
-    // an MKV the system can't play stays with Flick's own player, with a message
+    // an MKV the system can't play stays with FFWD's own player, with a message
     let (mk, mobs) = open(URL(fileURLWithPath: ffClip))
     abLoopTest(mk, "FFmpeg")
     pipTest(mk, "FFmpeg")
@@ -432,7 +432,7 @@ if let nativeClip, let ffClip {
     mk.window?.orderOut(nil); mk.view.teardown()
 }
 
-// pinned controls and info (⇧V, ⇧I), volume past 100% (Flick's own gain behind a limiter), all with no sound made
+// pinned controls and info (⇧V, ⇧I), volume past 100% (FFWD's own gain behind a limiter), all with no sound made
 func offlinePeak(_ amplitude: Float, volume: Float) -> Float {
     let fmt = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
     let engine = AVAudioEngine(), node = AVAudioPlayerNode(), lim = Boost.makeLimiter()
@@ -468,7 +468,7 @@ if let nativeClip {
     let v = wc.view
     if let b = v.backend {
         b.volume = 1.0
-        for _ in 0..<5 { v.keyDown(with: key(126)) }            // ↑ at 100%: Flick's own gain, never the Mac's volume
+        for _ in 0..<5 { v.keyDown(with: key(126)) }            // ↑ at 100%: FFWD's own gain, never the Mac's volume
         check(abs(b.volume - 1.25) < 0.001, "↑ ×5 from 100% goes to 125% (\(b.volume))")
         for _ in 0..<40 { v.keyDown(with: key(126)) }
         check(b.volume == 2.0, "↑ stops at 200% (\(b.volume))")
@@ -565,7 +565,7 @@ do {
 // an AVPlayer clip paused with the UI clock stopped: a rate change from outside (an AirPlay receiver, the system) restarts the clock
 do {
     let (wc, obs) = open(URL(fileURLWithPath: a[1]).appendingPathComponent("tone.m4a"))   // audio only: no scrub engine, so no idle trim holds a target
-    // sound-only files play on Flick's own output since 2026-12-09: handed to AVPlayer as the AirPlay command does
+    // sound-only files play on FFWD's own output since 2026-12-09: handed to AVPlayer as the AirPlay command does
     wc.reopenAV(.airPlay); _ = until(15) { wc.view.backend is AVPlayerPlayback }; spin(1.0)
     if let av = wc.view.backend as? AVPlayerPlayback {
         wc.view.keyDown(with: key(49)); spin(4)                                 // Space: pause; the clock stops once the controls are gone
@@ -599,13 +599,13 @@ do {
 if a.count > 2 {
     // AVPlayer files (several audio tracks): the tap adds the gain past 100% (read inside the tap, so no sound is needed)
     let (wc, obs) = open(URL(fileURLWithPath: a[2]))
-    // several audio tracks play on Flick's own player since 2026-12-09: handed to AVPlayer as the AirPlay command does
+    // several audio tracks play on FFWD's own player since 2026-12-09: handed to AVPlayer as the AirPlay command does
     if !(wc.view.backend is AVPlayerPlayback) { wc.reopenAV(.airPlay); _ = until(15) { wc.view.backend is AVPlayerPlayback }; spin(1.0) }
     if let av = wc.view.backend as? AVPlayerPlayback {
         av.volume = 2.0; spin(4.0)
         let st = av.boostStats
         check(st.peakIn > 0.01 && abs(st.peakOut / st.peakIn - 2) < 0.2, "AVPlayer: the tap doubles the sound at 200% (in \(st.peakIn), out \(st.peakOut))")
-        check(av.player.volume == 1.0 && av.volume == 2.0, "AVPlayer: the player's own volume stays at 1 while Flick's reads 2")
+        check(av.player.volume == 1.0 && av.volume == 2.0, "AVPlayer: the player's own volume stays at 1 while FFWD's reads 2")
     } else { check(false, "the AVPlayer clip played on AVPlayer") }
     obs.forEach { NotificationCenter.default.removeObserver($0) }
     wc.window?.orderOut(nil); wc.view.teardown(); spin(0.3)
@@ -637,7 +637,7 @@ final class Stub: URLProtocol {
 do {
     let cfg = URLSessionConfiguration.ephemeral; cfg.protocolClasses = [Stub.self]
     OpenSubtitles.session = URLSession(configuration: cfg)
-    OpenSubtitles.service = "com.amplifyinteractions.flick.opensubtitles.featuretest"      // never the real Keychain entries
+    OpenSubtitles.service = "com.amplifyinteractions.ffwd.opensubtitles.featuretest"      // never the real Keychain entries
     OpenSubtitles.apiKey = "KEY"; OpenSubtitles.user = "me"; OpenSubtitles.passwordOverride = "pw"
     check(UserDefaults.standard.string(forKey: "osApiKey") == nil && UserDefaults.standard.string(forKey: "osUser") == nil, "the API key and user name are kept in the Keychain, not UserDefaults")
     check(OpenSubtitles.configured, "the account fields make it configured")
@@ -654,7 +654,7 @@ do {
     _ = until(10) { done }
     check(hits.count == 2 && hits[0].release == "Exact" && hits[0].hashMatch && hits[1].release == "Plain", "search parses the hits, exact release first (\(hits.map(\.release)))")
     let s = Stub.seen.first { $0.url!.path.hasSuffix("/subtitles") }
-    check(s?.value(forHTTPHeaderField: "Api-Key") == "KEY" && s?.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("Flick v") == true, "the search carries the API key and a Flick user agent")
+    check(s?.value(forHTTPHeaderField: "Api-Key") == "KEY" && s?.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("FFWD v") == true, "the search carries the API key and a FFWD user agent")
     check(s?.url?.query == "languages=en&moviehash=abc&query=My%20Film", "the query is sorted and escaped (\(s?.url?.query ?? "nil"))")
     var got: Data?
     done = false

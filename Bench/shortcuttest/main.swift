@@ -195,7 +195,7 @@ if (ud.object(forKey: "old-table-marker") as? Int) == nil {
     check(menuItems("Playback").contains { $0.title == "Audio Track" && $0.submenu != nil } && menuItems("Playback").contains { $0.title == "Chapters" && $0.submenu != nil }, "the Audio Track and Chapters submenus exist")
     check(menuItems("View").contains { $0.title == "Subtitles Later by 0.1 Seconds" && $0.keyEquivalent == "h" }, "Subtitles Later is in the View menu on H")
 }
-check(menuItems("Flick").contains { $0.title == "Quit Flick" && $0.keyEquivalent == "q" }, "Quit Flick is the system's")
+check(menuItems("FFWD").contains { $0.title == "Quit FFWD" && $0.keyEquivalent == "q" }, "Quit FFWD is the system's")
 
 // 3b. a removed row keeps its menu item (without a key), and plain keys never reach windows that aren't players
 do {
@@ -311,7 +311,7 @@ if args.count > 3 {
         }
     }
 }
-// 8. a real default-app round trip, only when asked: DEFAULTAPP=/Applications/Flick.app. Keep TESTEXT to a type no other
+// 8. a real default-app round trip, only when asked: DEFAULTAPP=/Applications/FFWD.app. Keep TESTEXT to a type no other
 // app opens (.nut): changing one that another app holds may wait on a macOS confirmation nobody can answer here.
 if let app = ProcessInfo.processInfo.environment["DEFAULTAPP"] {
     DefaultApps.flickURL = URL(fileURLWithPath: app)
@@ -328,7 +328,7 @@ if let app = ProcessInfo.processInfo.environment["DEFAULTAPP"] {
     }
     let t0 = Date()
     while !done && Date().timeIntervalSince(t0) < 40 { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
-    check(done && setFailed == 0, "set Flick as the default for .nut")
+    check(done && setFailed == 0, "set FFWD as the default for .nut")
 }
 // 9. subtitles: C looks in the folder, a dropped subtitle file starts at once (needs the caption-free clip)
 if args.count > 2 {

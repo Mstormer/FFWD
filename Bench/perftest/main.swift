@@ -2,8 +2,8 @@ import AppKit
 // Measures what the app itself costs, off screen and muted, so a change can be compared before and after:
 //   perftest play file [seconds]   CPU seconds of the whole process and of the main thread while the file plays
 //   perftest memory                time of one played-position save (what the 5 s tick costs the main thread) with a 2000-entry table
-//   perftest ui                    time to build the menu bar, the Settings pages and Flick Help
-// A parked transparent window isn't composited, so this measures Flick's own work (decoding, timers, UI updates),
+//   perftest ui                    time to build the menu bar, the Settings pages and FFWD Help
+// A parked transparent window isn't composited, so this measures FFWD's own work (decoding, timers, UI updates),
 // not the window server's. Never takes focus.
 //   swiftc -O -swift-version 5 -target arm64-apple-macos14 -o Bench/perftest/perftest $(print -l Player/*.swift | grep -v /main.swift) \
 //     Bench/Park.swift Bench/perftest/main.swift -I Player/CFFmpeg -Xcc -IVendor/ffmpeg/include -Xcc -IVendor/lame/include -L Vendor/ffmpeg/lib -L Vendor/lame/lib \
