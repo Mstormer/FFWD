@@ -440,7 +440,7 @@ private final class SettingsTabs: NSTabViewController {
     /// on screen and Reduce Motion is off.
     static var animates: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     override func tabView(_ tabView: NSTabView, willSelect tabViewItem: NSTabViewItem?) {
-        transitionOptions = view.window?.isVisible == true && Self.animates ? [.crossfade] : []
+        transitionOptions = []                   // owner: page switches must be instant (the cross-fade ran ~0.4 s and felt slow)
         super.tabView(tabView, willSelect: tabViewItem)
     }
     override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
@@ -449,10 +449,11 @@ private final class SettingsTabs: NSTabViewController {
     }
 }
 
-final class SettingsWindowController: NSWindowController {
+final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
     static let shared = SettingsWindowController()
     private let list = NSStackView()
     private let scroll = NSScrollView()
+    private let search = NSSearchField()
     private var scrollHeight: NSLayoutConstraint!
     private var shortcutsOverhead: CGFloat?
     private let tabs = SettingsTabs()
@@ -472,7 +473,7 @@ final class SettingsWindowController: NSWindowController {
         subtitlesVC.view = Self.scrolled(subtitles.view)
         for vc in [generalVC, subtitlesVC] { vc.preferredContentSize = NSSize(width: Self.width, height: Self.pageHeight(nil)) }
         shortcutsVC.view = buildContent()
-        tabs.tabStyle = .toolbar
+        tabs.tabStyle = .unspecified              // the page buttons sit in the title bar instead (owner: the tall toolbar looked bad)
         for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble")] {
             let item = NSTabViewItem(viewController: vc)
             item.label = label
@@ -480,6 +481,18 @@ final class SettingsWindowController: NSWindowController {
             tabs.addTabViewItem(item)
         }
         win.contentViewController = tabs
+        // one compact row: the traffic lights, then three wide buttons, each a small symbol beside its name, in the title bar's middle
+        pages.segmentCount = 3; pages.trackingMode = .selectOne; pages.target = self; pages.action = #selector(pagePicked)
+        let sym = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+        for (i, (label, symbol)) in [(L("General"), "gearshape"), (L("Shortcuts"), "keyboard"), (L("Subtitles"), "captions.bubble")].enumerated() {
+            pages.setLabel(label, forSegment: i)
+            pages.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(sym), forSegment: i)
+            pages.setImageScaling(.scaleNone, forSegment: i); pages.setWidth(120, forSegment: i)
+        }
+        pages.selectedSegment = 0
+        let bar = NSToolbar(identifier: "SettingsPages"); bar.delegate = self; bar.displayMode = .iconOnly; bar.allowsUserCustomization = false
+        bar.centeredItemIdentifier = Self.pagesItem
+        win.toolbar = bar; win.toolbarStyle = .unifiedCompact; win.titleVisibility = .hidden
         win.center()
         win.initialFirstResponder = nil
         tabs.onSelect = { [weak self] in self?.pageChanged() }
@@ -511,7 +524,10 @@ final class SettingsWindowController: NSWindowController {
     required init?(coder: NSCoder) { fatalError() }
 
     /// 0 = General, 1 = Shortcuts, 2 = Subtitles.
-    func select(tab: Int) { tabs.selectedTabViewItemIndex = tab; pageChanged() }
+    func select(tab: Int) { tabs.selectedTabViewItemIndex = tab; pages.selectedSegment = tab; pageChanged() }
+    @objc private func pagePicked() { tabs.selectedTabViewItemIndex = pages.selectedSegment }   // the tab controller then calls pageChanged
+    private let pages = NSSegmentedControl()
+    private static let pagesItem = NSToolbarItem.Identifier("pages")
 
     private var lastFitted: (Int, CGFloat) = (-1, 0)
     private var fitting = false
@@ -582,7 +598,9 @@ final class SettingsWindowController: NSWindowController {
         let buttons = NSStackView(views: [add, restore])
         buttons.spacing = 8
 
-        let stack = NSStackView(views: [heading, hint, scroll, buttons])
+        search.placeholderString = L("Search shortcuts"); search.target = self; search.action = #selector(filterChanged)
+        search.sendsSearchStringImmediately = true; search.widthAnchor.constraint(equalToConstant: 520).isActive = true
+        let stack = NSStackView(views: [heading, hint, search, scroll, buttons])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
@@ -623,16 +641,30 @@ final class SettingsWindowController: NSWindowController {
             list.layoutSubtreeIfNeeded()
             scrollHeight.constant = cap
             shortcutsVC.view.layoutSubtreeIfNeeded()
-            shortcutsVC.preferredContentSize = NSSize(width: Self.width, height: max(200, shortcutsVC.view.fittingSize.height))
+            shortcutsVC.preferredContentSize = NSSize(width: Self.width, height: Self.pageHeight(window?.screen))   // the same as the other pages, or the tab controller animates a resize
             fitSelectedTab()
         } else { list.layoutSubtreeIfNeeded() }                  // already at full height: more rows change nothing, so no sizing pass
+        applyFilter()
         let maxY = max(0, list.frame.height - scrollHeight.constant)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: scrollToEnd ? maxY : min(keep, maxY)))
         scroll.reflectScrolledClipView(scroll.contentView)
         if rows.count < items.count { DispatchQueue.main.async { [weak self] in self?.reload(scrollToEnd: scrollToEnd) } } else { shownItems = items }
     }
 
+    /// Hides the rows whose command, value or key doesn't contain every word typed (case and accents ignored); empty shows all.
+    @objc private func filterChanged() { applyFilter(); list.layoutSubtreeIfNeeded(); scroll.contentView.scroll(to: .zero); scroll.reflectScrolledClipView(scroll.contentView) }
+    private func applyFilter() {
+        let words = search.stringValue.split(separator: " ").map(String.init)
+        let items = Shortcuts.shared.items
+        for (i, r) in rows.enumerated() where items.indices.contains(i) {
+            let s = items[i], text = Shortcuts.title(s.action, s.value) + " " + s.label
+            let hide = !words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+            if r.isHidden != hide { r.isHidden = hide }
+        }
+    }
+
     @objc private func addRow() {
+        search.stringValue = ""                    // a new row must be visible
         window?.makeFirstResponder(nil)            // commit a value being typed while its row index still holds
         Shortcuts.shared.items.append(Shortcut(action: .advance, key: "", modifiers: 0, value: ShortcutAction.advance.defaultValue))
         reload(scrollToEnd: true)
@@ -813,3 +845,11 @@ private final class KeyRecorder: NSButton {
 
 /// Top-down coordinates, for a scroll view's document that starts at the top.
 final class FlippedView: NSView { override var isFlipped: Bool { true } }
+
+extension SettingsWindowController {
+    func toolbar(_ t: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar: Bool) -> NSToolbarItem? {
+        let item = NSToolbarItem(itemIdentifier: id); item.view = pages; item.label = L("Settings"); return item
+    }
+    func toolbarDefaultItemIdentifiers(_ t: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.pagesItem] }
+    func toolbarAllowedItemIdentifiers(_ t: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.pagesItem] }
+}

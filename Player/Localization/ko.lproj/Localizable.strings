@@ -295,6 +295,7 @@
 "Saving…" = "저장 중…";
 "Scan" = "스캔";
 "Search Online Subtitles…" = "온라인 자막 검색…";
+"Search shortcuts" = "단축키 검색";
 "Seconds" = "초";
 "Seek anywhere" = "어디로든 이동";
 "Select All" = "전체 선택";
@@ -305,6 +306,7 @@
 "Set Loop End (B)" = "반복 종료점(B) 설정";
 "Set Loop Start (A)" = "반복 시작점(A) 설정";
 "Set volume to 100%" = "음량을 100%로 설정";
+"Settings" = "설정";
 "Settings…" = "설정…";
 "Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "빠른 일곱 단계입니다. → 또는 Return으로 다음, ←로 이전, Esc로 닫습니다.";
 "Shortcut key" = "단축키";

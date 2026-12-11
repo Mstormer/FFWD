@@ -271,4 +271,6 @@ MORE = {
 "Cancel": ["Abbrechen","Annuler","Cancelar","Annulla","Cancelar","キャンセル","취소","取消"],
 "That is not an aspect ratio": ["Das ist kein Seitenverhältnis","Ce n’est pas un format d’image","Eso no es una relación de aspecto","Non sono proporzioni valide","Isso não é uma proporção","アスペクト比として読み取れません","화면 비율이 아닙니다","这不是有效的宽高比"],
 "Aspect ratios don't apply on AirPlay": ["Seitenverhältnisse wirken nicht bei AirPlay","Les formats d’image ne s’appliquent pas à AirPlay","Las relaciones de aspecto no se aplican en AirPlay","Le proporzioni non valgono su AirPlay","As proporções não se aplicam ao AirPlay","AirPlayではアスペクト比は使えません","AirPlay에서는 화면 비율이 적용되지 않습니다","AirPlay 不支持宽高比"],
+"Search shortcuts": ["Kurzbefehle suchen","Rechercher des raccourcis","Buscar atajos","Cerca abbreviazioni","Buscar atalhos","ショートカットを検索","단축키 검색","搜索快捷键"],
+"Settings": ["Einstellungen","Réglages","Ajustes","Impostazioni","Ajustes","設定","설정","设置"],
 }
