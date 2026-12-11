@@ -87,6 +87,7 @@
 "Default Aspect Ratio" = "Format d’image par défaut";
 "Default Microphone" = "Microphone par défaut";
 "Default Subtitle Size" = "Taille des sous-titres par défaut";
+"Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and shows standard video with deeper shadows and richer colour." = "Par défaut : macOS affiche la vidéo HDR avec la luminosité supplémentaire de votre écran. Vif : FFWD convertit lui-même le HDR pour des tons moyens plus clairs et des couleurs plus pleines, et affiche la vidéo standard avec des ombres plus profondes et des couleurs plus riches.";
 "Delete" = "Supprimer";
 "Delete Clip" = "Supprimer le clip";
 "Discard this recording and record again" = "Abandonner cet enregistrement et recommencer";
@@ -128,6 +129,9 @@
 "Gestures and Controls Off" = "Gestes et commandes désactivés";
 "Gestures and Controls On" = "Gestes et commandes activés";
 "HDR" = "HDR";
+"HDR video:" = "Vidéo HDR :";
+"HDR: Default" = "HDR : par défaut";
+"HDR: Vivid" = "HDR : vif";
 "Heavy" = "Très épais";
 "Help" = "Aide";
 "Hide Controls" = "Masquer les commandes";
@@ -394,6 +398,7 @@
 "Use the TV's volume on AirPlay" = "Utilisez le volume du téléviseur avec AirPlay";
 "Video" = "Vidéo";
 "View" = "Présentation";
+"Vivid" = "Vif";
 "VobSub (DVD, picture-based)" = "VobSub (DVD, basé sur des images)";
 "Volume" = "Volume";
 "Volume %d percent" = "Volume %d pour cent";

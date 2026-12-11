@@ -788,7 +788,9 @@ final class NativePlayback: Playback {
         pump(g)
     }
 
+    private let vivid = VividRenderer()
     private func show(_ image: CVImageBuffer, at t: CMTime, pts p: Int64, _ g: Int) {
+        let image = vivid.process(image)                  // Vivid HDR: tone-mapped here, on q (a no-op otherwise)
         if outFormat == nil || !CMVideoFormatDescriptionMatchesImageBuffer(outFormat!, imageBuffer: image) {
             var f: CMVideoFormatDescription?
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &f)
@@ -807,7 +809,7 @@ final class NativePlayback: Playback {
                                                      sampleTiming: &timing, sampleBufferOut: &sb)
         }
         guard let sb else { return }
-        if sync.rate > 0, CMTimeCompare(t, sync.currentTime()) < 0 { Trace.log("late \(p)") }
+        if sync.rate > 0, CMTimeCompare(t, sync.currentTime()) < 0 { Trace.log("late \(p)"); FrameStats.note(late: true) } else { FrameStats.note(late: false) }
         if let l = queued.last, p <= l { Trace.log("ooo \(p) after \(l)") }
         display.sampleBufferRenderer.enqueue(sb)
         queued.append(p)

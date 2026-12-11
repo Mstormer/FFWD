@@ -110,7 +110,7 @@ enum MainMenu {
         // View
         let view = submenu(main, L("View"))
         group(view, [
-            { add(view, rows(.toggleFullScreen, .videoFit))
+            { add(view, rows(.toggleFullScreen, .videoFit, .toggleHDRMode))
               let aspectItem = NSMenuItem(title: L("Aspect Ratio"), action: nil, keyEquivalent: "")
               let aspect = NSMenu(title: "Aspect Ratio")
               aspectItem.submenu = aspect
@@ -479,6 +479,11 @@ final class HelpWindow: NSWindowController {
         paragraph(NSAttributedString(string: "In full screen the picture is shown whole, with black bars where the screen is a different shape. View › Picture (⇧F) changes that: "
             + "Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. "
             + "It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
+
+        heading("HDR Video")
+        paragraph(NSAttributedString(string: "Settings › General › HDR video sets how HDR10, HLG and HDR10+ video looks; View › Vivid (\(shortcutLabel(.toggleHDRMode))) switches it while a video plays. "
+            + "Default: macOS shows it with your screen's extra brightness. Vivid: FFWD maps it itself. On a normal screen mid-tones come out brighter and colours fuller; "
+            + "on an HDR screen bright highlights are fitted to what the screen can show. Vivid also shows standard video with the 2.4 curve films are graded for: deeper shadows and richer colour. Files macOS plays itself look the same either way (rotated, with built-in captions, web addresses, AirPlay).", attributes: b))
 
         heading("Loop, Picture in Picture and AirPlay")
         paragraph(NSAttributedString(string: "Loop repeats the video; A-B Loop sets a start, then an end, then clears. Picture in Picture makes the player window small and keeps it above everything, with all its gestures and controls "

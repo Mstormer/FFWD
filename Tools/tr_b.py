@@ -273,4 +273,18 @@ MORE = {
 "Aspect ratios don't apply on AirPlay": ["Seitenverhältnisse wirken nicht bei AirPlay","Les formats d’image ne s’appliquent pas à AirPlay","Las relaciones de aspecto no se aplican en AirPlay","Le proporzioni non valgono su AirPlay","As proporções não se aplicam ao AirPlay","AirPlayではアスペクト比は使えません","AirPlay에서는 화면 비율이 적용되지 않습니다","AirPlay 不支持宽高比"],
 "Search shortcuts": ["Kurzbefehle suchen","Rechercher des raccourcis","Buscar atajos","Cerca abbreviazioni","Buscar atalhos","ショートカットを検索","단축키 검색","搜索快捷键"],
 "Settings": ["Einstellungen","Réglages","Ajustes","Impostazioni","Ajustes","設定","설정","设置"],
+"Vivid": ["Lebendig","Vif","Vívido","Vivido","Vívido","ビビッド","선명하게","鲜艳"],
+"Vivid HDR": ["Lebendiges HDR","HDR vif","HDR vívido","HDR vivido","HDR vívido","ビビッドHDR","선명한 HDR","鲜艳 HDR"],
+"HDR video:": ["HDR-Video:","Vidéo HDR :","Vídeo HDR:","Video HDR:","Vídeo HDR:","HDRビデオ:","HDR 비디오:","HDR 视频："],
+"HDR: Default": ["HDR: Standard","HDR : par défaut","HDR: predeterminado","HDR: predefinito","HDR: padrão","HDR: デフォルト","HDR: 기본값","HDR：默认"],
+"HDR: Vivid": ["HDR: Lebendig","HDR : vif","HDR: vívido","HDR: vivido","HDR: vívido","HDR: ビビッド","HDR: 선명하게","HDR：鲜艳"],
+"Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and shows standard video with deeper shadows and richer colour.": [
+ "Standard: macOS zeigt HDR-Video mit der zusätzlichen Helligkeit deines Bildschirms. Lebendig: FFWD bildet HDR selbst ab, für hellere Mitteltöne und vollere Farben, und zeigt normales Video mit tieferen Schatten und satteren Farben.",
+ "Par défaut : macOS affiche la vidéo HDR avec la luminosité supplémentaire de votre écran. Vif : FFWD convertit lui-même le HDR pour des tons moyens plus clairs et des couleurs plus pleines, et affiche la vidéo standard avec des ombres plus profondes et des couleurs plus riches.",
+ "Predeterminado: macOS muestra el vídeo HDR con el brillo adicional de tu pantalla. Vívido: FFWD adapta el HDR por sí mismo para medios tonos más claros y colores más plenos, y muestra el vídeo estándar con sombras más profundas y colores más ricos.",
+ "Predefinito: macOS mostra il video HDR con la luminosità extra dello schermo. Vivido: FFWD adatta l’HDR da sé per mezzitoni più luminosi e colori più pieni, e mostra il video standard con ombre più profonde e colori più ricchi.",
+ "Padrão: o macOS mostra vídeo HDR com o brilho extra da sua tela. Vívido: o FFWD adapta o HDR por conta própria, com meios-tons mais claros e cores mais cheias, e mostra vídeo padrão com sombras mais profundas e cores mais ricas.",
+ "デフォルト：macOSが画面の追加輝度でHDRビデオを表示します。ビビッド：FFWDがHDRを自ら変換して中間調を明るく色を豊かにし、通常のビデオは影を深く色を豊かに表示します。",
+ "기본값: macOS가 화면의 추가 밝기로 HDR 비디오를 표시합니다. 선명하게: FFWD가 HDR을 직접 변환해 중간 톤을 밝고 색을 풍부하게 하며, 일반 비디오는 그림자를 깊고 색을 풍부하게 표시합니다.",
+ "默认：macOS 以屏幕的额外亮度显示 HDR 视频。鲜艳：FFWD 自行映射 HDR，使中间调更亮、色彩更饱满，并以更深的阴影和更丰富的色彩显示标准视频。"],
 }

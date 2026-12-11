@@ -87,6 +87,7 @@
 "Default Aspect Ratio" = "デフォルトのアスペクト比";
 "Default Microphone" = "デフォルトのマイク";
 "Default Subtitle Size" = "字幕を標準サイズに";
+"Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and shows standard video with deeper shadows and richer colour." = "デフォルト：macOSが画面の追加輝度でHDRビデオを表示します。ビビッド：FFWDがHDRを自ら変換して中間調を明るく色を豊かにし、通常のビデオは影を深く色を豊かに表示します。";
 "Delete" = "削除";
 "Delete Clip" = "クリップを削除";
 "Discard this recording and record again" = "この録音を破棄して録音し直す";
@@ -128,6 +129,9 @@
 "Gestures and Controls Off" = "ジェスチャとコントロール オフ";
 "Gestures and Controls On" = "ジェスチャとコントロール オン";
 "HDR" = "HDR";
+"HDR video:" = "HDRビデオ:";
+"HDR: Default" = "HDR: デフォルト";
+"HDR: Vivid" = "HDR: ビビッド";
 "Heavy" = "極太";
 "Help" = "ヘルプ";
 "Hide Controls" = "コントロールを隠す";
@@ -394,6 +398,7 @@
 "Use the TV's volume on AirPlay" = "AirPlayではテレビの音量を使ってください";
 "Video" = "ビデオ";
 "View" = "表示";
+"Vivid" = "ビビッド";
 "VobSub (DVD, picture-based)" = "VobSub(DVD、画像ベース)";
 "Volume" = "音量";
 "Volume %d percent" = "音量%dパーセント";

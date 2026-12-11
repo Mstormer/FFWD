@@ -18,6 +18,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case checkForUpdates
     case subtitlesLarger, subtitlesSmaller, resetSubtitleSize, cycleSubtitles
     case cycleAspect, setAspect, customAspect, resetAspect
+    case toggleHDRMode
 
     var title: String {
         switch self {
@@ -79,6 +80,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .setAspect: return "Set aspect ratio"
         case .customAspect: return "Custom aspect ratio…"
         case .resetAspect: return "Default aspect ratio"
+        case .toggleHDRMode: return "Vivid on/off"
         }
     }
 
@@ -122,6 +124,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     /// Aspect ratio overrides (owner asked 2026-12-11; the saved-table migration to version 8 adds these).
     var addedIn0411: Bool { [.cycleAspect, .setAspect, .customAspect, .resetAspect].contains(self) }
+
+    /// Vivid HDR (owner asked 2026-12-11; the saved-table migration to version 9 adds it).
+    var addedInVivid: Bool { self == .toggleHDRMode }
 
     /// The commands of the audio recorder window.
     var isRecorder: Bool { self == .trimRecording || self == .splitRecording }
@@ -215,6 +220,7 @@ final class Shortcuts {
             row(.toggleLoop, "l", shift), row(.toggleABLoop, "a", shift), row(.pictureInPicture, "p", opt), row(.airPlay, "a", opt), row(.pinInfo, "i", shift), row(.pinControlBar, "v", shift),
             row(.videoFit, "f", shift),
             row(.cycleAspect, "e"), row(.resetAspect, ""), row(.customAspect, "")] + AspectRatio.presets.map { row(.setAspect, "", 0, $0.ratio) } + [
+            row(.toggleHDRMode, "h", shift),
             row(.cycleSubtitles, "c", shift), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
         ]
@@ -313,9 +319,17 @@ final class Shortcuts {
                 if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
                 ud.set(8, forKey: "shortcutsVersion")
             }
+            // Vivid HDR (version 9): its on/off, added once: on ⇧H where that is free, else with no key
+            if ud.integer(forKey: "shortcutsVersion") < 9 {
+                var merged = items
+                Shortcuts.addNewCommands(to: &merged) { $0.addedInVivid }
+                items = merged
+                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
+                ud.set(9, forKey: "shortcutsVersion")
+            }
         } else {
             items = Shortcuts.defaults
-            ud.set(8, forKey: "shortcutsVersion")
+            ud.set(9, forKey: "shortcutsVersion")
         }
     }
 
@@ -408,6 +422,7 @@ final class Shortcuts {
         case .pinInfo: return L("Pin Info")
         case .pinControlBar: return L("Pin Controls")
         case .videoFit: return L("Picture: Fit")
+        case .toggleHDRMode: return L("Vivid")
         case .cycleAspect: return L("Next Aspect Ratio")
         case .setAspect: return AspectRatio.name(v)
         case .customAspect: return L("Custom Aspect Ratio…")
