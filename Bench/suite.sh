@@ -1,15 +1,15 @@
 #!/bin/zsh
-# Flick benchmark suite: seek tests (hold / drag / click) and memory, on real screen with real input.
+# FFWD benchmark suite: seek tests (hold / drag / click) and memory, on real screen with real input.
 #
 #   ./suite.sh <run-name> [reps]
-#   env: PLAYERS="Flick Leah"   VIDEOS="A-hevc-4k30-gop300-long.mp4 …"   SCENARIOS="hold drag click"   MEMORY=1
+#   env: PLAYERS="FFWD IINA VLC"   VIDEOS="A-hevc-4k30-gop300-long.mp4 …"   SCENARIOS="hold drag click"   MEMORY=1
 #
 # Writes Results/<run-name>/{raw/*.json, memory.tsv, suite.log}. Needs Screen Recording + Accessibility,
 # an unlocked screen, and nobody using the Mac (it drives the keyboard and mouse). Closes every player at the end.
 set -u
 cd "${0:A:h}"
 RUN=${1:?run name}; REPS=${2:-3}
-PLAYERS=(${=PLAYERS:-Flick Leah})
+PLAYERS=(${${=PLAYERS:-FFWD IINA VLC}:s/Flick/FFWD/})   # Flick, the old name, still means FFWD
 VIDEOS=(${=VIDEOS:-A-hevc-4k30-gop300-long.mp4 B-h264-4k30-gop250-long.mp4 A-hevc-4k30-gop300-long.mkv B-h264-4k30-gop250-long.mkv})
 SCENARIOS=(${=SCENARIOS:-hold drag click play1 play2 play4})
 OUT=../Results/$RUN
@@ -20,8 +20,8 @@ log() { print -r -- "$(date +%H:%M:%S) $*" | tee -a $OUT/suite.log; }
 closeall() { for a in Flick FFWD Leah IINA mpv VLC; do pkill -x $a 2>/dev/null; done; pkill -f iina-cli 2>/dev/null; sleep 1; }
 
 # Per-run copies live outside Documents/Desktop/Downloads, so opening them never triggers a
-# folder-access privacy prompt (Flick scans the video's folder for subtitle files).
-CLONES=$HOME/Library/Caches/FlickBench
+# folder-access privacy prompt (FFWD scans the video's folder for subtitle files).
+CLONES=$HOME/Library/Caches/FFWDBench
 mkdir -p $CLONES
 # LINK=1: VIDEOS are names in $LINKSRC (default ../LinkSrc.noindex), symlinks to the owner's own footage, which must never be copied (the
 # disk is nearly full): each run gets a fresh symlink instead, still a new path so no player resumes a position.
@@ -38,13 +38,14 @@ skip() {
   return 1
 }
 
-# The play tests change Flick's remembered speed; put the user's back at the end.
-FLICK_RATE=$(defaults read ${FLICK_BUNDLE:-com.amplifyinteractions.ffwd} rate 2>/dev/null)
-restore_rate() { [[ -n $FLICK_RATE ]] && defaults write ${FLICK_BUNDLE:-com.amplifyinteractions.ffwd} rate -float $FLICK_RATE || defaults delete ${FLICK_BUNDLE:-com.amplifyinteractions.ffwd} rate 2>/dev/null; true; }
+# The play tests change FFWD's remembered speed; put the user's back at the end.
+FB=${FFWD_BUNDLE:-${FLICK_BUNDLE:-com.amplifyinteractions.ffwd}}
+FFWD_RATE=$(defaults read $FB rate 2>/dev/null)
+restore_rate() { [[ -n $FFWD_RATE ]] && defaults write $FB rate -float $FFWD_RATE || defaults delete $FB rate 2>/dev/null; true; }
 # FFWD reopens a file where it was left, keyed by path, and `open` resolves each run's symlink to the same file, so every
 # run went on from the last (2026-12-10: 4x runs reached the end of the clip and wrapped). IINA and VLC start at the top.
 # Save the owner's places (the test build shares the app's defaults), clear them before each FFWD run, put them back.
-POS=$OUT/.positions.plist; FB=${FLICK_BUNDLE:-com.amplifyinteractions.ffwd}
+POS=$OUT/.positions.plist
 [[ -f $POS ]] || { defaults export $FB - | plutil -extract positions xml1 -o $POS - 2>/dev/null || print -r -- none > $POS; }
 fresh_start() { defaults delete $FB positions 2>/dev/null; }
 restore_pos() {   # defaults write can't take a nested dictionary: put it back through export and import
@@ -65,7 +66,7 @@ for rep in $(seq 1 $REPS); do
         [[ -f $out ]] && continue
         c=$(clone r$rep-$p-$sc $v)
         for attempt in 1 2; do
-          [[ $p == Flick ]] && fresh_start
+          [[ $p == FFWD ]] && fresh_start
           if [[ $sc == hold ]]; then ./bench $p $c $sc $out >> $OUT/suite.log 2>&1
           else ./bench $p $c $sc $out --bar ${BAR[$p]} >> $OUT/suite.log 2>&1; fi
           [[ -f $out ]] && python3 check_run.py $out >> $OUT/suite.log 2>&1 && break
@@ -84,7 +85,7 @@ if [[ ${MEMORY:-1} == 1 ]]; then
   mb() { footprint -p $1 2>/dev/null | awk '/Footprint:/ {v=$(NF-5); u=$(NF-4); if (u=="GB") v*=1024; if (u=="KB") v/=1024; print int(v); exit}'; }
   # only decoder services started after the player (others belong to other apps, e.g. photo analysis; 2026-12-10)
   vt() { local t=0 m; for q in $(pgrep -f "VTDecoderXPCService|VTEncoderXPCService"); do (( ${pre[(Ie)$q]} )) && continue; m=$(mb $q); t=$((t + ${m:-0})); done; print $t; }
-  proc() { [[ $1 == Flick ]] && print ${FLICK_PROC:-FFWD} || print $1; }   # the app was renamed; the label stays Flick
+  proc() { [[ $1 == FFWD ]] && print ${FFWD_PROC:-${FLICK_PROC:-FFWD}} || print $1; }   # FFWD_PROC=Flick for a build from before the rename
   print "player\tvideo\tphase\tbusy_app\tbusy_vt\tsettled_app\tsettled_vt" > $OUT/memory.tsv
   for v in ${VIDEOS[1]} ${VIDEOS[3]:-}; do
     [[ -z $v ]] && continue

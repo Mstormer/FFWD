@@ -251,8 +251,8 @@ if a[1] != "-" {
     check(YTDLP.parse("http://x.example/v.mp4\nTwo\nLines\n", status: 0, page: URL(string: "https://host.example/a")!)?.title == "Two Lines", "a title with a line break stays one title")
     check(YTDLP.parse("http://x.example/v.mp4\nT\n", status: 1, page: URL(string: "https://host.example/")!) == nil, "a failed run gives nothing")
     YTDLP.executableOverride = nil
-    // optional, real: FLICK_TEST_PAGE=<a video page address> plays it through the installed yt-dlp (contacts that site)
-    if let page = ProcessInfo.processInfo.environment["FLICK_TEST_PAGE"], let pu = URL(string: page) {
+    // optional, real: FFWD_TEST_PAGE=<a video page address> plays it through the installed yt-dlp (contacts that site)
+    if let page = ProcessInfo.processInfo.environment["FFWD_TEST_PAGE"], let pu = URL(string: page) {
         let (rp, robs) = open(pu)
         _ = until(60) { rp.view.backend != nil || rp.view.openFailed }
         check(rp.view.backend is AVPlayerPlayback, "real page \(page): played through yt-dlp's stream (\(rp.view.title))")
@@ -515,7 +515,7 @@ do {
 }
 // a paused clip with the controls hidden: → lands on a subtitle cue and the caption appears (the UI clock had stopped; the seek's completion wakes it)
 do {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("flick-caption-\(getpid())")
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ffwd-caption-\(getpid())")
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let clip = dir.appendingPathComponent("clip.ts")
     try? FileManager.default.copyItem(at: URL(fileURLWithPath: a[1]).deletingLastPathComponent().appendingPathComponent("en/aac.ts"), to: clip)
@@ -537,7 +537,7 @@ do {
 }
 // a paused native MP4 after the idle trim (the scrub layer holds the picture, the player is suspended): the clock is stopped, and a skip, a subtitle choice and Play each still work
 do {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("flick-trimmed-\(getpid())")
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ffwd-trimmed-\(getpid())")
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let clip = dir.appendingPathComponent("clip.mp4")
     try? FileManager.default.copyItem(at: URL(fileURLWithPath: a[1]).deletingLastPathComponent().appendingPathComponent("long.mp4"), to: clip)

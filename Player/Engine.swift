@@ -259,10 +259,10 @@ final class MediaIndex {
     }
 }
 
-/// Opt-in event trace (FLICK_TRACE=/path) for tuning the chase; off in normal use.
+/// Opt-in event trace (FFWD_TRACE=/path; the old FLICK_TRACE still works) for tuning the chase; off in normal use.
 enum Trace {
     static let fh: FileHandle? = {
-        guard let p = ProcessInfo.processInfo.environment["FLICK_TRACE"] ?? (UserDefaults.standard.string(forKey: "trace")) else { return nil }
+        guard let p = ProcessInfo.processInfo.environment["FFWD_TRACE"] ?? ProcessInfo.processInfo.environment["FLICK_TRACE"] ?? (UserDefaults.standard.string(forKey: "trace")) else { return nil }
         FileManager.default.createFile(atPath: p, contents: nil)
         return FileHandle(forWritingAtPath: p)
     }()
@@ -381,7 +381,7 @@ final class ScrubEngine {
         VTDecompressionSessionInvalidate(first.session)
         let t = Thread { [weak self] in self?.run() }
         t.qualityOfService = .userInteractive
-        t.name = "flick.chase"
+        t.name = "ffwd.chase"
         t.start()
     }
 

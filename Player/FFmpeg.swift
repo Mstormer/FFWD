@@ -784,7 +784,7 @@ final class FFPlayback: Playback {
     private let display = AVSampleBufferDisplayLayer()
     private var sound: SyncedAudio?
     private let sync = AVSampleBufferRenderSynchronizer()
-    private let q = DispatchQueue(label: "flick.ff.video", qos: .userInitiated)
+    private let q = DispatchQueue(label: "ffwd.ff.video", qos: .userInitiated)
     private let wanted = Latest()                  // newest seek; a decode for an older one stops
     // on q
     private var hideBefore = -Double.infinity      // pictures that end before this are decoded, not shown
@@ -1083,7 +1083,7 @@ final class FFAudioPlayback: Playback {
 /// released after a few idle seconds.
 final class FFThumbnailer: PreviewSource {
     private let url: URL
-    private let q = DispatchQueue(label: "flick.ff.thumbs", qos: .userInitiated)
+    private let q = DispatchQueue(label: "ffwd.ff.thumbs", qos: .userInitiated)
     private let targetWidth: Int
     // on q
     private var video: FFVideo?

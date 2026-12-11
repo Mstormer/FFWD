@@ -7,13 +7,15 @@ FF=Vendor/ffmpeg
 LAME=Vendor/lame
 SPARKLE=Vendor/sparkle
 # Sparkle's public EdDSA key (the owner's, from Vendor/sparkle/bin/generate_keys --account flick; see CLAUDE.md "Updates").
-# (Made 2026-12-03; the private key is in the login keychain, account flick.) FLICK_UPDATE_PUBLIC_KEY overrides it. With anything other than
+# (Made 2026-12-03; the private key is in the login keychain, account flick: the account keeps its old name, a new one would be a
+# new key no installed copy trusts.) FFWD_UPDATE_PUBLIC_KEY overrides it (FLICK_UPDATE_PUBLIC_KEY, the old name, still works). With anything other than
 # 44 characters here, this build's updater is inert: it never loads Sparkle, and Check for Updates… says updates are not set up.
-SU_PUBLIC_ED_KEY=${FLICK_UPDATE_PUBLIC_KEY:-/XUIPOFvyocSqoOXn0LZuE8SaxJTjwO+r3MXVSAzzc8=}
+SU_PUBLIC_ED_KEY=${FFWD_UPDATE_PUBLIC_KEY:-${FLICK_UPDATE_PUBLIC_KEY:-/XUIPOFvyocSqoOXn0LZuE8SaxJTjwO+r3MXVSAzzc8=}}
 SU_FEED_URL=https://raw.githubusercontent.com/Mstormer/FFWD/main/appcast.xml
-# FLICK_SIGN_IDENTITY="Developer ID Application: …" signs for distribution (hardened runtime, secure timestamp, Tools/FFWD.entitlements);
+# FFWD_SIGN_IDENTITY="Developer ID Application: …" (or the old FLICK_SIGN_IDENTITY) signs for distribution (hardened runtime, secure timestamp, Tools/FFWD.entitlements);
 # without it the build is ad-hoc signed for this Mac only. Tools/notarize.sh then notarizes it (see SECURITY.md).
-if [[ -n $FLICK_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime --timestamp -s "$FLICK_SIGN_IDENTITY"); else SIGN=(codesign --force -s -); fi
+FFWD_SIGN_IDENTITY=${FFWD_SIGN_IDENTITY:-${FLICK_SIGN_IDENTITY:-}}
+if [[ -n $FFWD_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime --timestamp -s "$FFWD_SIGN_IDENTITY"); else SIGN=(codesign --force -s -); fi
 [[ -f $FF/lib/libavcodec.dylib ]] || Tools/build-ffmpeg.sh
 [[ -f $LAME/lib/libmp3lame.0.dylib ]] || Tools/build-lame.sh
 [[ -d $SPARKLE/Sparkle.framework ]] || Tools/fetch-sparkle.sh

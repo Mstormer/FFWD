@@ -47,35 +47,35 @@ enum DefaultApps {
     }
 
     /// The app being made the default; tests point these at an installed copy.
-    static var flickURL = Bundle.main.bundleURL
-    static var flickID = Bundle.main.bundleIdentifier
-    static func isFlick(_ u: URL?) -> Bool {
+    static var appURL = Bundle.main.bundleURL
+    static var appID = Bundle.main.bundleIdentifier
+    static func isFFWD(_ u: URL?) -> Bool {
         guard let u else { return false }
-        return Bundle(url: u)?.bundleIdentifier == flickID
+        return Bundle(url: u)?.bundleIdentifier == appID
     }
     static func handler(_ t: UTType) -> URL? { NSWorkspace.shared.urlForApplication(toOpen: t) }
     static func name(_ u: URL) -> String { FileManager.default.displayName(atPath: u.path).replacingOccurrences(of: ".app", with: "") }
 
     /// "FFWD", another app's name, "Mixed" or "None" for a group.
-    static func status(_ g: Group) -> (text: String, allFlick: Bool, anyFlick: Bool) {
+    static func status(_ g: Group) -> (text: String, allFFWD: Bool, anyFFWD: Bool) {
         let hs = g.types.map { handler($0) }
         guard !hs.isEmpty else { return (L("Not available"), false, false) }
-        let flick = hs.filter { isFlick($0) }.count
-        if flick == hs.count { return ("FFWD", true, true) }
+        let ours = hs.filter { isFFWD($0) }.count
+        if ours == hs.count { return ("FFWD", true, true) }
         let names = Set(hs.map { $0.map(name) ?? L("None") })
-        return (names.count == 1 ? names.first! : L("Mixed"), false, flick > 0)
+        return (names.count == 1 ? names.first! : L("Mixed"), false, ours > 0)
     }
 
     /// Returns how many types could not be changed.
-    @MainActor static func makeFlickDefault(_ types: [UTType], noting: Bool = true) async -> Int {
+    @MainActor static func makeFFWDDefault(_ types: [UTType], noting: Bool = true) async -> Int {
         var failed = 0
-        for t in types where !isFlick(handler(t)) {      // one FFWD already opens would only cost another confirmation window
+        for t in types where !isFFWD(handler(t)) {      // one FFWD already opens would only cost another confirmation window
             // the app to go back to is whatever holds the type now, noted afresh each time: an older note may name
             // an app the user has since replaced (or one from a change macOS never made)
-            if noting, let cur = handler(t), !isFlick(cur), previous[t.identifier] != cur.path {
+            if noting, let cur = handler(t), !isFFWD(cur), previous[t.identifier] != cur.path {
                 var p = previous; p[t.identifier] = cur.path; previous = p
             }
-            do { try await NSWorkspace.shared.setDefaultApplication(at: flickURL, toOpen: t) } catch { failed += 1 }
+            do { try await NSWorkspace.shared.setDefaultApplication(at: appURL, toOpen: t) } catch { failed += 1 }
         }
         return failed
     }
@@ -103,7 +103,7 @@ enum DefaultApps {
         guard Bundle.main.bundleIdentifier == "com.amplifyinteractions.ffwd", !UserDefaults.standard.bool(forKey: key) else { return }
         // only the common kinds: macOS confirms every type in its own dialog, and all 49 of Flick's meant 49 dialogs
         // (owner, 2026-12-10, chose the common ones); the rest are in Settings › General
-        let types = flickTypes().filter { common.contains($0.identifier) && !isFlick(handler($0)) }
+        let types = flickTypes().filter { common.contains($0.identifier) && !isFFWD(handler($0)) }
         UserDefaults.standard.set(true, forKey: key)
         guard !types.isEmpty else { return }
         let a = NSAlert()
@@ -113,15 +113,15 @@ enum DefaultApps {
         a.addButton(withTitle: L("Not Now"))
         guard a.runModal() == .alertFirstButtonReturn else { return }
         // noting: false keeps the app noted from before Flick (copied with Flick's settings), not the stand-in macOS picked since
-        Task { @MainActor in _ = await makeFlickDefault(types, noting: false) }
+        Task { @MainActor in _ = await makeFFWDDefault(types, noting: false) }
     }
 
     /// Puts back the app that held each type before (or, if FFWD was set outside Settings, the next app that can open it).
     @MainActor static func restore(_ types: [UTType]) async -> Int {
         var failed = 0
-        for t in types where isFlick(handler(t)) {
+        for t in types where isFFWD(handler(t)) {
             var target = previous[t.identifier].map { URL(fileURLWithPath: $0) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
-            if target == nil { target = NSWorkspace.shared.urlsForApplications(toOpen: t).first { !isFlick($0) } }
+            if target == nil { target = NSWorkspace.shared.urlsForApplications(toOpen: t).first { !isFFWD($0) } }
             guard let target else { failed += 1; continue }
             do {
                 try await NSWorkspace.shared.setDefaultApplication(at: target, toOpen: t)
@@ -242,7 +242,7 @@ final class GeneralPane: NSObject {
                 guard let self, mine == self.refreshID else { return }
                 for ((_, label, button), s) in zip(self.buttons, all) {
                     label.stringValue = s.text
-                    button.title = s.allFlick ? L("Restore") : L("Use FFWD")
+                    button.title = s.allFFWD ? L("Restore") : L("Use FFWD")
                     button.isEnabled = !self.busy
                 }
                 self.syncTop()
@@ -256,7 +256,7 @@ final class GeneralPane: NSObject {
         let mine = runID
         busy = true; refresh(); status.stringValue = make ? L("Changing… macOS may ask you to confirm each change.") : L("Restoring… macOS may ask you to confirm each change.")
         Task { @MainActor in
-            let failed = make ? await DefaultApps.makeFlickDefault(types) : await DefaultApps.restore(types)
+            let failed = make ? await DefaultApps.makeFFWDDefault(types) : await DefaultApps.restore(types)
             guard mine == runID else { refresh(); return }             // given up on below, and another change started since
             busy = false; refresh()
             status.stringValue = failed == 0 ? (make ? L("Done. FFWD now opens these.") : L("Done. The earlier apps are back."))
@@ -287,7 +287,7 @@ final class GeneralPane: NSObject {
 
     @objc private func rowPressed(_ b: NSButton) {
         let g = buttons[b.tag].group
-        run(g.types, make: !DefaultApps.status(g).allFlick)
+        run(g.types, make: !DefaultApps.status(g).allFFWD)
     }
     @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
     @objc private func autoChanged() { let on = autoCheck.state == .on; MainActor.assumeIsolated { Updater.automatic = on } }

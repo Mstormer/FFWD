@@ -24,7 +24,7 @@ protocol PreviewSource: AnyObject {
 final class Thumbnailer: PreviewSource {
     private let index: MediaIndex
     private let size: (w: Int, h: Int)
-    private let q = DispatchQueue(label: "flick.thumbs", qos: .userInitiated)
+    private let q = DispatchQueue(label: "ffwd.thumbs", qos: .userInitiated)
     private static let cap = 240                    // pictures decoded ahead: ~80 MB at 384x216, one per ~4 pt of a wide bar
     private static let longGroup = 2.0              // seconds between keyframes above which in-between pictures are decoded
     private static let runLength = 8

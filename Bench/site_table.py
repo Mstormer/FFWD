@@ -3,7 +3,9 @@ Reads table.json and averages.json (build_table.py); a lead needs more than 5 %,
 import json, os, sys
 run = sys.argv[1]
 T = json.load(open(os.path.join(run, "table.json"))); A = json.load(open(os.path.join(run, "averages.json")))
-P = ["Flick", "IINA", "VLC"]; NAME = {"Flick": "FFWD", "IINA": "IINA", "VLC": "VLC"}
+fix = lambda d: {("FFWD" if k == "Flick" else k): v for k, v in d.items()}   # tables from before the rename say Flick
+T = {c: fix(ps) for c, ps in T.items()}; A = fix(A)
+P = ["FFWD", "IINA", "VLC"]
 ROWS = [("click_first_ms", "Click the seek bar: new picture on screen", "ms", True),
         ("click_missed", "Clicks with no new picture before the next click", "", True),
         ("drag_pps", "Drag the playhead: new positions shown per second", "", False),
@@ -34,7 +36,7 @@ def body(src, head, note):
         a, b = vals[order[0]], vals[order[1]]
         ahead = max(abs(a), abs(b)) > 0 and abs(a - b) > 0.05 * max(abs(a), abs(b))
         tds = "".join(f'<td class="best">{fmt(vals[p], u)}</td>' if ahead and p == order[0] else f"<td>{fmt(vals[p], u)}</td>" for p in P)
-        out.append(f'<tr><th scope="row">{label}</th>{tds}<td class="v">{NAME[order[0]] if ahead else "Within 5 %"}</td></tr>')
+        out.append(f'<tr><th scope="row">{label}</th>{tds}<td class="v">{order[0] if ahead else "Within 5 %"}</td></tr>')
     return "\n".join(out + ["</tbody>"])
 print(body(A, "Average of the three clips", "mean of the clip medians; memory: two clips; missed clicks: total of 108"))
 for c, head, note in CLIPS: print(body(T[c], head, note))

@@ -7,10 +7,10 @@ cd "${0:A:h}"
 OUT=${1:A}; shift
 typeset -A BAR; source ./bars.env
 for P in "$@"; do
-  for a in Flick IINA VLC; do pkill -x $a 2>/dev/null || true; done; pkill -f iina-cli 2>/dev/null || true; sleep 1.5
-  c=$HOME/Library/Caches/FlickBench/race-$P-$(date +%s)-DJI_0705.MP4
-  ln -s "$(readlink $HOME/Library/Caches/FlickBench/src/DJI_0705.MP4)" $c
+  for a in FFWD IINA VLC; do pkill -x $a 2>/dev/null || true; done; pkill -f iina-cli 2>/dev/null || true; sleep 1.5
+  c=$HOME/Library/Caches/FFWDBench/race-$P-$(date +%s)-DJI_0705.MP4
+  ln -s "$(readlink $HOME/Library/Caches/FFWDBench/src/DJI_0705.MP4)" $c
   BENCH_NOBAR=1 BENCH_X=${RACE_X:--1760} BENCH_Y=${RACE_Y:--531} BENCH_SCALE=1 RACE_OUT=$OUT/$P.mov ./bench $P $c race $OUT/$P.json --bar ${BAR[$P]}
 done
-for a in Flick IINA VLC; do pkill -x $a 2>/dev/null || true; done
+for a in FFWD IINA VLC; do pkill -x $a 2>/dev/null || true; done
 cd "${0:A:h}" && ./pointer-home

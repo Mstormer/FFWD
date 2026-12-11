@@ -1,15 +1,15 @@
 """Comparison page for a BENCH_NOBAR run: python3 make_report.py Results/<run> [note.json]
 Reads <run>/table.json (analyze_nobar.py) and writes <run>/report.html, a tall dark page in the style of the
-October Flick-vs-Leah report; render it to PNG with headless Chrome (see the end of this file).
-note.json (optional): {"speed": {"Flick": 4.0, "IINA": 2.8, "VLC": 4.0}, "versions": "...", "machine": "..."}
+October FFWD-vs-Leah report (FFWD was then called Flick); render it to PNG with headless Chrome (see the end of this file).
+note.json (optional): {"speed": {"FFWD": 4.0, "IINA": 2.8, "VLC": 4.0}, "versions": "...", "machine": "..."}
 """
 import json, os, sys, html
 
 run = sys.argv[1]
-T = json.load(open(os.path.join(run, "table.json")))
+T = {c: {("FFWD" if k == "Flick" else k): v for k, v in ps.items()} for c, ps in json.load(open(os.path.join(run, "table.json"))).items()}   # old tables say Flick
 note = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else {}
-PLAYERS = ["Flick", "IINA", "VLC"]
-COL = {"Flick": "#8b6cf6", "IINA": "#5aa9f0", "VLC": "#f0913c"}
+PLAYERS = ["FFWD", "IINA", "VLC"]
+COL = {"FFWD": "#8b6cf6", "IINA": "#5aa9f0", "VLC": "#f0913c"}
 METRICS = [  # key, label, unit, lower is better
     ("click_first_ms", "Click the seek bar: new picture on screen", "ms", True),
     ("click_missed", "Clicks with no new picture within 1.4 s (of 36)", "", True),
@@ -54,9 +54,9 @@ for clip, ps in T.items():
             for p, v in vals.items())
         rows.append(f'<div class="row"><div class="lab">{html.escape(label)}<small>{"lower" if low else "higher"} is better</small></div>'
                     f'<div class="bars">{bars}</div><div class="chip{" tie" if len(winners) > 1 else ""}">{chip}</div></div>')
-        if clip == "DJI_0894-MP4" and key in ("click_first_ms", "drag_pps", "drag_freeze_ms", "play1_joules", "play4_speed", "mem_drag_mb") and "Flick" in have:
+        if clip == "DJI_0894-MP4" and key in ("click_first_ms", "drag_pps", "drag_freeze_ms", "play1_joules", "play4_speed", "mem_drag_mb") and "FFWD" in have:
             others = " · ".join(f"{p} {fmt(have[p], unit)}" for p in PLAYERS[1:] if p in have)
-            tiles.append(f'<div class="tile"><b>{fmt(have["Flick"], unit)}</b><span>{html.escape(label)}</span><em>{others}</em></div>')
+            tiles.append(f'<div class="tile"><b>{fmt(have["FFWD"], unit)}</b><span>{html.escape(label)}</span><em>{others}</em></div>')
     sections.append(f'<h2><span class="tag">{clip.rsplit("-", 1)[-1].upper()}</span>{html.escape(CLIPS.get(clip, clip))}</h2><div class="card">{"".join(rows)}</div>')
 
 # averages over the clips (each clip a median of its runs): the summary tiles
@@ -69,9 +69,9 @@ for p in PLAYERS:
 tiles = []
 for key in ("click_first_ms", "drag_pps", "drag_freeze_ms", "play1_joules", "play4_speed", "mem_drag_mb"):
     label, unit = next((l, u) for k, l, u, _ in METRICS if k == key)
-    if key not in avg["Flick"]: continue
+    if key not in avg["FFWD"]: continue
     others = " · ".join(f"{p} {fmt(avg[p].get(key), unit)}" for p in PLAYERS[1:])
-    tiles.append(f'<div class="tile"><b>{fmt(avg["Flick"][key], unit)}</b><span>{html.escape(label)}</span><em>{others}</em></div>')
+    tiles.append(f'<div class="tile"><b>{fmt(avg["FFWD"][key], unit)}</b><span>{html.escape(label)}</span><em>{others}</em></div>')
 speed = note.get("speed", {})
 speed_line = ""
 if speed:
@@ -102,18 +102,18 @@ h2{{font:600 17px/1 'SF Pro Display',sans-serif;margin:30px 0 12px;display:flex;
 .method li{{margin-bottom:8px}} code{{font:13px 'SF Mono',Menlo,monospace;background:#23232e;padding:1px 5px;border-radius:4px}}
 </style></head><body>
 <div class="kick">Black-box benchmark · {html.escape(note.get("machine", "MacBook Pro, M1 Max"))} · run "{os.path.basename(os.path.normpath(run))}"</div>
-<h1>Flick vs IINA vs VLC:<br>4K playback, seeking and efficiency</h1>
+<h1>FFWD vs IINA vs VLC:<br>4K playback, seeking and efficiency</h1>
 <p class="lead">All three players got the same real mouse and keyboard input in the same 1600×900 window, on the same 4K drone clips straight from the camera. The screen was recorded and every seeking figure comes from what actually appeared on screen, matched against the clip's own frames; CPU time and energy come from the kernel's own per-process accounting, counting each player plus the system video decoder working for it.</p>
-<div class="score">Of {total} comparisons: Flick ahead in {wins["Flick"]}, IINA in {wins["IINA"]}, VLC in {wins["VLC"]}, within 5% in {total - sum(wins.values())}.</div>
+<div class="score">Of {total} comparisons: FFWD ahead in {wins["FFWD"]}, IINA in {wins["IINA"]}, VLC in {wins["VLC"]}, within 5% in {total - sum(wins.values())}.</div>
 <h2 style="margin-top:4px">Average of the three clips</h2><div class="tiles">{"".join(tiles)}</div>
 {"".join(sections)}
 <div class="method"><h3>Method</h3><ul>
 <li>Each test repeated 3 times with the players interleaved; each clip shows the median of its runs, and the averages at the top are the mean of the clips (memory: two clips).</li>
 <li>No barcode: the clips are the owner's untouched files, opened in place through a fresh symlink per run. IINA still resumed by the real file behind the link (position and speed), so its playback tests start it with resume turned off. Every captured picture is matched against the clip's own frames (16×9 thumbnails of the top of the picture, clear of every player's controls, by normalised correlation), which tells which part of the clip is on screen. A click counts once the picture jumps to the new place; a drag counts each new position (3 or more frames on from the last); playback speed is how far the matched frame moved per second of clock. Frames per second, and speed at 1×, are not reported: without a barcode, neighbouring frames of a slow drone shot can't always be told apart.</li>
-<li>Click: the same 12 spots on the seek bar in every run, 1.6 s apart. Drag: the playhead swept from 5% to 95% in 3 s. Play: 0.8 s to settle, then 10 s measured. 4× in IINA and VLC is set at launch (<code>--mpv-speed=4</code>, <code>--rate=4</code>); Flick uses its 4 key.</li>
+<li>Click: the same 12 spots on the seek bar in every run, 1.6 s apart. Drag: the playhead swept from 5% to 95% in 3 s. Play: 0.8 s to settle, then 10 s measured. 4× in IINA and VLC is set at launch (<code>--mpv-speed=4</code>, <code>--rate=4</code>); FFWD uses its 4 key.</li>
 <li>Caveats: in all three runs on the sunrise clip VLC showed only two pictures during the 3-second drag, while on the cliffs clip it updated every 0.1–0.15 s; the harness drags at a perfectly steady speed with no pauses, which may not match how VLC behaves under a hand. Neighbouring frames that look alike can make the matcher count a jump that isn't one; this mostly flatters IINA, whose positions sometimes step backwards.</li>
 <li>Memory: app plus the system video decoder services, 6 s after each action, measured in one earlier session the same evening (two clips).</li>
-<li>{html.escape(note.get("versions", "Flick 0.3.1, IINA 1.5.2, VLC 3.0.24"))}. VLC was launched with <code>--no-macosx-video-autoresize</code> so its window stays 1600 wide like the others. Harness: <code>Bench/suite.sh</code> with <code>BENCH_NOBAR=1</code>.</li>
+<li>{html.escape(note.get("versions", "FFWD 0.3.1, IINA 1.5.2, VLC 3.0.24"))}. VLC was launched with <code>--no-macosx-video-autoresize</code> so its window stays 1600 wide like the others. Harness: <code>Bench/suite.sh</code> with <code>BENCH_NOBAR=1</code>.</li>
 </ul></div></body></html>"""
 open(os.path.join(run, "report.html"), "w").write(page)
 print(os.path.join(run, "report.html"))

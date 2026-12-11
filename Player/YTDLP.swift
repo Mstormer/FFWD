@@ -49,6 +49,6 @@ enum YTDLP {
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         guard status == 0, let first = lines.first, let u = AppDelegate.webURL(first) else { return nil }
         let title = lines.dropFirst().joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-        return (u, title.isEmpty ? page.flickName : title)
+        return (u, title.isEmpty ? page.shownName : title)
     }
 }

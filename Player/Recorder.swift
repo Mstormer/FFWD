@@ -162,7 +162,7 @@ private func pcmBuffer(_ sb: CMSampleBuffer) -> AVAudioPCMBuffer? {
 final class DeviceCapture: NSObject, AudioCapture, AVCaptureAudioDataOutputSampleBufferDelegate {
     var onFailure: ((Error) -> Void)?
     private let uid: String, session = AVCaptureSession(), output = AVCaptureAudioDataOutput()
-    private let queue = DispatchQueue(label: "flick.microphone"), work = DispatchQueue(label: "flick.microphone.session")
+    private let queue = DispatchQueue(label: "ffwd.microphone"), work = DispatchQueue(label: "ffwd.microphone.session")
     private var onBuffer: ((AVAudioPCMBuffer) -> Void)?, watch: NSObjectProtocol?
     init(uid: String) { self.uid = uid }
 
@@ -196,7 +196,7 @@ final class DeviceCapture: NSObject, AudioCapture, AVCaptureAudioDataOutputSampl
 final class SystemAudioCapture: NSObject, AudioCapture, SCStreamOutput, SCStreamDelegate {
     var onFailure: ((Error) -> Void)?
     private var stream: SCStream?, onBuffer: ((AVAudioPCMBuffer) -> Void)?, stopped = false      // main thread
-    private let queue = DispatchQueue(label: "flick.system-audio")
+    private let queue = DispatchQueue(label: "ffwd.system-audio")
     private let bundleID: String?                  // nil: everything the Mac plays; else only this app's sound
     init(bundleID: String? = nil) { self.bundleID = bundleID }
 
@@ -264,7 +264,7 @@ private func parentProcess(of pid: pid_t) -> pid_t {
 final class ProcessTapCapture: AudioCapture {
     var onFailure: ((Error) -> Void)?
     private let bundleID: String
-    private let queue = DispatchQueue(label: "flick.app-audio")
+    private let queue = DispatchQueue(label: "ffwd.app-audio")
     private var tap = AudioObjectID(kAudioObjectUnknown), device = AudioObjectID(kAudioObjectUnknown), proc: AudioDeviceIOProcID?
     private var timer: DispatchSourceTimer?, processes: [AudioObjectID] = []
     private var onBuffer: ((AVAudioPCMBuffer) -> Void)?, format: AVAudioFormat?

@@ -5,7 +5,7 @@
 // picture the player put on screen, both on the host clock.
 //
 // usage: bench <player> <video> <scenario> <out.json> [--bar x0,x1,yFromBottom]
-//   player:   Flick | Leah | IINA | VLC | mpv
+//   player:   FFWD | Leah | IINA | VLC | mpv   ("Flick", the old name, still means FFWD)
 //   scenario: hold | drag | click | play4x
 
 import AppKit
@@ -20,7 +20,7 @@ _ = NSApplication.shared
 
 let args = CommandLine.arguments
 guard args.count >= 5 else { print("usage: bench <player> <video> <scenario> <out.json> [--bar x0,x1,yb]"); exit(2) }
-let playerName = args[1], videoPath = args[2], scenario = args[3], outPath = args[4]
+let playerName = args[1] == "Flick" ? "FFWD" : args[1], videoPath = args[2], scenario = args[3], outPath = args[4]
 var barSpec: (Double, Double, Double)?
 let noBar = ProcessInfo.processInfo.environment["BENCH_NOBAR"] != nil
 if let i = args.firstIndex(of: "--bar"), i + 1 < args.count {
@@ -40,13 +40,13 @@ let launch: Launch = {
     case "IINA": return Launch(ownerName: "IINA", bundleID: "com.colliderli.iina")
     case "VLC": return Launch(ownerName: "VLC", bundleID: "org.videolan.vlc")
     case "Leah": return Launch(ownerName: "Leah", bundleID: nil)
-    default: let e = ProcessInfo.processInfo.environment; return Launch(ownerName: e["FLICK_OWNER"] ?? "FFWD", bundleID: e["FLICK_BUNDLE"] ?? "com.amplifyinteractions.ffwd")
+    default: let e = ProcessInfo.processInfo.environment; return Launch(ownerName: e["FFWD_OWNER"] ?? e["FLICK_OWNER"] ?? "FFWD", bundleID: e["FFWD_BUNDLE"] ?? e["FLICK_BUNDLE"] ?? "com.amplifyinteractions.ffwd")
     }
 }()
 
 func appPath() -> String {
     switch playerName {
-    case "Flick": if let a = ProcessInfo.processInfo.environment["FLICK_APP"] { return a }; return URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/../build/FFWD.app").standardizedFileURL.path
+    case "FFWD": let e = ProcessInfo.processInfo.environment; if let a = e["FFWD_APP"] ?? e["FLICK_APP"] { return a }; return URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/../build/FFWD.app").standardizedFileURL.path
     default: return "/Applications/\(playerName).app"
     }
 }
@@ -517,8 +517,8 @@ Task.detached {
         // Normal playback for 10 s at 1×, 2× or 4×; frames shown vs expected comes from the capture,
         // CPU time and CPU energy from the kernel's per-process accounting (player + video decoder services).
         let rate = Int(scenario.dropFirst(4))!
-        if playerName == "Flick" {
-            tap(CGKeyCode([1: 51, 2: 19, 4: 21][rate]!))          // Flick: ⌫ is 1× (the owner has no 1 key), 2 and 4 set the speed
+        if playerName == "FFWD" {
+            tap(CGKeyCode([1: 51, 2: 19, 4: 21][rate]!))          // FFWD: ⌫ is 1× (the owner has no 1 key), 2 and 4 set the speed
             sleep(0.4)
         } else if rate != 1 && !["IINA", "VLC"].contains(playerName) { print("\(playerName) has no speed control"); exit(3) }
         func pids() -> [Int32] { [app.processIdentifier] + decoderPIDs().filter { !preexistingDecoders.contains($0) } }

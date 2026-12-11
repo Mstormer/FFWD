@@ -297,7 +297,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             guard let list = self?.list, !list.isHidden, list.alphaValue > 0, let w = list.window else { return false }
             return list.frame.contains(list.superview!.convert(w.mouseLocationOutsideOfEventStream, from: nil))
         }
-        window?.title = url?.flickName ?? "FFWD"
+        window?.title = url?.shownName ?? "FFWD"
         if let w = window, Tour.current?.window !== w { w.makeFirstResponder(v) }   // a tour over this window keeps the keys
     }
 
@@ -660,7 +660,7 @@ final class PlayerView: NSView {
         nowPlayingWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
     }
-    var title: String { resolvedTitle ?? loadedURL.map { $0.isFileURL ? $0.deletingPathExtension().lastPathComponent : $0.flickName } ?? "" }
+    var title: String { resolvedTitle ?? loadedURL.map { $0.isFileURL ? $0.deletingPathExtension().lastPathComponent : $0.shownName } ?? "" }
     var nowDuration: Double { duration }
     var nowTime: Double { shownSeconds }
     var nowRate: Float { playingOrResuming ? rate : 0 }
@@ -1023,7 +1023,7 @@ final class PlayerView: NSView {
             await loadCaptions(from: url, asset: playAsset)
             if let c = startCaption, !tornDown { selectCaption(c.flatMap { t in captionSources.firstIndex { $0.title == t } }); startCaption = nil }
             if newIndex == nil, let playAsset, !remote { newIndex = await MediaIndex(asset: playAsset) }
-            if tornDown || ProcessInfo.processInfo.environment["FLICK_NO_ENGINE"] != nil { return }   // (the variable: diagnostics only)
+            if tornDown || (ProcessInfo.processInfo.environment["FFWD_NO_ENGINE"] ?? ProcessInfo.processInfo.environment["FLICK_NO_ENGINE"]) != nil { return }   // (the variable: diagnostics only)
             if let idx = newIndex, let eng = ScrubEngine(index: idx) {
                 eng.onFrame = { [weak self] px, d, exact in
                     self?.display(px)
@@ -2875,7 +2875,7 @@ final class PiPChrome: NSView {
 
 extension URL {
     /// A name for a window or a Now Playing entry: the file name, or for a web address its last part, or the host ("/" is no name).
-    var flickName: String {
+    var shownName: String {
         let n = lastPathComponent
         return isFileURL || (!n.isEmpty && n != "/") ? n : (host ?? "Stream")
     }

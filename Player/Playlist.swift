@@ -231,7 +231,7 @@ enum PlaybackMemory {
     /// playing, and at once on pause, close and quit (`flush`). A crash can lose the last 30 s of places.
     private static var memo: [String: [Double]]?
     private static var dirty = false, lastFlush = 0.0
-    private static let writer = DispatchQueue(label: "flick.positions", qos: .utility)
+    private static let writer = DispatchQueue(label: "ffwd.positions", qos: .utility)
 
     /// Write the table out if it changed (`wait`: until it is on disk, for quitting).
     static func flush(wait: Bool = false) {

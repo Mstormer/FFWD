@@ -47,7 +47,7 @@ def summarise(run):
     ins = run["inputs"]
     base = os.path.basename(run["video"])
     media = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Media")
-    if "/runs/" in run["video"] or "/FlickBench/" in run["video"]:   # per-run APFS clone -> original file
+    if "/runs/" in run["video"] or "/FFWDBench/" in run["video"] or "/FlickBench/" in run["video"]:   # per-run APFS clone -> original file
         base = max((n for n in os.listdir(media) if base.endswith(n)), key=len)
     run["video"] = os.path.join(media, base)
     kf = keyframes(run["video"])

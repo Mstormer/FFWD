@@ -9,6 +9,7 @@ ditto $APP $STAGE/FFWD.app; ln -s /Applications $STAGE/Applications
 rm -f build/FFWD-$VER.dmg build/FFWD-$VER.zip
 hdiutil create -quiet -volname FFWD -srcfolder $STAGE -fs HFS+ -format UDZO build/FFWD-$VER.dmg
 /usr/bin/trash $STAGE
-[[ -n $FLICK_SIGN_IDENTITY ]] && codesign --force --timestamp -s "$FLICK_SIGN_IDENTITY" build/FFWD-$VER.dmg      # a signed image is what notarization staples
+FFWD_SIGN_IDENTITY=${FFWD_SIGN_IDENTITY:-${FLICK_SIGN_IDENTITY:-}}
+[[ -n $FFWD_SIGN_IDENTITY ]] && codesign --force --timestamp -s "$FFWD_SIGN_IDENTITY" build/FFWD-$VER.dmg      # a signed image is what notarization staples
 (cd build && zip -q -X FFWD-$VER.zip FFWD-$VER.dmg)
 echo "build/FFWD-$VER.dmg, build/FFWD-$VER.zip"

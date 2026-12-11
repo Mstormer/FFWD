@@ -314,13 +314,13 @@ if args.count > 3 {
 // 8. a real default-app round trip, only when asked: DEFAULTAPP=/Applications/FFWD.app. Keep TESTEXT to a type no other
 // app opens (.nut): changing one that another app holds may wait on a macOS confirmation nobody can answer here.
 if let app = ProcessInfo.processInfo.environment["DEFAULTAPP"] {
-    DefaultApps.flickURL = URL(fileURLWithPath: app)
-    DefaultApps.flickID = Bundle(url: DefaultApps.flickURL)?.bundleIdentifier
+    DefaultApps.appURL = URL(fileURLWithPath: app)
+    DefaultApps.appID = Bundle(url: DefaultApps.appURL)?.bundleIdentifier
     let nut = DefaultApps.Group(title: "t", extensions: [ProcessInfo.processInfo.environment["TESTEXT"] ?? "nut"]).types
     print("types for nut:", nut.map(\.identifier), "handler before:", nut.first.flatMap { DefaultApps.handler($0) }?.lastPathComponent ?? "none")
     var done = false, setFailed = -1, restoreFailed = -1
     Task { @MainActor in
-        setFailed = await DefaultApps.makeFlickDefault(nut)
+        setFailed = await DefaultApps.makeFFWDDefault(nut)
         print("after set:", nut.first.flatMap { DefaultApps.handler($0) }?.lastPathComponent ?? "none", "failed", setFailed)
         restoreFailed = await DefaultApps.restore(nut)
         print("after restore:", nut.first.flatMap { DefaultApps.handler($0) }?.lastPathComponent ?? "none", "failed", restoreFailed)
@@ -333,7 +333,7 @@ if let app = ProcessInfo.processInfo.environment["DEFAULTAPP"] {
 // 9. subtitles: C looks in the folder, a dropped subtitle file starts at once (needs the caption-free clip)
 if args.count > 2 {
     let fm = FileManager.default
-    let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("flick-subtest-\(getpid())")
+    let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ffwd-subtest-\(getpid())")
     try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
     let vid = tmp.appendingPathComponent("vid.mp4")
     try? fm.copyItem(at: URL(fileURLWithPath: args[2]), to: vid)

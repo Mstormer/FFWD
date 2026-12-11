@@ -37,8 +37,8 @@ Please report security problems privately through GitHub: the **Security** tab �
 ## Building a signed copy yourself
 
 ```bash
-FLICK_SIGN_IDENTITY="Developer ID Application: …" ./make-app.sh
-FLICK_SIGN_IDENTITY="Developer ID Application: …" FLICK_NOTARY_PROFILE=<profile> Tools/notarize.sh
+FFWD_SIGN_IDENTITY="Developer ID Application: …" ./make-app.sh
+FFWD_SIGN_IDENTITY="Developer ID Application: …" FFWD_NOTARY_PROFILE=<profile> Tools/notarize.sh
 ```
 
 `./make-app.sh` alone makes an ad-hoc signed build that runs on your own Mac only.

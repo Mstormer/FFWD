@@ -298,7 +298,7 @@ final class AudioOut {
 /// output is up to a quarter second behind), then `steer` keeps it there.
 final class SyncedAudio {
     private let out: AudioOut
-    private let aq = DispatchQueue(label: "flick.audio", qos: .userInitiated)
+    private let aq = DispatchQueue(label: "ffwd.audio", qos: .userInitiated)
     private let sync: AVSampleBufferRenderSynchronizer
     private let calm = Locked(0.0)                  // host time before which steering waits (just started/changed)
 
@@ -332,7 +332,7 @@ final class SyncedAudio {
     var volume: Float { get { out.volume } set { out.volume = newValue } }
     var isMuted: Bool { get { out.isMuted } set { out.isMuted = newValue } }
 
-    private let clockQ = DispatchQueue(label: "flick.audio.clock", qos: .userInteractive)
+    private let clockQ = DispatchQueue(label: "ffwd.audio.clock", qos: .userInteractive)
     private let pending = Latest()                  // newest scheduled picture-clock change
 
     /// Start the sound now and the pictures when it is heard (call where any reset is already queued).

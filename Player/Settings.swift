@@ -145,7 +145,7 @@ extension NSEvent.ModifierFlags {
 /// The user's shortcut table, saved in UserDefaults. Defaults follow the Video Speed Controller layout.
 final class Shortcuts {
     static let shared = Shortcuts()
-    static let changed = Notification.Name("FlickShortcutsChanged")
+    static let changed = Notification.Name("FFWDShortcutsChanged")
 
     static let defaults: [Shortcut] = {
         let L = NSEvent.ModifierFlags.self

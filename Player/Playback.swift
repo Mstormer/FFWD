@@ -332,7 +332,7 @@ final class NativePlayback: Playback {
     private weak var host: CALayer?
     private var sound: SyncedAudio?
     private let sync = AVSampleBufferRenderSynchronizer()
-    private let q = DispatchQueue(label: "flick.native.feed", qos: .userInitiated)
+    private let q = DispatchQueue(label: "ffwd.native.feed", qos: .userInitiated)
     private let audioSource: AudioSource?
     private var vNext = 0                          // decode index of next video sample to enqueue
     private var hideBefore: Int64 = .min           // video pts below this are decoded but not shown (exact seek)
