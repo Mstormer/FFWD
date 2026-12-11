@@ -1322,7 +1322,7 @@ final class PlayerView: NSView {
 
     func teardown() {
         savePosition()
-        tornDown = true
+        tornDown = true; ffSwipeWork?.cancel()
         NowPlaying.shared.release(self)
         infoTask?.cancel()
         engine?.stop()
@@ -1505,11 +1505,30 @@ final class PlayerView: NSView {
         let t = max(0, min(duration - 0.001, from + by))
         swipeTarget = (t, now)
         showControls()
+        // FFmpeg-played files frame through as a drag on the bar does (owner, 2026-12-11), not one exact seek per step
+        if index == nil, !dragging, let ff = backend as? FFPlayback {
+            ffScrub(ff, t)
+            finishSwipe(after: 0.25)              // a mouse wheel has no lift: settle once the notches stop; a trackpad lift comes sooner
+            return
+        }
         seek(seconds: t, settleAfter: 0.25)
+    }
+
+    private var ffSwipeWork: DispatchWorkItem?
+    private func finishSwipe(after delay: Double) {
+        ffSwipeWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, !self.dragging else { return }
+            self.swipeTarget = nil
+            self.finishFFScrub()
+        }
+        ffSwipeWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, delay), execute: w)
     }
 
     /// The fingers left the trackpad: hand the picture back to the player at once instead of after the 0.25 s a mouse wheel's notches need.
     private func endSwipe(after delay: Double) {
+        if ffDrag != nil, !dragging { finishSwipe(after: delay); return }
         guard target != nil else { swipeTarget = nil; return }
         settleWork?.cancel()
         let go = { [weak self] in
@@ -1545,32 +1564,42 @@ final class PlayerView: NSView {
     private func seek(fraction f: Double) {
         // no frame index: pictures from the player's own decoder (FFPlayback.scrub), the exact frame when let go
         if index == nil, dragging, let ff = backend as? FFPlayback, pendingURL == nil {
-            let s = duration > 0 ? max(0, min(duration - 0.001, f * duration)) : 0
-            if ffDrag == nil {
-                ffDrag = (s, ff.isPlaying); ff.pause()           // playing on would decode ahead and could end the file mid-drag
-                ff.onDragPicture = { [weak self] img in guard let self, self.ffDrag != nil, self.previewBubble.alphaValue > 0 else { return }; self.previewBubble.setPicture(img, key: 0) }
-            }
-            ffDrag?.at = s
-            ff.scrub(to: s)
-            wakeClock()
-            controls.setTime(s, playing: ffDrag?.resume == true)
-            captionOverlay.update(time: s)
+            ffScrub(ff, duration > 0 ? max(0, min(duration - 0.001, f * duration)) : 0)
             return
         }
         seek(seconds: f * duration, settleAfter: nil)
     }
 
+    /// One live position on an FFmpeg-played file, from the bar or a sideways swipe: pictures from the player's own
+    /// decoder as it goes (`FFPlayback.scrub`), the exact frame at `finishFFScrub`.
+    private func ffScrub(_ ff: FFPlayback, _ s: Double) {
+        if ffDrag == nil {
+            ffDrag = (s, ff.isPlaying); ff.pause()           // playing on would decode ahead and could end the file mid-drag
+            ff.onDragPicture = { [weak self] img in guard let self, self.ffDrag != nil, self.previewBubble.alphaValue > 0 else { return }; self.previewBubble.setPicture(img, key: 0) }
+        }
+        ffDrag?.at = s
+        ff.scrub(to: s)
+        wakeClock()
+        controls.setTime(s, playing: ffDrag?.resume == true)
+        captionOverlay.update(time: s)
+    }
+
+    /// Let go: the exact frame, then play again if it was playing.
+    private func finishFFScrub() {
+        guard let d = ffDrag else { return }
+        ffDrag = nil
+        backend?.seek(to: d.at) { [weak self, weak b = backend] _ in
+            guard let self, let b, self.backend === b, !self.tornDown else { return }
+            if d.resume, self.ffDrag == nil { b.play(rate: self.rate) }
+            self.wakeClock()
+        }
+        nowPlayingSoon()
+    }
+
     private func endDrag() {
         dragging = false
-        if let d = ffDrag {
-            ffDrag = nil
-            backend?.seek(to: d.at) { [weak self, weak b = backend] _ in
-                guard let self, let b, self.backend === b, !self.tornDown else { return }
-                if d.resume, self.ffDrag == nil { b.play(rate: self.rate) }
-                self.wakeClock()
-            }
-            nowPlayingSoon()
-        }
+        swipeTarget = nil; ffSwipeWork?.cancel()          // a swipe's pending finish is this one
+        finishFFScrub()
         engine?.settle()
         settle()
         scheduleHide()
