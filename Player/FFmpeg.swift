@@ -1291,6 +1291,8 @@ final class FFPlayback: Playback {
     /// A drag picture, up at once whatever the clock says.
     private func show(_ px: CVPixelBuffer, _ pts: Double, _ g: Int) {
         guard g == wanted.value else { return }
+        if !sawHDR, VividRenderer.isHDR(px) { sawHDR = true }
+        let px = vivid.process(px)                        // Vivid, as playing pictures get it (on q, like `enqueue`)
         var f: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &f)
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMTime(seconds: pts, preferredTimescale: 90000), decodeTimeStamp: .invalid)

@@ -66,6 +66,7 @@ FFPlayback.probe = { pts in let t = CACurrentMediaTime(); shownLog.value.append(
 struct Seeded { var s: UInt64; mutating func next() -> Double { s = s &* 6364136223846793005 &+ 1442695040888963407; return Double(s >> 11) / Double(1 << 53) } }
 
 let quick = CommandLine.arguments.contains("--quick")
+if ProcessInfo.processInfo.environment["SCRUBTEST_VIVID"] == "1" { HDRMode.forTest = true; HDRMode.current = .vivid }   // drags in Vivid
 let noHover = CommandLine.arguments.contains("--nohover")     // leave the preview bubble out (to tell its memory from the drag's)
 for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
     let url = URL(fileURLWithPath: path)
