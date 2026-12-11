@@ -130,7 +130,7 @@ Each file is played by one of four backends, chosen when it opens:
 
 1. **AVFoundation:** MP4/MOV/M4V. FFWD's own player is used when it can; AVPlayer takes over for HDR, rotated video and embedded captions.
 2. **Matroska/WebM:** read by a built-in parser, with H.264, HEVC, AV1 and VP9 decoded by the system. A large file with a seek index starts playing from the stretch around the playing point while the rest of its index is read in the background, so a 70 GB remux opens about as fast as a short clip; its subtitle tracks and exact scrubbing arrive when that read finishes. AV1 on a Mac without an AV1 hardware decoder (M1, M2) goes to FFmpeg's dav1d decoder instead (backend 3).
-3. **FFmpeg:** software decoding for the rest (AVI, VOB, TS, FLV, WMV, VC-1…, and AV1 through dav1d on Macs without AV1 hardware), with exact seeking and previews.
+3. **FFmpeg:** software decoding for the rest (AVI, VOB, TS, FLV, WMV, VC-1…, and AV1 through dav1d on Macs without AV1 hardware), with exact seeking and previews. Dragging the seek bar shows pictures as the pointer moves: the nearest keyframe at once (H.264 and HEVC keyframes of large videos on the hardware decoder), decoding on to the exact frame where the pointer slows or rests.
 4. **FFmpeg audio:** sound-only files.
 
 Sound goes through AVAudioEngine with a time-pitch unit and the picture follows the audio being heard, which is what keeps speed changes smooth. AVPlayer files are the exception and can hitch briefly when the speed changes.

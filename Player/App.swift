@@ -855,6 +855,8 @@ final class PlayerView: NSView {
     private var settleWork: DispatchWorkItem?
     private var settleGen = 0
     private var dragging = false
+    /// A drag on a file with no frame index (FFPlayback): paused for the drag, where the pointer is, and whether to play on after it.
+    private var ffDrag: (at: Double, resume: Bool)?
     private var fmtCache: CMVideoFormatDescription?
     private var exactShown = -1
     private var pendingSettle = false
@@ -1203,7 +1205,7 @@ final class PlayerView: NSView {
         if CACurrentMediaTime() - lastSaved > 5, backend?.isPlaying == true { savePosition(now: false) }
         if target == nil || trimmed, let b = backend {
             let t = trimmed ? shownSeconds : b.currentSeconds
-            if controls.alphaValue > 0 { controls.setTime(t, playing: b.isPlaying) } else { controls.noteTime(t) }
+            if controls.alphaValue > 0 { controls.setTime(t, playing: b.isPlaying || ffDrag?.resume == true) } else { controls.noteTime(t) }
             captionOverlay.update(time: t)
             if let a = abA, let e = abB, b.isPlaying {                                                       // A-B loop: back to A
                 if t < e { abSeekPending = false }
@@ -1442,7 +1444,7 @@ final class PlayerView: NSView {
     /// The time of the picture on screen (the scrubbed frame while seeking, else the player's clock).
     private var shownSeconds: Double { currentFrame.flatMap { index?.seconds($0) } ?? backend?.currentSeconds ?? 0 }
     /// Playing, or mid-seek with play to resume.
-    private var playingOrResuming: Bool { target != nil ? resumeAfterSeek : backend?.isPlaying ?? false }
+    private var playingOrResuming: Bool { ffDrag.map(\.resume) ?? (target != nil ? resumeAfterSeek : backend?.isPlaying ?? false) }
     private func setScrubVisible(_ on: Bool) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         scrubLayer.isHidden = !on
@@ -1500,11 +1502,34 @@ final class PlayerView: NSView {
     }
 
     private func seek(fraction f: Double) {
+        // no frame index: pictures from the player's own decoder (FFPlayback.scrub), the exact frame when let go
+        if index == nil, dragging, let ff = backend as? FFPlayback, pendingURL == nil {
+            let s = duration > 0 ? max(0, min(duration - 0.001, f * duration)) : 0
+            if ffDrag == nil {
+                ffDrag = (s, ff.isPlaying); ff.pause()           // playing on would decode ahead and could end the file mid-drag
+                ff.onDragPicture = { [weak self] img in guard let self, self.ffDrag != nil, self.previewBubble.alphaValue > 0 else { return }; self.previewBubble.setPicture(img, key: 0) }
+            }
+            ffDrag?.at = s
+            ff.scrub(to: s)
+            wakeClock()
+            controls.setTime(s, playing: ffDrag?.resume == true)
+            captionOverlay.update(time: s)
+            return
+        }
         seek(seconds: f * duration, settleAfter: nil)
     }
 
     private func endDrag() {
         dragging = false
+        if let d = ffDrag {
+            ffDrag = nil
+            backend?.seek(to: d.at) { [weak self, weak b = backend] _ in
+                guard let self, let b, self.backend === b, !self.tornDown else { return }
+                if d.resume, self.ffDrag == nil { b.play(rate: self.rate) }
+                self.wakeClock()
+            }
+            nowPlayingSoon()
+        }
         engine?.settle()
         settle()
         scheduleHide()
@@ -1530,7 +1555,9 @@ final class PlayerView: NSView {
             load(u)                                     // opens and plays
             return
         }
-        if target != nil {
+        if ffDrag != nil {
+            ffDrag?.resume.toggle()
+        } else if target != nil {
             resumeAfterSeek.toggle()
             settleWork?.cancel()
             settle()
@@ -1604,7 +1631,7 @@ final class PlayerView: NSView {
         let cx = bar.minX + controls.scrubber.x(at: f)
         previewBubble.frame = NSRect(x: max(8, min(bounds.width - w - 8, cx - w / 2)), y: bar.maxY + 6, width: w, height: h)
         previewBubble.show(true)
-        guard let th = previewSource else { return }
+        guard let th = previewSource, ffDrag == nil else { return }      // an FFmpeg drag fills the bubble with its own pictures
         th.spacing = dragging ? 0.08 : 0          // leave the decoder to the main picture while dragging
         th.request(seconds: t) { [weak self] img, k in
             guard let self, self.previewBubble.alphaValue > 0 else { return }
