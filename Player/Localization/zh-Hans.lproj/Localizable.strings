@@ -87,6 +87,7 @@
 "Default Aspect Ratio" = "默认宽高比";
 "Default Microphone" = "默认麦克风";
 "Default Subtitle Size" = "默认字幕大小";
+"Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and shows standard video with deeper shadows and richer colour." = "默认：macOS 以屏幕的额外亮度显示 HDR 视频。鲜艳：FFWD 自行映射 HDR，使中间调更亮、色彩更饱满，并以更深的阴影和更丰富的色彩显示标准视频。";
 "Delete" = "删除";
 "Delete Clip" = "删除片段";
 "Discard this recording and record again" = "放弃此录音并重新录制";
@@ -128,6 +129,9 @@
 "Gestures and Controls Off" = "手势和控制已关闭";
 "Gestures and Controls On" = "手势和控制已打开";
 "HDR" = "HDR";
+"HDR video:" = "HDR 视频：";
+"HDR: Default" = "HDR：默认";
+"HDR: Vivid" = "HDR：鲜艳";
 "Heavy" = "特粗";
 "Help" = "帮助";
 "Hide Controls" = "隐藏控件";
@@ -295,6 +299,7 @@
 "Saving…" = "正在存储…";
 "Scan" = "扫描";
 "Search Online Subtitles…" = "搜索在线字幕…";
+"Search shortcuts" = "搜索快捷键";
 "Seconds" = "秒";
 "Seek anywhere" = "跳转到任意位置";
 "Select All" = "全选";
@@ -305,6 +310,7 @@
 "Set Loop End (B)" = "设置循环终点 (B)";
 "Set Loop Start (A)" = "设置循环起点 (A)";
 "Set volume to 100%" = "将音量设为 100%";
+"Settings" = "设置";
 "Settings…" = "设置…";
 "Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "七个简短步骤。按 → 或 Return 继续，按 ← 返回，按 Esc 关闭。";
 "Shortcut key" = "快捷键";
@@ -392,6 +398,7 @@
 "Use the TV's volume on AirPlay" = "使用 AirPlay 时请用电视的音量";
 "Video" = "视频";
 "View" = "显示";
+"Vivid" = "鲜艳";
 "VobSub (DVD, picture-based)" = "VobSub（DVD，基于图像）";
 "Volume" = "音量";
 "Volume %d percent" = "音量百分之%d";

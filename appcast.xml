@@ -7,6 +7,55 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.12</title>
+      <pubDate>Fri, 11 Dec 2026 22:28:12 +0000</pubDate>
+      <sparkle:version>28</sparkle:version>
+      <sparkle:shortVersionString>0.4.12</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Vivid</h3>
+<p>A new look for richer pictures. On HDR video, mid-tones come out brighter and colours fuller, and bright highlights fit what your screen can show. Standard video gets deeper shadows and richer colour. Switch with View › Vivid or ⇧H, or set it in Settings › General.</p>
+<h3>Search your shortcuts</h3>
+<p>The Shortcuts page in Settings has a search field that narrows the list as you type.</p>
+<h3>Fixes</h3>
+<ul>
+<li>Settings pages switch at once, with a smaller page picker</li>
+<li>About shows the FFWD website</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.4.12-update.zip" type="application/zip" sparkle:edSignature="vZq8LOPfl8JCazbwLcWZL1YpHcjkxz+/XGfXusKtIodopWeY/eyt7bMY7jPfBOPCixDVQnVzeIf3ds7DD2SXAA==" length="15904618"/>
+    </item>
+    <item>
+      <title>Version 0.4.11</title>
+      <pubDate>Fri, 11 Dec 2026 20:19:47 +0000</pubDate>
+      <sparkle:version>27</sparkle:version>
+      <sparkle:shortVersionString>0.4.11</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Subtitle settings</h3>
+<p>A new Subtitles page in Settings: turn subtitles on when a video opens, prefer subtitle files beside the video or the video's own, and set the size, colour and outline with a live preview. ⇧C steps through every subtitle, and = and − change their size.</p>
+<h3>Aspect ratios</h3>
+<p>View › Aspect Ratio sets 4:3, 16:9, 21:9 and more, or a custom ratio. E steps through them. Stretch now fills the whole screen in full screen.</p>
+<h3>Choose what happens when a video opens</h3>
+<p>Settings › General can stop videos from playing or resuming on their own, and FFWD remembers your window size.</p>
+<h3>HDR and Dolby Vision</h3>
+<p>HDR in MKV files now shows the right colours, Dolby Vision profile 5 no longer looks green, and HDR in TS files shows a picture.</p>
+<h3>AV1 on every Mac</h3>
+<p>AV1 videos now play on Macs without an AV1 hardware decoder.</p>
+<h3>Large MKV files open fast</h3>
+<p>Very large MKV files start playing in about half a second, however big they are.</p>
+<h3>Fixes</h3>
+<ul>
+<li>Pressing ⌥R again opens the video before the last one, back through Open Recent</li>
+<li>Dragging the seek bar on TS, AVI and similar files no longer goes black</li>
+<li>Pinch resizes the empty window</li>
+<li>Settings keeps one size and the Shortcuts page opens without a pause</li>
+<li>Audio tracks in the subtitles menu, a double-click on the volume slider sets 100 %, and an Opening… notice for slow files</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.4.11-update.zip" type="application/zip" sparkle:edSignature="BPnW4cxvG1HkNY35EZQmfK01F7uIszeR9ZeCls3DKzR3QJ5C1Bk5vHj5bov0XtfpqPI401zSj2fwa4iLNfBMCw==" length="15846602"/>
+    </item>
+    <item>
       <title>Version 0.4.10</title>
       <pubDate>Thu, 10 Dec 2026 23:34:34 +0000</pubDate>
       <sparkle:version>26</sparkle:version>

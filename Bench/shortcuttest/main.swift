@@ -111,7 +111,8 @@ if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 3 {
 
 if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 4 {
     // a 0.3.x table (version 3) gains the 0.4.0 rows once, where their keys are free (here the owner had G on Next Frame)
-    check(ud.integer(forKey: "shortcutsVersion") == 8, "the saved table moved to version 8")
+    check(ud.integer(forKey: "shortcutsVersion") == 9, "the saved table moved to version 9")
+    check(first.contains { $0.action == .toggleHDRMode && $0.key == "h" && $0.modifiers == NSEvent.ModifierFlags.shift.rawValue }, "Vivid HDR (⇧H) was added in version 9")
     check(first.contains { $0.action == .cycleAspect && $0.key == "e" } && first.filter { $0.action == .setAspect }.count == AspectRatio.presets.count && first.contains { $0.action == .customAspect } && first.contains { $0.action == .resetAspect }, "the aspect ratio rows (E cycles them) were added in version 8")
     check(first.contains { $0.action == .videoFit && $0.key == "f" && $0.modifiers == NSEvent.ModifierFlags.shift.rawValue }, "Fit, Fill or Stretch (⇧F) was added")
     let shiftCmd = NSEvent.ModifierFlags([.shift, .command]).rawValue
@@ -127,7 +128,8 @@ if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 4 {
 }
 
 if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 5 {
-    check(ud.integer(forKey: "shortcutsVersion") == 8, "the version-4 table moved to version 8")
+    check(ud.integer(forKey: "shortcutsVersion") == 9, "the version-4 table moved to version 9")
+    check(first.contains { $0.action == .toggleHDRMode }, "Vivid HDR was added")
     check(first.contains { $0.action == .videoFit }, "Fit, Fill or Stretch was added")
     check(first.contains { $0.action == .newRecording && $0.key == "n" && $0.modifiers == NSEvent.ModifierFlags([.control, .option, .command]).rawValue }, "New Audio Recording keeps ⌃⌥⌘N: the owner's own row holds ⇧⌘N")
     check(first.contains { $0.action == .nextFrame && $0.key == "n" }, "the owner's row on ⇧⌘N is kept")

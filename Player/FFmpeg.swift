@@ -1385,7 +1385,12 @@ final class FFPlayback: Playback {
         }
     }
 
+    private let vivid = VividRenderer()
+    /// A PQ or HLG picture has gone through (the HUD names the mode "HDR: …" only then).
+    private(set) var sawHDR = false
     private func enqueue(_ px: CVPixelBuffer, _ pts: Double, _ dur: Double, _ g: Int) {
+        if !sawHDR, VividRenderer.isHDR(px) { sawHDR = true }
+        let px = vivid.process(px)                        // Vivid HDR (a no-op otherwise)
         var f: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &f)
         // the first picture after a seek can start a little before the target: show it at the target
@@ -1396,6 +1401,7 @@ final class FFPlayback: Playback {
         guard let f else { return }
         CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: px, formatDescription: f, sampleTiming: &timing, sampleBufferOut: &sb)
         guard let sb else { return }
+        FrameStats.note(late: sync.rate > 0 && t < sync.currentTime().seconds)
         display.sampleBufferRenderer.enqueue(sb)
         Self.probe?(pts)
         queued.append(t)
@@ -1592,7 +1598,8 @@ final class FFThumbnailer: PreviewSource {
 /// One exact picture for a screenshot: seeks to the keyframe before `t`, then decodes forward to the frame
 /// shown at `t`, and returns it at the video's own size (its square-pixel display size). Off the main thread.
 enum FFStill {
-    static func frame(url: URL, at t: Double) -> CGImage? {
+    /// `vividOnly`: the picture tone-mapped as Vivid does for an SDR screen, or nil if the video isn't PQ/HLG.
+    static func frame(url: URL, at t: Double, vividOnly: Bool = false) -> CGImage? {
         guard let v = FFVideo(url: url, threads: true), v.supported else { return nil }
         let want = v.demux.startSeconds + max(0, t)
         v.seek(to: want)
@@ -1604,7 +1611,12 @@ enum FFStill {
             if pts > want + 0.002 { if last == nil { last = px }; break }
             last = px
         }
-        guard let px = last else { return nil }
+        guard var px = last else { return nil }
+        if vividOnly {
+            guard VividRenderer.isHDR(px) else { return nil }
+            px = VividRenderer().process(px, to: .init(edr: false, peak: 203))
+            guard !VividRenderer.isHDR(px) else { return nil }
+        }
         let w = max(2, Int(v.displaySize.width)) & ~1, h = max(2, Int(v.displaySize.height)) & ~1
         var session: VTPixelTransferSession?
         VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session)

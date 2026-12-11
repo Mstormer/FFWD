@@ -87,6 +87,7 @@
 "Default Aspect Ratio" = "기본 화면 비율";
 "Default Microphone" = "기본 마이크";
 "Default Subtitle Size" = "기본 자막 크기";
+"Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and shows standard video with deeper shadows and richer colour." = "기본값: macOS가 화면의 추가 밝기로 HDR 비디오를 표시합니다. 선명하게: FFWD가 HDR을 직접 변환해 중간 톤을 밝고 색을 풍부하게 하며, 일반 비디오는 그림자를 깊고 색을 풍부하게 표시합니다.";
 "Delete" = "삭제";
 "Delete Clip" = "클립 삭제";
 "Discard this recording and record again" = "이 녹음을 버리고 다시 녹음";
@@ -128,6 +129,9 @@
 "Gestures and Controls Off" = "제스처 및 제어 끔";
 "Gestures and Controls On" = "제스처 및 제어 켬";
 "HDR" = "HDR";
+"HDR video:" = "HDR 비디오:";
+"HDR: Default" = "HDR: 기본값";
+"HDR: Vivid" = "HDR: 선명하게";
 "Heavy" = "아주 굵게";
 "Help" = "도움말";
 "Hide Controls" = "컨트롤 가리기";
@@ -295,6 +299,7 @@
 "Saving…" = "저장 중…";
 "Scan" = "스캔";
 "Search Online Subtitles…" = "온라인 자막 검색…";
+"Search shortcuts" = "단축키 검색";
 "Seconds" = "초";
 "Seek anywhere" = "어디로든 이동";
 "Select All" = "전체 선택";
@@ -305,6 +310,7 @@
 "Set Loop End (B)" = "반복 종료점(B) 설정";
 "Set Loop Start (A)" = "반복 시작점(A) 설정";
 "Set volume to 100%" = "음량을 100%로 설정";
+"Settings" = "설정";
 "Settings…" = "설정…";
 "Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "빠른 일곱 단계입니다. → 또는 Return으로 다음, ←로 이전, Esc로 닫습니다.";
 "Shortcut key" = "단축키";
@@ -392,6 +398,7 @@
 "Use the TV's volume on AirPlay" = "AirPlay에서는 TV 음량을 사용하세요";
 "Video" = "비디오";
 "View" = "보기";
+"Vivid" = "선명하게";
 "VobSub (DVD, picture-based)" = "VobSub (DVD, 이미지 기반)";
 "Volume" = "음량";
 "Volume %d percent" = "음량 %d퍼센트";

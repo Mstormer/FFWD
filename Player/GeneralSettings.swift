@@ -224,12 +224,24 @@ final class GeneralPane: NSObject {
         videoHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
         syncVideoPrefs()
 
-        let stack = NSStackView(views: [openHeading, openPanel, openHint, videoHeading, autoplayCheck, resumeCheck, videoHint, heading, hint, top, rows, status, upHeading, autoCheck, upHint])
+        let hdrHeading = NSTextField(labelWithString: L("Video"))
+        hdrHeading.font = .systemFont(ofSize: 15, weight: .semibold)
+        hdrPopup.addItems(withTitles: [L("Default"), L("Vivid")])
+        hdrPopup.target = self; hdrPopup.action = #selector(hdrChanged)
+        hdrPopup.selectItem(at: HDRMode.current.rawValue)
+        let hdrRow = NSStackView(views: [NSTextField(labelWithString: L("HDR video:")), hdrPopup])
+        hdrRow.spacing = 8
+        let hdrHint = NSTextField(wrappingLabelWithString: L("Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and shows standard video with deeper shadows and richer colour."))
+        hdrHint.font = .systemFont(ofSize: 11); hdrHint.textColor = .secondaryLabelColor
+        hdrHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
+        hdrObserver = NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { [weak self] _ in self?.hdrPopup.selectItem(at: HDRMode.current.rawValue) }
+
+        let stack = NSStackView(views: [openHeading, openPanel, openHint, videoHeading, autoplayCheck, resumeCheck, videoHint, hdrHeading, hdrRow, hdrHint, heading, hint, top, rows, status, upHeading, autoCheck, upHint])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 24, right: 20)
         stack.setCustomSpacing(12, after: hint); stack.setCustomSpacing(12, after: top)       // a heading sits close to its section,
-        for v in [status, videoHint, openHint] { stack.setCustomSpacing(28, after: v) }          // and sections stand apart
-        for t in [hint, videoHint, openHint, upHint] { t.preferredMaxLayoutWidth = 520 }
+        for v in [status, videoHint, openHint, hdrHint] { stack.setCustomSpacing(28, after: v) }          // and sections stand apart
+        for t in [hint, videoHint, openHint, upHint, hdrHint] { t.preferredMaxLayoutWidth = 520 }
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -310,6 +322,10 @@ final class GeneralPane: NSObject {
     }
     @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
     private func syncVideoPrefs() { autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off }
+    let hdrPopup = NSPopUpButton()
+    private var hdrObserver: NSObjectProtocol?
+    /// Every open player shows the change on its HUD (`PlayerView.hdrModeChanged`).
+    @objc private func hdrChanged() { HDRMode.current = HDRMode(rawValue: hdrPopup.indexOfSelectedItem) ?? .standard }
     @objc private func videoPrefsChanged() { OpenPrefs.autoplay = autoplayCheck.state == .on; OpenPrefs.resume = resumeCheck.state == .on }
     func setVideoPrefsForTest(autoplay: Bool, resume: Bool) { autoplayCheck.state = autoplay ? .on : .off; resumeCheck.state = resume ? .on : .off; videoPrefsChanged() }
     @objc private func autoChanged() { let on = autoCheck.state == .on; MainActor.assumeIsolated { Updater.automatic = on } }

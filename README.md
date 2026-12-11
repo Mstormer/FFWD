@@ -87,6 +87,7 @@ To build it yourself:
 - **Resume and autoplay:** every video reopens where you left it and starts playing. Settings › General turns either off: Play videos when they open, Resume where you left off. Playback › Clear Playback Cache forgets every place.
 - **File info (I):** container, codecs, resolution, frame rate, HDR, channels, bitrate, language and which decoder is playing.
 - **Colour:** SDR video matches IINA and mpv instead of macOS's lighter default.
+- **HDR look:** Settings › General › HDR video, or View › Vivid or Default (⇧H). Default lets macOS show HDR10, HLG and HDR10+ with the screen's extra brightness. Vivid tone-maps them in FFWD the way IINA and mpv do (BT.2390 curve): on a normal screen mid-tones come out brighter and colours fuller; on an HDR screen highlights are fitted to the screen's peak. Vivid also shows standard video with the 2.4 curve (BT.1886): deeper shadows and richer colour. Files AVPlayer plays (rotated, embedded captions, web addresses, AirPlay) keep the Default look. Screenshots in Vivid save the Vivid look.
 - **Damaged files:** a cut-short file plays up to where its data stops, broken stretches are skipped, and unreadable files say so at once.
 - **Gestures and menus:** pinch to resize the window. Every command is in the menu bar, and Help › FFWD Help lists the shortcuts.
 
@@ -152,10 +153,10 @@ FFWD is free software, copyright © 2026 Mstormer, under the [GNU General Public
 
 ## Third-party software
 
-FFWD bundles [FFmpeg](https://ffmpeg.org) 9.0.2 (libavformat, libavcodec, libavutil, libswscale, libswresample), unmodified, under the [LGPL v2.1 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). It is built without any GPL, version-3 or nonfree parts by `Tools/build-ffmpeg.sh`, limited to the demuxers and decoders FFWD needs, and shipped as separate dynamic libraries. Each release attaches the exact FFmpeg source tarball. The license text, build configuration and notice are in Help › Open-Source Licenses and the About box. FFmpeg is a trademark of Fabrice Bellard.
+FFWD bundles [FFmpeg](https://ffmpeg.org) 9.0.2 (libavformat, libavcodec, libavutil, libswscale, libswresample), unmodified, under the [LGPL v2.1 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). It is built without any GPL, version-3 or nonfree parts by `Tools/build-ffmpeg.sh`, limited to the demuxers and decoders FFWD needs, and shipped as separate dynamic libraries. Its source tarball is on the [Third-party source](https://github.com/Mstormer/FFWD/releases/tag/third-party-source) release. The license text, build configuration and notice are in Help › Open-Source Licenses and the About box. FFmpeg is a trademark of Fabrice Bellard.
 
-MP3 files are saved with the [LAME](https://lame.sourceforge.io) encoder 4.0 (libmp3lame, encoder only), unmodified, under the [LGPL v2 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html). `Tools/build-lame.sh` builds it and it ships as its own dynamic library; each release attaches its source tarball too.
+MP3 files are saved with the [LAME](https://lame.sourceforge.io) encoder 4.0 (libmp3lame, encoder only), unmodified, under the [LGPL v2 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html). `Tools/build-lame.sh` builds it and it ships as its own dynamic library; its source tarball is on the same Third-party source release.
 
-AV1 on Macs without an AV1 hardware decoder is decoded by [dav1d](https://code.videolan.org/videolan/dav1d) 1.5.5 (libdav1d, library only), unmodified, under the [BSD 2-Clause licence](https://opensource.org/license/bsd-2-clause). `Tools/build-dav1d.sh` builds it, FFmpeg loads it, and it ships as its own dynamic library; each release attaches its source tarball too.
+AV1 on Macs without an AV1 hardware decoder is decoded by [dav1d](https://code.videolan.org/videolan/dav1d) 1.5.5 (libdav1d, library only), unmodified, under the [BSD 2-Clause licence](https://opensource.org/license/bsd-2-clause). `Tools/build-dav1d.sh` builds it, FFmpeg loads it, and it ships as its own dynamic library; its source tarball is on the same Third-party source release.
 
 Updates use [Sparkle](https://sparkle-project.org) 2.10.1 (MIT licence), unmodified, in `Contents/Frameworks`; `Tools/fetch-sparkle.sh` fetches it by a pinned SHA-256. The licence is in Help › Open-Source Licenses.

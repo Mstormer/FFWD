@@ -197,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var recordAfterPanel = false
     @objc private func recordFromOpenPanel(_ s: Any?) { recordAfterPanel = true; mediaPanel.cancel(nil) }
 
-    private func buildMenu() { NSApp.mainMenu = MainMenu.build(self) }
+    private func buildMenu() { NSApp.mainMenu = MainMenu.build(self); MainMenu.titleHDRItems() }
 }
 
 // MARK: - Window
@@ -917,13 +917,52 @@ final class PlayerView: NSView {
         addSubview(previewBubble)
         addSubview(infoPanel)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
+        hdrObservers = [NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { [weak self] _ in self?.hdrModeChanged() }]
     }
 
     required init?(coder: NSCoder) { fatalError() }
+    deinit { hdrObservers.forEach { NotificationCenter.default.removeObserver($0) } }
 
     override var acceptsFirstResponder: Bool { true }
     override func viewDidMoveToWindow() {
         if let w = window, Tour.current?.window !== w { w.makeFirstResponder(self) }   // a tour over this window keeps the keys
+        if let w = window {
+            VividRenderer.update(for: w.screen)
+            hdrObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification, object: w, queue: .main) { [weak self] _ in
+                guard let self, let w = self.window else { return }
+                let was = VividRenderer.current
+                VividRenderer.update(for: w.screen)
+                if VividRenderer.current != was, HDRMode.current == .vivid { self.redrawForHDRMode() }
+            })
+        }
+    }
+
+    // MARK: Vivid HDR
+
+    private var hdrObservers: [NSObjectProtocol] = []
+    /// Switches between Default and Vivid (menu command and Settings both land here through `HDRMode.changed`).
+    func toggleHDRMode() { HDRMode.current = HDRMode.current == .vivid ? .standard : .vivid }
+    /// The video is PQ or HLG: from the stream's description for FFWD's own player, from the pictures seen for FFmpeg.
+    private var isHDRVideo: Bool {
+        if let f = index?.format, let t = CMFormatDescriptionGetExtension(f, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String {
+            return t == kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ as String || t == kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG as String
+        }
+        return (backend as? FFPlayback)?.sawHDR ?? false
+    }
+    private func hdrModeChanged() {
+        guard !tornDown, backend != nil else { return }
+        flash(hud, isHDRVideo ? HDRMode.current.title : HDRMode.current.plainTitle)
+        redrawForHDRMode()
+    }
+    /// Pictures already queued were mapped the old way: decode the current one again (same frame, play state kept).
+    private func redrawForHDRMode() {
+        guard !tornDown, let b = backend, b is NativePlayback || b is FFPlayback else { return }
+        engine?.redisplay()
+        if !scrubLayer.isHidden && !b.isPlaying { return }      // paused on the scrub layer: its picture is decoded again above
+        // playing: the next pictures come through the new mapping within a frame or two; a seek here flushed the layer and
+        // showed black first (owner: that made the two modes hard to compare)
+        if b.isPlaying { return }
+        seek(seconds: shownSeconds, settleAfter: 0.05)
     }
     override var mouseDownCanMoveWindow: Bool { true }
 
@@ -1293,7 +1332,9 @@ final class PlayerView: NSView {
     }
 
     /// Runs on VideoToolbox's output thread: put the picture straight on the display layer.
+    private let scrubVivid = VividRenderer(), scrubVividLock = NSLock()
     private func display(_ px: CVPixelBuffer) {
+        let px = scrubVividLock.withLock { scrubVivid.process(px) }   // the engine's lanes can call from several threads
         if fmtCache == nil || !CMVideoFormatDescriptionMatchesImageBuffer(fmtCache!, imageBuffer: px) {
             var f: CMVideoFormatDescription?
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &f)
@@ -2008,7 +2049,12 @@ final class PlayerView: NSView {
         flash(hud, L("Saving screenshot…"))
         Task { @MainActor in
             var image: CGImage?
-            if let asset {
+            // Vivid: the picture as FFWD maps it, in SDR (a PNG has no HDR); nil for an SDR video, which goes on as before
+            if HDRMode.current == .vivid, url.isFileURL, b is NativePlayback || b is FFPlayback {
+                image = await Task.detached { FFStill.frame(url: url, at: t, vividOnly: true) }.value
+            }
+            if image != nil {}
+            else if let asset {
                 let g = AVAssetImageGenerator(asset: asset)
                 g.appliesPreferredTrackTransform = true
                 g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
@@ -2120,6 +2166,7 @@ final class PlayerView: NSView {
             case .pinInfo: item.title = infoPinned ? L("Unpin Info") : L("Pin Info"); return loadedURL != nil
             case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
             case .videoFit: item.title = videoFit.menuTitle; return backend != nil
+            case .toggleHDRMode: item.title = HDRMode.current == .vivid ? L("Default") : L("Vivid"); item.state = .off; return true   // names the look it switches to, like Show/Hide Info
             case .cycleAspect, .customAspect: if c.action == .customAspect { item.state = aspect.map { !AspectRatio.isPreset($0) } == true ? .on : .off }; return backend != nil && videoSize.width > 0
             case .setAspect: item.state = aspect.map { abs($0 - c.value) < 0.001 } == true ? .on : .off; return backend != nil && videoSize.width > 0
             case .resetAspect: item.state = aspect == nil ? .on : .off; return backend != nil && videoSize.width > 0
@@ -2192,6 +2239,7 @@ final class PlayerView: NSView {
         case .pinInfo: togglePinInfo()
         case .pinControlBar: togglePinControls()
         case .videoFit: cycleVideoFit()
+        case .toggleHDRMode: toggleHDRMode()
         case .cycleAspect: cycleAspect()
         case .setAspect: setAspect(Double(v))
         case .customAspect: askCustomAspect()

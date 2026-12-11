@@ -87,6 +87,7 @@
 "Default Aspect Ratio" = "Proporzioni predefinite";
 "Default Microphone" = "Microfono predefinito";
 "Default Subtitle Size" = "Dimensione predefinita dei sottotitoli";
+"Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and shows standard video with deeper shadows and richer colour." = "Predefinito: macOS mostra il video HDR con la luminosità extra dello schermo. Vivido: FFWD adatta l’HDR da sé per mezzitoni più luminosi e colori più pieni, e mostra il video standard con ombre più profonde e colori più ricchi.";
 "Delete" = "Elimina";
 "Delete Clip" = "Elimina clip";
 "Discard this recording and record again" = "Scarta questa registrazione e registra di nuovo";
@@ -128,6 +129,9 @@
 "Gestures and Controls Off" = "Gesti e controlli disattivati";
 "Gestures and Controls On" = "Gesti e controlli attivati";
 "HDR" = "HDR";
+"HDR video:" = "Video HDR:";
+"HDR: Default" = "HDR: predefinito";
+"HDR: Vivid" = "HDR: vivido";
 "Heavy" = "Molto spesso";
 "Help" = "Aiuto";
 "Hide Controls" = "Nascondi controlli";
@@ -295,6 +299,7 @@
 "Saving…" = "Salvataggio in corso…";
 "Scan" = "Scansiona";
 "Search Online Subtitles…" = "Cerca sottotitoli online…";
+"Search shortcuts" = "Cerca abbreviazioni";
 "Seconds" = "Secondi";
 "Seek anywhere" = "Vai in qualsiasi punto";
 "Select All" = "Seleziona tutto";
@@ -305,6 +310,7 @@
 "Set Loop End (B)" = "Imposta fine della ripetizione (B)";
 "Set Loop Start (A)" = "Imposta inizio della ripetizione (A)";
 "Set volume to 100%" = "Imposta il volume al 100%";
+"Settings" = "Impostazioni";
 "Settings…" = "Impostazioni…";
 "Seven quick steps. Press → or Return to go on, ← to go back, Esc to close." = "Sette passaggi rapidi. Premi → o Return per continuare, ← per tornare indietro, Esc per chiudere.";
 "Shortcut key" = "Tasto di scelta rapida";
@@ -392,6 +398,7 @@
 "Use the TV's volume on AirPlay" = "Usa il volume del televisore con AirPlay";
 "Video" = "Video";
 "View" = "Vista";
+"Vivid" = "Vivido";
 "VobSub (DVD, picture-based)" = "VobSub (DVD, basato su immagini)";
 "Volume" = "Volume";
 "Volume %d percent" = "Volume %d percento";
