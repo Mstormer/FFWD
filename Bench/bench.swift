@@ -100,6 +100,32 @@ func quitPlayer() {
     runningApp()?.forceTerminate()
 }
 
+/// The drag's pointer path. hand: like a hand, short bursts of movement (150–300 ms) with holds (80–200 ms) between
+/// them, from a fixed seed, so every player and run gets the same path; otherwise one steady sweep.
+struct HandPath {
+    let hand: Bool
+    var seed: UInt64 = 0x5EED_F00D
+    mutating func rnd(_ lo: Double, _ hi: Double) -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return lo + (hi - lo) * Double(seed >> 11) / Double(1 << 53) }
+    mutating func sweep(_ from: CGFloat, _ to: CGFloat, _ dur: Double, y: CGFloat) {
+        // a schedule of (start, end, moving) stretches covering dur; the pointer advances only while moving
+        var plan: [(Double, Double, Bool)] = [], t = 0.0, moving = true
+        while t < dur { let d = hand ? (moving ? rnd(0.15, 0.30) : rnd(0.08, 0.20)) : dur; plan.append((t, min(dur, t + d), moving)); t += d; moving.toggle() }
+        let total = plan.filter { $0.2 }.reduce(0.0) { $0 + $1.1 - $1.0 }
+        func progress(_ at: Double) -> Double {
+            var done = 0.0
+            for (a, b, m) in plan where m { if at >= b { done += b - a } else if at > a { done += at - a } }
+            return min(1, done / total)
+        }
+        let t0 = now()
+        while true {
+            let e = now() - t0; if e >= dur { break }
+            if plan.contains(where: { !$0.2 && $0.0 <= e && e < $0.1 }) { sleep(0.008); continue }   // holding still: no events
+            mouse(.leftMouseDragged, CGPoint(x: from + (to - from) * progress(e), y: y)); sleep(0.008)
+        }
+        mouse(.leftMouseDragged, CGPoint(x: to, y: y))
+    }
+}
+
 /// Place the player's main window at the same spot and size for every player.
 // global points, top-left origin, main display. BENCH_X shifts the window sideways (e.g. to keep the barcode
 // clear of a system prompt sitting mid-screen); every player in a run gets the same position.
@@ -461,31 +487,32 @@ Task.detached {
         mouse(.mouseMoved, CGPoint(x: fx, y: y)); sleep(0.4)
         mouse(.leftMouseDown, CGPoint(x: fx, y: y))
         log("raceDrag")
-        let t0 = now()
-        while true { let f = (now() - t0) / 3.0; if f >= 1 { break }; mouse(.leftMouseDragged, CGPoint(x: fx + (tx - fx) * f, y: y)); sleep(0.008) }
-        mouse(.leftMouseDragged, CGPoint(x: tx, y: y)); sleep(0.3)
+        // RACE_HAND=1: the benchmark's hand-like drag (draghand's first sweep, same seed), so the film shows what was measured
+        var hp = HandPath(hand: ProcessInfo.processInfo.environment["RACE_HAND"] != nil)
+        hp.sweep(fx, tx, 3.0, y: y); sleep(0.3)
         mouse(.leftMouseUp, CGPoint(x: tx, y: y))
         log("raceDragEnd")
         sleep(2.0)
-    case "drag", "click":
+    case "drag", "draghand", "click":
         guard let (x0, x1, yb) = barSpec else { print("--bar needed"); exit(2) }
         let y = wf.maxY - yb
         let ax = wf.minX + x0, bx = wf.minX + x1
         mouse(.mouseMoved, CGPoint(x: ax + 40, y: y)); sleep(0.7)
         mouse(.mouseMoved, CGPoint(x: ax + 50, y: y)); sleep(0.3)
-        if scenario == "drag" {
-            // forward sweep 5% → 95% in 3 s, rest 0.5 s, back sweep to 30% in 1.5 s, release
+        if scenario == "drag" || scenario == "draghand" {
+            // forward sweep 5% → 95% in 3 s, rest 0.5 s, back sweep to 30% in 1.5 s, release.
+            // draghand: the same path and times, but like a hand: short bursts of movement with holds between them
+            // (bursts 150–300 ms, holds 80–200 ms, from a fixed seed, so every player and run gets the same pointer
+            // path). The steady drag never stops, and VLC shows no new picture until the pointer stops.
+            var hp = HandPath(hand: scenario == "draghand")
+            func sweep(_ from: CGFloat, _ to: CGFloat, _ dur: Double) { hp.sweep(from, to, dur, y: y) }
             let fx = ax + (bx - ax) * 0.05, tx = ax + (bx - ax) * 0.95, back = ax + (bx - ax) * 0.30
             mouse(.leftMouseDown, CGPoint(x: fx, y: y))
             log("dragStart")
-            var t0 = now()
-            while true { let f = (now() - t0) / 3.0; if f >= 1 { break }; mouse(.leftMouseDragged, CGPoint(x: fx + (tx - fx) * f, y: y)); sleep(0.008) }
-            mouse(.leftMouseDragged, CGPoint(x: tx, y: y))
+            sweep(fx, tx, 3.0)
             log("dragRest")
             sleep(0.5)
-            t0 = now()
-            while true { let f = (now() - t0) / 1.5; if f >= 1 { break }; mouse(.leftMouseDragged, CGPoint(x: tx + (back - tx) * f, y: y)); sleep(0.008) }
-            mouse(.leftMouseDragged, CGPoint(x: back, y: y))
+            sweep(tx, back, 1.5)
             mouse(.leftMouseUp, CGPoint(x: back, y: y))
             sleep(2.0)
             // three more short drags released at fixed spots, the same for every player: how long a release
@@ -494,9 +521,7 @@ Task.detached {
             for f in [0.47, 0.64, 0.21] {
                 let to = ax + (bx - ax) * f
                 mouse(.leftMouseDown, CGPoint(x: from, y: y))
-                t0 = now()
-                while true { let k = (now() - t0) / 1.0; if k >= 1 { break }; mouse(.leftMouseDragged, CGPoint(x: from + (to - from) * k, y: y)); sleep(0.008) }
-                mouse(.leftMouseDragged, CGPoint(x: to, y: y))
+                sweep(from, to, 1.0)
                 mouse(.leftMouseUp, CGPoint(x: to, y: y))
                 sleep(2.0)
                 from = to

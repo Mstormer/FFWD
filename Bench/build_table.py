@@ -1,6 +1,7 @@
 """The published comparison from barcoded runs, in the shape of the earlier table.json / averages.json:
-    python3 build_table.py OUTDIR SEEK_RUN [PLAY_RUN]
-Click and drag (and memory.tsv) come from SEEK_RUN; play 1x/4x from PLAY_RUN (default SEEK_RUN). Every figure is
+    python3 build_table.py OUTDIR SEEK_RUN [PLAY_RUN] [DRAG_RUN]
+Click and drag (and memory.tsv) come from SEEK_RUN; play 1x/4x from PLAY_RUN (default SEEK_RUN); with DRAG_RUN, drag comes
+from its hand-like drags (draghand: bursts with short holds, as a hand moves) instead of SEEK_RUN's steady drag. Every figure is
 read off the barcode on screen (analyze.py). Per clip and player: click = median of all answered clicks of all runs,
 missed = clicks with no new picture before the next click, summed over runs; the rest = median of the runs.
 Memory = app + the decoders it started, settled, from memory.tsv (one pass, two clips). Writes OUTDIR/table.json,
@@ -12,20 +13,22 @@ FFWD = lambda p: "FFWD" if p == "Flick" else p   # results from before the renam
 
 out, seek = sys.argv[1], sys.argv[2]
 play = sys.argv[3] if len(sys.argv) > 3 else seek
+drag = sys.argv[4] if len(sys.argv) > 4 else None
 os.makedirs(out, exist_ok=True)
 CLIP = lambda v: v.replace("-bar", "").replace(".", "-")      # DJI_0894-bar.mp4 -> DJI_0894-mp4
 acc = {}
 def put(v, p, k, x): acc.setdefault(CLIP(v), {}).setdefault(p, {}).setdefault(k, []).append(x)
 
-files = [f for f in glob.glob(os.path.join(seek, "raw", "*-[0-9].json")) if "-click-" in f or "-drag-" in f]
+files = [f for f in glob.glob(os.path.join(seek, "raw", "*-[0-9].json")) if "-click-" in f or (not drag and "-drag-" in f)]
+if drag: files += [f for f in glob.glob(os.path.join(drag, "raw", "*-[0-9].json")) if "-draghand-" in f]
 files += [f for f in glob.glob(os.path.join(play, "raw", "*-[0-9].json")) if "-play1-" in f or "-play4-" in f]
 for f in sorted(files):
     r = summarise(json.load(open(f))); v, p, sc = r["video"], FFWD(r["player"]), r["scenario"]
     if sc == "click":
         for x in r["first_each_ms"]: put(v, p, "click_first_ms", x)
         put(v, p, "click_missed", r["clicks"] - r["responded"]); put(v, p, "clicks", r["clicks"])
-    elif sc == "drag":
-        put(v, p, "drag_pps", r["updates_per_s"]); put(v, p, "drag_freeze_ms", r["max_freeze_ms"])
+    elif sc in ("drag", "draghand"):
+        put(v, p, "drag_pps", r["updates_per_s"]); put(v, p, "drag_freeze_ms", r["max_moving_freeze_ms"] if sc == "draghand" else r["max_freeze_ms"])
     else:
         put(v, p, sc + "_cpu_pct", r["cpu_pct"]); put(v, p, sc + "_joules", r["energy_j_per_10s"])
         put(v, p, sc + "_dropped_pct", r["dropped_pct"] or 0.0)

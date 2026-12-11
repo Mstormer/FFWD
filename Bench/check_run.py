@@ -17,4 +17,4 @@ print(f"  check: valid={valid:.2f} response={resp}")
 # 93 Mbit/s 4K H.264 clip, 2026-12-10), not a broken run: pass a drag whose picture moved after the input started.
 t0 = next((e["t"] for e in d["inputs"] if e["kind"] == "start"), 0)
 moved = len({f for t, f in fr if t >= t0 and f >= 0}) > 1
-sys.exit(0 if valid > 0.3 and (resp > 0 or (d.get("scenario") == "drag" and moved)) else 1)
+sys.exit(0 if valid > 0.3 and (resp > 0 or (d.get("scenario") in ("drag", "draghand") and moved)) else 1)

@@ -39,6 +39,13 @@ def gaps(ts, t0, t1):
     pts = [t0] + ts + [t1]
     return max(b - a for a, b in zip(pts, pts[1:])) if len(pts) > 1 else t1 - t0
 
+def moving_gap(ts, t0, t1, still):
+    """Like gaps, but each gap less the time inside it when the pointer was still (still: list of (a, b)): while the
+    pointer rests there is nothing new to show, so a hand-like drag's holds are not a player's freeze."""
+    pts = [t0] + ts + [t1]
+    def held(a, b): return sum(max(0.0, min(b, y) - max(a, x)) for x, y in still)
+    return max((b - a) - held(a, b) for a, b in zip(pts, pts[1:])) if len(pts) > 1 else t1 - t0
+
 def depth(kf, f):
     if f is None: return None
     return f - max((k for k in kf if k <= f), default=0)
@@ -76,11 +83,13 @@ def summarise(run):
                  keyframe_share=(sum(f in kf for _, f in ch) / len(ch)) if ch else None,
                  advanced_s=((final - start) / 29.97) if final is not None and start is not None else None,
                  final_is_keyframe=final in kf)
-    elif sc == "drag":
+    elif sc in ("drag", "draghand"):
         downs, ups, tend = ev("down"), ev("up"), ev("end")[0]
         rest = ev("dragRest")[0]
         # the first drag pauses 0.5 s at the far end (not a freeze); later drags are one sweep each
         segs = [(downs[0], rest), (rest + 0.5, ups[0])] + list(zip(downs[1:], ups[1:]))
+        dt = [e["t"] for e in ins if e["kind"] == "drag"]
+        still = [(x, y) for x, y in zip(dt, dt[1:]) if y - x > 0.05 and any(a <= x and y <= b for a, b in segs)]
         moving_time = sum(b - a for a, b in segs)
         ch_all = changes(fr, downs[0], tend)
         ch_moving = [c for c in ch_all if any(a <= c[0] <= b for a, b in segs)]
@@ -93,6 +102,8 @@ def summarise(run):
         r.update(updates_per_s=len(ch_moving) / moving_time, distinct=len({f for _, f in ch_all}),
                  first_response_ms=((ch_all[0][0] - downs[0]) * 1000) if ch_all else None,
                  max_freeze_ms=max(gaps([t for t, _ in ch_all if a <= t <= b], a, b) for a, b in segs) * 1000,
+                 # draghand: the same, less the time the pointer was still (drag events more than 50 ms apart)
+                 max_moving_freeze_ms=max(moving_gap([t for t, _ in ch_all if a <= t <= b], a, b, still) for a, b in segs) * 1000,
                  settle_ms=statistics.median(settles), settle_first_ms=settles[0], releases=len(ups),
                  keyframe_share=(sum(f in kf for _, f in ch_all) / len(ch_all)) if ch_all else None,
                  final_is_keyframe=finals[0] in kf,
