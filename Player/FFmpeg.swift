@@ -520,6 +520,12 @@ final class FFDemux: PacketFeed {
         if av_seek_frame(ctx, -1, 0, AVSEEK_FLAG_BYTE) < 0 { seek(begin) }
     }
 
+    /// To a packet's byte position (from FFKeyIndex), where the container allows it.
+    fileprivate func seek(byte pos: Int64) -> Bool {
+        guard pos >= 0, ctx.pointee.iformat.pointee.flags & AVFMT_NO_BYTE_SEEK == 0 else { return false }
+        return av_seek_frame(ctx, -1, pos, AVSEEK_FLAG_BYTE) >= 0
+    }
+
     fileprivate func seek(_ seconds: Double) {
         let ts = Int64((seconds / av_q2d(timeBase)).rounded(.down))
         if avStream.pointee.codecpar.pointee.codec_type == AVMEDIA_TYPE_AUDIO {
@@ -580,6 +586,7 @@ final class FFVideo {
     /// Keyframe times met so far (stream seconds, sorted; a few bytes each): filled from packets as they go by, never by reading ahead.
     /// A drag uses them to tell whether the pointer is still in the stretch being decoded.
     fileprivate private(set) var keys: [Double] = []
+    let url: URL
     private var sws: UnsafeMutablePointer<SwsContext>?               // other pixel formats (DV's 4:1:1, RGB, palette, 12-bit…) to 4:2:0
     private var converted: UnsafeMutablePointer<AVFrame>?            // swscale's output, made on first use
     let width: Int, height: Int
@@ -597,6 +604,7 @@ final class FFVideo {
               }) else { return nil }
         demux = d
         dec = dc
+        self.url = url
         width = Int(par.pointee.width); height = Int(par.pointee.height)
         let sar = av_guess_sample_aspect_ratio(d.ctx, d.avStream, nil)
         let aspect = sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1
@@ -797,7 +805,11 @@ extension FFVideo {
     fileprivate func time(_ p: UnsafeMutablePointer<AVPacket>) -> Double? { ffSeconds(p.pointee.pts, demux.timeBase) ?? ffSeconds(p.pointee.dts, demux.timeBase) }
 
     fileprivate func note(_ p: UnsafeMutablePointer<AVPacket>) {
-        guard p.pointee.flags & AV_PKT_FLAG_KEY != 0, keys.count < 200_000, let t = time(p), t.isFinite else { return }
+        guard p.pointee.flags & AV_PKT_FLAG_KEY != 0, let t = time(p) else { return }
+        note(key: t)
+    }
+    fileprivate func note(key t: Double) {
+        guard t.isFinite, keys.count < 200_000 else { return }
         var lo = 0, hi = keys.count
         while lo < hi { let m = (lo + hi) / 2; if keys[m] < t { lo = m + 1 } else { hi = m } }
         if lo < keys.count && keys[lo] - t < 0.0005 || lo > 0 && t - keys[lo - 1] < 0.0005 { return }
@@ -812,22 +824,39 @@ extension FFVideo {
     }
 
     /// Dragging: the keyframe at or before `seconds`, decoded on its own (by `hardware` when given and it works): its
-    /// packet, then the decoder drained, so a frame-threaded decoder hands it back without starting on the frames after it (a 4K HEVC keyframe is about 70 ms here; decoding on to the exact frame can
-    /// be ten times that). The picture is nil when the keyframe is `shown` already (nothing decoded) or would not
-    /// decode alone. Leaves the decoder flushed: `seek` before decoding on. nil when no keyframe was found.
-    fileprivate func keyframe(near seconds: Double, shown: Double?, hardware: FFKeyVT? = nil) -> (px: CVPixelBuffer?, pts: Double)? {
+    /// packet, then the decoder drained, so a frame-threaded decoder hands it back without starting on the frames after
+    /// it (a 4K HEVC keyframe is about 70 ms here; decoding on to the exact frame can be ten times that). The picture is
+    /// nil, with nothing decoded, when the keyframe is the one `shown` or comes before `closer` (a picture nearer the
+    /// pointer is up: going back to the keyframe would flash a step backwards), or when it would not decode alone.
+    /// Leaves the decoder flushed: `seek` before decoding on. nil when no keyframe was found.
+    fileprivate func keyframe(near seconds: Double, shown: Double?, closer: Double? = nil, at known: (t: Double, pos: Int64)? = nil, hardware: FFKeyVT? = nil) -> (px: CVPixelBuffer?, pts: Double)? {
         dec.flush(); lastPts = -.infinity; unshowable = 0
         let pkt = dec.pkt
-        demux.reset(at: seconds)                         // checked to land at or before the target (TS and PS seeks can land seconds late)
+        if let known {                                   // from the index: nothing to decode if it is up already, else straight to it
+            if let shown, abs(known.t - shown) < 0.0005 { return (nil, known.t) }
+            if let closer, known.t < closer - 0.0005 { return (nil, known.t) }
+        }
+        func read() -> Double? {
+            for _ in 0..<3000 {                          // a damaged file may have none for a long way: give up rather than read it all
+                guard demux.next(pkt) else { return nil }
+                note(pkt)
+                if pkt.pointee.flags & AV_PKT_FLAG_KEY != 0, let t = time(pkt) { return t }
+                av_packet_unref(pkt)
+            }
+            return nil
+        }
         var k: Double?
-        for _ in 0..<3000 {                          // a damaged file may have none for a long way: give up rather than read it all
-            guard demux.next(pkt) else { break }
-            note(pkt)
-            if pkt.pointee.flags & AV_PKT_FLAG_KEY != 0, let t = time(pkt) { k = t; break }
-            av_packet_unref(pkt)
+        if let known, demux.seek(byte: known.pos) {
+            k = read()
+            if let t = k, abs(t - known.t) > 0.002 { av_packet_unref(pkt); k = nil }       // not where the index said: seek as usual
+        }
+        if k == nil {
+            demux.reset(at: seconds)                     // checked to land at or before the target (TS and PS seeks can land seconds late)
+            k = read()
         }
         guard let k else { return nil }
         if let shown, abs(k - shown) < 0.0005 { av_packet_unref(pkt); return (nil, k) }
+        if let closer, k < closer - 0.0005 { av_packet_unref(pkt); return (nil, k) }
         if let hardware, hardware.failures < 3, let data = pkt.pointee.data, pkt.pointee.size > 0, let px = hardware.decode(data, Int(pkt.pointee.size)) {
             av_packet_unref(pkt); return (px, k)
         }
@@ -843,6 +872,45 @@ extension FFVideo {
         }
         dec.flush()
         return (px, k)
+    }
+}
+
+/// Every keyframe of a video stream (time and byte position), read once on a demuxer of its own at utility priority,
+/// for drags on slow streams (FFPlayback makes it at the second slow jump, never at open): a jump then goes straight to
+/// the keyframe before the pointer instead of seeking by guesswork (a TS seek on a 10 s keyframe spacing landed on the
+/// file's first keyframe for anything in the first 20 s), and a chase knows whether the pointer is still in its stretch.
+/// 16 bytes a keyframe; the demuxer is closed when the read ends (about a second a gigabyte here).
+final class FFKeyIndex {
+    private let found = Locked<(keys: [(t: Double, pos: Int64)], upTo: Double)>(([], -.infinity))
+    private let stop = Locked(false)
+
+    init(url: URL) {
+        DispatchQueue.global(qos: .utility).async { [found, stop] in
+            guard let d = FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO), let pkt = av_packet_alloc() else { return }
+            var p: UnsafeMutablePointer<AVPacket>? = pkt
+            defer { av_packet_free(&p) }
+            var keys: [(t: Double, pos: Int64)] = [], last = -Double.infinity, told = CACurrentMediaTime(), n = 0
+            while !stop.value, keys.count < 500_000, d.next(pkt) {
+                defer { av_packet_unref(pkt) }
+                guard let t = ffSeconds(pkt.pointee.pts, d.timeBase) ?? ffSeconds(pkt.pointee.dts, d.timeBase), t.isFinite else { continue }
+                if pkt.pointee.flags & AV_PKT_FLAG_KEY != 0, t > (keys.last?.t ?? -.infinity) + 0.0005 { keys.append((t, pkt.pointee.pos)) }
+                last = max(last, t); n += 1
+                if n % 256 == 0, CACurrentMediaTime() - told > 0.2 { told = CACurrentMediaTime(); found.value = (keys, last) }     // usable as it goes
+            }
+            found.value = (keys, stop.value ? last : .infinity)
+        }
+    }
+
+    deinit { stop.value = true }
+    func cancel() { stop.value = true }
+
+    /// The keyframe at or before `t`, once the read has got past `t` (nil before: the caller seeks as before).
+    func key(atOrBefore t: Double) -> (t: Double, pos: Int64)? {
+        let f = found.value
+        guard t < f.upTo else { return nil }
+        var lo = 0, hi = f.keys.count
+        while lo < hi { let m = (lo + hi) / 2; if f.keys[m].t <= t + 0.0005 { lo = m + 1 } else { hi = m } }
+        return lo > 0 ? f.keys[lo - 1] : nil
     }
 }
 
@@ -1085,7 +1153,7 @@ final class FFPlayback: Playback {
     func teardown() {
         pause()
         wanted.bump()
-        q.async { [self] in hardware = nil; if let t = shrink { VTPixelTransferSessionInvalidate(t); shrink = nil } }
+        q.async { [self] in hardware = nil; index?.cancel(); if let t = shrink { VTPixelTransferSessionInvalidate(t); shrink = nil } }
         display.sampleBufferRenderer.stopRequestingMediaData()
         sound?.stop()
     }
@@ -1104,9 +1172,13 @@ final class FFPlayback: Playback {
     private var scrubRunning = false
     private var scrubDone = 0                                // number of the newest position handled
     private var shownKey: Double?                            // the keyframe whose picture is up
+    private var shownAt = -Double.infinity                   // time of the picture that is up
     private var chase: (pos: Double, key: Double, goal: Double)?   // decoding on from `key` toward `goal`, the last frame out at `pos`
     private var costKey = 0.02, costFrame = 0.004            // seconds: a jump; one frame decoded on (running means)
     private var slowJumps = 0                                // software jumps over 30 ms: two and H.264/HEVC keyframes go to the hardware
+    private var noHardware = false                           // not H.264/HEVC, no hardware decoder, or it failed on this stream
+    private var index: FFKeyIndex?                           // long keyframe spacing: every keyframe, read once in the background
+    private var stretchKey: Double?                          // the last jump found this keyframe again: the pointer is still in its stretch
     private var hardware: FFKeyVT?                           // made for a drag, dropped 1.5 s after the last jump
     private var release: DispatchWorkItem?
     private var shrink: VTPixelTransferSession?              // drag pictures made small for the preview bubble
@@ -1132,6 +1204,12 @@ final class FFPlayback: Playback {
         guard a >= c.pos - fd * 0.5 else { return false }
         if a <= c.goal + fd * 0.5 { return true }
         if let k = video.key(after: c.key), k <= a { return false }
+        // slow to decode (4K): when the keyframe before the pointer is the chase's own, a jump would only start over from
+        // it, so decoding on is the way forward (the index knows, once it has read that far)
+        if let k = index?.key(atOrBefore: a) { return abs(k.t - c.key) < 0.0005 }
+        // until the index has read that far: a jump that found the chase's keyframe again says the stretch is long; the
+        // chase notes keyframes as it reads (`key(after:)` above), so it stops at the next one
+        if let s = stretchKey, abs(s - c.key) < 0.0005 { return true }
         return (a - max(c.pos, c.goal)) / fd * costFrame <= 2 * costKey
     }
 
@@ -1153,24 +1231,28 @@ final class FFPlayback: Playback {
             if let c = chase, reachable(c, a) { chaseOn(g); continue }
             let t0 = CACurrentMediaTime()
             chase = nil
-            if hardware == nil, slowJumps >= 2 { hardware = FFKeyVT(video.demux.parameters); if hardware == nil { slowJumps = -1_000_000 } }
-            if let h = hardware, h.failures >= 3 { hardware = nil; slowJumps = -1_000_000 }       // not for this stream: software from now on
+            if hardware == nil, slowJumps >= 2, !noHardware { hardware = FFKeyVT(video.demux.parameters); noHardware = hardware == nil }
+            if let h = hardware, h.failures >= 3 { hardware = nil; noHardware = true }       // not for this stream: software from now on
             let soft = hardware == nil
-            guard let (px, k) = video.keyframe(near: a, shown: shownKey, hardware: hardware) else { scrubDone = n; continue }
+            guard let (px, k) = video.keyframe(near: a, shown: shownKey, closer: shownAt <= a ? shownAt : nil, at: index?.key(atOrBefore: a), hardware: hardware) else { scrubDone = n; continue }
             let took = CACurrentMediaTime() - t0
             Trace.log(String(format: "scrub jump %.2f → key %.2f %@ %.1f ms%@", a - start, k - start, px == nil ? "same" : "shown", took * 1000, soft ? "" : " hw"))
             if let px {
-                costKey = costKey * 0.7 + took * 0.3; show(px, k, g); shownKey = k
+                costKey = costKey * 0.7 + took * 0.3; show(px, k, g); shownKey = k; stretchKey = nil
                 if soft, took > 0.03 { slowJumps += 1 }
+            } else {
+                stretchKey = k
+                if index == nil { index = FFKeyIndex(url: video.url) }
             }
             scrubDone = n
             // the exact frame is further on: decode on from the keyframe, unless the pointer has already moved. Where
-            // decoding is slow (4K HEVC: ten threads busy, and the next jump waits for them to stop) only once it rests.
+            // decoding is slow (4K HEVC: ten threads busy, and the next jump waits for them to stop) only once it rests,
+            // unless the jump had nothing new to show (long keyframe spacing): decoding on is all there is then.
             if a > k + video.frameDuration * 0.5 || px == nil, aim.value?.n == n {
                 let fd = video.frameDuration
-                if px != nil, slowJumps >= 2 {
+                if slowJumps >= 2, px != nil {
                     q.asyncAfter(deadline: .now() + 0.15) { [self] in
-                        guard g == wanted.value, aim.value?.n == n, chase == nil, shownKey == k else { return }
+                        guard g == wanted.value, aim.value?.n == n, chase == nil else { return }
                         video.seek(to: k); chase = (k - fd, k, a)
                         if !scrubRunning { scrubLoop(g) }
                     }
@@ -1190,8 +1272,9 @@ final class FFPlayback: Playback {
             let got = video.next(skip: { [aim] p, d in
                 frames += 1
                 guard p + d <= (aim.value?.t ?? a) + 0.0005 else { return false }
-                return CACurrentMediaTime() - lastShow < 0.1
+                return CACurrentMediaTime() - lastShow < 0.1 || p < self.shownAt      // never a step back from the picture that is up
             }, abort: { [self, wanted] in g != wanted.value || aim.value.map { !reachable(c, $0.t) } ?? true })
+            Trace.log(String(format: "scrub chase to %.2f got %@ after %d frames %.1f ms", a - start, got.map { String(format: "%.2f", $0.pts - start) } ?? "nil", frames, (CACurrentMediaTime() - t0) * 1000))
             guard let (px, pts, dur) = got else { chase = nil; scrubDone = n; return }   // the end, damage, or out of reach: the loop jumps
             costFrame = costFrame * 0.7 + (CACurrentMediaTime() - t0) / Double(max(1, frames)) * 0.3
             show(px, pts, g); shownKey = nil; lastShow = CACurrentMediaTime()
@@ -1217,6 +1300,7 @@ final class FFPlayback: Playback {
         display.sampleBufferRenderer.flush(removingDisplayedImage: false, completionHandler: nil)
         display.sampleBufferRenderer.enqueue(sb)
         Self.probe?(pts)
+        shownAt = pts
         queued = []; shown = [(pts, pts)]
         let size = (w: CVPixelBufferGetWidth(px), h: CVPixelBufferGetHeight(px))
         let bw = min(384, Int(displaySize.width)) & ~1, bh = max(2, bw * Int(displaySize.height) / max(1, Int(displaySize.width))) & ~1
@@ -1243,7 +1327,7 @@ final class FFPlayback: Playback {
             display.sampleBufferRenderer.flush(removingDisplayedImage: false) { [weak self] in self?.q.async { self?.flushedGen = g } }
             sync.setRate(0, time: CMTime(seconds: target, preferredTimescale: 90000))
             queued = []; shown = []
-            chase = nil; shownKey = nil
+            chase = nil; shownKey = nil; shownAt = -.infinity; stretchKey = nil
             ended = false
             pumpPending = false
             hideBefore = target

@@ -47,6 +47,18 @@ func darkLook(_ w: NSWindow) -> Bool? {
     return px.reduce(0, { $0 + Int($1) }) / px.count <= 12
 }
 
+/// The middle of the window as 64×64 grey, for comparing two looks.
+func look(_ w: NSWindow) -> [UInt8]? {
+    let cfg = SCStreamConfiguration(); cfg.width = 640; cfg.height = 400
+    guard let img = capture(w, cfg) else { return nil }
+    var px = [UInt8](repeating: 0, count: 64 * 64)
+    let ctx = CGContext(data: &px, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 64, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
+    ctx.draw(img.cropping(to: CGRect(x: 0, y: img.height / 5, width: img.width, height: img.height * 3 / 5)) ?? img, in: CGRect(x: 0, y: 0, width: 64, height: 64))
+    return px
+}
+func mean(_ a: [UInt8]) -> Double { Double(a.reduce(0) { $0 + Int($1) }) / Double(a.count) }
+func diff(_ a: [UInt8], _ b: [UInt8]) -> Double { Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count) }
+
 let shownLog = Locked<[(wall: Double, pts: Double)]>([])
 FFPlayback.probe = { pts in let t = CACurrentMediaTime(); shownLog.value.append((t, pts)) }
 
@@ -86,8 +98,10 @@ for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
         var aims: [(wall: Double, at: Double)] = []          // where the pointer was asked to be, and when
         var rng = Seeded(s: 0x5eed)
         let n = 180                                           // 3 s at 60 Hz
-        var f = 0.1, holdUntil = 0
+        var f = 0.1, holdUntil = 0, lastF = -1.0
         shownLog.value = []
+        // a real pointer rests on the bar before pressing: the hover preview (FFThumbnailer) starts first
+        if !noHover { scrubber.onHover?(0.1); spin(0.4) }
         let c0 = procCPU(), t0 = CACurrentMediaTime()
         scrubber.onBegin?()
         for i in 0..<n {
@@ -99,7 +113,8 @@ for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
                 }
             } else { f = 0.1 + 0.8 * Double(i) / Double(n - 1) }
             let t = CACurrentMediaTime()
-            scrubber.onMove?(f); if !noHover { scrubber.onHover?(f) }
+            // mouseDragged comes only when the pointer moves: a hold sends nothing
+            if f != lastF { lastF = f; scrubber.onMove?(f); if !noHover { scrubber.onHover?(f) } }
             aims.append((t, f * dur))
             let next = t0 + Double(i + 1) / 60
             spin(max(0, next - CACurrentMediaTime()))
@@ -143,6 +158,30 @@ for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
     if wc.view.backend?.isPlaying == true { wc.view.togglePlay() }
     spin(6)
     print("  6 s after the last drag (paused): \(mem())")
+    if let w = Double(ProcessInfo.processInfo.environment["SCRUB_LATER"] ?? "") { spin(w); print("  \(Int(w + 6)) s after: \(mem())") }
+    // what is really on screen: press at 30 %, hold; move to 70 %: just after the jump, and after resting (the exact
+    // frame, decoded on in software on a slow stream); let go. The first two must differ, nothing may be dark, and the
+    // jump's picture (VideoToolbox's on a slow H.264/HEVC stream) should be about as bright as the exact one
+    scrubber.onHover?(0.3); spin(0.3); scrubber.onBegin?(); scrubber.onMove?(0.3); spin(0.8)
+    let a = look(w)
+    scrubber.onMove?(0.7); spin(0.08)
+    let b1 = look(w)
+    spin(1.2)
+    let b2 = look(w)
+    scrubber.onEnd?(); scrubber.onHover?(nil); spin(1)
+    let c = look(w)
+    if let dir = ProcessInfo.processInfo.environment["SCRUB_SHOTS"] {     // the four looks as PNGs, for a person to check
+        for (name, img) in [("a", a), ("b1", b1), ("b2", b2), ("c", c)] {
+            guard let img else { continue }
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64, bitsPerSample: 8, samplesPerPixel: 1, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceWhite, bytesPerRow: 64, bitsPerPixel: 8)!
+            img.withUnsafeBufferPointer { memcpy(rep.bitmapData!, $0.baseAddress!, 64 * 64) }
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(url.deletingPathExtension().lastPathComponent)-\(name).png"))
+        }
+    }
+    if let a, let b1, let b2, let c {
+        print(String(format: "  looks: 30%% vs 70%% differ by %.1f levels%@ | brightness 30%% %.1f, 70%% at once %.1f, resting %.1f, released %.1f | at once vs released %.1f levels",
+                     diff(a, b1), diff(a, b1) < 2 ? " (SAME PICTURE)" : "", mean(a), mean(b1), mean(b2), mean(c), diff(b1, c)))
+    } else { print("  looks: capture failed") }
     observers.forEach { NotificationCenter.default.removeObserver($0) }
     w.orderOut(nil); wc.view.teardown()
     spin(0.5)
