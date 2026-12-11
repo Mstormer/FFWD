@@ -83,7 +83,8 @@ final class MediaIndex {
     }
 
     /// Matroska: the same table, from the EBML block list (decode order = file order, no DTS stored).
-    convenience init?(mkv: MKVFile) {
+    /// `origin`/`duration`: a stretch of a big file (MKVLazy) keeps the whole file's timeline.
+    convenience init?(mkv: MKVFile, origin: Int64? = nil, duration: Double? = nil) {
         guard let v = mkv.video, let pk = mkv.packets[v.number], !pk.isEmpty,
               let fmt = MKVCodecs.videoFormat(v, firstFrame: UnsafeRawBufferPointer(start: mkv.base + Int(pk[0].offset), count: Int(pk[0].size)))
         else { return nil }
@@ -108,10 +109,10 @@ final class MediaIndex {
             Sample(pts: pk[i].pts, dts: sortedPTS[i] - delay, dur: dur[i], offset: pk[i].offset, size: pk[i].size,
                    sync: pk[i].keyframe, droppable: pk[i].discardable)
         }
-        self.init(url: mkv.url, samples: out, timescale: ts, format: fmt)
+        self.init(url: mkv.url, samples: out, timescale: ts, format: fmt, origin: origin, duration: duration)
     }
 
-    init?(url: URL, samples out: [Sample], timescale ts: Int32, format fmt: CMVideoFormatDescription) {
+    init?(url: URL, samples out: [Sample], timescale ts: Int32, format fmt: CMVideoFormatDescription, origin: Int64? = nil, duration given: Double? = nil) {
         var out = out
         let fd = open(url.path, O_RDONLY)
         guard fd >= 0 else { return nil }
@@ -134,6 +135,8 @@ final class MediaIndex {
 
         // Container rarely flags non-reference frames; the first slice NAL header says. It's read lazily
         // (isDroppable): scanning every sample up front reads pages across the whole file, 0.5-2 s for 4K.
+        // HEVC / Dolby Vision whose parameter sets sit only in the stream (an empty hvcC): VideoToolbox can't make a session from that
+        let fmt = MKVCodecs.inBandHEVC(fmt, first: out.first { $0.sync }.map { UnsafeRawBufferPointer(start: p + Int($0.offset), count: Int($0.size)) })
         let codec = CMFormatDescriptionGetMediaSubType(fmt)
         var nalLen: Int32 = 4
         if codec == kCMVideoCodecType_H264 {
@@ -158,8 +161,9 @@ final class MediaIndex {
         base = p
         mappedLength = Int(st.st_size)
         let lastS = out[Int(byPTS.last!)]
-        let first = out[Int(byPTS[0])].pts
-        duration = Double(lastS.pts + lastS.dur - first) / Double(ts)
+        let first = origin ?? out[Int(byPTS[0])].pts
+        startPTS = first
+        duration = given ?? Double(lastS.pts + lastS.dur - first) / Double(ts)
         frameDuration = Double(out.map(\.dur).max() ?? 1) / Double(ts)
     }
 
@@ -202,7 +206,15 @@ final class MediaIndex {
         return drop
     }
 
-    var startPTS: Int64 { samples[Int(byPTS[0])].pts }
+    /// The timeline's zero: the earliest picture (a stretch of a big Matroska file is given the whole file's).
+    let startPTS: Int64
+
+    /// Matroska (decode order = file order): the first sample stored at `offset` or after it, to find a frame again in another table.
+    func first(atOrAfter offset: Int64) -> Int {
+        var lo = 0, hi = samples.count
+        while lo < hi { let m = (lo + hi) / 2; if samples[m].offset < offset { lo = m + 1 } else { hi = m } }
+        return lo
+    }
 
     /// Decode index of the frame on screen at `seconds` (the last frame starting at or before it).
     func frame(at seconds: Double) -> Int {
@@ -408,6 +420,8 @@ final class ScrubEngine {
 
     /// Whether VideoToolbox will decode this stream at all (e.g. AV1 needs an M3 or later).
     static func canDecode(_ index: MediaIndex) -> Bool {
+        // AV1 only has a hardware decoder on M3 and later; without one it goes to FFmpeg's dav1d, whatever a session create answers
+        if CMFormatDescriptionGetMediaSubType(index.format) == kCMVideoCodecType_AV1, !VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1) { return false }
         var s: VTDecompressionSession?
         guard VTDecompressionSessionCreate(allocator: nil, formatDescription: index.format, decoderSpecification: nil,
                                            imageBufferAttributes: nil, outputCallback: nil, decompressionSessionOut: &s) == noErr,

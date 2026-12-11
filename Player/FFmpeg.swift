@@ -116,7 +116,7 @@ protocol PacketFeed: AnyObject {
 final class FFAudio: AudioSource {
     let format: CMAudioFormatDescription
     private let dec: FFDecoder
-    private let feed: PacketFeed
+    let feed: PacketFeed
     private let channels: Int
     private let rate: Int32
     private var layout: AVChannelLayout             // the output's speakers (the first frame's), for frames that differ
@@ -313,15 +313,14 @@ final class FFAudio: AudioSource {
 }
 
 /// Matroska audio packets (already split from their laces) for FFAudio.
-final class MKVPacketFeed: PacketFeed {
+final class MKVPacketFeed: PacketFeed, MKVPacketHolder {
     private let mkv: MKVFile
-    private let packets: MKVFile.Packets
+    private let cursor: MKVPacketCursor              // a big file swaps its tables while playing (MKVLazy)
     let timeBase: AVRational
-    private var nextIndex = 0
 
     init(_ mkv: MKVFile, track: MKVFile.Track) {
         self.mkv = mkv
-        packets = mkv.packets[track.number] ?? .init()
+        cursor = MKVPacketCursor(mkv, track: track.number)
         // exactly timecodeScale / 1e9 s (a scale that doesn't divide 1e9 would drift; one above it, divide by zero)
         var n: Int32 = 0, d: Int32 = 0
         av_reduce(&n, &d, max(1, mkv.timecodeScale), 1_000_000_000, Int64(Int32.max))
@@ -331,13 +330,14 @@ final class MKVPacketFeed: PacketFeed {
     func reset(at seconds: Double) {
         // the packet playing at `seconds`; FFAudio trims it to the exact sample
         let t = Int64(seconds / av_q2d(timeBase))
-        nextIndex = max(0, (packets.firstIndex { $0.pts > t } ?? packets.count) - 1)
+        cursor.reset { pk in (pk.firstIndex { $0.pts > t } ?? pk.count) - 1 }
     }
 
+    func replace(from tables: [Int: MKVFile.Packets]) { cursor.replace(from: tables) }
+    func expectMore(_ on: Bool) { cursor.expectMore(on) }
+
     func next(_ pkt: UnsafeMutablePointer<AVPacket>) -> Bool {
-        guard nextIndex < packets.count else { return false }
-        let p = packets[nextIndex]
-        nextIndex += 1
+        guard let p = cursor.next() else { return false }
         guard av_new_packet(pkt, p.size) >= 0 else { return false }
         memcpy(pkt.pointee.data, mkv.base + Int(p.offset), Int(p.size))
         pkt.pointee.pts = p.pts
@@ -507,7 +507,11 @@ final class FFDemux: PacketFeed {
         var aim = seconds
         for _ in 0..<6 {
             seek(aim)
-            guard let landed = firstTime() else { seek(aim); return }      // nothing after it: as good as it gets
+            // No keyframe after the landing point (a short clip with a single keyframe at its start, such as HEVC in
+            // MPEG-TS, whose parameter sets are in-band, only at that keyframe): decoding from here gives nothing
+            // ("PPS id out of range"), so it counts as landing late and steps back, in the end to the file's start.
+            // A target past the last keyframe steps back to that keyframe the same way.
+            guard let landed = firstTime() ?? (duration > 0 && seconds >= duration - 0.5 ? nil : seconds + 2) else { seek(aim); return }   // at the very end: nothing to find, as before
             if landed <= seconds + 0.1 { seek(aim); return }
             if aim <= begin { break }
             aim = max(begin, aim - max(1, 2 * (landed - seconds)))
@@ -559,6 +563,11 @@ final class FFDemux: PacketFeed {
 }
 
 /// Decodes one video stream to IOSurface-backed NV12 (or P010) pixel buffers.
+extension FFDemux {
+    /// Whether FFmpeg finds a video stream it can read (opened and closed again).
+    static func hasVideo(_ url: URL) -> Bool { FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO) != nil }
+}
+
 final class FFVideo {
     let demux: FFDemux
     private let dec: FFDecoder
@@ -826,7 +835,7 @@ final class FFPlayback: Playback {
         start = v.demux.startSeconds
         duration = v.demux.duration
         displaySize = v.displaySize
-        display.videoGravity = .resizeAspect
+        display.videoGravity = .resizeAspect; display.allowHDR()
         sync.addRenderer(display.sampleBufferRenderer)
         sound = source.flatMap { SyncedAudio(source: $0, sync: sync) }
         sync.delaysRateChangeUntilHasSufficientMediaData = false
@@ -905,7 +914,8 @@ final class FFPlayback: Playback {
             guard g == wanted.value else { DispatchQueue.main.async { completion?(false) }; return }
             display.sampleBufferRenderer.stopRequestingMediaData()
             flushedGen = -1
-            display.sampleBufferRenderer.flush(removingDisplayedImage: true) { [weak self] in self?.q.async { self?.flushedGen = g } }
+            // keep the last picture up until the new one is decoded: removing it showed black through a whole drag
+            display.sampleBufferRenderer.flush(removingDisplayedImage: false) { [weak self] in self?.q.async { self?.flushedGen = g } }
             sync.setRate(0, time: CMTime(seconds: target, preferredTimescale: 90000))
             queued = []; shown = []
             ended = false

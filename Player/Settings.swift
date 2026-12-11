@@ -16,6 +16,8 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case pinInfo, pinControlBar
     case videoFit
     case checkForUpdates
+    case subtitlesLarger, subtitlesSmaller, resetSubtitleSize, cycleSubtitles
+    case cycleAspect, setAspect, customAspect, resetAspect
 
     var title: String {
         switch self {
@@ -57,6 +59,10 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .subtitleDelayEarlier: return "Subtitles earlier"
         case .subtitleDelayLater: return "Subtitles later"
         case .resetSubtitleDelay: return "Reset subtitle delay"
+        case .cycleSubtitles: return "Next subtitles"
+        case .subtitlesLarger: return "Larger subtitles"
+        case .subtitlesSmaller: return "Smaller subtitles"
+        case .resetSubtitleSize: return "Default subtitle size"
         case .nextChapter: return "Next chapter"
         case .previousChapter: return "Previous chapter"
         case .screenshot: return "Screenshot"
@@ -69,11 +75,15 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .pinInfo: return "Pin info"
         case .pinControlBar: return "Pin controls"
         case .videoFit: return "Fit, fill or stretch the picture"
+        case .cycleAspect: return "Next aspect ratio"
+        case .setAspect: return "Set aspect ratio"
+        case .customAspect: return "Custom aspect ratio…"
+        case .resetAspect: return "Default aspect ratio"
         }
     }
 
     /// Whether the value column means something for this action (greyed out otherwise).
-    var takesValue: Bool { [.slower, .faster, .rewind, .advance, .preferredSpeed, .setSpeed, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater].contains(self) }
+    var takesValue: Bool { [.slower, .faster, .rewind, .advance, .preferredSpeed, .setSpeed, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater, .setAspect].contains(self) }
 
     /// Value shown for actions that don't take one, and the starting value for those that do.
     var defaultValue: Double {
@@ -82,6 +92,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .faster: return 0.2
         case .rewind, .advance: return 10
         case .resetSpeed, .setSpeed: return 1
+        case .setAspect: return 16.0 / 9
         case .preferredSpeed: return 2
         case .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater: return 0.1
         default: return 0
@@ -92,6 +103,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         switch self {
         case .rewind, .advance, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater: return "s"
         case .slower, .faster, .preferredSpeed, .resetSpeed, .setSpeed: return "×"
+        case .setAspect: return ":1"
         default: return ""
         }
     }
@@ -104,6 +116,12 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     /// The commands that came with 0.4.1 (the saved-table migration to version 6 adds these).
     var addedIn041: Bool { self == .videoFit }
+
+    /// Subtitle size (a blind user's report, 2026-12-11; the saved-table migration to version 7 adds these).
+    var addedIn0410: Bool { [.subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize, .cycleSubtitles].contains(self) }
+
+    /// Aspect ratio overrides (owner asked 2026-12-11; the saved-table migration to version 8 adds these).
+    var addedIn0411: Bool { [.cycleAspect, .setAspect, .customAspect, .resetAspect].contains(self) }
 
     /// The commands of the audio recorder window.
     var isRecorder: Bool { self == .trimRecording || self == .splitRecording }
@@ -139,6 +157,24 @@ extension NSEvent.ModifierFlags {
     /// "⌃⌥⇧⌘", in the order the HIG lists modifiers (Settings key boxes and FFWD Help).
     var glyphs: String {
         (contains(.control) ? "⌃" : "") + (contains(.option) ? "⌥" : "") + (contains(.shift) ? "⇧" : "") + (contains(.command) ? "⌘" : "")
+    }
+}
+
+/// The picture shapes offered by View › Aspect Ratio (as VLC and IINA do), and reading a typed one ("16:9", "1.85", "2.39:1").
+enum AspectRatio {
+    static let presets: [(name: String, ratio: Double)] = [("4:3", 4.0 / 3), ("16:9", 16.0 / 9), ("16:10", 16.0 / 10), ("1.85:1", 1.85), ("2.35:1", 2.35),
+                                                          ("2.39:1", 2.39), ("1:1", 1), ("5:4", 5.0 / 4), ("21:9", 21.0 / 9)]
+    static func name(_ r: Double) -> String { presets.first { abs($0.ratio - r) < 0.001 }?.name ?? String(format: "%.2f:1", r) }
+    static func isPreset(_ r: Double) -> Bool { presets.contains { abs($0.ratio - r) < 0.001 } }
+    /// W:H, W/H, WxH or one number (width for a height of 1); nil unless it is a sensible shape.
+    static func parse(_ text: String) -> Double? {
+        let t = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        let parts = t.split(whereSeparator: { ":/xX÷".contains($0) }).map { Double($0.trimmingCharacters(in: .whitespaces)) }
+        var r: Double?
+        if parts.count == 1, let w = parts[0] { r = w }
+        else if parts.count == 2, let w = parts[0], let h = parts[1], h > 0 { r = w / h }
+        guard let r, r.isFinite, r >= 0.2, r <= 10 else { return nil }
+        return r
     }
 }
 
@@ -178,6 +214,8 @@ final class Shortcuts {
             row(.screenshot, "p"), row(.openURL, "u", cmd),
             row(.toggleLoop, "l", shift), row(.toggleABLoop, "a", shift), row(.pictureInPicture, "p", opt), row(.airPlay, "a", opt), row(.pinInfo, "i", shift), row(.pinControlBar, "v", shift),
             row(.videoFit, "f", shift),
+            row(.cycleAspect, "e"), row(.resetAspect, ""), row(.customAspect, "")] + AspectRatio.presets.map { row(.setAspect, "", 0, $0.ratio) } + [
+            row(.cycleSubtitles, "c", shift), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
         ]
     }()
@@ -259,9 +297,25 @@ final class Shortcuts {
                 if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
                 ud.set(6, forKey: "shortcutsVersion")
             }
+            // 0.4.10 (version 7): subtitle size on = - 0, added once where the keys are free
+            if ud.integer(forKey: "shortcutsVersion") < 7 {
+                var merged = items
+                Shortcuts.addNewCommands(to: &merged) { $0.addedIn0410 }
+                items = merged
+                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
+                ud.set(7, forKey: "shortcutsVersion")
+            }
+            // 0.4.11 (version 8): aspect ratio overrides, added once: E cycles them where that key is free, the rest have no key
+            if ud.integer(forKey: "shortcutsVersion") < 8 {
+                var merged = items
+                Shortcuts.addNewCommands(to: &merged) { $0.addedIn0411 }
+                items = merged
+                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
+                ud.set(8, forKey: "shortcutsVersion")
+            }
         } else {
             items = Shortcuts.defaults
-            ud.set(6, forKey: "shortcutsVersion")
+            ud.set(8, forKey: "shortcutsVersion")
         }
     }
 
@@ -338,6 +392,10 @@ final class Shortcuts {
         case .subtitleDelayEarlier: return String(format: L("Subtitles Earlier by %g Seconds"), v)
         case .subtitleDelayLater: return String(format: L("Subtitles Later by %g Seconds"), v)
         case .resetSubtitleDelay: return L("Reset Subtitle Delay")
+        case .cycleSubtitles: return L("Next Subtitles")
+        case .subtitlesLarger: return L("Larger Subtitles")
+        case .subtitlesSmaller: return L("Smaller Subtitles")
+        case .resetSubtitleSize: return L("Default Subtitle Size")
         case .nextChapter: return L("Next Chapter")
         case .previousChapter: return L("Previous Chapter")
         case .screenshot: return L("Save Screenshot")
@@ -350,6 +408,10 @@ final class Shortcuts {
         case .pinInfo: return L("Pin Info")
         case .pinControlBar: return L("Pin Controls")
         case .videoFit: return L("Picture: Fit")
+        case .cycleAspect: return L("Next Aspect Ratio")
+        case .setAspect: return AspectRatio.name(v)
+        case .customAspect: return L("Custom Aspect Ratio…")
+        case .resetAspect: return L("Default Aspect Ratio")
         case .checkForUpdates: return L("Check for Updates…")
         }
     }
@@ -392,9 +454,11 @@ final class SettingsWindowController: NSWindowController {
     private let list = NSStackView()
     private let scroll = NSScrollView()
     private var scrollHeight: NSLayoutConstraint!
+    private var shortcutsOverhead: CGFloat?
     private let tabs = SettingsTabs()
-    private let generalVC = NSViewController(), shortcutsVC = NSViewController()
+    private let generalVC = NSViewController(), shortcutsVC = NSViewController(), subtitlesVC = NSViewController()
     private let general = GeneralPane()
+    private let subtitles = SubtitlesPane()
     private static let width: CGFloat = 560
     private var rows: [ShortcutRow] = []
     private var shownItems: [Shortcut] = []                   // the table the rows show once all are made (see pageChanged)
@@ -404,10 +468,12 @@ final class SettingsWindowController: NSWindowController {
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 420), styleMask: [.titled, .closable],
                            backing: .buffered, defer: false)
         super.init(window: win)
-        generalVC.view = general.view
+        generalVC.view = Self.scrolled(general.view)
+        subtitlesVC.view = Self.scrolled(subtitles.view)
+        for vc in [generalVC, subtitlesVC] { vc.preferredContentSize = NSSize(width: Self.width, height: Self.pageHeight(nil)) }
         shortcutsVC.view = buildContent()
         tabs.tabStyle = .toolbar
-        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard")] {
+        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble")] {
             let item = NSTabViewItem(viewController: vc)
             item.label = label
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
@@ -423,6 +489,7 @@ final class SettingsWindowController: NSWindowController {
     /// The General page's per-type button titles (harnesses: they are filled in off the main thread after the window shows).
     var generalButtonTitles: [String] { general.buttonTitles }
     var generalPaneForTest: GeneralPane { general }
+    var subtitlesPaneForTest: SubtitlesPane { subtitles }
 
     private func pageChanged() {
         let page = tabs.selectedTabViewItemIndex
@@ -430,7 +497,7 @@ final class SettingsWindowController: NSWindowController {
             shortcutsShown = true
             if rows.count == shownItems.count, shownItems == Shortcuts.shared.items { fitSelectedTab(); return }   // nothing changed since it was last shown: no relabelling or layout (about 60 ms for 100 rows)
             reload()
-        } else if page == 0 { general.refresh() }
+        } else if page == 0 { general.refresh() } else if page == 2 { subtitles.sync() }
         fitSelectedTab()
     }
 
@@ -438,6 +505,7 @@ final class SettingsWindowController: NSWindowController {
         super.showWindow(sender)
         if !fitting { lastFitted = (-1, 0); fitSelectedTab() }            // a close mid-animation may have left the frame between two heights
         if tabs.selectedTabViewItemIndex == 0 { general.refresh() }       // another app may have changed a default meanwhile
+        if !shortcutsShown { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in guard let self, !self.shortcutsShown else { return }; self.shortcutsShown = true; self.reload() } }   // rows built a few at a time before they are needed
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -451,8 +519,8 @@ final class SettingsWindowController: NSWindowController {
     private func fitSelectedTab() {
         guard let w = window else { return }
         let i = tabs.selectedTabViewItemIndex
-        let h = i == 1 ? shortcutsVC.preferredContentSize.height : general.fittingHeight        // (measured once: that page never changes size)
-        guard h > 0, lastFitted != (i, h) else { return }
+        let h = Self.pageHeight(w.screen)                         // one height for every page: switching never resizes the window
+        guard h > 0, lastFitted.1 != h else { return }
         var f = w.frame
         let newH = w.frameRect(forContentRect: NSRect(x: 0, y: 0, width: Self.width, height: h)).height
         f.origin.y += f.height - newH
@@ -464,12 +532,32 @@ final class SettingsWindowController: NSWindowController {
         } else { lastFitted = (i, h); w.setFrame(f, display: true) }
     }
 
+    /// Every page is this tall: up to 600 pt, less on a short screen; a longer page scrolls inside it.
+    static func pageHeight(_ s: NSScreen?) -> CGFloat { max(360, min(600, ((s ?? NSScreen.main)?.visibleFrame.height ?? 800) - 140)) }
+
+    /// A page in a scroll view as wide as the window and `pageHeight` tall.
+    private static func scrolled(_ page: NSView) -> NSView {
+        page.layoutSubtreeIfNeeded()
+        let fs = page.fittingSize
+        let doc = FlippedView(frame: NSRect(x: 0, y: 0, width: width, height: fs.height))
+        page.translatesAutoresizingMaskIntoConstraints = true
+        page.frame = doc.bounds; page.autoresizingMask = [.width]
+        doc.addSubview(page)
+        let sv = NSScrollView(frame: NSRect(x: 0, y: 0, width: width, height: pageHeight(nil)))
+        sv.drawsBackground = false; sv.hasVerticalScroller = true; sv.autohidesScrollers = true
+        sv.documentView = doc
+        sv.autoresizingMask = [.width, .height]
+        let box = NSView(frame: sv.frame); box.addSubview(sv)
+        return box
+    }
+
     private func buildContent() -> NSView {
         let root = NSView()
         let heading = NSTextField(labelWithString: L("Shortcuts"))
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
         let hint = NSTextField(wrappingLabelWithString: "Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself.")
-        hint.font = .systemFont(ofSize: 11)
+        hint.font = .systemFont(ofSize: 11); hint.preferredMaxLayoutWidth = 520         // without it the label is measured too tall (an empty band)
+        hint.setContentHuggingPriority(.required, for: .vertical); heading.setContentHuggingPriority(.required, for: .vertical)
         hint.textColor = .secondaryLabelColor
 
         list.orientation = .vertical
@@ -498,6 +586,8 @@ final class SettingsWindowController: NSWindowController {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
+        stack.setCustomSpacing(8, after: heading)
+        stack.setHuggingPriority(.required, for: .vertical); stack.distribution = .fill
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(stack)
@@ -519,18 +609,19 @@ final class SettingsWindowController: NSWindowController {
         let rowsRemoved = rows.count > items.count
         while rows.count > items.count { rows.removeLast().removeFromSuperview() }
         for (i, r) in rows.enumerated() { r.show(index: i, items[i]) }
-        var budget = rows.isEmpty ? 16 : 6
+        var budget = 3                                          // a row's first layout costs ~35 ms on macOS 27: a few per turn of the run loop, never a hang
         while rows.count < items.count, budget > 0 {
             let r = ShortcutRow(index: rows.count, shortcut: items[rows.count]) { [weak self] in self?.reload() }
             rows.append(r); list.addArrangedSubview(r); budget -= 1
         }
         let keep = scroll.contentView.bounds.origin.y          // editing a row must not jump the list
         // the list scrolls; the window grows with it up to 520 pt or what the screen can hold
-        let room = (window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
-        let cap = max(200, min(520, room - 260))
+        // the list fills what the fixed page height leaves under the heading and buttons
+        if shortcutsOverhead == nil { shortcutsVC.view.layoutSubtreeIfNeeded(); shortcutsOverhead = shortcutsVC.view.fittingSize.height - scrollHeight.constant }
+        let cap = max(120, Self.pageHeight(window?.screen) - (shortcutsOverhead ?? 140))
         if rowsRemoved || abs(scrollHeight.constant - cap) > 0.5 {          // not full height yet: measure
             list.layoutSubtreeIfNeeded()
-            scrollHeight.constant = min(list.fittingSize.height, cap)
+            scrollHeight.constant = cap
             shortcutsVC.view.layoutSubtreeIfNeeded()
             shortcutsVC.preferredContentSize = NSSize(width: Self.width, height: max(200, shortcutsVC.view.fittingSize.height))
             fitSelectedTab()
@@ -719,3 +810,6 @@ private final class KeyRecorder: NSButton {
 
     deinit { stop() }
 }
+
+/// Top-down coordinates, for a scroll view's document that starts at the top.
+final class FlippedView: NSView { override var isFlipped: Bool { true } }

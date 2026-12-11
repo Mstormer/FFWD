@@ -5,6 +5,7 @@ cd "${0:A:h}"
 APP=build/FFWD.app
 FF=Vendor/ffmpeg
 LAME=Vendor/lame
+DAV1D=Vendor/dav1d
 SPARKLE=Vendor/sparkle
 # Sparkle's public EdDSA key (the owner's, from Vendor/sparkle/bin/generate_keys --account flick; see CLAUDE.md "Updates").
 # (Made 2026-12-03; the private key is in the login keychain, account flick: the account keeps its old name, a new one would be a
@@ -16,6 +17,7 @@ SU_FEED_URL=https://raw.githubusercontent.com/Mstormer/FFWD/main/appcast.xml
 # without it the build is ad-hoc signed for this Mac only. Tools/notarize.sh then notarizes it (see SECURITY.md).
 FFWD_SIGN_IDENTITY=${FFWD_SIGN_IDENTITY:-${FLICK_SIGN_IDENTITY:-}}
 if [[ -n $FFWD_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime --timestamp -s "$FFWD_SIGN_IDENTITY"); else SIGN=(codesign --force -s -); fi
+[[ -f $DAV1D/lib/libdav1d.dylib ]] || Tools/build-dav1d.sh
 [[ -f $FF/lib/libavcodec.dylib ]] || Tools/build-ffmpeg.sh
 [[ -f $LAME/lib/libmp3lame.0.dylib ]] || Tools/build-lame.sh
 [[ -d $SPARKLE/Sparkle.framework ]] || Tools/fetch-sparkle.sh
@@ -25,9 +27,15 @@ swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -o $APP/Contents/MacOS/
 # the LGPL FFmpeg libraries, as separate dylibs (users may replace them with their own build)
 for l in libavformat.63 libavcodec.63 libavutil.61 libswscale.10 libswresample.7; do
   cp -L $FF/lib/$l.dylib $APP/Contents/Frameworks/
+  # libavcodec finds libdav1d beside itself (@loader_path); drop the build tree's path to it (the harnesses use that one)
+  [[ $l == libavcodec.63 ]] && install_name_tool -delete_rpath $PWD/$DAV1D/lib $APP/Contents/Frameworks/$l.dylib
   strip -x $APP/Contents/Frameworks/$l.dylib
   "${SIGN[@]}" $APP/Contents/Frameworks/$l.dylib
 done
+# the BSD dav1d AV1 decoder FFmpeg's libavcodec loads, a separate dylib too
+cp -L $DAV1D/lib/libdav1d.7.dylib $APP/Contents/Frameworks/
+strip -x $APP/Contents/Frameworks/libdav1d.7.dylib
+"${SIGN[@]}" $APP/Contents/Frameworks/libdav1d.7.dylib
 # the LGPL LAME MP3 encoder, a separate dylib for the same reason
 cp -L $LAME/lib/libmp3lame.0.dylib $APP/Contents/Frameworks/
 strip -x $APP/Contents/Frameworks/libmp3lame.0.dylib
@@ -49,6 +57,8 @@ CONF=$(sed -n 's/^#define FFMPEG_CONFIGURATION "\(.*\)"$/\1/p' Vendor/src/ffmpeg
 CONF="$CONF" awk '{ gsub("@FFMPEG_CONFIGURATION@", ENVIRON["CONF"]); print }' Player/Licenses.txt > $APP/Contents/Resources/Licenses.txt
 LAMEVER=$(sed -n 's/^VER=//p' Tools/build-lame.sh)
 { printf '\n------------------------------------------------------------------------------\nLAME: GNU Library General Public License version 2 (COPYING)\n------------------------------------------------------------------------------\n\n'; cat Vendor/src/lame-$LAMEVER/COPYING; } >> $APP/Contents/Resources/Licenses.txt
+DAV1DVER=$(sed -n 's/^VER=//p' Tools/build-dav1d.sh)
+{ printf '\n------------------------------------------------------------------------------\ndav1d: BSD 2-Clause licence (COPYING)\n------------------------------------------------------------------------------\n\n'; cat Vendor/src/dav1d-$DAV1DVER/COPYING; } >> $APP/Contents/Resources/Licenses.txt
 { printf '\n------------------------------------------------------------------------------\nSparkle: MIT licence (LICENSE, with the licences of the code it includes)\n------------------------------------------------------------------------------\n\n'; cat $SPARKLE/LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 { printf '\n------------------------------------------------------------------------------\nFFWD: GNU General Public License version 3\n\n'; cat LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 cp Player/Credits.html $APP/Contents/Resources/                 # shown in the About box
@@ -64,8 +74,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd</string>
 <key>CFBundleExecutable</key><string>FFWD</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.4.10</string>
-<key>CFBundleVersion</key><string>26</string>
+<key>CFBundleShortVersionString</key><string>0.4.11</string>
+<key>CFBundleVersion</key><string>27</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.2</string>
 <key>NSHighResolutionCapable</key><true/>

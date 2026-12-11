@@ -160,7 +160,11 @@ final class GeneralPane: NSObject {
         restoreAll.target = self; restoreAll.action = #selector(restoreAllDefaults)
         checkAll.title = L("Check All"); checkAll.bezelStyle = .rounded; checkAll.target = self; checkAll.action = #selector(setAllChecks(_:))
         uncheckAll.title = L("Uncheck All"); uncheckAll.bezelStyle = .rounded; uncheckAll.target = self; uncheckAll.action = #selector(setAllChecks(_:))
-        let top = NSStackView(views: [makeAll, restoreAll, checkAll, uncheckAll]); top.spacing = 8; top.setCustomSpacing(20, after: restoreAll)
+        makeAll.bezelColor = .controlAccentColor                   // the page's one main action
+        for b in [checkAll, uncheckAll] { b.controlSize = .small; b.font = .systemFont(ofSize: NSFont.smallSystemFontSize) }
+        let gap = NSView(); gap.setContentHuggingPriority(.init(1), for: .horizontal)
+        let top = NSStackView(views: [makeAll, restoreAll, gap, checkAll, uncheckAll]); top.spacing = 8
+        top.widthAnchor.constraint(equalToConstant: 520).isActive = true
         let off = Set(UserDefaults.standard.stringArray(forKey: Self.uncheckedKey) ?? [])
 
         rows.orientation = .vertical
@@ -202,7 +206,7 @@ final class GeneralPane: NSObject {
 
         let openHeading = NSTextField(labelWithString: L("When FFWD opens"))
         openHeading.font = .systemFont(ofSize: 15, weight: .semibold)
-        openPanel.setButtonType(.switch); openPanel.title = L("Show the Open dialog when FFWD opens")
+        openPanel.setButtonType(.switch); openPanel.title = L("Open dialog at launch")
         openPanel.state = Launch.opensPanel ? .on : .off
         openPanel.target = self; openPanel.action = #selector(openPanelChanged)
         let openHint = NSTextField(wrappingLabelWithString: L("Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well."))
@@ -220,9 +224,12 @@ final class GeneralPane: NSObject {
         videoHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
         syncVideoPrefs()
 
-        let stack = NSStackView(views: [heading, hint, top, rows, status, videoHeading, autoplayCheck, resumeCheck, videoHint, openHeading, openPanel, openHint, upHeading, autoCheck, upHint])
-        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        let stack = NSStackView(views: [openHeading, openPanel, openHint, videoHeading, autoplayCheck, resumeCheck, videoHint, heading, hint, top, rows, status, upHeading, autoCheck, upHint])
+        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
+        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 24, right: 20)
+        stack.setCustomSpacing(12, after: hint); stack.setCustomSpacing(12, after: top)       // a heading sits close to its section,
+        for v in [status, videoHint, openHint] { stack.setCustomSpacing(28, after: v) }          // and sections stand apart
+        for t in [hint, videoHint, openHint, upHint] { t.preferredMaxLayoutWidth = 520 }
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([

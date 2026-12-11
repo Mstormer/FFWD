@@ -110,14 +110,26 @@ enum MainMenu {
         // View
         let view = submenu(main, L("View"))
         group(view, [
-            { add(view, rows(.toggleFullScreen, .videoFit, .pictureInPicture, .airPlay)) },
+            { add(view, rows(.toggleFullScreen, .videoFit))
+              let aspectItem = NSMenuItem(title: L("Aspect Ratio"), action: nil, keyEquivalent: "")
+              let aspect = NSMenu(title: "Aspect Ratio")
+              aspectItem.submenu = aspect
+              view.addItem(aspectItem)
+              group(aspect, [
+                  { add(aspect, rows(.resetAspect)) },
+                  { add(aspect, rows(.setAspect)) },                  // table order: the presets as offered, then any the user added
+                  { add(aspect, rows(.customAspect)) },
+                  { add(aspect, rows(.cycleAspect)) },
+              ])
+              add(view, rows(.pictureInPicture, .airPlay)) },
             { add(view, rows(.toggleController, .pinControlBar, .togglePlaylist, .toggleInfo, .pinInfo))
               let subsItem = view.addItem(withTitle: L("Subtitles"), action: nil, keyEquivalent: "")
               let subs = NSMenu(title: "Subtitles")
               subs.delegate = app
               subsItem.submenu = subs
-              add(view, rows(.toggleSubtitles)) },
+              add(view, rows(.toggleSubtitles, .cycleSubtitles)) },
             { add(view, rows(.subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay)) },
+            { add(view, rows(.subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize)) },
         ])
 
         // Playback (app-specific: between View and Window)
@@ -284,12 +296,26 @@ extension AppDelegate: NSMenuDelegate {
 
     @objc func clearRecents(_ s: Any?) { NSDocumentController.shared.clearRecentDocuments(s) }
 
-    /// The most recently opened video that isn't already on screen (or the newest one, if all are).
+    /// The most recently opened video that isn't already on screen (or the newest one, if all are). Pressed again
+    /// while that window is still in front, the one opened before it, in the same window, back through the list
+    /// (macOS keeps 10 by default); a beep past the oldest. The list is the one from the first press, since each open reorders it.
+    private static var recentWalk: (list: [URL], i: Int, wc: PlayerWindowController)?
     @objc func openMostRecent(_ s: Any?) {
+        func same(_ a: URL?, _ b: URL) -> Bool { a?.standardizedFileURL.path == b.standardizedFileURL.path }
+        if let w = Self.recentWalk, windows.contains(where: { $0 === w.wc }), w.wc.window?.isKeyWindow == true, same(w.wc.url, w.list[w.i]) {
+            let others = Set(windows.filter { $0 !== w.wc }.compactMap { $0.url?.standardizedFileURL.path })
+            guard let n = w.list.indices.first(where: { $0 > w.i && !others.contains(w.list[$0].standardizedFileURL.path) && FileManager.default.fileExists(atPath: w.list[$0].path) })
+            else { NSSound.beep(); return }
+            Self.recentWalk?.i = n
+            NSDocumentController.shared.noteNewRecentDocumentURL(w.list[n])
+            w.wc.show([w.list[n]])
+            return
+        }
         let urls = NSDocumentController.shared.recentDocumentURLs.filter { FileManager.default.fileExists(atPath: $0.path) }
         let openPaths = Set(windows.compactMap { $0.url?.standardizedFileURL.path })
-        guard let u = urls.first(where: { !openPaths.contains($0.standardizedFileURL.path) }) ?? urls.first else { NSSound.beep(); return }
-        open(u)
+        guard let i = urls.firstIndex(where: { !openPaths.contains($0.standardizedFileURL.path) }) ?? urls.indices.first else { NSSound.beep(); return }
+        open(urls[i])
+        Self.recentWalk = windows.first(where: { same($0.url, urls[i]) }).map { (urls, i, $0) }
     }
 
     /// Table rows for the app-level commands (they work with no video open).
@@ -467,7 +493,7 @@ final class HelpWindow: NSWindowController {
         let text = NSMutableAttributedString(string: "FFWD is free software under the GNU General Public License version 3; its source is at "
             + "github.com/Mstormer/FFWD. "
             + "AVI, VOB, MPEG and transport streams, FLV, RealMedia, Ogg, WMV and other formats macOS can't play (DivX, "
-            + "MPEG-1/2, VC-1, DV, Opus, DTS, TrueHD, Vorbis, WMA…), sound-only files, and damaged MP4/MKV files are read and decoded with "
+            + "MPEG-1/2, VC-1, DV, Opus, DTS, TrueHD, Vorbis, WMA…), sound-only files, and damaged MP4/MKV files, and AV1 on Macs without an AV1 chip (with the dav1d decoder, BSD 2-Clause), are read and decoded with "
             + "libavformat, libavcodec, libavutil, libswscale and libswresample from the FFmpeg project (version 9.0.2, unmodified), licensed under the GNU Lesser "
             + "General Public License version 2.1 or later. They are separate libraries inside FFWD.app/Contents/Frameworks "
             + "and can be replaced with your own build. ", attributes: b)

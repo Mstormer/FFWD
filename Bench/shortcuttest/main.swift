@@ -111,7 +111,8 @@ if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 3 {
 
 if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 4 {
     // a 0.3.x table (version 3) gains the 0.4.0 rows once, where their keys are free (here the owner had G on Next Frame)
-    check(ud.integer(forKey: "shortcutsVersion") == 6, "the saved table moved to version 6")
+    check(ud.integer(forKey: "shortcutsVersion") == 8, "the saved table moved to version 8")
+    check(first.contains { $0.action == .cycleAspect && $0.key == "e" } && first.filter { $0.action == .setAspect }.count == AspectRatio.presets.count && first.contains { $0.action == .customAspect } && first.contains { $0.action == .resetAspect }, "the aspect ratio rows (E cycles them) were added in version 8")
     check(first.contains { $0.action == .videoFit && $0.key == "f" && $0.modifiers == NSEvent.ModifierFlags.shift.rawValue }, "Fit, Fill or Stretch (⇧F) was added")
     let shiftCmd = NSEvent.ModifierFlags([.shift, .command]).rawValue
     check(first.contains { $0.action == .newRecording && $0.key == "n" && $0.modifiers == shiftCmd }, "New Audio Recording moved from ⌃⌥⌘N to ⇧⌘N")
@@ -126,7 +127,7 @@ if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 4 {
 }
 
 if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 5 {
-    check(ud.integer(forKey: "shortcutsVersion") == 6, "the version-4 table moved to version 6")
+    check(ud.integer(forKey: "shortcutsVersion") == 8, "the version-4 table moved to version 8")
     check(first.contains { $0.action == .videoFit }, "Fit, Fill or Stretch was added")
     check(first.contains { $0.action == .newRecording && $0.key == "n" && $0.modifiers == NSEvent.ModifierFlags([.control, .option, .command]).rawValue }, "New Audio Recording keeps ⌃⌥⌘N: the owner's own row holds ⇧⌘N")
     check(first.contains { $0.action == .nextFrame && $0.key == "n" }, "the owner's row on ⇧⌘N is kept")
@@ -159,6 +160,9 @@ check(menuItems("File").contains { $0.title == "Open…" && $0.keyEquivalent == 
 check(["x", "c", "v", "a"].allSatisfy { Shortcuts.isReserved($0, NSEvent.ModifierFlags.command.rawValue) }, "the key recorder refuses ⌘X, ⌘C, ⌘V and ⌘A (the Edit menu owns them)")
 check(ShortcutAction.listed.filter { $0.addedIn040 }.allSatisfy { a in Shortcuts.shared.items.contains { $0.action == a } },
       "every 0.4.0 command has a row in the table, with its key or (where the user's own key was in the way) none")
+check(["Default Aspect Ratio", "Custom Aspect Ratio…", "Next Aspect Ratio"].allSatisfy { t in menuItems("View").contains { $0.title == t } } && AspectRatio.presets.allSatisfy { p in menuItems("View").contains { $0.title == p.name } },
+      "View › Aspect Ratio lists Default, every preset, Custom… and Next")
+check(Shortcuts.shared.items.first { $0.action == .cycleAspect }.map { $0.key == "e" || $0.key.isEmpty } == true && menuItems("View").first { $0.title == "Next Aspect Ratio" }.map { $0.keyEquivalent == "e" || $0.keyEquivalent.isEmpty } == true, "Next Aspect Ratio is on E (or has no key where the owner's own row held it)")
 do {   // the Edit menu has the standard text commands, so ⌘V pastes into the Open URL field, the subtitle search and the key fields
     for (t, k, sel) in [("Cut", "x", #selector(NSText.cut(_:))), ("Copy", "c", #selector(NSText.copy(_:))), ("Paste", "v", #selector(NSText.paste(_:))), ("Select All", "a", #selector(NSText.selectAll(_:)))] {
         check(menuItems("Edit").contains { $0.title == t && $0.keyEquivalent == k && $0.keyEquivalentModifierMask == .command && $0.action == sel && $0.target == nil }, "Edit › \(t) is on ⌘\(k.uppercased()), sent to whatever has focus")
@@ -291,12 +295,13 @@ if args.count > 3 {
     }
     hw.orderOut(nil)
 }
-// 7. the Settings window, both pages
+// 7. the Settings window, every page (Subtitles with a yellow text and an outline set, then reset)
 if args.count > 3 {
     let sw = SettingsWindowController.shared.window!
     _ = adopt(sw)
     SettingsWindowController.shared.reload()
-    for (page, tab) in [("general", 0), ("shortcuts", 1)] {
+    for (page, tab) in [("general", 0), ("shortcuts", 1), ("subtitles", 2)] {
+        if tab == 2 { SettingsWindowController.shared.subtitlesPaneForTest.setForTest(textColor: .systemYellow, outline: 2, outlineColor: .black) }
         SettingsWindowController.shared.select(tab: tab)
         for (name, ap) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             sw.appearance = NSAppearance(named: ap)
@@ -311,6 +316,7 @@ if args.count > 3 {
         }
     }
 }
+SubtitleStyle.reset()
 // 8. a real default-app round trip, only when asked: DEFAULTAPP=/Applications/FFWD.app. Keep TESTEXT to a type no other
 // app opens (.nut): changing one that another app holds may wait on a macOS confirmation nobody can answer here.
 if let app = ProcessInfo.processInfo.environment["DEFAULTAPP"] {

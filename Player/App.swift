@@ -232,7 +232,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         items = urls
         current = start
         let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let w = min(1280, screen.width * 0.7)
+        let w = max(urls.isEmpty ? PlayerSize.blankMinimum.width : 0, min(PlayerSize.width ?? min(1280, screen.width * 0.7), screen.width))   // the size the last player window was left at
         let rect = NSRect(x: screen.midX - w / 2, y: screen.midY - w * 9 / 32, width: w, height: w * 9 / 16)
         let win = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                            backing: .buffered, defer: false)
@@ -241,6 +241,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         win.backgroundColor = .black
         win.isMovableByWindowBackground = true
         win.collectionBehavior = [.fullScreenPrimary]
+        if urls.isEmpty { win.minSize = PlayerSize.blankMinimum }   // the blank window: smaller and the checkbox and controls run into each other (owner, 2026-12-11)
         host.frame = NSRect(origin: .zero, size: rect.size)
         win.contentView = host
         view = PlayerView(frame: host.bounds)
@@ -263,9 +264,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             Launch.opensPanel = on
             self?.view.badge(on ? L("Open dialog at launch: On") : L("Open dialog at launch: Off"))
         }
-        p.frame.origin = NSPoint(x: ((host.bounds.width - p.frame.width) / 2).rounded(), y: ((host.bounds.height - p.frame.height) / 2).rounded())
-        p.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
         host.addSubview(p, positioned: .above, relativeTo: view)
+        p.fit()
         prompt = p
     }
 
@@ -364,7 +364,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func togglePlaylist() {
-        guard items.count > 1 else { return }
+        guard items.count > 1 else { view.announce(L("The playlist shows when more than one video is open. Open a folder or several files.")); return }
         list.isHidden.toggle()
         host.needsLayout = true
         updateMenuKeys()
@@ -390,6 +390,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     func show(_ found: [URL]) {
         guard !found.isEmpty else { return }
         prompt?.removeFromSuperview(); prompt = nil
+        if window?.minSize == PlayerSize.blankMinimum { window?.minSize = NSSize(width: 200, height: 112) }
         items = found
         list.set(items, current: 0)
         list.isHidden = items.count < 2 || inPiP
@@ -453,7 +454,20 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
 
     private func updateMenuKeys() { MainMenu.setPlaylistMode(items.count > 1, visible: !list.isHidden) }
     func windowDidBecomeKey(_ n: Notification) { updateMenuKeys() }
-    func windowWillClose(_ n: Notification) { view.teardown(); onClose?() }
+
+    /// Full screen fills the screen whatever the video's shape: the window's fixed shape would put black bars either side, and
+    /// Stretch (or a chosen aspect ratio) could not reach the screen's edges. The shape comes back when leaving.
+    func window(_ window: NSWindow, willUseFullScreenContentSize proposedSize: NSSize) -> NSSize { proposedSize }
+    func windowWillEnterFullScreen(_ n: Notification) { window?.resizeIncrements = NSSize(width: 1, height: 1) }   // clears contentAspectRatio
+    func windowDidExitFullScreen(_ n: Notification) { view.fitWindow() }
+    func windowDidFailToEnterFullScreen(_ w: NSWindow) { view.fitWindow() }
+    func windowWillClose(_ n: Notification) { rememberSize(); view.teardown(); onClose?() }
+    func windowDidEndLiveResize(_ n: Notification) { rememberSize() }
+    /// A size the user chose, not full screen or Picture in Picture; the height follows each video's shape.
+    private func rememberSize() {
+        guard let w = window, !inPiP, !w.styleMask.contains(.fullScreen), w.frame.width >= PlayerSize.floor else { return }
+        PlayerSize.width = w.frame.width
+    }
 }
 
 /// Whether the macOS Open panel comes up by itself when FFWD opens with nothing to play (off: only the blank player).
@@ -461,7 +475,18 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
 /// default (how FFWD always behaved). A playlist moving on to its next video still plays; Resume off still remembers places,
 /// so switching it back on finds them.
 enum OpenPrefs {
-    static let autoplayKey = "autoplayOnOpen", resumeKey = "resumeOnOpen"
+    static let autoplayKey = "autoplayOnOpen", resumeKey = "resumeOnOpen", subtitlesKey = "subtitlesOnOpen"
+    /// Turn on subtitles when a video has any (its own text tracks or a file beside it), in the user's language if one matches.
+    /// On by default since it came in (a user, 2026-12-11: having to turn them on each time kept them on IINA).
+    /// Which subtitles come first, for turning them on and for ⇧C: a file beside the video (default) or the video's own tracks.
+    static var preferSidecars: Bool {
+        get { UserDefaults.standard.object(forKey: "preferSidecarSubtitles") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "preferSidecarSubtitles") }
+    }
+    static var subtitles: Bool {
+        get { UserDefaults.standard.object(forKey: subtitlesKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: subtitlesKey) }
+    }
     static var autoplay: Bool {
         get { UserDefaults.standard.object(forKey: autoplayKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: autoplayKey) }
@@ -469,6 +494,18 @@ enum OpenPrefs {
     static var resume: Bool {
         get { UserDefaults.standard.object(forKey: resumeKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: resumeKey) }
+    }
+}
+
+/// The width of the last player window the user sized; a new window opens at it (its height follows the video).
+enum PlayerSize {
+    static let key = "playerWindowWidth"
+    /// The smallest the blank window (nothing open yet) can be dragged to; with a video it can go smaller.
+    static let blankMinimum = NSSize(width: 380, height: 230)
+    static let floor: CGFloat = 200                      // narrowest width worth remembering
+    static var width: CGFloat? {
+        get { let v = UserDefaults.standard.double(forKey: key); return v > 0 ? max(floor, CGFloat(v)) : nil }
+        set { UserDefaults.standard.set(newValue.map(Double.init) ?? 0, forKey: key) }
     }
 }
 
@@ -487,7 +524,36 @@ final class OpenPrompt: NSView {
     var onOpen: (() -> Void)?
     var onToggle: ((Bool) -> Void)?
     let box = OpenBox()
-    let auto = NSButton(checkboxWithTitle: L("Show the Open dialog when FFWD opens"), target: nil, action: nil)
+    let auto = NSButton(checkboxWithTitle: L("Open dialog at launch"), target: nil, action: nil)
+
+    private let pill = CALayer()
+    private var resizeObserver: NSObjectProtocol?
+
+    /// Sized to its contents in the room the window has, so the rest of the window still drags: the dashed box shrinks
+    /// as the window does, then loses its hint, its title, and at last goes; the checkbox stays (owner, 2026-12-11).
+    func fit() {
+        guard let sv = superview else { return }
+        let room = sv.bounds.insetBy(dx: 16, dy: 0)
+        let top = room.maxY - 30, bottom = room.minY + 52             // clear of the title bar and the control bar
+        let avail = top - bottom
+        let boxH = min(170, avail - 52), w = min(420, room.width)
+        let showBox = boxH >= 64 && w >= 180
+        let h = showBox ? boxH + 52 : 40
+        frame = NSRect(x: (sv.bounds.midX - w / 2).rounded(), y: (bottom + (avail - h) / 2).rounded(), width: w, height: h)
+        box.isHidden = !showBox
+        box.frame = NSRect(x: 0, y: 52, width: w, height: max(0, boxH))
+        box.compact(boxH)
+        auto.frame.origin = NSPoint(x: ((w - auto.frame.width) / 2).rounded(), y: 9)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        pill.frame = auto.frame.insetBy(dx: -12, dy: -7); pill.cornerRadius = pill.frame.height / 2
+        CATransaction.commit()
+    }
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        if let o = resizeObserver { NotificationCenter.default.removeObserver(o); resizeObserver = nil }
+        superview?.postsFrameChangedNotifications = true
+        if let sv = superview { resizeObserver = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: sv, queue: .main) { [weak self] _ in self?.fit() } }
+    }
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: 420, height: 222))
@@ -500,7 +566,6 @@ final class OpenPrompt: NSView {
         auto.sizeToFit()
         auto.frame.origin = NSPoint(x: ((420 - auto.frame.width) / 2).rounded(), y: 9)
         // a faint pill behind it: an unchecked box on plain black is all but invisible
-        let pill = CALayer()
         pill.frame = auto.frame.insetBy(dx: -12, dy: -7)
         pill.cornerRadius = pill.frame.height / 2
         pill.backgroundColor = NSColor.white.withAlphaComponent(0.10).cgColor
@@ -520,6 +585,8 @@ final class OpenBox: NSView {
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: L("Drop a video here, or click to open"))
     private let hint = NSTextField(labelWithString: L("A folder opens as a playlist."))
+    /// Less as the box gets shorter: the hint goes first, then the title (the icon and the dashed edge stay).
+    func compact(_ h: CGFloat) { hint.isHidden = h < 130; title.isHidden = h < 95 }
     private var down = false { didSet { edge.fillColor = NSColor.white.withAlphaComponent(down ? 0.10 : hover ? 0.06 : 0.03).cgColor } }
     private var hover = false { didSet { edge.fillColor = NSColor.white.withAlphaComponent(down ? 0.10 : hover ? 0.06 : 0.03).cgColor } }
 
@@ -587,6 +654,18 @@ final class PlayerHost: NSView {
     private func urls(_ info: NSDraggingInfo) -> [URL] {
         (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
     }
+    /// Pinch on the blank window (no PlayerView to take it): resize about the centre, never under the blank minimum.
+    override func magnify(with e: NSEvent) {
+        guard let w = window, !w.styleMask.contains(.fullScreen), let screen = w.screen?.visibleFrame, e.magnification != 0 else { return }
+        let f = w.frame, aspect = f.width / max(1, f.height)
+        var width = min(max(f.width * (1 + e.magnification), w.minSize.width, PlayerSize.blankMinimum.width), screen.width)
+        var height = max(width / aspect, w.minSize.height)
+        if height > screen.height { height = screen.height; width = max(height * aspect, PlayerSize.blankMinimum.width) }
+        var r = NSRect(x: (f.midX - width / 2).rounded(), y: (f.midY - height / 2).rounded(), width: width.rounded(), height: height.rounded())
+        r.origin.x = min(max(r.minX, screen.minX), screen.maxX - r.width)
+        r.origin.y = min(max(r.minY, screen.minY), screen.maxY - r.height)
+        w.setFrame(r, display: true)
+    }
     override func draggingEntered(_ info: NSDraggingInfo) -> NSDragOperation { urls(info).isEmpty ? [] : .copy }
     override func performDragOperation(_ info: NSDraggingInfo) -> Bool {
         let u = urls(info)
@@ -611,6 +690,7 @@ final class PlayerView: NSView {
     private let captionOverlay = CaptionOverlay()
     private var mkv: MKVFile?
     private(set) var captionSources: [CaptionSource] = []
+    private var sidecarTitles: Set<String> = []                 // which of them came from a file beside the video (or dropped on it)
     private(set) var captionChoice: Int?                 // index into captionSources; nil = off
     private var lastCaptionChoice = 0
     private var knownSidecars = Set<String>()                // subtitle files already loaded, so a rescan only adds new ones
@@ -629,6 +709,7 @@ final class PlayerView: NSView {
     var startAudio: Int?                                    // carried over when the video is reopened for another audio track
     var startAt: Double?
     var startPaused = false
+    private var openingNotice = false
     var startCaption: String??                              // nil = leave alone, .some(nil) = off, else the title of the track to choose again (indexes change when the sources are rebuilt)
     var onReopen: ((_ audio: Int) -> Void)?
     /// The title yt-dlp found for a web page (shown instead of the address).
@@ -727,6 +808,15 @@ final class PlayerView: NSView {
     var captionShown: Bool { !captionOverlay.isHidden && !captionOverlay.shownText.isEmpty }
     var inPiP: Bool { pipOn() }
     var controlBarAlphaForTest: CGFloat { controls.alphaValue }
+    var subtitlesMenuTitlesForTest: [String] { let m = NSMenu(); fillSubtitlesMenu(m); if audioNames.count > 1 { m.addItem(NSMenuItem.sectionHeader(title: L("Audio"))); fillAudioMenu(m) }; return m.items.map(\.title) }
+    var captionFontSizeForTest: CGFloat { captionOverlay.fontSizeForTest }
+    var captionChoiceForTest: Int? { captionChoice }
+    var captionAttributedForTest: NSAttributedString { captionOverlay.attributedForTest }
+    var captionTitlesForTest: [String] { captionSources.map(\.title) }
+    var statusTextForTest: String { status.alphaValue > 0 ? status.stringValue : "" }
+    var volumeForTest: Float { backend?.volume ?? -1 }
+    func setVolumeForTest(_ v: Float) { setVolume(v) }
+    func doubleClickVolumeForTest() { controls.volumeSliderForTest.resetTo100() }
     var startInfo = false
     var soundState: (volume: Float, muted: Bool)? { backend.map { ($0.volume, $0.isMuted) } ?? startSound }
     /// Playing, or about to (still opening, or mid-seek with play to resume).
@@ -783,7 +873,7 @@ final class PlayerView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
-        scrubLayer.videoGravity = .resizeAspect
+        scrubLayer.videoGravity = .resizeAspect; scrubLayer.allowHDR()
         scrubLayer.isHidden = true
         // a stopped clock of its own: without one the layer's image queue polls the host clock about 60 times a second for as long as it holds a picture (the paused, trimmed state)
         var tb: CMTimebase?
@@ -858,6 +948,14 @@ final class PlayerView: NSView {
 
     func load(_ url: URL) {
         loadedURL = url
+        // a slow open (a file on a network drive, a big index to read) says so after a moment instead of a silent black window
+        openingNotice = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self, self.loadedURL == url, self.backend == nil, !self.openFailed, !self.tornDown, self.status.alphaValue == 0 else { return }
+            self.openingNotice = true
+            self.flash(self.status, url.isFileURL && !url.path.hasPrefix(NSHomeDirectory()) && url.path.hasPrefix("/Volumes/")
+                       ? L("Opening… a file on another drive can take a while") : L("Opening…"), hold: true, width: 420)
+        }
         Task { @MainActor in
             let opened = CACurrentMediaTime()
             var size = CGSize.zero
@@ -885,9 +983,14 @@ final class PlayerView: NSView {
                 else if !tornDown { openFailed = true; flash(status, L("yt-dlp couldn't find a video at this address"), hold: true, width: 420); return }
             }
             let hasVideo = (try? await asset.loadTracks(withMediaType: .video))?.isEmpty == false
-            let streamVideo = !remote && hasVideo && !MediaIndex.readsSamplesDirectly(url)
+            // AVFoundation lists no video for HEVC in MPEG-TS (only the sound), which left those files black: FFmpeg decides there
+            let mpegFamily = ["ts", "m2ts", "mts", "m2t", "tp", "trp", "mpg", "mpeg", "vob", "m2v"].contains(url.pathExtension.lowercased())
+            let ffVideo = !remote && !hasVideo && mpegFamily ? await Task.detached { FFDemux.hasVideo(url) }.value : false
+            let streamVideo = !remote && (hasVideo && !MediaIndex.readsSamplesDirectly(url) || ffVideo)
             let playable = try? await asset.load(.isPlayable)
-            if !streamVideo, playable == true {
+            // AVFoundation calls some files unplayable that VideoToolbox decodes fine ('hev1'-tagged 4K HDR MP4s): FFWD's own player takes them
+            let early = !streamVideo && playable != true && hasVideo && !remote && !forceAVPlayer ? await NativePlayback.make(asset: asset, audioIndex: startAudio) : nil
+            if !streamVideo, playable == true || early != nil {
                 playAsset = asset
                 // sound only (MP3, M4A, FLAC, Opus…): FFWD's own output changes speed without a gap; AVPlayer drops the sound for a moment.
                 // AirPlay still hands the file to AVPlayer (forceAVPlayer), and AVPlayer plays what FFmpeg here can't decode.
@@ -899,7 +1002,7 @@ final class PlayerView: NSView {
                     chapters = d.chapters
                     adopt(snd)
                     duration = snd.duration
-                } else if !remote, !forceAVPlayer, let (native, idx) = await NativePlayback.make(asset: asset, audioIndex: startAudio) {
+                } else if !remote, !forceAVPlayer, let (native, idx) = early != nil ? early : await NativePlayback.make(asset: asset, audioIndex: startAudio) {
                     // decodes only a few frames ahead: about 100 MB less than AVPlayer for 4K
                     adopt(native, index: idx, url)
                     audioNames = native.audioNames
@@ -923,18 +1026,20 @@ final class PlayerView: NSView {
                 size = (try? await asset.loadTracks(withMediaType: .video).first?.load(.naturalSize)) ?? .zero
             } else if remote {
                 openFailed = true; flash(status, L("Can't open this address"), hold: true); return
-            } else if let (mkv, idx) = await Task.detached(operation: { () -> (MKVFile, MediaIndex?)? in
+            } else if let (mkv, idx, lazy) = await Task.detached(operation: { () -> (MKVFile, MediaIndex?, MKVLazy?)? in
                           // Matroska natively: parse, index, and play without a demuxer library. The header first:
-                          // video only FFmpeg decodes (MPEG-2, VC-1…) skips the full index.
-                          guard let h = MKVFile(url: url, headerOnly: true), let hv = h.video, MKVCodecs.mayPlayNatively(hv),
-                                let m = MKVFile(url: url), m.video != nil else { return nil }
-                          guard let i = MediaIndex(mkv: m), ScrubEngine.canDecode(i) else { return (m, nil) }
-                          return (m, i)
+                          // video only FFmpeg decodes (MPEG-2, VC-1…) skips the full index. A big file with a seek index
+                          // plays from its first stretch at once; the whole table is read in the background (MKVLazy).
+                          guard let h = MKVFile(url: url, headerOnly: true), let hv = h.video, MKVCodecs.mayPlayNatively(hv) else { return nil }
+                          if let lz = MKVLazy(header: h) { return (lz.first.mkv, ScrubEngine.canDecode(lz.first.index) ? lz.first.index : nil, lz) }
+                          guard let m = MKVFile(url: url), m.video != nil else { return nil }
+                          guard let i = MediaIndex(mkv: m), ScrubEngine.canDecode(i) else { return (m, nil, nil) }
+                          return (m, i, nil)
                       }).value, let idx {
-                let native = NativePlayback(mkv: mkv, index: idx, audioIndex: startAudio)
+                let native = NativePlayback(mkv: mkv, index: idx, audioIndex: startAudio, stretches: lazy.map { ($0, $0.first) })
                 mkv.dropPlaybackPackets()
                 adopt(native, index: idx, url)
-                newIndex = idx
+                newIndex = lazy == nil ? idx : nil              // a stretch's index stays with the player; the scrub engine waits for the whole table
                 self.mkv = mkv
                 audioNames = mkv.audioTracks.count > 1 ? MKVCodecs.audioNames(mkv) : []
                 audioChoice = native.audioIndex
@@ -993,14 +1098,8 @@ final class PlayerView: NSView {
             applyVideoFit()
             if size.width == 0 { showSoundArt() }
             CATransaction.commit()
-            if size.width > 0 {
-                window?.contentAspectRatio = size
-                if let w = window, !w.styleMask.contains(.fullScreen) {
-                    var f = w.frame
-                    f.size.height = f.width * size.height / size.width
-                    w.setFrame(f, display: true)
-                }
-            }
+            videoSize = size
+            fitWindow()
             controls.duration = duration
             applyChapterMarks()
             let remembered = PlaybackMemory.delays(for: url)
@@ -1027,6 +1126,7 @@ final class PlayerView: NSView {
                 controls.setTime(0, playing: false)              // opened paused: show the first picture, ready for Play
                 backend.seek(to: 0) { [weak self] _ in self?.wakeClock() }
             }
+            if openingNotice { openingNotice = false; status.alphaValue = 0 }
             showControls()
             nowPlayingChanged()
             if let p = inheritedPlayer {                        // not taken (a file AVPlayer can't play): let the screen go
@@ -1038,6 +1138,15 @@ final class PlayerView: NSView {
             if let playAsset { Task { await loadAssetChapters(playAsset) } }
             screenshotAsset = playAsset
             syncAirPlayButton()                                 // the AirPlay button, now that the file is known to be one macOS can play
+            // A big Matroska file opened on a stretch: the whole table, read in the background, takes over, and with it
+            // come its subtitle tracks' cues, the scrub engine and the hover pictures.
+            if let native = backend as? NativePlayback, let lz = native.stretches,
+               let (whole, wholeIndex) = await lz.full(), !tornDown, self.backend === native {
+                native.useWhole(wholeIndex, mkv: whole)
+                whole.dropPlaybackPackets()
+                self.mkv = whole
+                newIndex = wholeIndex
+            }
             // Build the frame index off the main thread; until it lands, seeks go straight to the backend.
             await loadCaptions(from: url, asset: playAsset)
             if let c = startCaption, !tornDown { selectCaption(c.flatMap { t in captionSources.firstIndex { $0.title == t } }); startCaption = nil }
@@ -1090,6 +1199,7 @@ final class PlayerView: NSView {
     /// otherwise 4 Hz, with timer tolerance so macOS can coalesce wakeups. Saves energy during playback.
     private func tick() {
         inTick = true; defer { inTick = false }
+        applyVideoFit()                                       // a native player that woke from its suspend has a fresh layer
         if CACurrentMediaTime() - lastSaved > 5, backend?.isPlaying == true { savePosition(now: false) }
         if target == nil || trimmed, let b = backend {
             let t = trimmed ? shownSeconds : b.currentSeconds
@@ -1527,6 +1637,7 @@ final class PlayerView: NSView {
         let fresh = sidecars.filter { !knownSidecars.contains($0.0.path) }
         knownSidecars.formUnion(fresh.map { $0.0.path })
         sources += fresh.map { $0.1 }
+        sidecarTitles.formUnion(fresh.map { $0.1.title })
         captionSources = early + sources
         refreshCaptionButton()
         guard captionChoice == nil else { return }
@@ -1534,19 +1645,35 @@ final class PlayerView: NSView {
            let current = item.currentMediaSelection.selectedMediaOption(in: group),
            let i = sources.firstIndex(where: { if case .embedded(let o) = $0 { return o == current }; return false }) {
             captionChoice = early.count + i        // AVPlayer already applied the system caption preference
-        } else if MACaptionAppearanceGetDisplayType(.user) == .alwaysOn, let first = preferredCaption() {
+        } else if MACaptionAppearanceGetDisplayType(.user) == .alwaysOn || OpenPrefs.subtitles, let first = preferredCaption() {
             selectCaption(first)
         }
     }
 
     private func preferredCaption() -> Int? {
         let langs = (MACaptionAppearanceCopySelectedLanguages(.user).takeRetainedValue() as? [String] ?? []) + Locale.preferredLanguages
-        let usable = captionSources.indices.filter { if case .unsupported = captionSources[$0] { return false }; return true }
+        let usable = orderedCaptions()
         for l in langs {
             let code = String(l.prefix(2))
             if let i = usable.first(where: { captionSources[$0].title.lowercased().contains(Locale.current.localizedString(forLanguageCode: code)?.lowercased() ?? "~") }) { return i }
         }
         return usable.first
+    }
+
+    /// The usable subtitles, the preferred kind first (Settings › General: files beside the video, or the video's own tracks).
+    private func orderedCaptions() -> [Int] {
+        let usable = captionSources.indices.filter { if case .unsupported = captionSources[$0] { return false }; return true }
+        let side = usable.filter { sidecarTitles.contains(captionSources[$0].title) }, own = usable.filter { !sidecarTitles.contains(captionSources[$0].title) }
+        return OpenPrefs.preferSidecars ? side + own : own + side
+    }
+    /// ⇧C: the next subtitle in that order, round and round (C still turns them off and on).
+    func cycleSubtitles() {
+        let order = orderedCaptions()
+        guard !order.isEmpty else { flash(hud, L("No subtitles")); return }
+        let next = captionChoice.flatMap { order.firstIndex(of: $0) }.map { order[($0 + 1) % order.count] } ?? order[0]
+        captionIntent += 1
+        selectCaption(next)
+        flash(hud, String(format: L("Subtitles: %@"), captionSources[next].title))
     }
 
     private func selectCaption(_ i: Int?) {
@@ -1580,7 +1707,16 @@ final class PlayerView: NSView {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: L("Add Subtitle File…"), action: #selector(addSubtitleFile(_:)), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: L("Larger Subtitles"), action: #selector(largerSubtitles(_:)), keyEquivalent: "").isEnabled = SubtitleSize.scale < SubtitleSize.steps.last!
+        menu.addItem(withTitle: L("Smaller Subtitles"), action: #selector(smallerSubtitles(_:)), keyEquivalent: "").isEnabled = SubtitleSize.scale > SubtitleSize.steps.first!
+        menu.addItem(withTitle: L("Default Subtitle Size"), action: #selector(defaultSubtitleSize(_:)), keyEquivalent: "").isEnabled = SubtitleSize.scale != 1
     }
+
+    private func announceSubtitleSize() { flash(hud, String(format: L("Subtitle size %d%%"), Int((SubtitleSize.scale * 100).rounded()))) }
+    @objc func largerSubtitles(_ s: Any?) { if SubtitleSize.step(1) { announceSubtitleSize() } else { flash(hud, L("Subtitles are at their largest")) } }
+    @objc func smallerSubtitles(_ s: Any?) { if SubtitleSize.step(-1) { announceSubtitleSize() } else { flash(hud, L("Subtitles are at their smallest")) } }
+    @objc func defaultSubtitleSize(_ s: Any?) { SubtitleSize.scale = 1; announceSubtitleSize() }
 
     @objc func chooseCaption(_ s: NSMenuItem) {
         captionIntent += 1
@@ -1605,7 +1741,7 @@ final class PlayerView: NSView {
             guard !tornDown, loadedURL == url else { return }
             let new = found.filter { !knownSidecars.contains($0.0.path) }          // not dropped on the video meanwhile
             let first = new.isEmpty ? nil : captionSources.count
-            for (u, src) in new { knownSidecars.insert(u.path); captionSources.append(src) }
+            for (u, src) in new { knownSidecars.insert(u.path); captionSources.append(src); sidecarTitles.insert(src.title) }
             refreshCaptionButton()
             then(first)
         }
@@ -1651,6 +1787,7 @@ final class PlayerView: NSView {
         for u in urls {
             guard let src = CaptionParser.load(u) else { flash(hud, String(format: L("Can't read %@"), u.lastPathComponent)); continue }
             knownSidecars.insert(u.path)
+            sidecarTitles.insert(src.title)
             if let i = captionSources.firstIndex(where: { $0.title == src.title }) { captionSources[i] = src; first = first ?? i }
             else { captionSources.append(src); first = first ?? captionSources.count - 1 }
         }
@@ -1704,7 +1841,7 @@ final class PlayerView: NSView {
     /// loop stays when it is the same file again (an audio-track change), not for another video.
     func carry(from old: PlayerView, loop: Bool) {
         controlsPinned = old.controlsPinned; infoPinned = old.infoPinned
-        if loop { abA = old.abA; abB = old.abB }
+        if loop { abA = old.abA; abB = old.abB; aspect = old.aspect }      // reopened: the same video, so the same picture shape
     }
 
     private func applyChapterMarks() {
@@ -1917,6 +2054,11 @@ final class PlayerView: NSView {
     private func showSubtitlesMenu(from v: NSView) {
         let m = NSMenu()
         fillSubtitlesMenu(m)
+        if audioNames.count > 1 {                          // the sound tracks, beside the subtitles
+            m.addItem(.separator())
+            m.addItem(NSMenuItem.sectionHeader(title: L("Audio")))
+            fillAudioMenu(m)
+        }
         for i in m.items where i.action != nil { i.target = self }
         m.popUp(positioning: nil, at: NSPoint(x: 0, y: v.bounds.maxY + 4), in: v)
         scheduleHide()
@@ -1944,13 +2086,16 @@ final class PlayerView: NSView {
             case .nextVideo, .previousVideo: return playlistCount() > 1
             case .togglePlaylist:
                 item.title = playlistVisible() ? L("Hide Playlist") : L("Show Playlist")
-                return playlistCount() > 1
+                return true                                    // with one video it says why there is no list
             case .toggleInfo:
                 item.title = infoPanel.isHidden ? L("Show Info") : L("Hide Info")
                 return loadedURL != nil
             case .pinInfo: item.title = infoPinned ? L("Unpin Info") : L("Pin Info"); return loadedURL != nil
             case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
             case .videoFit: item.title = videoFit.menuTitle; return backend != nil
+            case .cycleAspect, .customAspect: if c.action == .customAspect { item.state = aspect.map { !AspectRatio.isPreset($0) } == true ? .on : .off }; return backend != nil && videoSize.width > 0
+            case .setAspect: item.state = aspect.map { abs($0 - c.value) < 0.001 } == true ? .on : .off; return backend != nil && videoSize.width > 0
+            case .resetAspect: item.state = aspect == nil ? .on : .off; return backend != nil && videoSize.width > 0
             case .nextFrame, .previousFrame: return index != nil
             case .setSpeed: item.state = abs(rate - Float(c.value)) < 0.001 ? .on : .off
             case .toggleFullScreen:                  // a plain-key row (the ⌘ and keyless ones are the window's own item)
@@ -1983,6 +2128,8 @@ final class PlayerView: NSView {
     private var controlsHiddenByUser = false
     private var rateBeforeReset: Float?
 
+    /// Runs a command as its key would (harnesses).
+    func run(_ a: ShortcutAction, value: Double = 0) { perform(Shortcut(action: a, key: "", modifiers: 0, value: value)) }
     private func perform(_ sc: Shortcut) {
         let v = Float(sc.value)
         func round2(_ r: Float) -> Float { (r * 100).rounded() / 100 }
@@ -2018,6 +2165,10 @@ final class PlayerView: NSView {
         case .pinInfo: togglePinInfo()
         case .pinControlBar: togglePinControls()
         case .videoFit: cycleVideoFit()
+        case .cycleAspect: cycleAspect()
+        case .setAspect: setAspect(Double(v))
+        case .customAspect: askCustomAspect()
+        case .resetAspect: setAspect(nil)
         case .toggleInfo: toggleInfo(nil); flash(hud, L(infoPanel.isHidden ? "Info Off" : "Info On"))
         case .toggleFullScreen: goFullScreen()
         case .closeWindow: window?.performClose(nil)
@@ -2034,6 +2185,10 @@ final class PlayerView: NSView {
         case .subtitleDelayEarlier: changeSubtitleDelay(-sc.value)
         case .subtitleDelayLater: changeSubtitleDelay(sc.value)
         case .resetSubtitleDelay: changeSubtitleDelay(nil)
+        case .cycleSubtitles: cycleSubtitles()
+        case .subtitlesLarger: largerSubtitles(nil)
+        case .subtitlesSmaller: smallerSubtitles(nil)
+        case .resetSubtitleSize: defaultSubtitleSize(nil)
         case .nextChapter: goToChapter(next: true)
         case .previousChapter: goToChapter(next: false)
         case .screenshot: takeScreenshot()
@@ -2182,14 +2337,81 @@ final class PlayerView: NSView {
         CATransaction.begin(); CATransaction.setDisableActions(true); applyVideoFit(); CATransaction.commit()
         flash(hud, videoFit.menuTitle)
     }
+    /// The shape the picture is drawn in: the chosen aspect ratio, else the video's own.
+    private var shape: CGSize { aspect.map { CGSize(width: $0 * 1000, height: 1000) } ?? videoSize }
+    /// The video's own shape (zero for sound only).
+    private(set) var videoSize = CGSize.zero
+    /// Where the picture goes inside the player, for a chosen aspect ratio: whole (Fit), covering with the edges cut (Fill), or the
+    /// whole area (Stretch). With no ratio chosen the layers fill the area and the layer's own gravity does the same (`videoFit.gravity`).
+    private func pictureRect() -> CGRect {
+        let b = videoHost.bounds
+        guard let a = aspect, b.width > 0, b.height > 0, videoFit != .stretch else { return b }
+        let wide = b.width / b.height > a                       // the player is wider than the picture
+        let w = (wide == (videoFit == .fit)) ? b.height * a : b.width, h = (wide == (videoFit == .fit)) ? b.height : b.width / a
+        return CGRect(x: b.midX - w / 2, y: b.midY - h / 2, width: w, height: h)
+    }
     private func applyVideoFit() {
-        let g = videoFit.gravity
+        // with a ratio chosen the layers are shaped to it and stretched into that shape; else gravity does it. Every layer is
+        // fixed here, not only the current one: a suspended native player brings back a new layer (revive), and the scrub layer is separate.
+        let g = aspect == nil ? videoFit.gravity : .resize, r = pictureRect()
+        let b = videoHost.bounds
         func set(_ l: CALayer) {
+            let want = aspect == nil ? b : r
             if let p = l as? AVPlayerLayer { if p.videoGravity != g { p.videoGravity = g } }
             else if let d = l as? AVSampleBufferDisplayLayer { if d.videoGravity != g { d.videoGravity = g } }
-            l.sublayers?.forEach(set)
+            else { l.sublayers?.forEach(set); return }
+            if l.frame != want { l.frame = want }
         }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        videoHost.masksToBounds = true; layer?.masksToBounds = true
         set(videoHost); set(scrubLayer)
+        CATransaction.commit()
+    }
+    /// The aspect ratio chosen for this video (width over height); nil = the video's own. Kept for this playback only: a new video is a new view.
+    private(set) var aspect: Double?
+    /// The window takes the picture's shape (not in full screen: there it fills the screen, and the shape comes back on leaving).
+    func fitWindow() {
+        let s = shape
+        guard s.width > 0, s.height > 0, let w = window, !w.styleMask.contains(.fullScreen) else { return }
+        w.contentAspectRatio = s
+        var f = w.frame
+        f.size.height = f.width * s.height / s.width
+        if let vis = w.screen?.visibleFrame, f.height > vis.height {   // a remembered width with a tall video: fit the screen
+            f.size = NSSize(width: vis.height * s.width / s.height, height: vis.height)
+        }
+        if let vis = w.screen?.visibleFrame { f.origin.y = max(vis.minY, min(f.origin.y, vis.maxY - f.height)) }
+        if f != w.frame { w.setFrame(f, display: true) }
+    }
+    func setAspect(_ r: Double?, badge: Bool = true) {
+        if onAirPlayScreen { flash(hud, L("Aspect ratios don't apply on AirPlay")); return }
+        aspect = r
+        applyVideoFit()
+        fitWindow()
+        if badge { flash(hud, String(format: L("Aspect Ratio: %@"), r.map(AspectRatio.name) ?? L("Default"))) }
+    }
+    /// Default, then each preset, then Default again.
+    func cycleAspect() {
+        let all = AspectRatio.presets.map(\.ratio)
+        guard let a = aspect, let i = all.firstIndex(where: { abs($0 - a) < 0.001 }) else { setAspect(aspect == nil ? all[0] : nil); return }
+        setAspect(i + 1 < all.count ? all[i + 1] : nil)
+    }
+    /// Custom…: asks for W:H in a sheet.
+    func askCustomAspect() {
+        guard let w = window else { return }
+        let alert = NSAlert()
+        alert.messageText = L("Custom Aspect Ratio")
+        alert.informativeText = L("Enter the width and height of the picture, such as 16:9 or 2.2:1.")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
+        field.stringValue = aspect.map(AspectRatio.name) ?? ""
+        field.placeholderString = "16:9"
+        alert.accessoryView = field
+        alert.addButton(withTitle: L("Set"))
+        alert.addButton(withTitle: L("Cancel"))
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: w) { [weak self] r in
+            guard let self, r == .alertFirstButtonReturn else { return }
+            if let v = AspectRatio.parse(field.stringValue) { self.setAspect(v) } else { self.flash(self.hud, L("That is not an aspect ratio")) }
+        }
     }
     var videoGravities: [AVLayerVideoGravity] {
         var out: [AVLayerVideoGravity] = []
@@ -2356,7 +2578,8 @@ final class ControlBar: NSView {
     private let durLabel = PressLabel(labelWithString: "0:00")
     private let rateButton = NSButton()
     private let muteButton = NSButton()
-    private let volume = NSSlider(value: 1, minValue: 0, maxValue: Double(Boost.maxVolume), target: nil, action: nil)
+    var volumeSliderForTest: VolumeSlider { volume }
+    private let volume = VolumeSlider(value: 1, minValue: 0, maxValue: Double(Boost.maxVolume), target: nil, action: nil)
     private let gradient = CAGradientLayer()
     var onPlay: (() -> Void)?
     var onRate: ((NSView) -> Void)?
@@ -2463,7 +2686,8 @@ final class ControlBar: NSView {
         volume.trackFillColor = .white
         volume.target = self; volume.action = #selector(slideVolume)
         volume.setAccessibilityLabel(L("Volume"))
-        volume.toolTip = L("Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%")
+        volume.toolTip = L("Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%")
+        volume.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: L("Set volume to 100%")) { [weak self] in self?.volume.resetTo100(); return true }])
         [play, muteButton, volume, timeLabel, scrubber, durLabel, rateButton, captionsButton, fullButton].forEach(addSubview)
         setTime(0, playing: true)
         setVolume(1, muted: false)
@@ -2897,5 +3121,14 @@ extension URL {
     var shownName: String {
         let n = lastPathComponent
         return isFileURL || (!n.isEmpty && n != "/") ? n : (host ?? "Stream")
+    }
+}
+
+/// The control bar's volume slider: a double-click sets 100% (the middle, before the boost).
+final class VolumeSlider: NSSlider {
+    func resetTo100() { doubleValue = 1; sendAction(action, to: target) }
+    override func mouseDown(with e: NSEvent) {
+        if e.clickCount == 2 { resetTo100(); return }
+        super.mouseDown(with: e)
     }
 }
