@@ -481,7 +481,7 @@ final class HelpWindow: NSWindowController {
             + "It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
 
         heading("HDR Video")
-        paragraph(NSAttributedString(string: "Settings › General › HDR video sets how HDR10, HLG and HDR10+ video looks; View › Vivid (\(shortcutLabel(.toggleHDRMode))) switches it while a video plays. "
+        paragraph(NSAttributedString(string: "Settings › General › HDR video sets how HDR10, HLG and HDR10+ video looks; View › Vivid or Default (\(shortcutLabel(.toggleHDRMode))) switches it while a video plays. "
             + "Default: macOS shows it with your screen's extra brightness. Vivid: FFWD maps it itself. On a normal screen mid-tones come out brighter and colours fuller; "
             + "on an HDR screen bright highlights are fitted to what the screen can show. Vivid also shows standard video with the 2.4 curve films are graded for: deeper shadows and richer colour. Files macOS plays itself look the same either way (rotated, with built-in captions, web addresses, AirPlay).", attributes: b))
 

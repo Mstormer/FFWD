@@ -2139,7 +2139,7 @@ final class PlayerView: NSView {
             case .pinInfo: item.title = infoPinned ? L("Unpin Info") : L("Pin Info"); return loadedURL != nil
             case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
             case .videoFit: item.title = videoFit.menuTitle; return backend != nil
-            case .toggleHDRMode: item.state = HDRMode.current == .vivid ? .on : .off; return true
+            case .toggleHDRMode: item.title = HDRMode.current == .vivid ? L("Default") : L("Vivid"); item.state = .off; return true   // names the look it switches to, like Show/Hide Info
             case .cycleAspect, .customAspect: if c.action == .customAspect { item.state = aspect.map { !AspectRatio.isPreset($0) } == true ? .on : .off }; return backend != nil && videoSize.width > 0
             case .setAspect: item.state = aspect.map { abs($0 - c.value) < 0.001 } == true ? .on : .off; return backend != nil && videoSize.width > 0
             case .resetAspect: item.state = aspect == nil ? .on : .off; return backend != nil && videoSize.width > 0
