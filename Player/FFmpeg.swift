@@ -631,7 +631,8 @@ final class FFVideo {
     }
 
     /// Frees the pixel buffers the pool keeps for reuse (a drag leaves several 4K ones behind); playing makes them again.
-    func trimPool() { if let pool { CVPixelBufferPoolFlush(pool, []) } }
+    /// `.excessBuffers`: all spare ones now (a plain flush drops only those idle past the pool's age limit).
+    func trimPool() { if let pool { CVPixelBufferPoolFlush(pool, .excessBuffers) } }
 
     func seek(to seconds: Double) {
         dec.flush()
@@ -836,10 +837,10 @@ extension FFVideo {
             if let shown, abs(known.t - shown) < 0.0005 { return (nil, known.t) }
             if let closer, known.t < closer - 0.0005 { return (nil, known.t) }
         }
-        func read() -> Double? {
+        func read(noting: Bool) -> Double? {
             for _ in 0..<3000 {                          // a damaged file may have none for a long way: give up rather than read it all
                 guard demux.next(pkt) else { return nil }
-                note(pkt)
+                if noting { note(pkt) }
                 if pkt.pointee.flags & AV_PKT_FLAG_KEY != 0, let t = time(pkt) { return t }
                 av_packet_unref(pkt)
             }
@@ -847,12 +848,13 @@ extension FFVideo {
         }
         var k: Double?
         if let known, demux.seek(byte: known.pos) {
-            k = read()
-            if let t = k, abs(t - known.t) > 0.002 { av_packet_unref(pkt); k = nil }       // not where the index said: seek as usual
+            k = read(noting: false)                      // nothing noted until it is known to be where the index said
+            if let t = k, abs(t - known.t) > 0.002 { av_packet_unref(pkt); k = nil }       // not there: seek as usual
+            Trace.log(String(format: "scrub byte seek for %.2f %@", known.t, k == nil ? "missed" : "landed"))
         }
         if k == nil {
             demux.reset(at: seconds)                     // checked to land at or before the target (TS and PS seeks can land seconds late)
-            k = read()
+            k = read(noting: true)
         }
         guard let k else { return nil }
         if let shown, abs(k - shown) < 0.0005 { av_packet_unref(pkt); return (nil, k) }
@@ -886,6 +888,7 @@ final class FFKeyIndex {
 
     init(url: URL) {
         DispatchQueue.global(qos: .utility).async { [found, stop] in
+            let t0 = CACurrentMediaTime()
             guard let d = FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO), let pkt = av_packet_alloc() else { return }
             var p: UnsafeMutablePointer<AVPacket>? = pkt
             defer { av_packet_free(&p) }
@@ -898,6 +901,7 @@ final class FFKeyIndex {
                 if n % 256 == 0, CACurrentMediaTime() - told > 0.2 { told = CACurrentMediaTime(); found.value = (keys, last) }     // usable as it goes
             }
             found.value = (keys, stop.value ? last : .infinity)
+            Trace.log(String(format: "scrub index %d keyframes to %.1f s in %.0f ms%@", keys.count, last, (CACurrentMediaTime() - t0) * 1000, stop.value ? " (stopped)" : ""))
         }
     }
 
@@ -1242,7 +1246,8 @@ final class FFPlayback: Playback {
                 if soft, took > 0.03 { slowJumps += 1 }
             } else {
                 stretchKey = k
-                if index == nil { index = FFKeyIndex(url: video.url) }
+                // two seconds or more from its keyframe: the spacing is long enough for the index to pay
+                if index == nil, a - k > 2 { index = FFKeyIndex(url: video.url) }
             }
             scrubDone = n
             // the exact frame is further on: decode on from the keyframe, unless the pointer has already moved. Where

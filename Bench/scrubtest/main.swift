@@ -90,8 +90,15 @@ for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
     let dur = wc.view.duration
     print(String(format: "%@ (%@, %.1f s): idle %@ | playing %@, %.0f%% CPU | paused 6 s after playing %@", url.lastPathComponent, String(describing: type(of: wc.view.backend ?? b0)), dur, idleMem, playMem, playCPU, pausedMem))
 
+    if let n = ProcessInfo.processInfo.environment["SCRUB_SEEKS"].flatMap(Int.init) {   // plain exact seeks (a click on the bar), to compare memory with
+        for i in 0..<n { wc.view.backend?.seek(to: start + dur * (0.2 + 0.6 * Double(i) / Double(max(1, n - 1))), completion: { _ in }); spin(1.5) }
+        spin(6); print("  \(n) exact seeks, 6 s after: \(mem())")
+    }
     let only = CommandLine.arguments.first { $0.hasPrefix("--only=") }.map { String($0.dropFirst(7)) }
-    for shape in ["sweep", "bursts", "sweep from playing"] where only == nil || shape == only {
+    // --repeat=N: the drags N times, memory read 6 s after each round (does anything pile up?); --nodrag: none (a run to compare against)
+    let rounds = CommandLine.arguments.first { $0.hasPrefix("--repeat=") }.flatMap { Int($0.dropFirst(9)) } ?? 1
+    let noDrag = CommandLine.arguments.contains("--nodrag")
+    for (ri, shape) in Array(repeating: ["sweep", "bursts", "sweep from playing"], count: rounds).joined().enumerated() where !noDrag && (only == nil || shape == only) {
         let fromPlaying = shape.hasSuffix("playing")
         if fromPlaying != (wc.view.backend?.isPlaying == true) { wc.view.togglePlay() }
         spin(1)
@@ -154,11 +161,18 @@ for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
                      q(waits, 0.5) * 1000, q(waits, 0.9) * 1000, (waits.last ?? .nan) * 1000,
                      exactAfter * 1000, dragCPU, endMem, dark == true ? " DARK" : ""))
         spin(fromPlaying ? 1 : 0.5)
+        if rounds > 1, only != nil || ri % 3 == 2 {
+            if wc.view.backend?.isPlaying == true { wc.view.togglePlay() }
+            spin(6); print("  round \(only != nil ? ri / 3 + 1 : ri / 3 + 1), 6 s after: \(mem())")
+        }
     }
     if wc.view.backend?.isPlaying == true { wc.view.togglePlay() }
     spin(6)
     print("  6 s after the last drag (paused): \(mem())")
     if let w = Double(ProcessInfo.processInfo.environment["SCRUB_LATER"] ?? "") { spin(w); print("  \(Int(w + 6)) s after: \(mem())") }
+    if ProcessInfo.processInfo.environment["SCRUB_PLAYAFTER"] != nil {     // does playing again give it back, or is it what playing holds anyway?
+        wc.view.togglePlay(); spin(3); wc.view.togglePlay(); spin(6); print("  played 3 s more, paused 6 s: \(mem())")
+    }
     // what is really on screen: press at 30 %, hold; move to 70 %: just after the jump, and after resting (the exact
     // frame, decoded on in software on a slow stream); let go. The first two must differ, nothing may be dark, and the
     // jump's picture (VideoToolbox's on a slow H.264/HEVC stream) should be about as bright as the exact one
