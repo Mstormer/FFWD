@@ -7,6 +7,18 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.4.13</title>
+      <pubDate>Fri, 11 Dec 2026 23:59:03 +0000</pubDate>
+      <sparkle:version>29</sparkle:version>
+      <sparkle:shortVersionString>0.4.13</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Live scrubbing for every format</h3>
+<p>Dragging the seek bar or swiping sideways with two fingers now shows the video as you go in TS, AVI, VOB, MPG, FLV, WMV and RM files too, even 4K HDR recordings. Let go and the exact frame appears.</p>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.4.13-update.zip" type="application/zip" sparkle:edSignature="avhH+umPmwDTqoZymu4nQr5Szti9AYatcfmNmvlDriIUH/SOq80UkpSUObGzyrCqZryqNk8Hv7R8glE65dY9Bw==" length="15948018"/>
+    </item>
+    <item>
       <title>Version 0.4.12</title>
       <pubDate>Fri, 11 Dec 2026 22:28:12 +0000</pubDate>
       <sparkle:version>28</sparkle:version>
