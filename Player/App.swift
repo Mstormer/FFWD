@@ -197,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var recordAfterPanel = false
     @objc private func recordFromOpenPanel(_ s: Any?) { recordAfterPanel = true; mediaPanel.cancel(nil) }
 
-    private func buildMenu() { NSApp.mainMenu = MainMenu.build(self) }
+    private func buildMenu() { NSApp.mainMenu = MainMenu.build(self); MainMenu.titleHDRItems() }
 }
 
 // MARK: - Window

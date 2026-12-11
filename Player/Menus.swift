@@ -27,9 +27,22 @@ enum MainMenu {
     /// The menu follows the table: any change to it rebuilds the menu.
     private static let followsTable: NSObjectProtocol = NotificationCenter.default.addObserver(forName: Shortcuts.changed, object: nil, queue: .main) { _ in scheduleRebuild() }
 
+    /// View › Vivid names the look it switches to; renamed on every change too, not only when the menu is checked on opening.
+    private static let followsHDR: NSObjectProtocol = NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { _ in titleHDRItems() }
+    static func titleHDRItems() {
+        func walk(_ m: NSMenu?) {
+            for i in m?.items ?? [] {
+                if (i.representedObject as? Command)?.action == .toggleHDRMode { i.title = HDRMode.current == .vivid ? L("Default") : L("Vivid"); i.state = .off }
+                walk(i.submenu)
+            }
+        }
+        walk(NSApp.mainMenu)
+    }
+
     static func build(_ app: AppDelegate) -> NSMenu {
         self.app = app
         _ = followsTable
+        _ = followsHDR
         let all = entries
         let main = NSMenu()
         /// The rows for these commands, in the order given (ties keep table order).
@@ -228,7 +241,7 @@ enum MainMenu {
         rebuildPending = true
         DispatchQueue.main.async {
             rebuildPending = false
-            if let app { NSApp.mainMenu = build(app) }
+            if let app { NSApp.mainMenu = build(app); titleHDRItems() }
         }
     }
 
