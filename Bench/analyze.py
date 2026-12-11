@@ -133,7 +133,7 @@ def summarise(run):
             first.append((ch[0][0] - d) * 1000); final.append((ch[-1][0] - d) * 1000)
             kfl.append(ch[-1][1] in kf)
             depths.append(depth(kf, ch[-1][1]))
-        r.update(clicks=len(downs), responded=len(first),
+        r.update(clicks=len(downs), responded=len(first), first_each_ms=first,
                  first_picture_ms=statistics.median(first) if first else None,
                  final_picture_ms=statistics.median(final) if final else None,
                  final_p90_ms=sorted(final)[int(len(final) * 0.9) - 1] if final else None,

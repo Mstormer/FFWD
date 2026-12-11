@@ -34,3 +34,4 @@ Bench/lanetest/lanetest
 Bench/swipetest/swipetest
 Bench/energy/energy*
 Bench/perftest/perftest[-0-9]*
+Bench/pointer-home
