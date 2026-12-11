@@ -48,6 +48,12 @@
 
 Download the latest `FFWD-x.y.z.dmg` from [Releases](../../releases), open it and drag FFWD to Applications. Releases are signed with a Developer ID and notarized by Apple (see [SECURITY.md](SECURITY.md)).
 
+Or install with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask mstormer/tap/ffwd
+```
+
 To build it yourself:
 
 ```bash
