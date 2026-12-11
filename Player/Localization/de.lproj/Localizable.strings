@@ -186,6 +186,7 @@
 "Nothing left. Undo with ⌘Z." = "Nichts mehr übrig. Mit ⌘Z widerrufen.";
 "Off" = "Aus";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Aus: FFWD öffnet einen leeren Player, auf den du ein Video ziehen oder den du anklicken kannst, um eines zu wählen. Ein: Zusätzlich erscheint der Öffnen-Dialog.";
+"Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped." = "Aus: Ein Video öffnet pausiert auf seinem ersten Bild bzw. beginnt am Anfang. Eine Wiedergabeliste spielt trotzdem mit dem nächsten Video weiter, und FFWD merkt sich weiterhin, wo du aufgehört hast.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg kann hier einen oder zwei Kanäle enthalten; diese Aufnahme hat %d.";
 "Onboarding" = "Einführung";
 "Only %@ is selected. Delete silences this part, Trim the rest." = "Nur %@ ist ausgewählt. „Löschen“ schaltet diesen Teil stumm, „Kürzen“ den Rest.";
@@ -219,6 +220,7 @@
 "Pin Info" = "Informationen anheften";
 "Play" = "Wiedergabe";
 "Play this page with yt-dlp?" = "Diese Seite mit yt-dlp abspielen?";
+"Play videos when they open" = "Videos beim Öffnen abspielen";
 "Play/Pause" = "Wiedergabe/Pause";
 "Playback" = "Wiedergabe";
 "Playback position" = "Wiedergabeposition";
@@ -256,6 +258,7 @@
 "Restore Checked" = "Markierte wiederherstellen";
 "Restore Defaults" = "Standardwerte wiederherstellen";
 "Restoring… macOS may ask you to confirm each change." = "Wird wiederhergestellt … macOS fragt eventuell bei jeder Änderung nach einer Bestätigung.";
+"Resume where you left off" = "Dort fortsetzen, wo du aufgehört hast";
 "Resuming at %@" = "Fortsetzen bei %@";
 "Sample rate" = "Abtastrate";
 "Save Screenshot" = "Bildschirmfoto sichern";
@@ -361,6 +364,7 @@
 "Waveform of the recording" = "Wellenform der Aufnahme";
 "Welcome to FFWD" = "Willkommen bei FFWD";
 "When FFWD opens" = "Beim Start von FFWD";
+"When a video opens" = "Beim Öffnen eines Videos";
 "Window" = "Fenster";
 "Windows Media" = "Windows Media";
 "Yes" = "Ja";

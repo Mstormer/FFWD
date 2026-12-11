@@ -186,6 +186,7 @@
 "Nothing left. Undo with ⌘Z." = "남은 것이 없습니다. ⌘Z로 실행 취소하세요.";
 "Off" = "끔";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "끔: FFWD이 빈 플레이어를 엽니다. 비디오를 놓거나 클릭하여 고르세요. 켬: 열기 대화상자도 표시합니다.";
+"Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped." = "끔: 동영상이 첫 화면에서 일시 정지된 채로 열리거나 처음부터 시작됩니다. 재생 목록은 다음 동영상으로 계속 넘어가며, FFWD는 멈춘 위치를 계속 기억합니다.";
 "Ogg can hold one or two channels here; this recording has %d." = "여기서 Ogg는 1채널 또는 2채널을 담을 수 있습니다. 이 녹음은 %d채널입니다.";
 "Onboarding" = "시작하기";
 "Only %@ is selected. Delete silences this part, Trim the rest." = "%@만 선택됨. 삭제는 이 부분을, 다듬기는 나머지를 무음으로 만듭니다.";
@@ -219,6 +220,7 @@
 "Pin Info" = "정보 고정";
 "Play" = "재생";
 "Play this page with yt-dlp?" = "이 페이지를 yt-dlp로 재생할까요?";
+"Play videos when they open" = "열 때 동영상 재생";
 "Play/Pause" = "재생/일시 정지";
 "Playback" = "재생";
 "Playback position" = "재생 위치";
@@ -256,6 +258,7 @@
 "Restore Checked" = "선택한 항목 복원";
 "Restore Defaults" = "기본값 복원";
 "Restoring… macOS may ask you to confirm each change." = "복원하는 중… macOS에서 각 변경 사항을 확인하라고 요청할 수 있습니다.";
+"Resume where you left off" = "마지막 위치부터 이어서 재생";
 "Resuming at %@" = "%@부터 이어서 재생";
 "Sample rate" = "샘플 속도";
 "Save Screenshot" = "스크린샷 저장";
@@ -361,6 +364,7 @@
 "Waveform of the recording" = "녹음의 파형";
 "Welcome to FFWD" = "FFWD에 오신 것을 환영합니다";
 "When FFWD opens" = "FFWD을 열 때";
+"When a video opens" = "동영상을 열 때";
 "Window" = "윈도우";
 "Windows Media" = "Windows Media";
 "Yes" = "예";

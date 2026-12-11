@@ -186,6 +186,7 @@
 "Nothing left. Undo with ⌘Z." = "什么都没有了。按 ⌘Z 可撤销。";
 "Off" = "关";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "关：FFWD 打开一个空白播放器，可将视频拖入，或点按来选取。开：同时显示“打开”对话框。";
+"Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped." = "关闭：视频打开时停在第一帧，或从头开始。播放列表仍会继续播放下一个视频，FFWD 仍会记住你停止的位置。";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg 在此只能包含一个或两个声道；此录音有 %d 个声道。";
 "Onboarding" = "新手引导";
 "Only %@ is selected. Delete silences this part, Trim the rest." = "仅选中 %@。“删除”将这一段静音，“修剪”将其余部分静音。";
@@ -219,6 +220,7 @@
 "Pin Info" = "固定信息";
 "Play" = "播放";
 "Play this page with yt-dlp?" = "要使用 yt-dlp 播放此页面吗？";
+"Play videos when they open" = "打开时播放视频";
 "Play/Pause" = "播放/暂停";
 "Playback" = "播放";
 "Playback position" = "播放位置";
@@ -256,6 +258,7 @@
 "Restore Checked" = "恢复勾选项";
 "Restore Defaults" = "恢复默认设置";
 "Restoring… macOS may ask you to confirm each change." = "正在恢复…macOS 可能会要求你确认每项更改。";
+"Resume where you left off" = "从上次停止处继续";
 "Resuming at %@" = "从 %@ 继续播放";
 "Sample rate" = "采样率";
 "Save Screenshot" = "存储截图";
@@ -361,6 +364,7 @@
 "Waveform of the recording" = "录音的波形";
 "Welcome to FFWD" = "欢迎使用 FFWD";
 "When FFWD opens" = "打开 FFWD 时";
+"When a video opens" = "打开视频时";
 "Window" = "窗口";
 "Windows Media" = "Windows Media";
 "Yes" = "是";

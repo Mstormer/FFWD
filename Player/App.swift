@@ -253,7 +253,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         list.set(items, current: current)
         list.isHidden = items.count < 2
         install(view)
-        if let url { view.load(url) } else { showPrompt() }
+        if let url { view.startPaused = !OpenPrefs.autoplay; view.load(url) } else { showPrompt() }
     }
 
     private func showPrompt() {
@@ -303,7 +303,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
 
     /// Switch to another video in the list, keeping volume, mute and the info panel as they were. If the
     /// player was paused it stays paused, and the new video isn't opened until Play.
-    func play(_ i: Int, autoplay: Bool? = nil) {
+    func play(_ i: Int, autoplay: Bool? = nil, opening: Bool = false) {
         guard items.indices.contains(i) else { return }
         let url = items[i]
         let old = view
@@ -323,6 +323,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         install(v)
         list.select(i)
         if playing {
+            if opening, !OpenPrefs.autoplay { v.startPaused = true }   // just opened, and the user wants it to wait for Play
             v.load(url)
             if list.isHidden { v.announce("\(i + 1) of \(items.count): \(url.deletingPathExtension().lastPathComponent)") }
         } else {
@@ -395,7 +396,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         host.needsLayout = true
         updateMenuKeys()
         current = 0
-        play(0, autoplay: true)
+        play(0, autoplay: true, opening: true)
     }
 
     /// Picture in Picture: this same window, small in the bottom right corner and above every app and Space, so the player keeps all
@@ -456,6 +457,21 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
 }
 
 /// Whether the macOS Open panel comes up by itself when FFWD opens with nothing to play (off: only the blank player).
+/// What happens when a video is opened (Settings › General): play at once, and start where it was left last time. Both on by
+/// default (how FFWD always behaved). A playlist moving on to its next video still plays; Resume off still remembers places,
+/// so switching it back on finds them.
+enum OpenPrefs {
+    static let autoplayKey = "autoplayOnOpen", resumeKey = "resumeOnOpen"
+    static var autoplay: Bool {
+        get { UserDefaults.standard.object(forKey: autoplayKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: autoplayKey) }
+    }
+    static var resume: Bool {
+        get { UserDefaults.standard.object(forKey: resumeKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: resumeKey) }
+    }
+}
+
 enum Launch {
     static let key = "openPanelAtLaunch"
     static var opensPanel: Bool {
@@ -996,7 +1012,7 @@ final class PlayerView: NSView {
             tick()
             controls.setRate(rate)
             backend.setRate(rate)
-            if let t = startAt ?? PlaybackMemory.position(for: url, duration: duration) {
+            if let t = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: url, duration: duration) : nil) {
                 // where it was left last time (or where the video was when it was reopened for another audio track)
                 let resuming = startAt == nil
                 controls.setTime(t, playing: !startPaused)
@@ -1007,6 +1023,9 @@ final class PlayerView: NSView {
                 }
             } else if !startPaused {
                 backend.play(rate: rate); wakeClock()
+            } else {
+                controls.setTime(0, playing: false)              // opened paused: show the first picture, ready for Play
+                backend.seek(to: 0) { [weak self] _ in self?.wakeClock() }
             }
             showControls()
             nowPlayingChanged()

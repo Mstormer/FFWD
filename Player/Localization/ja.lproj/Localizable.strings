@@ -186,6 +186,7 @@
 "Nothing left. Undo with ⌘Z." = "何も残っていません。⌘Zで取り消せます。";
 "Off" = "オフ";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "オフ: FFWD は空のプレーヤーを開きます。ビデオをドロップするか、クリックして選びます。オン: 「開く」ダイアログも表示します。";
+"Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped." = "オフ：ビデオは最初のコマで一時停止した状態で開くか、最初から始まります。プレイリストは次のビデオへ進み、FFWD は停止した位置を引き続き記憶します。";
 "Ogg can hold one or two channels here; this recording has %d." = "ここでOggは1または2チャンネルに対応しています。この録音は%dチャンネルです。";
 "Onboarding" = "はじめに";
 "Only %@ is selected. Delete silences this part, Trim the rest." = "%@ のみ選択中。削除はこの部分を、トリムは残りを無音にします。";
@@ -219,6 +220,7 @@
 "Pin Info" = "情報を固定";
 "Play" = "再生";
 "Play this page with yt-dlp?" = "このページをyt-dlpで再生しますか?";
+"Play videos when they open" = "開いたときにビデオを再生";
 "Play/Pause" = "再生/一時停止";
 "Playback" = "再生";
 "Playback position" = "再生位置";
@@ -256,6 +258,7 @@
 "Restore Checked" = "チェックした項目を復元";
 "Restore Defaults" = "初期設定に戻す";
 "Restoring… macOS may ask you to confirm each change." = "復元中…変更のたびにmacOSが確認を求める場合があります。";
+"Resume where you left off" = "前回の位置から再開";
 "Resuming at %@" = "%@から再開";
 "Sample rate" = "サンプルレート";
 "Save Screenshot" = "スクリーンショットを保存";
@@ -361,6 +364,7 @@
 "Waveform of the recording" = "録音の波形";
 "Welcome to FFWD" = "FFWDへようこそ";
 "When FFWD opens" = "FFWD を開いたとき";
+"When a video opens" = "ビデオを開いたとき";
 "Window" = "ウインドウ";
 "Windows Media" = "Windows Media";
 "Yes" = "はい";

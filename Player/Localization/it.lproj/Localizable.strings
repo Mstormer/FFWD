@@ -186,6 +186,7 @@
 "Nothing left. Undo with ⌘Z." = "Non è rimasto nulla. Annulla con ⌘Z.";
 "Off" = "Disattivati";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Disattivata: FFWD apre un player vuoto su cui trascinare un video, o su cui fare clic per sceglierne uno. Attiva: compare anche la finestra Apri.";
+"Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped." = "Disattivato: un video si apre in pausa sulla prima immagine, oppure parte dall’inizio. Una playlist passa comunque al video successivo, e FFWD continua a ricordare dove ti eri fermato.";
 "Ogg can hold one or two channels here; this recording has %d." = "Qui Ogg può contenere uno o due canali; questa registrazione ne ha %d.";
 "Onboarding" = "Introduzione";
 "Only %@ is selected. Delete silences this part, Trim the rest." = "È selezionato solo %@. Elimina silenzia questa parte, Ritaglia il resto.";
@@ -219,6 +220,7 @@
 "Pin Info" = "Fissa informazioni";
 "Play" = "Riproduci";
 "Play this page with yt-dlp?" = "Riprodurre questa pagina con yt-dlp?";
+"Play videos when they open" = "Riproduci i video all’apertura";
 "Play/Pause" = "Riproduci/Pausa";
 "Playback" = "Riproduzione";
 "Playback position" = "Posizione di riproduzione";
@@ -256,6 +258,7 @@
 "Restore Checked" = "Ripristina i selezionati";
 "Restore Defaults" = "Ripristina predefiniti";
 "Restoring… macOS may ask you to confirm each change." = "Ripristino in corso… macOS potrebbe chiederti di confermare ogni modifica.";
+"Resume where you left off" = "Riprendi da dove avevi interrotto";
 "Resuming at %@" = "Ripresa a %@";
 "Sample rate" = "Frequenza di campionamento";
 "Save Screenshot" = "Salva schermata";
@@ -361,6 +364,7 @@
 "Waveform of the recording" = "Forma d’onda della registrazione";
 "Welcome to FFWD" = "Benvenuto in FFWD";
 "When FFWD opens" = "All’avvio di FFWD";
+"When a video opens" = "All’apertura di un video";
 "Window" = "Finestra";
 "Windows Media" = "Windows Media";
 "Yes" = "Sì";

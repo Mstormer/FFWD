@@ -186,6 +186,7 @@
 "Nothing left. Undo with ⌘Z." = "No queda nada. Deshaz con ⌘Z.";
 "Off" = "Desactivados";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Desactivado: FFWD abre un reproductor vacío donde soltar un vídeo, o en el que hacer clic para elegir uno. Activado: también aparece el cuadro Abrir.";
+"Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped." = "Desactivado: un vídeo se abre en pausa en su primera imagen, o empieza desde el principio. Una lista de reproducción sigue con el siguiente vídeo, y FFWD sigue recordando dónde lo dejaste.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg admite aquí uno o dos canales; esta grabación tiene %d.";
 "Onboarding" = "Introducción";
 "Only %@ is selected. Delete silences this part, Trim the rest." = "Solo está seleccionado %@. Eliminar silencia esta parte; Recortar, el resto.";
@@ -219,6 +220,7 @@
 "Pin Info" = "Fijar información";
 "Play" = "Reproducir";
 "Play this page with yt-dlp?" = "¿Reproducir esta página con yt-dlp?";
+"Play videos when they open" = "Reproducir los vídeos al abrirlos";
 "Play/Pause" = "Reproducir/Pausa";
 "Playback" = "Reproducción";
 "Playback position" = "Posición de reproducción";
@@ -256,6 +258,7 @@
 "Restore Checked" = "Restaurar los marcados";
 "Restore Defaults" = "Restaurar valores predeterminados";
 "Restoring… macOS may ask you to confirm each change." = "Restaurando… macOS puede pedirte que confirmes cada cambio.";
+"Resume where you left off" = "Continuar donde lo dejaste";
 "Resuming at %@" = "Reanudando en %@";
 "Sample rate" = "Frecuencia de muestreo";
 "Save Screenshot" = "Guardar captura de pantalla";
@@ -361,6 +364,7 @@
 "Waveform of the recording" = "Forma de onda de la grabación";
 "Welcome to FFWD" = "Te damos la bienvenida a FFWD";
 "When FFWD opens" = "Al abrir FFWD";
+"When a video opens" = "Al abrir un vídeo";
 "Window" = "Ventana";
 "Windows Media" = "Windows Media";
 "Yes" = "Sí";

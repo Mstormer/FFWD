@@ -139,7 +139,7 @@ final class GeneralPane: NSObject {
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
     private var checks: [NSButton] = []                      // one per row: which kinds the two top buttons act on
-    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton()
+    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton(), autoplayCheck = NSButton(), resumeCheck = NSButton()
     private let checkAll = NSButton(), uncheckAll = NSButton()
     private static let uncheckedKey = "defaultAppsUnchecked"  // first extension of each unchecked row; every row starts checked
     private var checkedTypes: [UTType] { zip(buttons, checks).filter { $1.state == .on }.flatMap { $0.0.group.types } }
@@ -209,7 +209,18 @@ final class GeneralPane: NSObject {
         openHint.font = .systemFont(ofSize: 11); openHint.textColor = .secondaryLabelColor
         openHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
 
-        let stack = NSStackView(views: [heading, hint, top, rows, status, openHeading, openPanel, openHint, upHeading, autoCheck, upHint])
+        let videoHeading = NSTextField(labelWithString: L("When a video opens"))
+        videoHeading.font = .systemFont(ofSize: 15, weight: .semibold)
+        autoplayCheck.setButtonType(.switch); autoplayCheck.title = L("Play videos when they open")
+        autoplayCheck.target = self; autoplayCheck.action = #selector(videoPrefsChanged)
+        resumeCheck.setButtonType(.switch); resumeCheck.title = L("Resume where you left off")
+        resumeCheck.target = self; resumeCheck.action = #selector(videoPrefsChanged)
+        let videoHint = NSTextField(wrappingLabelWithString: L("Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped."))
+        videoHint.font = .systemFont(ofSize: 11); videoHint.textColor = .secondaryLabelColor
+        videoHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
+        syncVideoPrefs()
+
+        let stack = NSStackView(views: [heading, hint, top, rows, status, videoHeading, autoplayCheck, resumeCheck, videoHint, openHeading, openPanel, openHint, upHeading, autoCheck, upHint])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -232,6 +243,7 @@ final class GeneralPane: NSObject {
     func refresh() {
         guard view.window?.isVisible == true else { return }
         openPanel.state = Launch.opensPanel ? .on : .off
+        syncVideoPrefs()
         refreshID += 1
         let mine = refreshID
         let groups = buttons.map { $0.0 }
@@ -290,6 +302,9 @@ final class GeneralPane: NSObject {
         run(g.types, make: !DefaultApps.status(g).allFFWD)
     }
     @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
+    private func syncVideoPrefs() { autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off }
+    @objc private func videoPrefsChanged() { OpenPrefs.autoplay = autoplayCheck.state == .on; OpenPrefs.resume = resumeCheck.state == .on }
+    func setVideoPrefsForTest(autoplay: Bool, resume: Bool) { autoplayCheck.state = autoplay ? .on : .off; resumeCheck.state = resume ? .on : .off; videoPrefsChanged() }
     @objc private func autoChanged() { let on = autoCheck.state == .on; MainActor.assumeIsolated { Updater.automatic = on } }
     @objc private func makeAllDefault() { run(checkedTypes, make: true) }
     @objc private func restoreAllDefaults() { run(checkedTypes, make: false) }

@@ -185,6 +185,7 @@
 "Nothing left. Undo with ⌘Z." = "Nothing left. Undo with ⌘Z.";
 "Off" = "Off";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.";
+"Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped." = "Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg can hold one or two channels here; this recording has %d.";
 "Onboarding" = "Onboarding";
 "Only %@ is selected. Delete silences this part, Trim the rest." = "Only %@ is selected. Delete silences this part, Trim the rest.";
@@ -218,6 +219,7 @@
 "Pin Info" = "Pin Info";
 "Play" = "Play";
 "Play this page with yt-dlp?" = "Play this page with yt-dlp?";
+"Play videos when they open" = "Play videos when they open";
 "Play/Pause" = "Play/Pause";
 "Playback" = "Playback";
 "Playback position" = "Playback position";
@@ -255,6 +257,7 @@
 "Restore Checked" = "Restore Checked";
 "Restore Defaults" = "Restore Defaults";
 "Restoring… macOS may ask you to confirm each change." = "Restoring… macOS may ask you to confirm each change.";
+"Resume where you left off" = "Resume where you left off";
 "Resuming at %@" = "Resuming at %@";
 "Sample rate" = "Sample rate";
 "Save Screenshot" = "Save Screenshot";
@@ -360,6 +363,7 @@
 "Waveform of the recording" = "Waveform of the recording";
 "Welcome to FFWD" = "Welcome to FFWD";
 "When FFWD opens" = "When FFWD opens";
+"When a video opens" = "When a video opens";
 "Window" = "Window";
 "Windows Media" = "Windows Media";
 "Yes" = "Yes";
