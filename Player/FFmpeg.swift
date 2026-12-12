@@ -131,7 +131,7 @@ final class FFAudio: AudioSource {
         self.init(codec: codec, feed: feed) { c in
             c.pointee.sample_rate = Int32(clamping: sampleRate)
             av_channel_layout_default(&c.pointee.ch_layout, Int32(clamping: ch))
-            if let e = extradata, !e.isEmpty, let p = av_mallocz(e.count + Int(AV_INPUT_BUFFER_PADDING_SIZE)) {
+            if let e = extradata, !e.isEmpty, e.count <= 16 << 20, let p = av_mallocz(e.count + Int(AV_INPUT_BUFFER_PADDING_SIZE)) {     // cap: CodecPrivate comes from the file, and Int32() below traps past 2 GB
                 e.copyBytes(to: p.assumingMemoryBound(to: UInt8.self), count: e.count)
                 c.pointee.extradata = p.assumingMemoryBound(to: UInt8.self)
                 c.pointee.extradata_size = Int32(e.count)
@@ -462,25 +462,21 @@ final class FFDemux: PacketFeed {
         var c: UnsafeMutablePointer<AVFormatContext>?
         guard avformat_open_input(&c, url.path, nil, nil) >= 0, let c0 = c else { return [] }
         defer { avformat_close_input(&c) }
-        let n = Int(min(c0.pointee.nb_chapters, 10_000))
-        guard n > 0, let list = c0.pointee.chapters else { return [] }
-        return (0..<n).compactMap { i in
-            guard let ch = list[i], let t = ffSeconds(ch.pointee.start, ch.pointee.time_base) else { return nil }
-            let title = av_dict_get(ch.pointee.metadata, "title", nil, 0).flatMap { $0.pointee.value.map { String(cString: $0) } }
-            return Chapter(start: max(0, t), title: title ?? "")
-        }.sorted { $0.start < $1.start }
+        return chapters(c0).map { Chapter(start: max(0, $0.start), title: $0.title) }
     }
 
     /// The file's chapters (start seconds, title), by libavformat; empty when it has none.
-    var chapters: [Chapter] {
-        let n = Int(min(ctx.pointee.nb_chapters, 10_000))
-        guard n > 0, let list = ctx.pointee.chapters else { return [] }
+    var chapters: [Chapter] { Self.chapters(ctx) }
+
+    /// Chapters in time order: containers may store them out of order (Matroska, hand-edited chpl), and Next/Previous Chapter and the scrubber marks assume ascending starts.
+    private static func chapters(_ c: UnsafeMutablePointer<AVFormatContext>) -> [Chapter] {
+        let n = Int(min(c.pointee.nb_chapters, 10_000))
+        guard n > 0, let list = c.pointee.chapters else { return [] }
         return (0..<n).compactMap { i in
-            guard let ch = list[i] else { return nil }
-            guard let t = ffSeconds(ch.pointee.start, ch.pointee.time_base) else { return nil }
+            guard let ch = list[i], let t = ffSeconds(ch.pointee.start, ch.pointee.time_base) else { return nil }
             let title = av_dict_get(ch.pointee.metadata, "title", nil, 0).flatMap { $0.pointee.value.map { String(cString: $0) } }
             return Chapter(start: t, title: title ?? "")
-        }
+        }.sorted { $0.start < $1.start }
     }
 
     var parameters: UnsafeMutablePointer<AVCodecParameters> { ctx.pointee.streams[Int(stream)]!.pointee.codecpar }
@@ -900,7 +896,7 @@ final class FFKeyIndex {
                 last = max(last, t); n += 1
                 if n % 256 == 0, CACurrentMediaTime() - told > 0.2 { told = CACurrentMediaTime(); found.value = (keys, last) }     // usable as it goes
             }
-            found.value = (keys, stop.value ? last : .infinity)
+            found.value = (keys, stop.value || keys.count >= 500_000 ? last : .infinity)     // cut short at the cap: not complete past `last`
             Trace.log(String(format: "scrub index %d keyframes to %.1f s in %.0f ms%@", keys.count, last, (CACurrentMediaTime() - t0) * 1000, stop.value ? " (stopped)" : ""))
         }
     }
