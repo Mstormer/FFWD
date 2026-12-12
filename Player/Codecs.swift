@@ -22,7 +22,7 @@ enum MKVCodecs {
             let n = Int(first[o]) << 24 | Int(first[o + 1]) << 16 | Int(first[o + 2]) << 8 | Int(first[o + 3]); o += 4
             guard n > 1, n <= first.count - o else { break }
             let t = (first[o] >> 1) & 0x3F
-            if t >= 32 && t <= 34 { sets.append(Array(first[o..<o + n])) }
+            if t >= 32 && t <= 34, n <= 0xFFFF { sets.append(Array(first[o..<o + n])) }
             o += n
         }
         guard sets.count >= 3, let h = atoms["hvcC"] as? Data, h.count >= 23 else { return f }
@@ -89,7 +89,8 @@ enum MKVCodecs {
             cp = vpcC(t, firstFrame)
         default: return nil
         }
-        guard let cp, t.width > 0, t.height > 0 else { return nil }
+        // sizes and colour codes come straight from the file; out of range they would trap in Int32() or the products below
+        guard let cp, (1...16384).contains(t.width), (1...16384).contains(t.height), [t.primaries, t.transfer, t.matrix].allSatisfy({ (0...255).contains($0) }) else { return nil }
         var ext: [CFString: Any] = [kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: [atom: cp]]
         if codec == kCMVideoCodecType_HEVC, t.transfer == 2 || t.primaries == 2, let vui = hevcColour(cp) {   // many muxers (ffmpeg's among them) leave HDR tags only in the stream
             for (k, v) in vui where ext[k] == nil { ext[k] = v }
@@ -104,7 +105,7 @@ enum MKVCodecs {
             ext[kCMFormatDescriptionExtension_YCbCrMatrix] = p
         }
         if t.range == 2 { ext[kCMFormatDescriptionExtension_FullRangeVideo] = true }
-        if t.displayWidth > 0, t.displayHeight > 0, t.displayWidth * t.height != t.displayHeight * t.width {
+        if (1...65536).contains(t.displayWidth), (1...65536).contains(t.displayHeight), t.displayWidth * t.height != t.displayHeight * t.width {
             ext[kCMFormatDescriptionExtension_PixelAspectRatio] = [
                 kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing: t.displayWidth * t.height,
                 kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing: t.displayHeight * t.width]
@@ -168,12 +169,14 @@ enum MKVCodecs {
         let matrix = t.matrix != 2 ? t.matrix : fromSpace
         let prim = t.primaries != 2 ? t.primaries : (space == 5 ? 9 : space == 2 ? 1 : 2)
         let trc = t.transfer != 2 ? t.transfer : (space == 5 ? 14 : space == 2 ? 1 : 2)
+        guard [profile, level, prim, trc, matrix].allSatisfy({ (0...255).contains($0) }), (0...15).contains(depth), (0...3).contains(chroma) else { return nil }   // untrusted CodecPrivate/Colour values
         return Data([1, 0, 0, 0, UInt8(profile), UInt8(level), UInt8(depth << 4 | chroma << 1 | (fullRange ? 1 : 0)),
                      UInt8(prim), UInt8(trc), UInt8(matrix), 0, 0])
     }
 
     /// Audio the system decoders handle. `isPCM` tells the feeder to build sample buffers per frame.
     static func audioFormat(_ t: MKVFile.Track) -> (CMAudioFormatDescription, isPCM: Bool)? {
+        guard (1...64).contains(t.channels), (0...64).contains(t.bitDepth) else { return nil }   // untrusted counts would trap in UInt32()
         var asbd = AudioStreamBasicDescription()
         asbd.mSampleRate = t.sampleRate
         asbd.mChannelsPerFrame = UInt32(t.channels)
