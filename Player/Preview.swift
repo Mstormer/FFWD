@@ -174,7 +174,7 @@ final class Thumbnailer: PreviewSource {
                 VTCreateCGImageFromCVPixelBuffer(image, options: nil, imageOut: &img)
                 if let img { box.lock.lock(); box.out.append((d, img)); box.lock.unlock() }
             }
-            if st != noErr && st != kVTVideoDecoderReferenceMissingErr { box.failed = true; break }
+            if st != noErr && st != kVTVideoDecoderReferenceMissingErr { box.lock.lock(); box.failed = true; box.lock.unlock(); break }
         }
         VTDecompressionSessionWaitForAsynchronousFrames(s)
         if box.failed { VTDecompressionSessionInvalidate(s); session = nil; if gop >= 0 { nextD = gop } }

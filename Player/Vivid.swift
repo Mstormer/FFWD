@@ -103,7 +103,7 @@ final class VividRenderer {
         let t = CVBufferCopyAttachment(px, kCVImageBufferTransferFunctionKey, nil) as? String
         let saved = CVBufferCopyAttachment(px, origKey, nil) as? [String: Any]
         if on {
-            guard saved == nil, let t, t != kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String, t != kCVImageBufferTransferFunction_ITU_R_2100_HLG as String else { return }
+            guard saved == nil, let t, transfer(px) == nil else { return }
             var keep: [String: Any] = ["t": t]
             if let g = CVBufferCopyAttachment(px, kCVImageBufferGammaLevelKey, nil) { keep["g"] = g }
             if let c = CVBufferCopyAttachment(px, kCVImageBufferCGColorSpaceKey, nil) { keep["c"] = c }

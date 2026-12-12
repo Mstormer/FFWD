@@ -173,7 +173,7 @@ enum EchoRemover {
     /// Mac's sound is loud at a pitch at that moment, the microphone is turned down at that pitch by as much as the Mac's
     /// power predicts is left (`g`), twice over, to a twentieth at most. This also thins a voice that talks over the Mac's
     /// sound at the same pitches. Off: only the subtraction.
-    static var suppress = true
+    static let suppress = true
     private static let over: Float = 2, least: Float = 0.05, spread = 8
 
     /// The microphone's window less the fitted copy of the Mac's sound, for the lower half of the pitches.
@@ -254,9 +254,7 @@ enum EchoRemover {
         }
         /// The microphone's window `k`, as it is and as a spectrum, with the Mac's windows that explain it.
         func frame(_ k: Int, lag: Int) -> Frame {
-            let n = EchoRemover.n
-            var m = mic(EchoRemover.start(k), n)
-            vDSP_vmul(m, 1, w, 1, &m, 1, vDSP_Length(n))
+            let n = EchoRemover.n, m = plain(k)
             var f = Frame(mr: [Float](repeating: 0, count: n), mi: [Float](repeating: 0, count: n), re: [], im: [], power: 0)
             dft.forward(m, &f.mr, &f.mi)
             for t in EchoRemover.taps { let s = sideSpectrum(k + t, lag); f.re += [s.0, s.2]; f.im += [s.1, s.3]; f.power += s.4 }
