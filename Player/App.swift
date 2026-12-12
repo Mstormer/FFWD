@@ -32,12 +32,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// `ffwd://record` (the Alfred "rec" workflow: `open -b com.amplifyinteractions.ffwd ffwd://record`) opens the
-    /// recorder and starts at once; anything else under the scheme is ignored. `flick://` (the old name) still works.
+    /// recorder and starts at once; `ffwd://open?url=…&t=…` plays a web address from a time; anything else is ignored. `flick://` (the old name) still works.
     func application(_ app: NSApplication, open urls: [URL]) {
         let schemes: Set<String> = ["ffwd", "flick"]
         let files = urls.filter { !schemes.contains($0.scheme?.lowercased() ?? "") }
 
         if urls.contains(where: { schemes.contains($0.scheme?.lowercased() ?? "") && $0.host?.lowercased() == "record" }) { newRecording(start: true) }
+        // `ffwd://open?url=<http(s) address>&t=<seconds>`: the browser extension hands over the video it paused
+        for u in urls where schemes.contains(u.scheme?.lowercased() ?? "") && u.host?.lowercased() == "open" {
+            let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            guard let w = q.first(where: { $0.name == "url" })?.value.flatMap(AppDelegate.webURL) else { continue }
+            if let t = q.first(where: { $0.name == "t" })?.value.flatMap(Double.init), t.isFinite, t > 1 { PlayerView.handoffStart[w] = t }
+            NSApp.activate(); open(w)
+        }
         if !files.isEmpty { open(files) }
     }
 
@@ -708,6 +715,8 @@ final class PlayerView: NSView {
     private(set) var subtitleDelay = 0.0
     var startAudio: Int?                                    // carried over when the video is reopened for another audio track
     var startAt: Double?
+    /// Where a browser handoff (`ffwd://open?url=…&t=…`) left the video, taken by the first view that loads that address.
+    static var handoffStart: [URL: Double] = [:]
     var startPaused = false
     private var openingNotice = false
     var startCaption: String??                              // nil = leave alone, .some(nil) = off, else the title of the track to choose again (indexes change when the sources are rebuilt)
@@ -1151,6 +1160,7 @@ final class PlayerView: NSView {
             tick()
             controls.setRate(rate)
             backend.setRate(rate)
+            if startAt == nil, let h = PlayerView.handoffStart.removeValue(forKey: url) { startAt = h }   // continues where the browser paused
             if let t = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: url, duration: duration) : nil) {
                 // where it was left last time (or where the video was when it was reopened for another audio track)
                 let resuming = startAt == nil
