@@ -958,10 +958,9 @@ final class PlayerView: NSView {
     private func redrawForHDRMode() {
         guard !tornDown, let b = backend, b is NativePlayback || b is FFPlayback else { return }
         engine?.redisplay()
-        if !scrubLayer.isHidden && !b.isPlaying { return }      // paused on the scrub layer: its picture is decoded again above
-        // playing: the next pictures come through the new mapping within a frame or two; a seek here flushed the layer and
-        // showed black first (owner: that made the two modes hard to compare)
-        if b.isPlaying { return }
+        // paused on the scrub layer: its picture is decoded again above. Playing: the next pictures come through the new
+        // mapping within a frame or two; a seek here flushed the layer and showed black first (owner: that made the two modes hard to compare)
+        guard !b.isPlaying, scrubLayer.isHidden else { return }
         seek(seconds: shownSeconds, settleAfter: 0.05)
     }
     override var mouseDownCanMoveWindow: Bool { true }
@@ -1422,7 +1421,7 @@ final class PlayerView: NSView {
         if !resumeAfterSeek {
             // paused: give the user a beat to seek again before spending decoder time on AVPlayer
             let w = DispatchWorkItem { [weak self] in
-                guard let self, g == self.settleGen else { return }
+                guard let self, g == self.settleGen, !self.tornDown else { return }
                 self.syncPlayer(d, gen: g)
             }
             settleWork = w
@@ -1438,7 +1437,7 @@ final class PlayerView: NSView {
         backend?.seek(to: index.seconds(d) + index.frameDuration * 0.5) { [weak self] ok in
             Trace.log("app sync done \(d) ok \(ok)")
             do {
-                guard let self, g == self.settleGen else { return }
+                guard let self, g == self.settleGen, !self.tornDown else { return }
                 // an interrupted seek with nothing newer behind it: try again rather than leave the
                 // scrub picture up and the player stopped
                 guard ok else {
@@ -1720,6 +1719,7 @@ final class PlayerView: NSView {
     private func loadCaptions(from url: URL, asset: AVURLAsset?) async {
         var sources: [CaptionSource] = []
         legibleGroup = try? await asset?.loadMediaSelectionGroup(for: .legible)
+        guard !tornDown else { return }
         (backend as? AVPlayerPlayback)?.legibleGroup = legibleGroup
         if let group = legibleGroup {
             sources += group.embeddedCaptions.map { .embedded($0) }
@@ -1728,6 +1728,7 @@ final class PlayerView: NSView {
             sources += mkv.tracks.filter { $0.type == 17 }.map { CaptionParser.mkvTrack(mkv, $0) }
         }
         let sidecars: [(URL, CaptionSource)] = url.isFileURL == false ? [] : await Task.detached { CaptionParser.sidecars(for: url).compactMap { u in CaptionParser.load(u).map { (u, $0) } } }.value
+        guard !tornDown else { return }
         // A file dropped (or found by C) while this was loading is already listed and may be showing: it keeps its
         // place and its index, and the video's own subtitles go after it.
         let early = captionSources
@@ -2895,7 +2896,7 @@ final class ControlBar: NSView {
         let label = Self.fmt(t)
         if timeLabel.stringValue != label {          // only when the second changes
             timeLabel.stringValue = label
-            scrubber.timeText = "\(label) of \(Self.fmt(duration))"
+            scrubber.timeText = String(format: L("%@ of %@"), label, Self.fmt(duration))
             if showRemaining { refreshDuration() }
         }
         scrubber.progress = duration > 0 ? t / duration : 0
@@ -2978,7 +2979,7 @@ final class ControlBar: NSView {
         volumeOnAirPlay = on
         volume.isEnabled = !on; muteButton.isEnabled = !on
         volume.alphaValue = on ? 0.4 : 1; muteButton.alphaValue = on ? 0.4 : 1
-        if on { volume.toolTip = L("Use the TV's volume on AirPlay"); muteButton.toolTip = L("Use the TV's volume on AirPlay") } else { volume.toolTip = L("Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%"); refreshTips() }
+        if on { volume.toolTip = L("Use the TV's volume on AirPlay"); muteButton.toolTip = L("Use the TV's volume on AirPlay") } else { volume.toolTip = L("Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%"); refreshTips() }
     }
     func setVolume(_ v: Float, muted: Bool) {
         if abs(volume.doubleValue - Double(v)) > 0.001 { volume.doubleValue = Double(v) }
