@@ -237,6 +237,7 @@ final class MKVFile {
             }
             duration = dur * Double(timecodeScale) / 1e9
             statedDuration = duration.isFinite && duration > 0 ? duration : 0
+            duration = statedDuration   // NaN or inf from the file: 0, so finish() works one out
         case 0x1654AE6B: // Tracks
             children(o, end) { cid, co, cn in if cid == 0xAE { self.parseTrack(co, co + cn) } }
         case 0x1043A770: // Chapters
@@ -296,7 +297,7 @@ final class MKVFile {
             totals[k] = Totals(count: a.count, bytes: a.reduce(0) { $0 + Int($1.size) }, first: a.first)
         }
         if duration <= 0, let v = video, let last = packets[v.number]?.max(by: { $0.pts < $1.pts }) {
-            duration = seconds(last.pts + Int64(last.duration))
+            duration = seconds(last.pts &+ Int64(last.duration))
         }
     }
 
@@ -449,7 +450,7 @@ final class MKVFile {
     }
 
     /// A Cluster really starts at `q` (see `clusterStart`).
-    func isCluster(_ q: Int) -> Bool {
+    fileprivate func isCluster(_ q: Int) -> Bool {
         var o = q
         guard readID(&o) == 0x1F43B675, let sz = readSize(&o) else { return false }
         var c = o

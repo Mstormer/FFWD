@@ -71,6 +71,7 @@ final class MediaIndex {
             let u = cursor.currentChunkStorageURL
             if u != lastURL { guard u?.standardizedFileURL.path == ownPath else { return nil }; lastURL = u }
             let r = cursor.currentSampleStorageRange
+            guard r.length >= 0, r.length <= Int(Int32.max) else { return nil }   // a sample over 2 GB (corrupt stsz): AVPlayer instead of a trap
             let si = cursor.currentSampleSyncInfo
             out.append(Sample(pts: conv(cursor.presentationTimeStamp),
                               dts: conv(cursor.decodeTimeStamp),
@@ -628,7 +629,6 @@ final class ScrubEngine {
             fed += 1
             i += 1
         }
-        // H.264 holds decoded pictures back for B-frame reordering; we tag frames ourselves, so ask for them now.
         // H.264 holds pictures back for B-frame reordering. Pull them out only while the pointer moves
         // (so in-between frames show); forcing it on a settled chase stalls the decoder pipeline.
         if fed > 0 && live { VTDecompressionSessionFinishDelayedFrames(lane.session) }

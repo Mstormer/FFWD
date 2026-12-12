@@ -131,7 +131,7 @@ final class AVPlayerPlayback: Playback {
     private let boostTap = BoostTap()
     private var boostMix: AVAudioMix?
     private var boostAsked = false
-    private var streamed: Bool { (asset as? AVURLAsset)?.url.absoluteString.lowercased().contains(".m3u8") ?? false }
+    private var streamed: Bool { asset.url.absoluteString.lowercased().contains(".m3u8") }
     var boostStats: (peakIn: Float, peakOut: Float) { (boostTap.storage.peakIn, boostTap.storage.peakOut) }
     var volume: Float {
         get { level }
@@ -473,9 +473,12 @@ final class NativePlayback: Playback {
         }
     }
 
+    /// On q: file offset of the frame next in line (one past the last when all are fed).
+    private var nextOffset: Int64 { vNext < index.samples.count ? index.samples[vNext].offset : (index.samples.last.map { $0.offset + 1 } ?? 0) }
+
     /// On q: swap in another table, the frame next in line found again by its offset.
     private func install(_ new: MediaIndex, _ tables: [Int: MKVFile.Packets], reach r: (Int64, Int64)) {
-        let off = vNext < index.samples.count ? index.samples[vNext].offset : (index.samples.last.map { $0.offset + 1 } ?? 0)
+        let off = nextOffset
         index = new
         vNext = new.first(atOrAfter: off)
         reach = r
@@ -507,7 +510,7 @@ final class NativePlayback: Playback {
                 defer { holder?.expectMore(false) }
                 guard let s, self.lazy === lz else { return }
                 // still the right stretch (a seek may have moved on meanwhile): it must hold what is next in line
-                let off = self.vNext < self.index.samples.count ? self.index.samples[self.vNext].offset : (self.index.samples.last.map { $0.offset + 1 } ?? 0)
+                let off = self.nextOffset
                 guard let f = s.index.samples.first, let l = s.index.samples.last, f.offset <= off, s.atEnd || off <= l.offset else { return }
                 self.install(s.index, s.mkv.packets, reach: Self.bounds(s))
                 self.pump(self.gen)
@@ -528,10 +531,9 @@ final class NativePlayback: Playback {
               let audios = try? await asset.loadTracks(withMediaType: .audio),
               (try? await asset.loadMediaSelectionGroup(for: .legible))?.embeddedCaptions.isEmpty ?? true,
               let transform = try? await v.load(.preferredTransform), transform.isIdentity,
-              let vfmt = try? await v.load(.formatDescriptions).first
+              let _ = try? await v.load(.formatDescriptions).first
         else { return nil }
-        let tf = CMFormatDescriptionGetExtension(vfmt, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String
-        _ = tf   // PQ and HLG play here too since the display layers allow HDR (allowHDR): measured equal to AVPlayer's picture
+        // PQ and HLG play here too since the display layers allow HDR (allowHDR): measured equal to AVPlayer's picture
         var source: AudioSource?
         var names: [String] = [], choice = 0
         if !audios.isEmpty {
