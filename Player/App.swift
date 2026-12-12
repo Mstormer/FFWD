@@ -132,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PlaybackMemory.flush(wait: true)
         RecorderWindowController.all.forEach { $0.removeWorkingFileIfDone() }
         Updater.renameFromFlick()
+        SoundOutput.tearDown()
     }
 
     @objc func clearPlaybackCache(_ s: Any?) { PlaybackMemory.clear() }
@@ -896,6 +897,7 @@ final class PlayerView: NSView {
 
         captionOverlay.autoresizingMask = [.width, .height]
         addSubview(captionOverlay)
+        captionOverlay.videoRect = { [weak self] in self?.pictureRect() ?? .zero }
         controls.autoresizingMask = [.width]
         addSubview(controls)
         controls.scrubber.onBegin = { [weak self] in self?.beginDrag() }
@@ -907,6 +909,7 @@ final class PlayerView: NSView {
         controls.setRate(rate)        // before any video loads too (a blank player would show the bare word "Button")
         controls.onRate = { [weak self] v in self?.showSpeedMenu(from: v) }
         controls.onCaptions = { [weak self] v in self?.captionsTapped(v) }
+        controls.onQuality = { [weak self] v in self?.showQualityMenu(from: v) }
         controls.onAirPlay = { [weak self] in self?.showAirPlay() }
         controls.onFullScreen = { [weak self] in self?.goFullScreen() }
         controls.onMute = { [weak self] in self?.toggleMute(nil) }
@@ -972,14 +975,17 @@ final class PlayerView: NSView {
         guard !b.isPlaying, scrubLayer.isHidden else { return }
         seek(seconds: shownSeconds, settleAfter: 0.05)
     }
-    override var mouseDownCanMoveWindow: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { pictureZoom == 1 }      // zoomed in, a drag moves the picture
 
     override func layout() {
         super.layout()
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        videoHost.frame = bounds
+        // bounds and position, not frame: the layers may carry the picture zoom's transform
+        let mid = CGPoint(x: bounds.midX, y: bounds.midY)
+        videoHost.bounds = bounds; videoHost.position = mid
         backend?.layer.frame = videoHost.bounds
-        scrubLayer.frame = bounds
+        scrubLayer.bounds = bounds; scrubLayer.position = mid
+        if pictureZoom > 1 { setPictureZoom(pictureZoom, pan: picturePan) }
         applyVideoFit()
         soundArt.frame = videoHost.bounds
         CATransaction.commit()
@@ -990,7 +996,9 @@ final class PlayerView: NSView {
         captionOverlay.frame = bounds
         let ih = infoPanel.fittingHeight
         let iw = min(InfoPanel.width, bounds.width - 24)
-        infoPanel.frame = NSRect(x: bounds.width - iw - 12, y: max(76, bounds.height - 40 - ih), width: iw, height: ih)
+        // a long list (a Blu-ray remux with dozens of tracks) is cut to the window and scrolls inside (user report 2026-12-12)
+        let ihFit = min(ih, max(60, bounds.height - 40 - 76))
+        infoPanel.frame = NSRect(x: bounds.width - iw - 12, y: max(76, bounds.height - 40 - ihFit), width: iw, height: ihFit)
     }
 
     // MARK: loading
@@ -1063,6 +1071,7 @@ final class PlayerView: NSView {
                     adopt(av)
                     av.onRateChange = { [weak self] in self?.wakeClock() }
                     av.onExternalChange = { [weak self] in self?.syncAirPlayButton() }
+                    if remote { controls.setQuality(StreamQuality.name(av.maxHeight)) }     // a stream: the quality button
                     let d = (try? await asset.load(.duration).seconds) ?? 0
                     duration = d.isFinite ? d : 0              // a live stream has no length
                     if let g = try? await asset.loadMediaSelectionGroup(for: .audible), g.options.count > 1 {
@@ -1789,7 +1798,7 @@ final class PlayerView: NSView {
     /// ⇧C: the next subtitle in that order, round and round (C still turns them off and on).
     func cycleSubtitles() {
         let order = orderedCaptions()
-        guard !order.isEmpty else { flash(hud, L("No subtitles")); return }
+        guard !order.isEmpty else { flash(hud, noSubtitlesMessage); return }
         let next = captionChoice.flatMap { order.firstIndex(of: $0) }.map { order[($0 + 1) % order.count] } ?? order[0]
         captionIntent += 1
         selectCaption(next)
@@ -1844,6 +1853,12 @@ final class PlayerView: NSView {
         flash(hud, captionChoice.map { String(format: L("Subtitles: %@"), captionSources[$0].title) } ?? L("Subtitles Off"))
     }
 
+    /// Said when nothing can be turned on: a file whose only subtitles are in a format FFWD can't draw says so (a user read
+    /// "No Subtitles Found" beside an info panel listing ten PGS tracks, 2026-12-12)
+    private var noSubtitlesMessage: String {
+        captionSources.contains { if case .unsupported = $0 { return true }; return false }
+            ? L("These subtitles are in a format FFWD can't show yet") : L("No Subtitles Found")
+    }
     private var hasUsableCaption: Bool { captionSources.contains { if case .unsupported = $0 { return false }; return true } }
 
     /// Looks again in the video's folder (and its Subs folder) for subtitle files that weren't there when it opened
@@ -1883,7 +1898,7 @@ final class PlayerView: NSView {
             guard let self, intent == self.captionIntent else { return }
             if let first { self.selectCaption(first); self.flash(self.hud, L("Subtitles On")) }
             else if !had {
-                if let i = self.preferredCaption() { self.selectCaption(i); self.flash(self.hud, L("Subtitles On")) } else { self.flash(self.hud, L("No Subtitles Found")) }
+                if let i = self.preferredCaption() { self.selectCaption(i); self.flash(self.hud, L("Subtitles On")) } else { self.flash(self.hud, self.noSubtitlesMessage) }
             }
         }
     }
@@ -2176,6 +2191,35 @@ final class PlayerView: NSView {
     }
 
     /// The captions button: the same list as View › Subtitles.
+    /// A streamed video (web address on AVPlayer): the heights to cap it at, the choice kept as the default for the next stream.
+    func fillQualityMenu(_ menu: NSMenu) {
+        guard let av = backend as? AVPlayerPlayback, av.isStream else {
+            menu.addItem(withTitle: L("Only for Streamed Videos"), action: nil, keyEquivalent: "").isEnabled = false; return
+        }
+        for h in StreamQuality.heights {
+            let now = av.playingHeight
+            let title = h == 0 && now > 0 ? String(format: L("Auto (now %@)"), "\(now)p") : StreamQuality.name(h)
+            let it = menu.addItem(withTitle: title, action: #selector(chooseQuality(_:)), keyEquivalent: "")
+            it.tag = h; it.target = self
+            it.state = h == av.maxHeight ? .on : .off
+        }
+    }
+
+    @objc func chooseQuality(_ s: NSMenuItem) {
+        guard let av = backend as? AVPlayerPlayback else { return }
+        StreamQuality.height = s.tag
+        av.maxHeight = s.tag
+        controls.setQuality(StreamQuality.name(s.tag))
+        flash(hud, String(format: L("Quality: %@"), StreamQuality.name(s.tag)))
+    }
+
+    private func showQualityMenu(from v: NSView) {
+        let m = NSMenu()
+        fillQualityMenu(m)
+        m.popUp(positioning: nil, at: NSPoint(x: 0, y: v.bounds.maxY + 4), in: v)
+        scheduleHide()
+    }
+
     private func showSubtitlesMenu(from v: NSView) {
         let m = NSMenu()
         fillSubtitlesMenu(m)
@@ -2292,6 +2336,9 @@ final class PlayerView: NSView {
         case .pinControlBar: togglePinControls()
         case .videoFit: cycleVideoFit()
         case .toggleHDRMode: toggleHDRMode()
+        case .zoomIn: zoomStep(in: true)
+        case .zoomOut: zoomStep(in: false)
+        case .zoomReset: if pictureZoom > 1.001 { setPictureZoom(1, pan: .zero) } else { flash(hud, L("Whole picture")) }
         case .cycleAspect: cycleAspect()
         case .setAspect: setAspect(Double(v))
         case .customAspect: askCustomAspect()
@@ -2366,6 +2413,14 @@ final class PlayerView: NSView {
         // point (fine moves in short clips, a few minutes a swipe in long films); a mouse's sideways wheel
         // steps 5 s a notch.
         if gesturesLocked { return }
+        // Zoomed in, two fingers move the picture, never seek or change the volume (owner 2026-12-12: a pan seeked under the zoom
+        // and the picture jumped about); the momentum tail is dropped so the picture stops when the fingers lift
+        if pictureZoom > 1.001 {
+            guard e.momentumPhase.isEmpty, e.hasPreciseScrollingDeltas else { return }
+            let k: CGFloat = e.isDirectionInvertedFromDevice ? 1 : -1
+            setPictureZoom(pictureZoom, pan: CGPoint(x: picturePan.x + k * e.scrollingDeltaX, y: picturePan.y - k * e.scrollingDeltaY))
+            return
+        }
         // Fingers up: the trackpad sends momentum events only after a real flick, so wait a beat for them (each one replaces this) and settle if none come, as letting go of the scrub bar does.
         if e.phase.contains(.ended) || e.phase.contains(.cancelled), swipeTarget != nil { endSwipe(after: 0.07) }
         if e.momentumPhase.contains(.ended) || e.momentumPhase.contains(.cancelled), swipeTarget != nil { endSwipe(after: 0) }      // the coasting is over
@@ -2383,7 +2438,101 @@ final class PlayerView: NSView {
 
     /// Pinch in / spread out: the window shrinks or grows around its centre, keeping the video's shape,
     /// from 320 pt wide up to the full width (or height) of the screen.
-    override func magnify(with e: NSEvent) { if !gesturesLocked { zoomWindow(by: e.magnification) } }
+    /// The first pinch sizes the window, up to the screen. A pinch that starts with the window already as big as it gets (or in
+    /// full screen, or with the picture already zoomed) zooms into the picture instead, around the fingers, up to 8×; pinching in
+    /// brings it back to the whole picture, and the next pinch sizes the window again (owner 2026-12-12).
+    override func magnify(with e: NSEvent) {
+        if gesturesLocked { return }
+        if e.phase == .began || e.phase == .mayBegin { pinchZoomsPicture = !inPiP && backend != nil && (pictureZoom > 1.001 || windowAtMax) }
+        // pinching in with the picture back at its whole size shrinks the window again, in the same gesture or a new one (owner 2026-12-12:
+        // once zoomed and back, pinch could no longer shrink a window that filled the screen)
+        if pinchZoomsPicture, e.magnification < 0, pictureZoom <= 1.001 { pinchZoomsPicture = false }
+        if pinchZoomsPicture { zoomPicture(by: e.magnification, at: convert(e.locationInWindow, from: nil)) }
+        else { zoomWindow(by: e.magnification) }
+    }
+    /// ⌘= / ⌘-: what a pinch does, a step at a time. Bigger grows the window until it fills the screen, then zooms into the
+    /// picture; smaller zooms out first, then shrinks the window (owner 2026-12-12).
+    func flashMessage(_ text: String) { flash(hud, text) }
+    func zoomStep(in bigger: Bool) {
+        guard !inPiP, backend != nil else { return }
+        let mid = NSPoint(x: bounds.midX, y: bounds.midY), before = window?.frame.size ?? .zero
+        func windowMoved() -> Bool { let a = window?.frame.size ?? .zero; return abs(a.width - before.width) > 2 || abs(a.height - before.height) > 2 }
+        // the window step comes first unless the picture is zoomed; a window step that can't move (at the screen's edge, held by its
+        // shape or its minimum) hands over to the picture, so a press never does nothing (owner 2026-12-12: the switch was erratic)
+        if bigger {
+            if pictureZoom > 1.001 || windowAtMax { zoomPicture(by: 0.25, at: mid) }
+            else { zoomWindow(by: 0.2); if !windowMoved() { zoomPicture(by: 0.25, at: mid) } }
+        } else if pictureZoom > 1.001 {
+            // the last step out lands exactly on the whole picture, never between two presses
+            if pictureZoom / 1.25 < 1.05 { setPictureZoom(1, pan: .zero) } else { setPictureZoom(pictureZoom / 1.25, pan: CGPoint(x: picturePan.x / 1.25, y: picturePan.y / 1.25)) }
+        } else { zoomWindow(by: -1 / 6) }
+        let text = pictureZoom > 1.001 ? String(format: L("Zoom %d%%"), Int((pictureZoom * 100).rounded()))
+            : windowMoved() ? (bigger ? L("Bigger") : L("Smaller")) : (window?.styleMask.contains(.fullScreen) == true ? L("Whole picture") : (bigger ? L("Largest size") : L("Smallest size")))
+        flash(hud, text)
+    }
+    /// Right-click while playing: pause and show the menu (Playback and View); while paused: play, no menu (owner 2026-12-12).
+    override func rightMouseDown(with e: NSEvent) {
+        guard !gesturesLocked, backend != nil else { super.rightMouseDown(with: e); return }
+        if isPlayingNow {
+            togglePlay()
+            NSMenu.popUpContextMenu(contextMenu(), with: e, for: self)
+        } else { togglePlay() }
+    }
+    /// The video's menu: copies of the menu bar's Playback and View menus, so it always offers the same commands and keys.
+    private func contextMenu() -> NSMenu {
+        let m = NSMenu()
+        for title in [L("Playback"), L("View")] {
+            guard let src = NSApp.mainMenu?.items.first(where: { $0.title == title })?.submenu else { continue }
+            if !m.items.isEmpty { m.addItem(.separator()) }
+            for item in src.items where !item.isHidden {
+                let c = item.copy() as! NSMenuItem
+                if let sub = item.submenu { c.submenu = sub.copy() as? NSMenu; c.submenu?.delegate = sub.delegate }
+                m.addItem(c)
+            }
+        }
+        return m
+    }
+    /// Two-finger double tap: back to the whole picture.
+    override func smartMagnify(with e: NSEvent) { if pictureZoom > 1.001 { setPictureZoom(1, pan: .zero) } else { super.smartMagnify(with: e) } }
+
+    private var pinchZoomsPicture = false
+    private(set) var pictureZoom: CGFloat = 1
+    private var picturePan = CGPoint.zero
+    /// The window can't grow any further: full screen, or as wide or as tall as the screen allows.
+    private var windowAtMax: Bool {
+        guard let w = window else { return false }
+        if w.styleMask.contains(.fullScreen) { return true }
+        guard let s = w.screen?.visibleFrame else { return false }
+        return w.frame.width >= s.width - 4 || w.frame.height >= s.height - 4
+    }
+    private func zoomPicture(by m: CGFloat, at p: NSPoint) {
+        let s0 = pictureZoom, s1 = min(max(s0 * (1 + m), 1), 8)
+        guard s1 != s0 else { return }
+        // keep the spot under the fingers where it is
+        let d = CGPoint(x: p.x - bounds.midX, y: p.y - bounds.midY)
+        let u = CGPoint(x: (d.x - picturePan.x) / s0, y: (d.y - picturePan.y) / s0)
+        setPictureZoom(s1, pan: CGPoint(x: d.x - s1 * u.x, y: d.y - s1 * u.y))
+    }
+    /// The picture's zoom and offset; the offset is held so the picture always covers the player.
+    func setPictureZoom(_ s: CGFloat, pan: CGPoint) {
+        let mx = (s - 1) * bounds.width / 2, my = (s - 1) * bounds.height / 2
+        pictureZoom = s
+        picturePan = s <= 1.001 ? .zero : CGPoint(x: min(max(pan.x, -mx), mx), y: min(max(pan.y, -my), my))
+        if s <= 1.001 { pictureZoom = 1 }
+        applyPictureZoom()
+    }
+    private func applyPictureZoom() {
+        let t = pictureZoom == 1 ? CATransform3DIdentity
+            : CATransform3DConcat(CATransform3DMakeScale(pictureZoom, pictureZoom, 1), CATransform3DMakeTranslation(picturePan.x, picturePan.y, 0))
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        videoHost.transform = t; scrubLayer.transform = t
+        CATransaction.commit()
+    }
+    /// Zoomed in, a drag moves the picture instead of the window.
+    override func mouseDragged(with e: NSEvent) {
+        guard pictureZoom > 1 else { super.mouseDragged(with: e); return }
+        setPictureZoom(pictureZoom, pan: CGPoint(x: picturePan.x + e.deltaX, y: picturePan.y - e.deltaY))
+    }
 
     func zoomWindow(by m: CGFloat) {
         guard let w = window, !w.styleMask.contains(.fullScreen), let screen = w.screen?.visibleFrame, m != 0 else { return }
@@ -2711,6 +2860,18 @@ final class ControlBar: NSView {
     var onPlay: (() -> Void)?
     var onRate: ((NSView) -> Void)?
     var onCaptions: ((NSView) -> Void)?
+    var onQuality: ((NSView) -> Void)?
+    private let qualityButton = NSButton()
+    private var qualityShown = false
+    /// A streamed video: the quality button, with the cap it is set to.
+    func setQuality(_ name: String) {
+        qualityShown = true
+        qualityButton.attributedTitle = NSAttributedString(string: name, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor(white: 1, alpha: 0.75)])
+        qualityButton.toolTip = String(format: L("Stream quality: %@"), name)
+        needsLayout = true
+    }
+    @objc private func tapQuality() { onQuality?(qualityButton) }
     var onFullScreen: (() -> Void)?
     private let captionsButton = NSButton()
     /// AirPlay: the system's route picker, on the bar only while AVPlayer plays the file.
@@ -2794,6 +2955,8 @@ final class ControlBar: NSView {
         fullButton.action = #selector(tapFull); fullButton.setAccessibilityLabel(L("Full screen"))
         setCaptions(available: false, on: false)
         rateButton.target = self; rateButton.action = #selector(tapRate)
+        qualityButton.isBordered = false; qualityButton.target = self; qualityButton.action = #selector(tapQuality)
+        qualityButton.setAccessibilityLabel(L("Stream quality")); qualityButton.isHidden = true
         for l in [timeLabel, durLabel] {
             l.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
             l.textColor = NSColor(white: 1, alpha: 0.9)
@@ -2815,7 +2978,7 @@ final class ControlBar: NSView {
         volume.setAccessibilityLabel(L("Volume"))
         volume.toolTip = L("Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%")
         volume.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: L("Set volume to 100%")) { [weak self] in self?.volume.resetTo100(); return true }])
-        [play, muteButton, volume, timeLabel, scrubber, durLabel, rateButton, captionsButton, fullButton].forEach(addSubview)
+        [play, muteButton, volume, timeLabel, scrubber, durLabel, rateButton, captionsButton, qualityButton, fullButton].forEach(addSubview)
         setTime(0, playing: true)
         setVolume(1, muted: false)
         refreshTips()
@@ -2863,11 +3026,13 @@ final class ControlBar: NSView {
         let durW = labelW + (showRemaining ? ceil(NSAttributedString(string: "-", attributes: [.font: durLabel.font!]).size().width) : 0)
         // A narrow window: controls leave one at a time, least needed first, so what stays keeps its size and spacing and the
         // seek bar keeps some length (before, everything stayed and overlapped). Their keys and menu items still work.
-        var on = (volume: true, dur: true, air: airPlayShown || airPlayOfferShown, captions: true, mute: true, time: true, rate: true)
+        let qualW = ceil(qualityButton.attributedTitle.size().width)
+        var on = (volume: true, dur: true, air: airPlayShown || airPlayOfferShown, captions: true, mute: true, time: true, rate: true, quality: qualityShown)
         func room() -> CGFloat {
             var used = edge + playW + gap + edge + fullW + gap
             if on.time { used += labelW - 4 + gap }
             if on.captions { used += capW + gap }
+            if on.quality { used += qualW + gap }
             if on.air { used += 24 + gap }
             if on.volume { used += 72 + gap }
             if on.mute { used += muteW + gap }
@@ -2879,11 +3044,12 @@ final class ControlBar: NSView {
         if room() < least { on.volume = false }
         if room() < least { on.dur = false }
         if room() < least { on.air = false }
+        if room() < least { on.quality = false }
         if room() < least { on.captions = false }
         if room() < least { on.mute = false }
         if room() < least { on.time = false }
         if room() < least { on.rate = false }
-        volume.isHidden = !on.volume; durLabel.isHidden = !on.dur; captionsButton.isHidden = !on.captions
+        volume.isHidden = !on.volume; durLabel.isHidden = !on.dur; captionsButton.isHidden = !on.captions; qualityButton.isHidden = !on.quality
         muteButton.isHidden = !on.mute; timeLabel.isHidden = !on.time; rateButton.isHidden = !on.rate
         if airPlayShown { airPlay.isHidden = !on.air } else if airPlayOfferShown { airPlayOffer.isHidden = !on.air }
         var x = edge
@@ -2892,6 +3058,7 @@ final class ControlBar: NSView {
         var r = bounds.width - edge
         place(fullButton, r - fullW, fullW, 24); r -= fullW + gap
         if on.captions { place(captionsButton, r - capW, capW, 24); r -= capW + gap }
+        if on.quality { place(qualityButton, r - qualW, qualW, 24); r -= qualW + gap }
         if on.air { if airPlayShown { place(airPlay, r - 24, 24, 24) } else { place(airPlayOffer, r - 24, 24, 24) }; r -= 24 + gap }
         if on.volume { place(volume, r - 74, 76, 20); r -= 72 + gap }          // the slider draws its knob 2 pt inside its frame
         if on.mute { place(muteButton, r - muteW, muteW, 24); r -= muteW + gap }

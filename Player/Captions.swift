@@ -7,6 +7,7 @@ struct Cue {
     var start: Double
     var end: Double
     var text: String
+    var pic: (PicSubDecoder, Int)? = nil         // a picture subtitle: its decoder and packet number (text is empty)
 }
 
 /// Something the Subtitles menu can switch to.
@@ -171,7 +172,21 @@ enum CaptionParser {
         let name = [t.name, Locale.current.localizedString(forLanguageCode: t.language) ?? t.language]
             .filter { !$0.isEmpty }.first ?? String(format: L("Track %d"), t.number)
         let kind = t.codecID.hasPrefix("S_TEXT") ? nil : t.codecID
-        guard kind == nil else { return .unsupported(title: (t.codecID == "S_HDMV/PGS" ? String(format: L("%@ (image subtitles)"), name) : "\(name) (\(t.codecID))")) }
+        if kind != nil {
+            let v = mkv.tracks.first { $0.type == 1 }
+            guard PicSubDecoder.codec(for: t.codecID) != nil, let pk = mkv.packets[t.number],
+                  let dec = PicSubDecoder(mkv: mkv, track: t, width: v?.width ?? 1920, height: v?.height ?? 1080)
+            else { return .unsupported(title: "\(name) (\(t.codecID))") }
+            // one cue per display set, up to the next (PGS clears with an empty set; a stated duration wins)
+            var cues: [Cue] = []; cues.reserveCapacity(pk.count)
+            for i in 0..<pk.count {
+                let p = pk[i], start = mkv.seconds(p.pts)
+                let next = i + 1 < pk.count ? mkv.seconds(pk[i + 1].pts) : start + 5
+                let end = p.duration > 0 ? min(next, mkv.seconds(p.pts &+ Int64(p.duration))) : next
+                if end > start { cues.append(Cue(start: start, end: min(end, start + 30), text: "", pic: (dec, i))) }
+            }
+            return .cues(title: name, cues: cues.sorted { $0.start < $1.start })
+        }
         let ass = t.codecID.contains("ASS") || t.codecID.contains("SSA")
         var cues: [Cue] = []
         let pk = mkv.packets[t.number] ?? .init()
@@ -218,6 +233,11 @@ final class CaptionOverlay: NSView {
     private let label = NSTextField(wrappingLabelWithString: "")
     private let outlineLabel = NSTextField(wrappingLabelWithString: "")   // FFWD's outline, drawn behind the text
     private let backdrop = NSView()
+    private let picLayer = CALayer()
+    private var picShown: (ObjectIdentifier, Int)?
+    private var picInfo: PicSubDecoder.Shown?
+    /// Where the picture is drawn (picture subtitles are placed on it, as on the disc); the whole view when unknown.
+    var videoRect: (() -> CGRect)?
     private var cues: [Cue] = []
     private var reach: [Double] = []                 // reach[i]: the latest end of cues[0...i], so the scan back knows when to stop
     private var shown = ""
@@ -239,6 +259,8 @@ final class CaptionOverlay: NSView {
         outlineLabel.setAccessibilityElement(false); outlineLabel.isHidden = true
         addSubview(outlineLabel)
         addSubview(label)
+        layer?.addSublayer(picLayer); picLayer.contentsGravity = .resize; picLayer.isHidden = true
+        picLayer.actions = ["contents": NSNull(), "position": NSNull(), "bounds": NSNull(), "hidden": NSNull()]
         isHidden = true
         applyStyle()
         NotificationCenter.default.addObserver(self, selector: #selector(styleChanged),
@@ -255,6 +277,7 @@ final class CaptionOverlay: NSView {
         var m = -Double.infinity
         reach = c.map { m = max(m, $0.end); return m }
         shown = "\u{0}"; isHidden = c.isEmpty
+        picShown = nil; picInfo = nil; picLayer.contents = nil; picLayer.isHidden = true
     }
 
     @objc private func styleChanged() { applyStyle(); shown = "\u{0}"; if let t = lastTime { update(time: t) } }
@@ -302,7 +325,12 @@ final class CaptionOverlay: NSView {
         // past t: a long sign under many short lines stays up, and a normal tick looks at one or two cues.
         // The 512-cue bound only matters for a cue lasting most of the film (a watermark) and keeps a tick cheap.
         var i = lo - 1
-        while i >= 0 && i >= lo - 512 && reach[i] > t { if cues[i].end > t { active.insert(cues[i].text, at: 0) }; i -= 1 }
+        var pic: (PicSubDecoder, Int)?
+        while i >= 0 && i >= lo - 512 && reach[i] > t {
+            if cues[i].end > t { if let p = cues[i].pic { if pic == nil { pic = p } } else { active.insert(cues[i].text, at: 0) } }
+            i -= 1
+        }
+        showPicture(pic)
         let text = active.joined(separator: "\n")
         guard text != shown else { return }
         shown = text
@@ -313,6 +341,29 @@ final class CaptionOverlay: NSView {
         if !text.isEmpty { NSAccessibility.post(element: label, notification: .valueChanged) }
         needsLayout = true
     }
+
+    private func showPicture(_ p: (PicSubDecoder, Int)?) {
+        let key = p.map { (ObjectIdentifier($0.0), $0.1) }
+        guard key?.0 != picShown?.0 || key?.1 != picShown?.1 else { return }
+        picShown = key
+        picInfo = p.flatMap { $0.0.picture($0.1) }
+        picLayer.contents = picInfo?.image
+        picLayer.isHidden = picInfo == nil
+        if picInfo != nil { placePicture() }
+    }
+    private func placePicture() {
+        guard let s = picInfo else { return }
+        let v = videoRect?() ?? bounds
+        // the canvas fitted into the picture area, the subtitle where the disc puts it (top-left origin in the canvas)
+        let k = min(v.width / s.canvas.width, v.height / s.canvas.height)
+        let cw = s.canvas.width * k, ch = s.canvas.height * k
+        let ox = v.midX - cw / 2, oy = v.midY - ch / 2
+        let z = SubtitleSize.scale, w = s.rect.width * k * z, h = s.rect.height * k * z
+        let cx = ox + s.rect.midX * k, bottom = oy + ch - s.rect.maxY * k     // keep its bottom edge when enlarged
+        picLayer.frame = CGRect(x: cx - w / 2, y: bottom, width: w, height: h)
+    }
+    /// Whether a picture subtitle is up (harnesses).
+    var showsPicture: Bool { !picLayer.isHidden }
 
     /// Plain text, or attributed when there is a per-line background or FFWD's outline.
     private func render(_ text: String) {
@@ -346,5 +397,6 @@ final class CaptionOverlay: NSView {
         label.frame = NSRect(x: bounds.midX - w / 2, y: bounds.height * 0.08 + 18, width: w, height: h)
         backdrop.frame = label.frame.insetBy(dx: -12, dy: -6)
         outlineLabel.preferredMaxLayoutWidth = label.preferredMaxLayoutWidth; outlineLabel.frame = label.frame
+        placePicture()
     }
 }

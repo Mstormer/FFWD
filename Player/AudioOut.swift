@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 
 // Audio through AVAudioEngine instead of AVSampleBufferAudioRenderer. The renderer re-primes on every rate
 // change and holds the render clock for 40-140 ms (AVPlayer does the same); a time-pitch unit changes rate
@@ -151,6 +152,7 @@ final class AudioOut {
         engine.connect(pitch, to: limiter, format: d.output)
         engine.connect(limiter, to: engine.mainMixerNode, format: d.output)
         if let probe = Self.probe { limiter.installTap(onBus: 0, bufferSize: 1024, format: d.output) { b, _ in probe(b) } }
+        if let dev = SoundOutput.deviceID { try? engine.outputNode.auAudioUnit.setDeviceID(dev) }   // Playback › Sound Output
         engine.prepare()
         guard (try? engine.start()) != nil else { return nil }
         engine.pause()                              // runs only while playing
@@ -164,9 +166,34 @@ final class AudioOut {
                 if was { self.play() }
             }
         }
+        watchOutput()
+    }
+
+    private var outputObserver: NSObjectProtocol?
+    /// Another output chosen in Playback › Sound Output: the engine moves there and picks up where the picture is.
+    private func watchOutput() {
+        outputObserver = NotificationCenter.default.addObserver(forName: SoundOutput.changed, object: nil, queue: nil) { [weak self] _ in
+            let dev = SoundOutput.deviceID ?? Self.systemOutput()
+            self?.q.async {
+                guard let self, let dev else { return }
+                let was = self.state.value.playing
+                self.engine.stop()
+                try? self.engine.outputNode.auAudioUnit.setDeviceID(dev)
+                self.engine.prepare()
+                if (try? self.engine.start()) != nil { self.engine.pause() }
+                self.reset(at: self.resumeTime?() ?? self.start)
+                if was { self.play() }
+            }
+        }
+    }
+    static func systemOutput() -> AudioDeviceID? {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var id: AudioDeviceID = 0, size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        return AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &id) == noErr ? id : nil
     }
 
     deinit {
+        if let o = outputObserver { NotificationCenter.default.removeObserver(o) }
         if let o = observer { NotificationCenter.default.removeObserver(o) }
         node.stop()
         engine.stop()

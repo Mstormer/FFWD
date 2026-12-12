@@ -405,6 +405,9 @@ extension Array {
 final class InfoPanel: NSView {
     private let text = NSTextField(wrappingLabelWithString: "")
     private let effect = NSVisualEffectView()
+    private let scroll = NSScrollView()
+    private let doc = FlippedView()
+    private final class FlippedView: NSView { override var isFlipped: Bool { true } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -418,7 +421,10 @@ final class InfoPanel: NSView {
         addSubview(effect)
         text.isSelectable = true
         text.drawsBackground = false
-        addSubview(text)
+        scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay; scroll.verticalScrollElasticity = .allowed
+        doc.addSubview(text); scroll.documentView = doc
+        addSubview(scroll)
         isHidden = true
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -460,6 +466,11 @@ final class InfoPanel: NSView {
     override func layout() {
         super.layout()
         effect.frame = bounds
-        text.frame = bounds.insetBy(dx: 14, dy: 12)
+        scroll.frame = bounds.insetBy(dx: 0, dy: 4)
+        let w = bounds.width - 28
+        text.preferredMaxLayoutWidth = w
+        let h = ceil(text.intrinsicContentSize.height)
+        doc.frame = NSRect(x: 0, y: 0, width: scroll.contentSize.width, height: max(h + 16, scroll.contentSize.height))
+        text.frame = NSRect(x: 14, y: 8, width: w, height: h)
     }
 }

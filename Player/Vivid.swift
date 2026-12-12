@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import CoreVideo
 import Metal
 import VideoToolbox
@@ -64,7 +65,7 @@ final class VividRenderer {
     private var pool: CVPixelBufferPool?, plainPool: CVPixelBufferPool?
     private var poolKey = (0, 0), plainKey = (0, 0)
     private var transfer: VTPixelTransferSession?
-    deinit { if let transfer { VTPixelTransferSessionInvalidate(transfer) } }
+    deinit { if let transfer { VTPixelTransferSessionInvalidate(transfer) }; if let rawTransfer { VTPixelTransferSessionInvalidate(rawTransfer) } }
 
     private static func makePool(_ w: Int, _ h: Int) -> CVPixelBufferPool? {
         let attrs = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange,
@@ -90,6 +91,103 @@ final class VividRenderer {
 
     init() {}
 
+    // MARK: ProRes RAW
+    /// ProRes RAW decodes to scene-linear BT.2020 light with highlights far above white (about 15× on the FX6 sample). Shown
+    /// as it was, everything came out about 1.55× brighter than QuickTime and 42 % of the bright sky clipped. Apple's own tone
+    /// map (CIToneMapHeadroom) from a fixed headroom of 16 to white matched QuickTime within about 3 % on the same frame
+    /// (owner 2026-12-12). Fixed, not measured per picture, so brightness never pumps and paused and playing pictures agree.
+    /// In every HDR mode: QuickTime and Final Cut Pro show RAW this way.
+    static let rawHeadroom: Float = 16
+    /// A harness's A/B switch: the picture as decoded, for timing against the tone-mapped one.
+    private var rawPool: CVPixelBufferPool?, rawKey = (0, 0)
+    private var halfPool: CVPixelBufferPool?, halfKey = (0, 0), rawTransfer: VTPixelTransferSession?
+    private func halfFloat(_ px: CVPixelBuffer) -> CVPixelBuffer? {
+        let w = CVPixelBufferGetWidth(px), h = CVPixelBufferGetHeight(px)
+        if halfPool == nil || halfKey != (w, h) {
+            let attrs = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_64RGBAHalf, kCVPixelBufferWidthKey: w, kCVPixelBufferHeightKey: h,
+                         kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary
+            halfPool = nil; CVPixelBufferPoolCreate(nil, [kCVPixelBufferPoolMinimumBufferCountKey: 3] as CFDictionary, attrs, &halfPool); halfKey = (w, h)
+        }
+        if rawTransfer == nil { VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &rawTransfer) }
+        var o: CVPixelBuffer?
+        guard let halfPool, let rawTransfer, CVPixelBufferPoolCreatePixelBuffer(nil, halfPool, &o) == kCVReturnSuccess, let out = o,
+              VTPixelTransferSessionTransferImage(rawTransfer, from: px, to: out) == noErr else { Trace.log("raw: half-float copy failed"); return nil }
+        CVBufferPropagateAttachments(px, out)
+        return out
+    }
+    static func isSceneLinear(_ px: CVPixelBuffer) -> Bool {
+        (CVBufferCopyAttachment(px, kCVImageBufferTransferFunctionKey, nil) as? String) == (kCVImageBufferTransferFunction_Linear as String)
+    }
+    /// Apple's curve (CIToneMapHeadroom, 16 to 1) sampled once on a grey ramp, as linear light out per linear light in (0…16).
+    /// Applied on the GPU to a mix of each pixel's brightest channel (75 %) and its luminance (25 %), colour scaled alike: on the
+    /// FX6 frame that matched Core Image's own result within 2.5 of 255 levels on 99 % of pixels (10 at worst, saturated highlights),
+    /// at a fraction of its cost (Core Image took 3–4 ms a 4K picture, too slow at 120 pictures a second; owner 2026-12-12)
+    private static let rawLUT: [Float] = {
+        let n = 4096, lin = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
+        var ramp = [Float](); ramp.reserveCapacity(n * 4)
+        for k in 0..<n { let v = Float(k) / Float(n - 1) * rawHeadroom; ramp += [v, v, v, 1] }
+        let img = CIImage(bitmapData: Data(bytes: ramp, count: ramp.count * 4), bytesPerRow: n * 16, size: CGSize(width: n, height: 1), format: .RGBAf, colorSpace: lin)
+        guard let f = CIFilter(name: "CIToneMapHeadroom", parameters: [kCIInputImageKey: img, "inputSourceHeadroom": rawHeadroom, "inputTargetHeadroom": Float(1)])?.outputImage
+        else { return (0..<n).map { min(1, Float($0) / Float(n - 1) * rawHeadroom) } }
+        var out = [Float](repeating: 0, count: n * 4)
+        CIContext(options: [.workingColorSpace: lin]).render(f, toBitmap: &out, rowBytes: n * 16, bounds: img.extent, format: .RGBAf, colorSpace: lin)
+        return (0..<n).map { max(0, out[$0 * 4]) }
+    }()
+    private static let rawPipe: MTLComputePipelineState? = {
+        guard let d = shared?.0, let lib = try? d.makeLibrary(source: rawShader, options: nil), let f = lib.makeFunction(name: "rawtm") else { return nil }
+        return try? d.makeComputePipelineState(function: f)
+    }()
+    private static let rawLUTBuffer: MTLBuffer? = shared?.0.makeBuffer(bytes: rawLUT, length: rawLUT.count * 4)
+    private func rawToneMap(_ raw: CVPixelBuffer) -> CVPixelBuffer? {
+        // the decoder hands half-float RGBA (asked for in makeSession); anything else (its own sensor layout) is converted first
+        guard let px = CVPixelBufferGetPixelFormatType(raw) == kCVPixelFormatType_64RGBAHalf ? raw : halfFloat(raw), let (dev, queue, _) = Self.shared,
+              let pipe = Self.rawPipe, let lut = Self.rawLUTBuffer else { return nil }
+        let w = CVPixelBufferGetWidth(px), h = CVPixelBufferGetHeight(px)
+        if cache == nil { CVMetalTextureCacheCreate(nil, nil, dev, nil, &cache) }
+        if rawPool == nil || rawKey != (w, h) {
+            let attrs = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey: w, kCVPixelBufferHeightKey: h,
+                         kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary
+            rawPool = nil; CVPixelBufferPoolCreate(nil, [kCVPixelBufferPoolMinimumBufferCountKey: 3] as CFDictionary, attrs, &rawPool); rawKey = (w, h)
+        }
+        var o: CVPixelBuffer?, ti: CVMetalTexture?, to: CVMetalTexture?
+        guard let cache, let rawPool, CVPixelBufferPoolCreatePixelBuffer(nil, rawPool, &o) == kCVReturnSuccess, let out = o else { return nil }
+        CVMetalTextureCacheCreateTextureFromImage(nil, cache, px, nil, .rgba16Float, w, h, 0, &ti)
+        CVMetalTextureCacheCreateTextureFromImage(nil, cache, out, nil, .bgra8Unorm, w, h, 0, &to)
+        guard let ti, let to, let a = CVMetalTextureGetTexture(ti), let b = CVMetalTextureGetTexture(to),
+              let cb = queue.makeCommandBuffer(), let enc = cb.makeComputeCommandEncoder() else { return nil }
+        var scale = Float(Self.rawLUT.count - 1) / Self.rawHeadroom
+        enc.setComputePipelineState(pipe)
+        enc.setTextures([a, b], range: 0..<2)
+        enc.setBuffer(lut, offset: 0, index: 0)
+        enc.setBytes(&scale, length: 4, index: 1)
+        enc.dispatchThreadgroups(MTLSize(width: (w + 15) / 16, height: (h + 15) / 16, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+        enc.endEncoding(); cb.commit(); cb.waitUntilCompleted()
+        guard cb.status == .completed else { return nil }
+        for k in [kCVImageBufferPixelAspectRatioKey, kCVImageBufferCleanApertureKey] {
+            if let v = CVBufferCopyAttachment(px, k, nil) { CVBufferSetAttachment(out, k, v, .shouldPropagate) }
+        }
+        CVBufferSetAttachment(out, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(out, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
+        CVBufferSetAttachment(out, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+        return out
+    }
+    private static let rawShader = """
+    #include <metal_stdlib>
+    using namespace metal;
+    float enc(float v) { return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055; }
+    kernel void rawtm(texture2d<float, access::read> src [[texture(0)]], texture2d<float, access::write> dst [[texture(1)]],
+                      constant float* lut [[buffer(0)]], constant float& scale [[buffer(1)]], uint2 g [[thread_position_in_grid]]) {
+        if (g.x >= dst.get_width() || g.y >= dst.get_height()) return;
+        float3 c = src.read(g).rgb;                                 // scene-linear BT.2020
+        c = max(float3(1.6605 * c.r - 0.5876 * c.g - 0.0728 * c.b, -0.1246 * c.r + 1.1329 * c.g - 0.0083 * c.b,
+                       -0.0182 * c.r - 0.1006 * c.g + 1.1187 * c.b), 0.0);   // to linear BT.709
+        float n = 0.75 * max(c.r, max(c.g, c.b)) + 0.25 * dot(c, float3(0.2126, 0.7152, 0.0722));
+        float x = clamp(n * scale, 0.0, 4095.0); uint i = uint(x); float f = x - float(i);
+        float t = mix(lut[i], lut[min(i + 1, 4095u)], f);
+        c = n > 0.0 ? min(c * (t / n), 1.0) : float3(0.0);
+        dst.write(float4(enc(c.r), enc(c.g), enc(c.b), 1.0), g);
+    }
+    """
     static func isHDR(_ px: CVPixelBuffer) -> Bool { transfer(px) != nil }
     /// Standard video in Vivid: shown with the 2.4 curve (BT.1886, the TV and film standard) instead of Default's 2.2, so
     /// shadows and mid-tones sit lower and colour reads richer, as IINA shows it (owner's drone clip: IINA 7 to 9 levels
@@ -128,6 +226,7 @@ final class VividRenderer {
 
     /// The picture to show: `px` itself unless the mode is Vivid and `px` is PQ or HLG. Waits for the GPU (call it off main).
     func process(_ px: CVPixelBuffer, to forced: Target? = nil) -> CVPixelBuffer {
+        if forced == nil, Self.isSceneLinear(px), let out = rawToneMap(px) { return out }
         if forced == nil { Self.richSDR(px, HDRMode.current == .vivid) }
         guard forced != nil || HDRMode.current == .vivid, let trc = Self.transfer(px) else { return px }
         guard let out = map(px, trc: trc, to: forced ?? Self.current) else { return px }

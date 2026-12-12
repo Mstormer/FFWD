@@ -1,6 +1,5 @@
 /* Machine translation, not reviewed by a native speaker. */
 "%@ (%d kbps)" = "%@ (%d kbps)";
-"%@ (image subtitles)" = "%@ (sottotitoli immagine)";
 "%@ isn't open. Open it, then start again." = "%@ non è aperta. Aprila, poi ricomincia.";
 "%d ch" = "%d can.";
 "%d channels" = "%d canali";
@@ -32,7 +31,6 @@
 "Audio Earlier by %g Seconds" = "Audio %g s prima";
 "Audio Later by %g Seconds" = "Audio %g s dopo";
 "Audio Recording" = "Registrazione audio";
-"Audio Track" = "Traccia audio";
 "Audio delay %@" = "Ritardo audio %@";
 "Audio delay isn't available for this file" = "Il ritardo audio non è disponibile per questo file";
 "Audio track %d" = "Traccia audio %d";
@@ -53,7 +51,6 @@
 "Changing… macOS may ask you to confirm each change." = "Modifica in corso… macOS potrebbe chiederti di confermare ogni modifica.";
 "Channels" = "Canali";
 "Chapter %d" = "Capitolo %d";
-"Chapters" = "Capitoli";
 "Check All" = "Seleziona tutto";
 "Check for Updates…" = "Verifica aggiornamenti…";
 "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Seleziona i tipi di file che FFWD deve aprire con un doppio clic nel Finder, poi premi “Usa FFWD per i selezionati”. macOS chiede conferma per ogni tipo di file. Ripristina rimette l’app che ogni tipo aveva prima.";
@@ -95,6 +92,7 @@
 "Done" = "Fine";
 "Done. FFWD now opens these." = "Fatto. Ora FFWD apre questi file.";
 "Done. The earlier apps are back." = "Fatto. Le app precedenti sono state ripristinate.";
+"Downloading…" = "Download in corso…";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Trascina su una traccia per selezionarne una parte, oppure su entrambe. Fai clic per spostare la testina.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "Trascina per selezionare una parte, fai clic per spostare la testina di riproduzione. «Dividi» taglia alla testina.";
 "Drop a video here, or click to open" = "Trascina qui un video o fai clic per aprire";
@@ -194,7 +192,6 @@
 "No microphone or other sound input was found." = "Non è stato trovato alcun microfono o altro ingresso audio.";
 "No other audio track" = "Nessun’altra traccia audio";
 "No sound was recorded" = "Nessun suono registrato";
-"No subtitles" = "Nessun sottotitolo";
 "None" = "Nessuno";
 "Normal Speed" = "Velocità normale";
 "Not Now" = "Non ora";
@@ -211,7 +208,6 @@
 "Only One Audio Track" = "Una sola traccia audio";
 "Open" = "Apri";
 "Open Most Recent" = "Apri il più recente";
-"Open Recent" = "Apri recenti";
 "Open URL" = "Apri URL";
 "Open URL…" = "Apri URL…";
 "Open dialog at launch" = "Cuadro Abrir al iniciar";
@@ -404,7 +400,6 @@
 "VobSub (DVD, picture-based)" = "VobSub (DVD, basato su immagini)";
 "Volume" = "Volume";
 "Volume %d percent" = "Volume %d percento";
-"Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%" = "Volume (↑ ↓ o scorrimento con due dita); la metà destra amplifica oltre il 100%";
 "Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%" = "Volume (↑ ↓ o scorrimento con due dita); la metà destra amplifica oltre il 100%. Doppio clic: 100%";
 "Volume Down" = "Abbassa volume";
 "Volume Up" = "Alza volume";

@@ -35,6 +35,15 @@ extension Playback {
 
 // MARK: - AVPlayer
 
+/// The highest picture height to stream, chosen from the quality button on a streamed video or View › Stream Quality, and kept
+/// as the default for the next stream; 0 = Auto (AVPlayer picks by the connection).
+enum StreamQuality {
+    static let key = "streamQuality"
+    static let heights = [0, 2160, 1440, 1080, 720, 480, 360]
+    static var height: Int { get { UserDefaults.standard.integer(forKey: key) } set { UserDefaults.standard.set(newValue, forKey: key) } }
+    static func name(_ h: Int) -> String { h == 0 ? L("Auto") : "\(h)p" }
+}
+
 final class AVPlayerPlayback: Playback {
     let player: AVPlayer
     /// The next video in the list took this player over (it is on an AirPlay screen): leave it running.
@@ -54,6 +63,7 @@ final class AVPlayerPlayback: Playback {
         if item.currentTime() < item.duration - CMTime(value: 2, timescale: 1) { wasExternal = false }     // left on purpose, mid-video
     }
     private let playerLayer = AVPlayerLayer()
+    private var outputObserver: NSObjectProtocol?
     private let asset: AVURLAsset
     private(set) var isSuspended = false
     private var savedTime = CMTime.zero
@@ -82,6 +92,7 @@ final class AVPlayerPlayback: Playback {
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .timeDomain
         item.audioMix = boostMix
+        applyQuality(item)
         return item
     }
 
@@ -101,6 +112,11 @@ final class AVPlayerPlayback: Playback {
             self.onEnd?()
         }
         player.actionAtItemEnd = .pause
+        if !wasExternal { player.audioOutputDeviceUniqueID = SoundOutput.deviceUID }      // Playback › Sound Output
+        outputObserver = NotificationCenter.default.addObserver(forName: SoundOutput.changed, object: nil, queue: .main) { [weak self] _ in
+            guard let self, !self.player.isExternalPlaybackActive else { return }
+            self.player.audioOutputDeviceUniqueID = SoundOutput.deviceUID
+        }
         playerLayer.player = player
         playerLayer.videoGravity = .resizeAspect
     }
@@ -164,6 +180,14 @@ final class AVPlayerPlayback: Playback {
         player.playImmediately(atRate: rate)
     }
     func pause() { player.pause() }
+    /// Highest height to stream (0 = Auto); AVPlayer moves to it at the next segment.
+    var maxHeight = StreamQuality.height { didSet { if let i = player.currentItem { applyQuality(i) } } }
+    private func applyQuality(_ item: AVPlayerItem) {
+        item.preferredMaximumResolution = maxHeight == 0 ? .zero : CGSize(width: ceil(CGFloat(maxHeight) * 16 / 9), height: CGFloat(maxHeight))
+    }
+    var isStream: Bool { !asset.url.isFileURL }
+    /// The height of the pictures playing now (0 before the first).
+    var playingHeight: Int { Int(player.currentItem?.presentationSize.height ?? 0) }
     private var scrubBusy = false, scrubNext: Double?
     /// A drag on the seek bar: the newest position only, one seek at a time, to the nearest picture AVPlayer has at hand
     /// (the exact seek comes at release). Main thread.
@@ -203,7 +227,7 @@ final class AVPlayerPlayback: Playback {
         rateWatch = nil; externalWatch = nil; onExternalChange = nil
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
     }
-    deinit { if let o = endObserver { NotificationCenter.default.removeObserver(o) } }
+    deinit { if let o = endObserver { NotificationCenter.default.removeObserver(o) }; if let o = outputObserver { NotificationCenter.default.removeObserver(o) } }
 }
 
 // MARK: - Native (Matroska)

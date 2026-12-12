@@ -1,6 +1,5 @@
 /* Machine translation, not reviewed by a native speaker. */
 "%@ (%d kbps)" = "%@ (%d kbps)";
-"%@ (image subtitles)" = "%@ (subtítulos de imagen)";
 "%@ isn't open. Open it, then start again." = "%@ no está abierta. Ábrela y vuelve a empezar.";
 "%d ch" = "%d can.";
 "%d channels" = "%d canales";
@@ -32,7 +31,6 @@
 "Audio Earlier by %g Seconds" = "Audio %g s antes";
 "Audio Later by %g Seconds" = "Audio %g s después";
 "Audio Recording" = "Grabación de audio";
-"Audio Track" = "Pista de audio";
 "Audio delay %@" = "Retraso de audio %@";
 "Audio delay isn't available for this file" = "El retraso de audio no está disponible para este archivo";
 "Audio track %d" = "Pista de audio %d";
@@ -53,7 +51,6 @@
 "Changing… macOS may ask you to confirm each change." = "Cambiando… macOS puede pedirte que confirmes cada cambio.";
 "Channels" = "Canales";
 "Chapter %d" = "Capítulo %d";
-"Chapters" = "Capítulos";
 "Check All" = "Marcar todo";
 "Check for Updates…" = "Buscar actualizaciones…";
 "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Marca los tipos de archivo que FFWD debe abrir al hacer doble clic en el Finder y pulsa «Usar FFWD para los marcados». macOS pide confirmar cada tipo de archivo. Restaurar devuelve la app que tenía antes cada tipo.";
@@ -95,6 +92,7 @@
 "Done" = "Hecho";
 "Done. FFWD now opens these." = "Hecho. FFWD ahora abre estos archivos.";
 "Done. The earlier apps are back." = "Hecho. Se han restaurado las apps anteriores.";
+"Downloading…" = "Descargando…";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Arrastra sobre una pista para seleccionar una parte de ella, o sobre las dos. Haz clic para mover el cursor de reproducción.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "Arrastra para seleccionar una parte; haz clic para mover el cabezal de reproducción. «Dividir» corta en el cabezal.";
 "Drop a video here, or click to open" = "Suelta un vídeo aquí o haz clic para abrir";
@@ -194,7 +192,6 @@
 "No microphone or other sound input was found." = "No se encontró ningún micrófono ni otra entrada de sonido.";
 "No other audio track" = "No hay otra pista de audio";
 "No sound was recorded" = "No se grabó ningún sonido";
-"No subtitles" = "Sin subtítulos";
 "None" = "Ninguno";
 "Normal Speed" = "Velocidad normal";
 "Not Now" = "Ahora no";
@@ -211,7 +208,6 @@
 "Only One Audio Track" = "Solo una pista de audio";
 "Open" = "Abrir";
 "Open Most Recent" = "Abrir el más reciente";
-"Open Recent" = "Abrir reciente";
 "Open URL" = "Abrir URL";
 "Open URL…" = "Abrir URL…";
 "Open dialog at launch" = "Finestra Apri all’avvio";
@@ -404,7 +400,6 @@
 "VobSub (DVD, picture-based)" = "VobSub (DVD, basado en imágenes)";
 "Volume" = "Volumen";
 "Volume %d percent" = "Volumen al %d por ciento";
-"Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%" = "Volumen (↑ ↓ o deslizar con dos dedos); la mitad derecha amplifica por encima del 100 %";
 "Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%" = "Volumen (↑ ↓ o deslizar con dos dedos); la mitad derecha amplifica por encima del 100 %. Doble clic: 100 %";
 "Volume Down" = "Bajar volumen";
 "Volume Up" = "Subir volumen";

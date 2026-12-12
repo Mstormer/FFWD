@@ -1,6 +1,5 @@
 /* Machine translation, not reviewed by a native speaker. */
 "%@ (%d kbps)" = "%@ (%d kbps)";
-"%@ (image subtitles)" = "%@（图像字幕）";
 "%@ isn't open. Open it, then start again." = "%@ 未打开。请打开它，然后重新开始。";
 "%d ch" = "%d 声道";
 "%d channels" = "%d 个声道";
@@ -32,7 +31,6 @@
 "Audio Earlier by %g Seconds" = "音频提前 %g 秒";
 "Audio Later by %g Seconds" = "音频延后 %g 秒";
 "Audio Recording" = "录音";
-"Audio Track" = "音轨";
 "Audio delay %@" = "音频延迟 %@";
 "Audio delay isn't available for this file" = "此文件无法使用音频延迟";
 "Audio track %d" = "音轨 %d";
@@ -53,7 +51,6 @@
 "Changing… macOS may ask you to confirm each change." = "正在更改… macOS 可能会要求你确认每项更改。";
 "Channels" = "声道";
 "Chapter %d" = "章节 %d";
-"Chapters" = "章节";
 "Check All" = "全部勾选";
 "Check for Updates…" = "检查更新…";
 "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "勾选在访达中连按时要用 FFWD 打开的文件种类，然后按“对勾选项使用 FFWD”。macOS 会逐个文件类型请你确认。“恢复”会换回每种类型之前使用的 App。";
@@ -95,6 +92,7 @@
 "Done" = "完成";
 "Done. FFWD now opens these." = "完成。FFWD 现在会打开这些文件。";
 "Done. The earlier apps are back." = "完成。之前的 App 已恢复。";
+"Downloading…" = "正在下载…";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "在一条轨道上拖移可选中其中一段，拖过两条轨道可同时选中。点按可移动播放头。";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "拖移以选择一部分，点按以移动播放头。“拆分”会在播放头处剪开。";
 "Drop a video here, or click to open" = "将视频拖到此处，或点按打开";
@@ -194,7 +192,6 @@
 "No microphone or other sound input was found." = "未找到麦克风或其他声音输入设备。";
 "No other audio track" = "没有其他音轨";
 "No sound was recorded" = "未录到声音";
-"No subtitles" = "无字幕";
 "None" = "无";
 "Normal Speed" = "正常速度";
 "Not Now" = "以后再说";
@@ -211,7 +208,6 @@
 "Only One Audio Track" = "只有一条音轨";
 "Open" = "打开";
 "Open Most Recent" = "打开最近的";
-"Open Recent" = "打开最近使用的项目";
 "Open URL" = "打开 URL";
 "Open URL…" = "打开 URL…";
 "Open dialog at launch" = "启动时显示“打开”对话框";
@@ -404,7 +400,6 @@
 "VobSub (DVD, picture-based)" = "VobSub（DVD，基于图像）";
 "Volume" = "音量";
 "Volume %d percent" = "音量百分之%d";
-"Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%" = "音量（↑ ↓ 或双指轻扫）；右半部分可增强到 100% 以上";
 "Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%" = "音量（↑ ↓ 或双指轻扫）；右半部分可放大超过 100%。双击：100%";
 "Volume Down" = "调低音量";
 "Volume Up" = "调高音量";

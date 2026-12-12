@@ -25,6 +25,15 @@ if let p = (b as? AVPlayerPlayback)?.player {
         print("rate -> \(p.rate)"); if p.rate == 0 { print(Thread.callStackSymbols.prefix(14).joined(separator: "\n")) }
     }
 }
+if let q = ProcessInfo.processInfo.environment["WEBDRAG_QUALITY"], let av = b as? AVPlayerPlayback {
+    let bar = Mirror(reflecting: wc.view).children.first { $0.label == "controls" }?.value as! ControlBar
+    let qb = Mirror(reflecting: bar).children.first { $0.label == "qualityButton" }?.value as! NSButton
+    print("quality button shown \(!qb.isHidden) title \(qb.title) frame \(qb.frame)")
+    for h in q.split(separator: ",").compactMap({ Int($0) }) {
+        av.maxHeight = h; spin(12); print("cap \(h): playing \(av.playingHeight)p" + state(b))
+    }
+    exit(0)
+}
 let scrubber = (Mirror(reflecting: wc.view).children.first { $0.label == "controls" }?.value as? ControlBar)!.scrubber
 var late = 0.0
 func tick(_ s: Double) { let t0 = CACurrentMediaTime(); spin(s); late = max(late, CACurrentMediaTime() - t0 - s) }

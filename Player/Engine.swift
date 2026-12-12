@@ -247,8 +247,13 @@ final class MediaIndex {
     /// Real time for playback; not for scrubbing, where every frame must come out.
     func makeSession(realTime: Bool) -> VTDecompressionSession? {
         let spec = [kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: true] as CFDictionary
-        let attrs = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
-                     kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary
+        var a: [CFString: Any] = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true]
+        // ProRes RAW: half-float RGBA straight from the decoder, which Core Image reads for the tone map (VividRenderer); its own
+        // layout ('b16g') needed a copy per picture, too slow at 120 pictures a second
+        if [kCMVideoCodecType_AppleProResRAW, kCMVideoCodecType_AppleProResRAWHQ].contains(CMFormatDescriptionGetMediaSubType(format)) {
+            a[kCVPixelBufferPixelFormatTypeKey] = kCVPixelFormatType_64RGBAHalf
+        }
+        let attrs = a as CFDictionary
         var s: VTDecompressionSession?
         guard VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: spec,
                                            imageBufferAttributes: attrs, outputCallback: nil,

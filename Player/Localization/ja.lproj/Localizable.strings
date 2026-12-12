@@ -1,6 +1,5 @@
 /* Machine translation, not reviewed by a native speaker. */
 "%@ (%d kbps)" = "%@ (%d kbps)";
-"%@ (image subtitles)" = "%@ (画像字幕)";
 "%@ isn't open. Open it, then start again." = "%@ が開いていません。開いてから、もう一度開始してください。";
 "%d ch" = "%dch";
 "%d channels" = "%dチャンネル";
@@ -32,7 +31,6 @@
 "Audio Earlier by %g Seconds" = "オーディオを%g秒早める";
 "Audio Later by %g Seconds" = "オーディオを%g秒遅らせる";
 "Audio Recording" = "オーディオ録音";
-"Audio Track" = "オーディオトラック";
 "Audio delay %@" = "オーディオの遅延 %@";
 "Audio delay isn't available for this file" = "このファイルではオーディオの遅延は使用できません";
 "Audio track %d" = "オーディオトラック %d";
@@ -53,7 +51,6 @@
 "Changing… macOS may ask you to confirm each change." = "変更中… macOSが各変更の確認を求める場合があります。";
 "Channels" = "チャンネル";
 "Chapter %d" = "チャプター %d";
-"Chapters" = "チャプター";
 "Check All" = "すべてチェック";
 "Check for Updates…" = "アップデートを確認…";
 "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Finder でダブルクリックしたときに FFWD で開くファイルの種類にチェックを入れ、「チェックした項目に FFWD を使用」を押します。macOS はファイルの種類ごとに確認を求めます。「復元」で以前の App に戻ります。";
@@ -95,6 +92,7 @@
 "Done" = "完了";
 "Done. FFWD now opens these." = "完了しました。これらをFFWDで開くようになりました。";
 "Done. The earlier apps are back." = "完了しました。以前のAppに戻しました。";
+"Downloading…" = "ダウンロード中…";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "1 つのトラック上をドラッグするとその一部を、両方をまたぐと両方を選択します。クリックで再生ヘッドを移動します。";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "ドラッグして範囲を選択し、クリックして再生ヘッドを移動します。「分割」は再生ヘッドの位置でカットします。";
 "Drop a video here, or click to open" = "ここにビデオをドロップ、またはクリックして開く";
@@ -194,7 +192,6 @@
 "No microphone or other sound input was found." = "マイクやその他のサウンド入力が見つかりませんでした。";
 "No other audio track" = "ほかのオーディオトラックはありません";
 "No sound was recorded" = "音は録音されませんでした";
-"No subtitles" = "字幕なし";
 "None" = "なし";
 "Normal Speed" = "通常の速度";
 "Not Now" = "今はしない";
@@ -211,7 +208,6 @@
 "Only One Audio Track" = "オーディオトラックは1つだけです";
 "Open" = "開く";
 "Open Most Recent" = "最近のものを開く";
-"Open Recent" = "最近使った項目を開く";
 "Open URL" = "URLを開く";
 "Open URL…" = "URLを開く…";
 "Open dialog at launch" = "起動時に「開く」ダイアログ";
@@ -404,7 +400,6 @@
 "VobSub (DVD, picture-based)" = "VobSub(DVD、画像ベース)";
 "Volume" = "音量";
 "Volume %d percent" = "音量%dパーセント";
-"Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%" = "音量(↑ ↓または2本指のスワイプ)。右半分は100%を超えて増幅します";
 "Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%" = "音量（↑ ↓ または2本指スワイプ）。右半分で100%を超えて増幅。ダブルクリック：100%";
 "Volume Down" = "音量を下げる";
 "Volume Up" = "音量を上げる";

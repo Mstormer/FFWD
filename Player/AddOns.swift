@@ -1,0 +1,249 @@
+import AppKit
+
+/// Settings › Add-ons: the browser extension (Firefox, Chrome, Safari) that hands the playing web video to FFWD, and the Alfred
+/// workflow that starts a recording. Each row says whether it is set up and offers the one step FFWD can take for it; the
+/// browsers' own installs (adding an extension) stay with the user, since FFWD may not drive another app.
+final class AddOnsPane: NSViewController {
+    /// What the extension's "Open in FFWD" talks to: a native-messaging helper, written per browser (see `BrowserBridge`).
+    struct Item {
+        let name: String, detail: String, appID: String
+        let installed: () -> Bool
+        let action: String
+        let run: (AddOnsPane) -> Void
+    }
+    private var items: [Item] = []
+    private var statusLabels: [NSTextField] = [], dots: [NSView] = [], buttons: [NSButton] = []
+    private let note = NSTextField(wrappingLabelWithString: "")
+
+    override func loadView() {
+        items = [
+            Item(name: "Firefox", detail: L("Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment."),
+                 appID: "org.mozilla.firefox", installed: { BrowserBridge.isInstalled(.firefox) }, action: L("Set Up…"),
+                 run: { $0.setUp(.firefox) }),
+            Item(name: "Chrome", detail: L("The same for Google Chrome."),
+                 appID: "com.google.Chrome", installed: { BrowserBridge.isInstalled(.chrome) }, action: L("Set Up…"),
+                 run: { $0.setUp(.chrome) }),
+            Item(name: "Safari", detail: L("The same for Safari, as a Safari extension."),
+                 appID: "com.apple.Safari", installed: { BrowserBridge.safariReady }, action: L("Set Up…"),
+                 run: { $0.setUp(.safari) }),
+            Item(name: "yt-dlp", detail: L("Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases."),
+                 appID: "", installed: { YTDLP.executable != nil }, action: L("Install…"),
+                 run: { $0.installYTDLP() }),
+            Item(name: "Alfred", detail: L("The “rec” keyword starts an FFWD audio recording at once."),
+                 appID: "com.runningwithcrayons.Alfred", installed: { AlfredWorkflow.isInstalled }, action: L("Install…"),
+                 run: { $0.installAlfred() }),
+        ]
+        let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 0
+        stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
+        let title = NSTextField(labelWithString: L("Add-ons")); title.font = .systemFont(ofSize: 15, weight: .semibold)
+        let sub = NSTextField(wrappingLabelWithString: L("Extras that bring videos and recordings to FFWD from other apps."))
+        sub.textColor = .secondaryLabelColor; sub.font = .systemFont(ofSize: 12)
+        stack.addArrangedSubview(title); stack.setCustomSpacing(4, after: title)
+        stack.addArrangedSubview(sub); stack.setCustomSpacing(16, after: sub)
+        let card = NSBox(); card.boxType = .custom; card.cornerRadius = 10; card.borderWidth = 1
+        card.borderColor = .separatorColor; card.fillColor = .controlBackgroundColor; card.contentViewMargins = .zero
+        let rows = NSStackView(); rows.orientation = .vertical; rows.spacing = 0; rows.alignment = .leading
+        for (i, it) in items.enumerated() {
+            if i > 0 { let s = NSBox(); s.boxType = .separator; rows.addArrangedSubview(s); s.widthAnchor.constraint(equalTo: rows.widthAnchor).isActive = true }
+            let r = row(it, i); rows.addArrangedSubview(r); r.widthAnchor.constraint(equalTo: rows.widthAnchor).isActive = true
+        }
+        card.contentView = rows
+        stack.addArrangedSubview(card)
+        card.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -48).isActive = true
+        stack.setCustomSpacing(14, after: card)
+        note.font = .systemFont(ofSize: 11); note.textColor = .secondaryLabelColor
+        note.stringValue = L("The browser extension is based on Video Speed Controller (MIT License, © 2014 Ilya Grigorik) and its Firefox port. It sends only the video's address and time to FFWD on this Mac; nothing leaves your computer. Full licence texts: FFWD › About, and the extension's own settings.")
+        stack.addArrangedSubview(note)
+        note.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -48).isActive = true
+        view = stack
+        refresh()
+    }
+
+    private func row(_ it: Item, _ i: Int) -> NSView {
+        let icon = NSImageView()
+        if it.appID.isEmpty { icon.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil) }
+        else if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: it.appID) { icon.image = NSWorkspace.shared.icon(forFile: u.path) }
+        else { icon.image = NSImage(systemSymbolName: "puzzlepiece.extension", accessibilityDescription: nil) }
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 32).isActive = true; icon.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        let name = NSTextField(labelWithString: it.name); name.font = .systemFont(ofSize: 13, weight: .medium)
+        let detail = NSTextField(wrappingLabelWithString: it.detail); detail.font = .systemFont(ofSize: 11); detail.textColor = .secondaryLabelColor
+        let dot = NSView(); dot.wantsLayer = true; dot.layer?.cornerRadius = 3.5
+        dot.translatesAutoresizingMaskIntoConstraints = false
+        dot.widthAnchor.constraint(equalToConstant: 7).isActive = true; dot.heightAnchor.constraint(equalToConstant: 7).isActive = true
+        let status = NSTextField(labelWithString: ""); status.font = .systemFont(ofSize: 11)
+        let statusRow = NSStackView(views: [dot, status]); statusRow.spacing = 5; statusRow.alignment = .centerY
+        let text = NSStackView(views: [name, detail, statusRow]); text.orientation = .vertical; text.alignment = .leading; text.spacing = 3
+        let b = NSButton(title: it.action, target: self, action: #selector(act(_:))); b.tag = i; b.bezelStyle = .rounded; b.controlSize = .regular
+        b.setContentHuggingPriority(.required, for: .horizontal)
+        let h = NSStackView(views: [icon, text, b]); h.spacing = 12; h.alignment = .centerY
+        h.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        statusLabels.append(status); dots.append(dot); buttons.append(b)
+        return h
+    }
+
+    /// Re-read each add-on's state (the page is shown again, or a step finished).
+    func refresh() {
+        for (i, it) in items.enumerated() where i < statusLabels.count {
+            let appThere = it.appID.isEmpty || NSWorkspace.shared.urlForApplication(withBundleIdentifier: it.appID) != nil
+            let on = it.installed()
+            statusLabels[i].stringValue = on ? L("Set up") : appThere ? L("Not set up") : String(format: L("%@ is not installed"), it.name)
+            statusLabels[i].textColor = on ? .secondaryLabelColor : .tertiaryLabelColor
+            dots[i].layer?.backgroundColor = (on ? NSColor.systemGreen : NSColor.tertiaryLabelColor).cgColor
+            buttons[i].isEnabled = appThere
+            if it.appID.isEmpty { buttons[i].title = on ? L("Update…") : L("Install…") }
+        }
+    }
+
+    @objc private func act(_ b: NSButton) { items[b.tag].run(self); refresh() }
+
+    private func setUp(_ browser: BrowserBridge.Browser) {
+        let a = NSAlert()
+        do { try BrowserBridge.install(browser) } catch {
+            a.messageText = L("Couldn't set up the helper"); a.informativeText = error.localizedDescription
+            a.beginSheetModal(for: view.window!); return
+        }
+        a.messageText = String(format: L("Add the extension to %@"), browser.name)
+        a.informativeText = browser.steps
+        a.addButton(withTitle: browser.openTitle); a.addButton(withTitle: L("Done"))
+        a.beginSheetModal(for: view.window!) { r in if r == .alertFirstButtonReturn { browser.open() } }
+    }
+
+    /// yt-dlp is the user's own (never bundled): Homebrew installs it in a Terminal window the user can watch.
+    private func installYTDLP() {
+        let a = NSAlert()
+        guard let brew = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
+              YTDLP.executable != YTDLP.downloaded.path else {
+            // No Homebrew (or it was downloaded before): yt-dlp's own macOS build, checked against its published SHA-256
+            let b = buttons.first { $0.title == L("Install…") || $0.title == L("Update…") }
+            b?.isEnabled = false; b?.title = L("Downloading…")
+            Task { @MainActor [weak self] in
+                do { try await YTDLP.download(); self?.refresh() } catch {
+                    self?.refresh(); guard let w = self?.view.window else { return }
+                    a.messageText = L("Couldn't install yt-dlp"); a.informativeText = error.localizedDescription; a.beginSheetModal(for: w, completionHandler: nil)
+                }
+            }
+            return
+        }
+        let cmd = YTDLP.executable == nil ? "install" : "upgrade"
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("ffwd-yt-dlp.command")
+        try? "#!/bin/zsh\n\(brew) \(cmd) yt-dlp\necho\necho 'Done. You can close this window.'\n".write(to: script, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        NSWorkspace.shared.open(script)       // Terminal runs it where the user can see it
+        for d in [10.0, 30, 60] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak self] in self?.refresh() } }
+    }
+
+    private func installAlfred() {
+        guard let u = AlfredWorkflow.bundled else { NSSound.beep(); return }
+        NSWorkspace.shared.open(u)            // Alfred asks to import it in its own window
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.refresh() }
+    }
+}
+
+/// The native-messaging helper the browser extension calls: `host.py`, copied out of the app bundle, plus a manifest per browser
+/// that names it and allows only FFWD's extension.
+enum BrowserBridge {
+    enum Browser {
+        case firefox, chrome, safari
+        var name: String { self == .firefox ? "Firefox" : self == .chrome ? "Chrome" : "Safari" }
+        /// What the user does in the browser itself (FFWD may not drive it).
+        var steps: String {
+            switch self {
+            case .firefox: return L("The helper is in place. Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F.")
+            case .chrome: return L("The helper is in place. Until FFWD is in the Chrome Web Store, Chrome adds it as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.")
+            case .safari: return L("FFWD Extension is now in Applications. In Safari, open Settings › Extensions and turn on FFWD. Until it is signed for release, first turn on Develop › Allow Unsigned Extensions.")
+            }
+        }
+        var openTitle: String { self == .safari ? L("Open Safari Settings") : self == .firefox ? L("Add to Firefox") : L("Show Extension") }
+        func open() {
+            if self == .chrome { NSPasteboard.general.clearContents(); NSPasteboard.general.setString("chrome://extensions", forType: .string) }
+            if self == .firefox, let u = BrowserBridge.package(self), u.pathExtension == "xpi", let ff = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "org.mozilla.firefox") {
+                NSWorkspace.shared.open([u], withApplicationAt: ff, configuration: NSWorkspace.OpenConfiguration()); return }   // Firefox shows its own install prompt
+            if self == .safari { if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari") { NSWorkspace.shared.open(u) }; return }
+            if let u = BrowserBridge.package(self) { NSWorkspace.shared.activateFileViewerSelecting([u]) } }
+    }
+    static let hostName = "com.amplifyinteractions.ffwd"
+    /// The extension IDs the helper accepts messages from (from the extension's manifests).
+    static let firefoxID = "vsc-feeds@ericlouw.local"
+    static var chromeID: String? { "icfbghdedlfaeogfbjflhgoibpfninje" }
+    private static var support: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0] }
+    private static func manifest(_ b: Browser) -> URL? {
+        switch b {
+        case .firefox: return support.appendingPathComponent("Mozilla/NativeMessagingHosts/\(hostName).json")
+        case .chrome: return support.appendingPathComponent("Google/Chrome/NativeMessagingHosts/\(hostName).json")
+        case .safari: return nil
+        }
+    }
+    /// The extension's files inside the app (`Contents/Resources/Extensions`).
+    static func package(_ b: Browser) -> URL? {
+        let base = Bundle.main.resourceURL?.appendingPathComponent("Extensions")
+        let signed = base?.appendingPathComponent("FFWD-Firefox.xpi")
+        if b == .firefox, let s = signed, FileManager.default.fileExists(atPath: s.path) { return s }
+        if b == .chrome { return chromeCopy }
+        let u = base?.appendingPathComponent(b == .firefox ? "Firefox.zip" : "Safari")
+        return u.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : base }
+    }
+    /// Chrome loads an unpacked extension from where it is, so it gets a copy outside the app (an update replaces the bundle).
+    static var chromeCopy: URL { support.appendingPathComponent("FFWD/Chrome Extension") }
+    static func copyChromeExtension() throws {
+        guard let src = Bundle.main.resourceURL?.appendingPathComponent("Extensions/Chrome"), FileManager.default.fileExists(atPath: src.path) else {
+            throw NSError(domain: "FFWD", code: 5, userInfo: [NSLocalizedDescriptionKey: L("This copy of FFWD has no Chrome extension inside it.")])
+        }
+        let fm = FileManager.default
+        try fm.createDirectory(at: chromeCopy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if fm.fileExists(atPath: chromeCopy.path) { try fm.trashItem(at: chromeCopy, resultingItemURL: nil) }   // our own older copy
+        try fm.copyItem(at: src, to: chromeCopy)
+    }
+    static func isInstalled(_ b: Browser) -> Bool { manifest(b).map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+    static var safariReady: Bool { FileManager.default.fileExists(atPath: "/Applications/FFWD Extension.app") }
+    /// Copies the Safari app wrapper to /Applications (replacing our own older copy) and opens it once so macOS registers the extension.
+    static func installSafari() throws {
+        guard let src = Bundle.main.resourceURL?.appendingPathComponent("Extensions/FFWD Extension.app"), FileManager.default.fileExists(atPath: src.path) else {
+            throw NSError(domain: "FFWD", code: 3, userInfo: [NSLocalizedDescriptionKey: L("This copy of FFWD has no Safari extension inside it.")])
+        }
+        let dst = URL(fileURLWithPath: "/Applications/FFWD Extension.app"), fm = FileManager.default
+        if fm.fileExists(atPath: dst.path) { try fm.trashItem(at: dst, resultingItemURL: nil) }
+        try fm.copyItem(at: src, to: dst)
+        let c = NSWorkspace.OpenConfiguration(); c.activates = false
+        NSWorkspace.shared.openApplication(at: dst, configuration: c)
+    }
+
+    static func install(_ b: Browser) throws {
+        if b == .safari { try installSafari(); return }
+        if b == .chrome { try copyChromeExtension() }
+        guard let m = manifest(b) else { return }
+        guard let src = Bundle.main.resourceURL?.appendingPathComponent("Extensions/host.py"), FileManager.default.fileExists(atPath: src.path) else {
+            throw NSError(domain: "FFWD", code: 1, userInfo: [NSLocalizedDescriptionKey: L("This copy of FFWD has no browser helper inside it.")])
+        }
+        let fm = FileManager.default
+        let host = support.appendingPathComponent("FFWD Browser Bridge/host.py")
+        try fm.createDirectory(at: host.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if fm.fileExists(atPath: host.path) { try fm.removeItem(at: host) }      // our own copy of the helper, replaced by the bundled one
+        try fm.copyItem(at: src, to: host)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: host.path)
+        var json: [String: Any] = ["name": hostName, "description": "Open web videos in FFWD", "path": host.path, "type": "stdio"]
+        if b == .firefox { json["allowed_extensions"] = [firefoxID] }
+        else if let id = chromeID { json["allowed_origins"] = ["chrome-extension://\(id)/"] }
+        else { throw NSError(domain: "FFWD", code: 2, userInfo: [NSLocalizedDescriptionKey: L("The Chrome extension isn't ready yet.")]) }
+        try fm.createDirectory(at: m.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]).write(to: m)
+    }
+}
+
+/// Extras/FFWD Recording.alfredworkflow, bundled in the app; installed when Alfred has a workflow with its bundle ID.
+enum AlfredWorkflow {
+    static let bundleID = "com.amplifyinteractions.ffwd.record"
+    static var bundled: URL? { Bundle.main.url(forResource: "FFWD Recording", withExtension: "alfredworkflow") }
+    static var isInstalled: Bool {
+        let fm = FileManager.default
+        let prefsFile = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Alfred/prefs.json")
+        guard let d = try? Data(contentsOf: prefsFile), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let cur = j["current"] as? String else { return false }
+        let dir = URL(fileURLWithPath: (cur as NSString).expandingTildeInPath).appendingPathComponent("workflows")
+        for w in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] {
+            if let p = NSDictionary(contentsOf: w.appendingPathComponent("info.plist")), p["bundleid"] as? String == bundleID { return true }
+        }
+        return false
+    }
+}

@@ -1,6 +1,5 @@
 /* Machine translation, not reviewed by a native speaker. */
 "%@ (%d kbps)" = "%@ (%d kbps)";
-"%@ (image subtitles)" = "%@ (이미지 자막)";
 "%@ isn't open. Open it, then start again." = "%@이(가) 열려 있지 않습니다. 연 다음 다시 시작하세요.";
 "%d ch" = "%d채널";
 "%d channels" = "%d채널";
@@ -32,7 +31,6 @@
 "Audio Earlier by %g Seconds" = "오디오 %g초 앞당기기";
 "Audio Later by %g Seconds" = "오디오 %g초 늦추기";
 "Audio Recording" = "오디오 녹음";
-"Audio Track" = "오디오 트랙";
 "Audio delay %@" = "오디오 지연 %@";
 "Audio delay isn't available for this file" = "이 파일에서는 오디오 지연을 사용할 수 없습니다";
 "Audio track %d" = "오디오 트랙 %d";
@@ -53,7 +51,6 @@
 "Changing… macOS may ask you to confirm each change." = "변경 중… macOS가 각 변경 사항에 대해 확인을 요청할 수 있습니다.";
 "Channels" = "채널";
 "Chapter %d" = "챕터 %d";
-"Chapters" = "챕터";
 "Check All" = "모두 선택";
 "Check for Updates…" = "업데이트 확인…";
 "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Finder에서 이중 클릭할 때 FFWD으로 열 파일 종류를 선택한 다음 ‘선택한 항목에 FFWD 사용’을 누르세요. macOS가 파일 유형마다 확인을 요청합니다. 복원은 각 유형이 이전에 사용하던 앱으로 되돌립니다.";
@@ -95,6 +92,7 @@
 "Done" = "완료";
 "Done. FFWD now opens these." = "완료되었습니다. 이제 FFWD으로 이 파일들을 엽니다.";
 "Done. The earlier apps are back." = "완료되었습니다. 이전 앱이 복원되었습니다.";
+"Downloading…" = "다운로드 중…";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "한 트랙 위에서 드래그하면 그 일부를, 두 트랙에 걸쳐 드래그하면 둘 다 선택합니다. 클릭하면 재생헤드가 이동합니다.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "드래그하여 구간을 선택하고, 클릭하여 재생 헤드를 이동하세요. ‘분할’은 재생 헤드 위치에서 자릅니다.";
 "Drop a video here, or click to open" = "여기에 비디오를 놓거나 클릭하여 열기";
@@ -194,7 +192,6 @@
 "No microphone or other sound input was found." = "마이크 또는 다른 소리 입력을 찾을 수 없습니다.";
 "No other audio track" = "다른 오디오 트랙 없음";
 "No sound was recorded" = "녹음된 소리가 없습니다";
-"No subtitles" = "자막 없음";
 "None" = "없음";
 "Normal Speed" = "보통 속도";
 "Not Now" = "나중에";
@@ -211,7 +208,6 @@
 "Only One Audio Track" = "오디오 트랙이 하나뿐임";
 "Open" = "열기";
 "Open Most Recent" = "가장 최근 항목 열기";
-"Open Recent" = "최근 항목 열기";
 "Open URL" = "URL 열기";
 "Open URL…" = "URL 열기…";
 "Open dialog at launch" = "시작 시 열기 대화상자";
@@ -404,7 +400,6 @@
 "VobSub (DVD, picture-based)" = "VobSub (DVD, 이미지 기반)";
 "Volume" = "음량";
 "Volume %d percent" = "음량 %d퍼센트";
-"Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%" = "음량(↑ ↓ 또는 두 손가락 쓸기). 오른쪽 절반은 100%를 넘겨 증폭합니다";
 "Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%" = "음량(↑ ↓ 또는 두 손가락 쓸기). 오른쪽 절반은 100% 이상 증폭. 이중 클릭: 100%";
 "Volume Down" = "음량 낮추기";
 "Volume Up" = "음량 높이기";

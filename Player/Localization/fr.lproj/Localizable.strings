@@ -1,6 +1,5 @@
 /* Machine translation, not reviewed by a native speaker. */
 "%@ (%d kbps)" = "%@ (%d kbps)";
-"%@ (image subtitles)" = "%@ (sous-titres image)";
 "%@ isn't open. Open it, then start again." = "%@ n’est pas ouvert. Ouvrez-le, puis recommencez.";
 "%d ch" = "%d can.";
 "%d channels" = "%d canaux";
@@ -32,7 +31,6 @@
 "Audio Earlier by %g Seconds" = "Audio %g s plus tôt";
 "Audio Later by %g Seconds" = "Audio %g s plus tard";
 "Audio Recording" = "Enregistrement audio";
-"Audio Track" = "Piste audio";
 "Audio delay %@" = "Décalage audio %@";
 "Audio delay isn't available for this file" = "Le décalage audio n’est pas disponible pour ce fichier";
 "Audio track %d" = "Piste audio %d";
@@ -53,7 +51,6 @@
 "Changing… macOS may ask you to confirm each change." = "Modification en cours… macOS peut vous demander de confirmer chaque changement.";
 "Channels" = "Canaux";
 "Chapter %d" = "Chapitre %d";
-"Chapters" = "Chapitres";
 "Check All" = "Tout cocher";
 "Check for Updates…" = "Rechercher les mises à jour…";
 "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Cochez les types de fichiers que FFWD doit ouvrir lors d’un double-clic dans le Finder, puis cliquez sur « Utiliser FFWD pour les éléments cochés ». macOS demande une confirmation pour chaque type de fichier. Restaurer remet l’app que chaque type avait auparavant.";
@@ -95,6 +92,7 @@
 "Done" = "Terminé";
 "Done. FFWD now opens these." = "Terminé. FFWD ouvre désormais ces fichiers.";
 "Done. The earlier apps are back." = "Terminé. Les apps précédentes ont été rétablies.";
+"Downloading…" = "Téléchargement…";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Faites glisser sur une piste pour en sélectionner une partie, ou sur les deux pistes. Cliquez pour déplacer la tête de lecture.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "Faites glisser pour sélectionner une partie, cliquez pour déplacer la tête de lecture. « Diviser » coupe à la tête de lecture.";
 "Drop a video here, or click to open" = "Déposez une vidéo ici ou cliquez pour ouvrir";
@@ -194,7 +192,6 @@
 "No microphone or other sound input was found." = "Aucun microphone ni autre entrée audio n’a été trouvé.";
 "No other audio track" = "Aucune autre piste audio";
 "No sound was recorded" = "Aucun son n’a été enregistré";
-"No subtitles" = "Aucun sous-titre";
 "None" = "Aucun";
 "Normal Speed" = "Vitesse normale";
 "Not Now" = "Plus tard";
@@ -211,7 +208,6 @@
 "Only One Audio Track" = "Une seule piste audio";
 "Open" = "Ouvrir";
 "Open Most Recent" = "Ouvrir le plus récent";
-"Open Recent" = "Ouvrir récent";
 "Open URL" = "Ouvrir une URL";
 "Open URL…" = "Ouvrir une URL…";
 "Open dialog at launch" = "Fenêtre Ouvrir au lancement";
@@ -404,7 +400,6 @@
 "VobSub (DVD, picture-based)" = "VobSub (DVD, basé sur des images)";
 "Volume" = "Volume";
 "Volume %d percent" = "Volume %d pour cent";
-"Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%" = "Volume (↑ ↓ ou balayage à deux doigts) ; la moitié droite amplifie au-delà de 100 %";
 "Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%" = "Volume (↑ ↓ ou balayage à deux doigts) ; la moitié droite amplifie au-delà de 100 %. Double-clic : 100 %";
 "Volume Down" = "Diminuer le volume";
 "Volume Up" = "Augmenter le volume";

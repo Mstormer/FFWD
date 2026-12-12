@@ -1,6 +1,5 @@
 /* Machine translation, not reviewed by a native speaker. */
 "%@ (%d kbps)" = "%@ (%d kbps)";
-"%@ (image subtitles)" = "%@ (Bilduntertitel)";
 "%@ isn't open. Open it, then start again." = "%@ ist nicht geöffnet. Öffne die App und starte dann erneut.";
 "%d ch" = "%d Kan.";
 "%d channels" = "%d Kanäle";
@@ -32,7 +31,6 @@
 "Audio Earlier by %g Seconds" = "Ton %g s früher";
 "Audio Later by %g Seconds" = "Ton %g s später";
 "Audio Recording" = "Tonaufnahme";
-"Audio Track" = "Tonspur";
 "Audio delay %@" = "Tonverzögerung %@";
 "Audio delay isn't available for this file" = "Tonverzögerung ist für diese Datei nicht verfügbar";
 "Audio track %d" = "Tonspur %d";
@@ -53,7 +51,6 @@
 "Changing… macOS may ask you to confirm each change." = "Änderung läuft … macOS fragt dich möglicherweise, jede Änderung zu bestätigen.";
 "Channels" = "Kanäle";
 "Chapter %d" = "Kapitel %d";
-"Chapters" = "Kapitel";
 "Check All" = "Alle markieren";
 "Check for Updates…" = "Nach Updates suchen…";
 "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Markiere die Dateiarten, die FFWD bei einem Doppelklick im Finder öffnen soll, und klicke dann auf „FFWD für Markierte verwenden“. macOS fragt bei jedem Dateityp nach. „Wiederherstellen“ setzt die App zurück, die der Typ vorher hatte.";
@@ -95,6 +92,7 @@
 "Done" = "Fertig";
 "Done. FFWD now opens these." = "Fertig. FFWD öffnet diese jetzt.";
 "Done. The earlier apps are back." = "Fertig. Die früheren Apps sind wieder zugeordnet.";
+"Downloading…" = "Wird geladen …";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Ziehe auf einer Spur, um einen Teil davon auszuwählen, oder über beide Spuren. Klicke, um die Abspielposition zu bewegen.";
 "Drag to select a part, click to move the playhead. Split cuts at the playhead." = "Ziehe, um einen Teil auszuwählen, klicke, um die Abspielposition zu verschieben. „Teilen“ schneidet an der Abspielposition.";
 "Drop a video here, or click to open" = "Video hierher ziehen oder zum Öffnen klicken";
@@ -194,7 +192,6 @@
 "No microphone or other sound input was found." = "Es wurde kein Mikrofon oder anderer Toneingang gefunden.";
 "No other audio track" = "Keine weitere Tonspur";
 "No sound was recorded" = "Es wurde kein Ton aufgenommen";
-"No subtitles" = "Keine Untertitel";
 "None" = "Keine";
 "Normal Speed" = "Normale Geschwindigkeit";
 "Not Now" = "Nicht jetzt";
@@ -211,7 +208,6 @@
 "Only One Audio Track" = "Nur eine Tonspur";
 "Open" = "Öffnen";
 "Open Most Recent" = "Zuletzt benutztes öffnen";
-"Open Recent" = "Benutzte Dokumente";
 "Open URL" = "URL öffnen";
 "Open URL…" = "URL öffnen …";
 "Open dialog at launch" = "Öffnen-Dialog beim Start";
@@ -404,7 +400,6 @@
 "VobSub (DVD, picture-based)" = "VobSub (DVD, bildbasiert)";
 "Volume" = "Lautstärke";
 "Volume %d percent" = "Lautstärke %d Prozent";
-"Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%" = "Lautstärke (↑ ↓ oder Wischen mit zwei Fingern); die rechte Hälfte verstärkt über 100 %";
 "Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%" = "Lautstärke (↑ ↓ oder Wischen mit zwei Fingern); die rechte Hälfte verstärkt über 100 %. Doppelklick: 100 %";
 "Volume Down" = "Leiser";
 "Volume Up" = "Lauter";

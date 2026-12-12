@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// YouTube and other video pages: not video files, so AVFoundation can't play them. Where the user has yt-dlp installed
@@ -11,10 +12,32 @@ enum YTDLP {
         get { UserDefaults.standard.bool(forKey: "ytdlpNoticeShown") }
         set { UserDefaults.standard.set(newValue, forKey: "ytdlpNoticeShown") }
     }
+    /// Where Settings › Add-ons puts the official standalone build when there is no Homebrew (it updates itself with -U).
+    static var downloaded: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("FFWD/bin/yt-dlp")
+    }
+    /// Downloads yt-dlp's own macOS build from its GitHub releases and checks it against the SHA-256 list published beside it.
+    static func download() async throws {
+        let base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/"
+        func fail(_ s: String) -> NSError { NSError(domain: "FFWD", code: 4, userInfo: [NSLocalizedDescriptionKey: s]) }
+        let (sums, _) = try await URLSession.shared.data(from: URL(string: base + "SHA2-256SUMS")!)
+        guard let line = String(decoding: sums, as: UTF8.self).split(separator: "\n").first(where: { $0.hasSuffix(" yt-dlp_macos") }),
+              let want = line.split(separator: " ").first.map(String.init) else { throw fail(L("Couldn't read yt-dlp's checksum list.")) }
+        let (tmp, resp) = try await URLSession.shared.download(from: URL(string: base + "yt-dlp_macos")!)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw fail(L("Couldn't download yt-dlp.")) }
+        let data = try Data(contentsOf: tmp, options: .mappedIfSafe)
+        let got = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        guard got == want.lowercased() else { throw fail(L("The downloaded yt-dlp didn't match its published checksum, so it wasn't installed.")) }
+        let fm = FileManager.default, dst = downloaded
+        try fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if fm.fileExists(atPath: dst.path) { try fm.removeItem(at: dst) }      // our own earlier copy
+        try fm.moveItem(at: tmp, to: dst)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dst.path)
+    }
     static var executable: String? {
         if let o = executableOverride { return FileManager.default.isExecutableFile(atPath: o) ? o : nil }
         let home = NSHomeDirectory()
-        return ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp", home + "/.local/bin/yt-dlp", "/usr/bin/yt-dlp"].first { FileManager.default.isExecutableFile(atPath: $0) }
+        return ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp", home + "/.local/bin/yt-dlp", "/usr/bin/yt-dlp", downloaded.path].first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
     /// The playable stream address and the title of a page, or nil (no yt-dlp, no video there, or no answer within 40 s).

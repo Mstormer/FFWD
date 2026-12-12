@@ -19,6 +19,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case subtitlesLarger, subtitlesSmaller, resetSubtitleSize, cycleSubtitles
     case cycleAspect, setAspect, customAspect, resetAspect
     case toggleHDRMode
+    case zoomIn, zoomOut, zoomReset
 
     var title: String {
         switch self {
@@ -81,6 +82,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .customAspect: return "Custom aspect ratio…"
         case .resetAspect: return "Default aspect ratio"
         case .toggleHDRMode: return "Vivid on/off"
+        case .zoomIn: return "Bigger (window, then zoom)"
+        case .zoomOut: return "Smaller (zoom, then window)"
+        case .zoomReset: return "Whole picture"
         }
     }
 
@@ -127,6 +131,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     /// Vivid HDR (owner asked 2026-12-11; the saved-table migration to version 9 adds it).
     var addedInVivid: Bool { self == .toggleHDRMode }
+
+    /// Keyboard window size and picture zoom, as pinch does (owner 2026-12-12; the migration to version 11 adds them).
+    var addedInZoom: Bool { [.zoomIn, .zoomOut, .zoomReset].contains(self) }
 
     /// The commands of the audio recorder window.
     var isRecorder: Bool { self == .trimRecording || self == .splitRecording }
@@ -199,7 +206,7 @@ final class Shortcuts {
             row(.toggleController, "v"), row(.slower, "a"), row(.faster, "s"), row(.rewind, "z"), row(.advance, "x"),
             row(.resetSpeed, "d"), row(.preferredSpeed, "r"), row(.toggleSubtitles, "c"),
             row(.openFile, "o", cmd), row(.openMostRecent, "r", opt), row(.addSubtitleFile, "o", cmd | shift), row(.closeWindow, "w", cmd),
-            row(.toggleFullScreen, "f", cmd | ctrl), row(.toggleFullScreen, "f"),
+            row(.toggleFullScreen, "f", cmd), row(.toggleFullScreen, "f"),   // owner 2026-12-12: F or ⌘F, not ⌃⌘F
             row(.togglePlaylist, "\\"), row(.togglePlaylist, "l"), row(.toggleInfo, "i"),
             row(.playPause, " "),
             row(.advance, f(NSRightArrowFunctionKey), 0, 5), row(.rewind, f(NSLeftArrowFunctionKey), 0, 5),
@@ -221,6 +228,7 @@ final class Shortcuts {
             row(.videoFit, "f", shift),
             row(.cycleAspect, "e"), row(.resetAspect, ""), row(.customAspect, "")] + AspectRatio.presets.map { row(.setAspect, "", 0, $0.ratio) } + [
             row(.toggleHDRMode, "h", shift),
+            row(.zoomIn, "=", cmd), row(.zoomOut, "-", cmd), row(.zoomReset, "0", cmd),
             row(.cycleSubtitles, "c", shift), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
         ]
@@ -245,7 +253,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 9
+    private static let currentVersion = 11
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -298,7 +306,15 @@ final class Shortcuts {
             // 0.4.11 (version 8): aspect ratio overrides, added once: E cycles them where that key is free, the rest have no key
             step(8) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedIn0411 } }
             // Vivid HDR (version 9): its on/off, added once: on ⇧H where that is free, else with no key
-            step(Self.currentVersion) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInVivid } }
+            step(9) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInVivid } }
+            // Version 10 (owner 2026-12-12): full screen moves from ⌃⌘F to ⌘F where it still has the old default and ⌘F is free
+            step(10) { merged in
+                let ctrlCmd = NSEvent.ModifierFlags([.control, .command]).rawValue, cmdOnly = NSEvent.ModifierFlags.command.rawValue
+                if let i = merged.firstIndex(where: { $0.action == .toggleFullScreen && $0.key == "f" && $0.modifiers == ctrlCmd }),
+                   !merged.contains(where: { $0.key == "f" && $0.modifiers == cmdOnly }) { merged[i].modifiers = cmdOnly }
+            }
+            // Version 11 (owner 2026-12-12): ⌘= ⌘- ⌘0 for window size and picture zoom, added once where the keys are free
+            step(11) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInZoom } }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
@@ -395,6 +411,9 @@ final class Shortcuts {
         case .pinControlBar: return L("Pin Controls")
         case .videoFit: return L("Picture: Fit")
         case .toggleHDRMode: return L("Turn Vivid On")
+        case .zoomIn: return L("Bigger")
+        case .zoomOut: return L("Smaller")
+        case .zoomReset: return L("Whole Picture")
         case .cycleAspect: return L("Next Aspect Ratio")
         case .setAspect: return AspectRatio.name(v)
         case .customAspect: return L("Custom Aspect Ratio…")
@@ -444,7 +463,8 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
     private var scrollHeight: NSLayoutConstraint!
     private var shortcutsOverhead: CGFloat?
     private let tabs = SettingsTabs()
-    private let generalVC = NSViewController(), shortcutsVC = NSViewController(), subtitlesVC = NSViewController()
+    private let generalVC = NSViewController(), shortcutsVC = NSViewController(), subtitlesVC = NSViewController(), addOnsVC = NSViewController()
+    private let addOns = AddOnsPane()
     private let general = GeneralPane()
     private let subtitles = SubtitlesPane()
     private static let width: CGFloat = 560
@@ -458,10 +478,11 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         super.init(window: win)
         generalVC.view = Self.scrolled(general.view)
         subtitlesVC.view = Self.scrolled(subtitles.view)
-        for vc in [generalVC, subtitlesVC] { vc.preferredContentSize = NSSize(width: Self.width, height: Self.pageHeight(nil)) }
+        addOnsVC.view = Self.scrolled(addOns.view)
+        for vc in [generalVC, subtitlesVC, addOnsVC] { vc.preferredContentSize = NSSize(width: Self.width, height: Self.pageHeight(nil)) }
         shortcutsVC.view = buildContent()
         tabs.tabStyle = .unspecified              // the page buttons sit in the title bar instead (owner: the tall toolbar looked bad)
-        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble")] {
+        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble"), (addOnsVC, L("Add-ons"), "puzzlepiece.extension")] {
             let item = NSTabViewItem(viewController: vc)
             item.label = label
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
@@ -469,12 +490,12 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         }
         win.contentViewController = tabs
         // one compact row: the traffic lights, then three wide buttons, each a small symbol beside its name, in the title bar's middle
-        pages.segmentCount = 3; pages.trackingMode = .selectOne; pages.target = self; pages.action = #selector(pagePicked)
+        pages.segmentCount = 4; pages.trackingMode = .selectOne; pages.target = self; pages.action = #selector(pagePicked)
         let sym = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
-        for (i, (label, symbol)) in [(L("General"), "gearshape"), (L("Shortcuts"), "keyboard"), (L("Subtitles"), "captions.bubble")].enumerated() {
+        for (i, (label, symbol)) in [(L("General"), "gearshape"), (L("Shortcuts"), "keyboard"), (L("Subtitles"), "captions.bubble"), (L("Add-ons"), "puzzlepiece.extension")].enumerated() {
             pages.setLabel(label, forSegment: i)
             pages.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(sym), forSegment: i)
-            pages.setImageScaling(.scaleNone, forSegment: i); pages.setWidth(120, forSegment: i)
+            pages.setImageScaling(.scaleNone, forSegment: i); pages.setWidth(110, forSegment: i)
         }
         pages.selectedSegment = 0
         let bar = NSToolbar(identifier: "SettingsPages"); bar.delegate = self; bar.displayMode = .iconOnly; bar.allowsUserCustomization = false
@@ -497,7 +518,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             shortcutsShown = true
             if rows.count == shownItems.count, shownItems == Shortcuts.shared.items { fitSelectedTab(); return }   // nothing changed since it was last shown: no relabelling or layout (about 60 ms for 100 rows)
             reload()
-        } else if page == 0 { general.refresh() } else if page == 2 { subtitles.sync() }
+        } else if page == 0 { general.refresh() } else if page == 2 { subtitles.sync() } else if page == 3 { addOns.refresh() }
         fitSelectedTab()
     }
 

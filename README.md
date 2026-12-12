@@ -70,7 +70,7 @@ To build it yourself:
 - **Chapters:** MP4/MOV, Matroska and anything FFmpeg reads. Playback › Chapters lists them, ⌘→ / ⌘← move between them, and the seek bar marks each.
 - **Delays:** J / K move the sound earlier or later, G / H the subtitles, 0.1 s a press; ⇧J and ⇧G reset. Remembered per file.
 - **Screenshots:** P saves the exact frame at the video's own size as a PNG in Pictures/FFWD.
-- **Web videos:** File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, usually up to 720p.
+- **Web videos:** File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution.
 - **Loop and A-B loop:** Playback › Loop (⇧L) repeats the video. Playback › A-B Loop (⇧A) takes three presses: set A, set B, clear.
 - **Picture in Picture:** View › Picture in Picture (⌥P) shrinks the player above every app and Space. Hover for ✕ to return, or the touch button to lock gestures.
 - **AirPlay:** View › AirPlay… (⌥A) for files macOS plays itself, and a playlist stays on the screen. Matroska, AVI and other FFmpeg formats can't be sent; Screen Mirroring still works.
@@ -89,7 +89,17 @@ To build it yourself:
 - **Colour:** SDR video matches IINA and mpv instead of macOS's lighter default.
 - **Picture (Vivid):** Settings › General › Picture, or View › Turn Vivid On/Off (⇧H). Default lets macOS show HDR10, HLG and HDR10+ with the screen's extra brightness. Vivid tone-maps them in FFWD the way IINA and mpv do (BT.2390 curve): on a normal screen mid-tones come out brighter and colours fuller; on an HDR screen highlights are fitted to the screen's peak. Vivid also shows standard video with the 2.4 curve (BT.1886): deeper shadows and richer colour. Files AVPlayer plays (rotated, embedded captions, web addresses, AirPlay) keep the Default look. Screenshots in Vivid save the Vivid look.
 - **Damaged files:** a cut-short file plays up to where its data stops, broken stretches are skipped, and unreadable files say so at once.
-- **Gestures and menus:** pinch to resize the window. Every command is in the menu bar, and Help › FFWD Help lists the shortcuts.
+- **Gestures and menus:** pinch to resize the window; once it fills the screen, pinch again to zoom into the picture (drag to look around, two-finger double tap for the whole picture). Right-click while playing pauses and opens the Playback and View commands; right-click while paused plays again. Every command is in the menu bar, and Help › FFWD Help lists the shortcuts.
+
+## Add-ons
+
+FFWD › Settings › Add-ons installs each of these, or get them here:
+
+- **Browser extension** for [Firefox, Chrome and Safari](https://github.com/Mstormer/FFWD-Browser-Extension) ([releases](https://github.com/Mstormer/FFWD-Browser-Extension/releases/latest)): Open in FFWD sends the playing web video to FFWD, pauses it in the browser and carries on from the same moment. Speed keys for web video come with it. Chrome loads it unpacked until it is in the Chrome Web Store.
+- **[Alfred workflow](Extras/FFWD%20Recording.alfredworkflow)**: type `rec` to start an audio recording at once.
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)**: lets File › Open URL play pages such as YouTube links. Settings › Add-ons installs it with Homebrew, or downloads yt-dlp's own build and checks its SHA-256.
+
+Website: [amplifyinteractions.com/ffwd](https://amplifyinteractions.com/ffwd/)
 
 ## Keys
 
@@ -102,7 +112,11 @@ Every command has a row in Settings (⌘,), where you can change its key, add mo
 | `,` / `.` | Step one frame back / forward |
 | `[` / `]` | Slower / faster by one step; 1–4 set 1×–4×; ⌫ is normal speed |
 | ↑ / ↓ | Volume, up to 200% (past 100% is FFWD's own gain behind a limiter; the Mac's volume is never touched); M mutes; double-click the volume slider for 100% |
-| F or ⌃⌘F | Full screen |
+| F or ⌘F | Full screen |
+| ⌘= / ⌘− | Bigger / smaller: the window grows until it fills the screen, then the picture zooms in (and back) |
+| ⌘0 | Whole picture (zoom back to 1×) |
+
+Zoomed in, drag or swipe with two fingers to move around the picture. **Playback › Sound Output** sends FFWD's sound to any output, or to two or more at once (tick each: two sets of Bluetooth headphones, say) without setting up a Multi-Output Device; the Mac's own output setting is left alone.
 | ⇧F | Fit, fill or stretch the picture (stretch fills the whole window or screen; not on an AirPlay screen) |
 | E | Next aspect ratio: Default, 4:3, 16:9, 16:10, 1.85:1, 2.35:1, 2.39:1, 1:1, 5:4, 21:9, back to Default (View › Aspect Ratio lists them, with Custom… for any W:H; the window takes the shape, full screen letterboxes it in Fit and fills in Stretch; for this video only) |
 | I, ⇧I | File info; pin it so it stays up |

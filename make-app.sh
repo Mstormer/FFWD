@@ -61,6 +61,14 @@ DAV1DVER=$(sed -n 's/^VER=//p' Tools/build-dav1d.sh)
 { printf '\n------------------------------------------------------------------------------\ndav1d: BSD 2-Clause licence (COPYING)\n------------------------------------------------------------------------------\n\n'; cat Vendor/src/dav1d-$DAV1DVER/COPYING; } >> $APP/Contents/Resources/Licenses.txt
 { printf '\n------------------------------------------------------------------------------\nSparkle: MIT licence (LICENSE, with the licences of the code it includes)\n------------------------------------------------------------------------------\n\n'; cat $SPARKLE/LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 { printf '\n------------------------------------------------------------------------------\nFFWD: GNU General Public License version 3\n\n'; cat LICENSE; } >> $APP/Contents/Resources/Licenses.txt
+cp "Extras/FFWD Recording.alfredworkflow" $APP/Contents/Resources/    # Settings › Add-ons installs it into Alfred
+EXT=${FFWD_EXTENSION_DIR:-../FFWD-Browser-Extension}               # the browser extension's build (python3 build.py there), for Settings › Add-ons
+if [[ -f $EXT/native/host.py ]]; then
+  mkdir -p $APP/Contents/Resources/Extensions; cp $EXT/native/host.py $APP/Contents/Resources/Extensions/
+  [[ -d "$EXT/build/Safari-App/FFWD Extension.app" ]] && ditto "$EXT/build/Safari-App/FFWD Extension.app" "$APP/Contents/Resources/Extensions/FFWD Extension.app"
+  for f in FFWD-Firefox.xpi Firefox.zip Chrome; do [[ -e $EXT/build/$f ]] && cp -R "$EXT/build/$f" $APP/Contents/Resources/Extensions/; done
+  [[ -f $EXT/LICENSE ]] && { printf '\n------------------------------------------------------------------------------\nFFWD browser extension (from Video Speed Controller): MIT licence\n------------------------------------------------------------------------------\n\n'; cat $EXT/LICENSE; } >> $APP/Contents/Resources/Licenses.txt
+fi
 cp Player/Credits.html $APP/Contents/Resources/                 # shown in the About box
 [[ -f Player/AppIcon.icns ]] && cp Player/AppIcon.icns $APP/Contents/Resources/
 cp -R Player/Localization/*.lproj $APP/Contents/Resources/     # interface languages (Localizable.strings; see Tools/extract-strings.py)
@@ -74,8 +82,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd</string>
 <key>CFBundleExecutable</key><string>FFWD</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.4.13</string>
-<key>CFBundleVersion</key><string>29</string>
+<key>CFBundleShortVersionString</key><string>0.4.14</string>
+<key>CFBundleVersion</key><string>30</string>
 <key>NSHumanReadableCopyright</key><string>© AmplifyInteractions.com</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.2</string>

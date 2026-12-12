@@ -51,7 +51,7 @@ enum MainMenu {
             return sorted.map { r.sorted(by: $0) } ?? r
         }
         func add(_ m: NSMenu, _ list: [Entry]) {
-            // a command with two keys (Full Screen on ⌃⌘F and F) is listed once, under its first key; the other key's item is
+            // a command with two keys (Full Screen on ⌘F and F) is listed once, under its first key; the other key's item is
             // there but hidden, so the key still works
             var shown: [Shortcut] = []
             for e in list {
@@ -125,7 +125,7 @@ enum MainMenu {
         // View
         let view = submenu(main, L("View"))
         group(view, [
-            { add(view, rows(.toggleFullScreen, .videoFit, .toggleHDRMode))
+            { add(view, rows(.toggleFullScreen, .zoomIn, .zoomOut, .zoomReset, .videoFit, .toggleHDRMode))
               let aspectItem = NSMenuItem(title: L("Aspect Ratio"), action: nil, keyEquivalent: "")
               let aspect = NSMenu(title: "Aspect Ratio")
               aspectItem.submenu = aspect
@@ -136,7 +136,8 @@ enum MainMenu {
                   { add(aspect, rows(.customAspect)) },
                   { add(aspect, rows(.cycleAspect)) },
               ])
-              add(view, rows(.pictureInPicture, .airPlay)) },
+              add(view, rows(.pictureInPicture, .airPlay))
+              dynamic(view, "Stream Quality") },
             { add(view, rows(.toggleController, .pinControlBar, .togglePlaylist, .toggleInfo, .pinInfo))
               dynamic(view, "Subtitles")
               add(view, rows(.toggleSubtitles, .cycleSubtitles)) },
@@ -166,7 +167,8 @@ enum MainMenu {
             { add(pb, rows(.screenshot)) },
             { if !speed.items.isEmpty { pb.addItem(speedItem) } },
             { add(pb, rows(.previousVideo, .nextVideo)) },
-            { add(pb, rows(.volumeUp, .volumeDown, .mute)) },
+            { add(pb, rows(.volumeUp, .volumeDown, .mute))
+              dynamic(pb, "Sound Output") },
             { pb.addItem(withTitle: L("Clear Playback Cache"), action: #selector(AppDelegate.clearPlaybackCache(_:)), keyEquivalent: "").target = app },
         ])
 
@@ -187,6 +189,7 @@ enum MainMenu {
         let std = item(help, L("FFWD Help"), #selector(AppDelegate.showHelp(_:)), "?", [.command])
         std.target = app; std.isHidden = true; std.allowsKeyEquivalentWhenHidden = true
         help.addItem(withTitle: L("Onboarding"), action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "").target = app
+        help.addItem(withTitle: L("Submit Bug Report…"), action: #selector(AppDelegate.submitBugReport(_:)), keyEquivalent: "").target = app
         help.addItem(.separator())
         help.addItem(withTitle: L("Open-Source Licenses"), action: #selector(AppDelegate.showLicenses(_:)), keyEquivalent: "").target = app
         help.addItem(withTitle: L("Other Projects"), action: #selector(AppDelegate.showOtherProjects(_:)), keyEquivalent: "").target = app
@@ -281,7 +284,9 @@ extension AppDelegate: NSMenuDelegate {
             }
             menu.addItem(.separator())
             menu.addItem(withTitle: L("Clear Menu"), action: #selector(clearRecents(_:)), keyEquivalent: "").target = self
-        } else if ["Subtitles", "Audio Track", "Chapters"].contains(menu.title) {
+        } else if menu.title == "Sound Output" {
+            fillSoundOutputMenu(menu)
+        } else if ["Subtitles", "Audio Track", "Chapters", "Stream Quality"].contains(menu.title) {
             guard let view = (NSApp.mainWindow?.windowController as? PlayerWindowController)?.view else {
                 menu.addItem(withTitle: L("No Video Open"), action: nil, keyEquivalent: "").isEnabled = false
                 return
@@ -289,9 +294,30 @@ extension AppDelegate: NSMenuDelegate {
             switch menu.title {
             case "Subtitles": view.fillSubtitlesMenu(menu)
             case "Chapters": view.fillChaptersMenu(menu)
+            case "Stream Quality": view.fillQualityMenu(menu)
             default: view.fillAudioMenu(menu)
             }
         }
+    }
+
+    /// Playback › Sound Output: the Mac's own output, or any outputs ticked (two or more play together, e.g. two headphones).
+    func fillSoundOutputMenu(_ menu: NSMenu) {
+        let chosen = SoundOutput.chosen, all = SoundOutput.outputs(), live = chosen.filter { u in all.contains { $0.uid == u } }
+        let mac = menu.addItem(withTitle: L("This Mac’s Output"), action: #selector(chooseSoundOutput(_:)), keyEquivalent: "")
+        mac.target = self; mac.state = live.isEmpty ? .on : .off
+        menu.addItem(.separator())
+        let note = menu.addItem(withTitle: L("Tick two or more to play on all of them"), action: nil, keyEquivalent: ""); note.isEnabled = false
+        for d in all.sorted(by: { ($0.bluetooth ? 0 : 1, $0.name) < ($1.bluetooth ? 0 : 1, $1.name) }) {
+            let i = menu.addItem(withTitle: d.name, action: #selector(chooseSoundOutput(_:)), keyEquivalent: "")
+            i.target = self; i.representedObject = d.uid; i.state = chosen.contains(d.uid) ? .on : .off
+            i.image = NSImage(systemSymbolName: d.bluetooth ? "headphones" : "hifispeaker", accessibilityDescription: nil)
+        }
+    }
+    @objc func chooseSoundOutput(_ s: NSMenuItem) {
+        if let uid = s.representedObject as? String { SoundOutput.toggle(uid) } else { SoundOutput.chosen = [] }
+        let names = SoundOutput.outputs().filter { SoundOutput.chosen.contains($0.uid) }.map(\.name)
+        let text = names.isEmpty ? L("Sound: This Mac’s Output") : String(format: L("Sound: %@"), names.joined(separator: " + "))
+        (NSApp.mainWindow?.windowController as? PlayerWindowController)?.view.flashMessage(text)
     }
 
     @objc func openRecentItem(_ s: NSMenuItem) {
@@ -326,6 +352,17 @@ extension AppDelegate: NSMenuDelegate {
     @objc func performCommand(_ s: NSMenuItem) {
         guard let c = s.representedObject as? Command else { return }
         performApp(c.action)
+    }
+
+    /// Help › Submit Bug Report… (owner 2026-12-12): a new GitHub issue with the FFWD and macOS versions filled in; nothing else
+    /// about the user or their files is sent, and nothing leaves the Mac until they submit it in the browser.
+    @objc func submitBugReport(_ s: Any?) {
+        let info = Bundle.main.infoDictionary, v = info?["CFBundleShortVersionString"] as? String ?? "?", b = info?["CFBundleVersion"] as? String ?? "?"
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        let body = "**What happened**\n\n\n**What you expected**\n\n\n**Steps to reproduce**\n1. \n\n**File type** (e.g. MKV, MP4; please don't attach private videos)\n\n\n---\nFFWD \(v) (\(b)), macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
+        var c = URLComponents(string: "https://github.com/Mstormer/FFWD/issues/new")!
+        c.queryItems = [URLQueryItem(name: "labels", value: "bug"), URLQueryItem(name: "body", value: body)]
+        if let u = c.url { NSWorkspace.shared.open(u) }
     }
 
     func performApp(_ a: ShortcutAction) {
