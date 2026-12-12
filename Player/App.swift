@@ -748,10 +748,20 @@ final class PlayerView: NSView {
     /// Picture in Picture belongs to the window (it outlives a video): the view asks whether it is on and asks for the switch.
     var pipOn: () -> Bool = { false }
     var onTogglePiP: (() -> Void)?
+    private struct SurfaceMouseDown {
+        let locationOnScreen: NSPoint
+        let windowOrigin: NSPoint?
+        var dragged = false
+    }
+    private var surfaceMouseDown: SurfaceMouseDown?
+    private var surfaceClickWork: DispatchWorkItem?
+    private var surfaceClickGeneration = 0
     /// The touch button of Picture in Picture: no pointer gestures and no controls on hover, so nothing is set off by accident.
     var gesturesLocked = false {
         didSet {
             guard gesturesLocked != oldValue, gesturesLocked else { return }
+            cancelSurfaceClick()
+            surfaceMouseDown = nil
             hideTimer?.invalidate(); hideTimer = nil
             NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.12); controls.animator().alphaValue = 0 }
             chrome(false, 0.12)
@@ -973,6 +983,75 @@ final class PlayerView: NSView {
         seek(seconds: shownSeconds, settleAfter: 0.05)
     }
     override var mouseDownCanMoveWindow: Bool { true }
+
+    private func visible(_ view: NSView) -> Bool {
+        var alpha: CGFloat = 1
+        var current: NSView? = view
+        while let v = current, v !== self {
+            if v.isHidden { return false }
+            alpha *= v.alphaValue
+            current = v.superview
+        }
+        return alpha > 0.01
+    }
+
+    /// Controls and visible overlays keep their own clicks. Captions and the volume badge pass hit testing
+    /// through by design, so check their visible content explicitly as well.
+    private func isUncoveredSurface(at point: NSPoint) -> Bool {
+        for overlay in [controls, hud, status, volumeBadge, previewBubble, infoPanel]
+            where visible(overlay) && overlay.frame.contains(point) { return false }
+
+        if visible(captionOverlay) {
+            for content in captionOverlay.subviews where visible(content) {
+                if content.convert(content.bounds, to: self).contains(point) { return false }
+            }
+        }
+
+        if let hit = hitTest(point), hit !== self, visible(hit) { return false }
+        return true
+    }
+
+    private func screenPoint(for event: NSEvent) -> NSPoint? {
+        window?.convertPoint(toScreen: event.locationInWindow)
+    }
+
+    private func hasDragged(_ down: SurfaceMouseDown, to event: NSEvent) -> Bool {
+        if let point = screenPoint(for: event) {
+            let dx = point.x - down.locationOnScreen.x, dy = point.y - down.locationOnScreen.y
+            if dx * dx + dy * dy > 16 { return true } // 4 pt: above ordinary pointer jitter
+        }
+        if let origin = down.windowOrigin, let now = window?.frame.origin {
+            if abs(now.x - origin.x) > 1 || abs(now.y - origin.y) > 1 { return true }
+        }
+        return false
+    }
+
+    private func scheduleSurfaceClick() {
+        // A new clickCount-1 click means the earlier click was not a double-click.
+        finishSurfaceClick()
+        surfaceClickGeneration += 1
+        let generation = surfaceClickGeneration
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.surfaceClickGeneration == generation else { return }
+            self.surfaceClickWork = nil
+            guard !self.gesturesLocked, !self.tornDown else { return }
+            self.togglePlay()
+        }
+        surfaceClickWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: work)
+    }
+
+    private func finishSurfaceClick() {
+        guard surfaceClickWork != nil else { return }
+        cancelSurfaceClick()
+        if !gesturesLocked, !tornDown { togglePlay() }
+    }
+
+    private func cancelSurfaceClick() {
+        surfaceClickGeneration += 1
+        surfaceClickWork?.cancel()
+        surfaceClickWork = nil
+    }
 
     override func layout() {
         super.layout()
@@ -1331,7 +1410,10 @@ final class PlayerView: NSView {
 
     func teardown() {
         savePosition()
-        tornDown = true; ffSwipeWork?.cancel()
+        tornDown = true
+        cancelSurfaceClick()
+        surfaceMouseDown = nil
+        ffSwipeWork?.cancel()
         NowPlaying.shared.release(self)
         infoTask?.cancel()
         engine?.stop()
@@ -2352,7 +2434,36 @@ final class PlayerView: NSView {
 
     /// A double-click: full screen, or out of Picture in Picture back to the window as it was.
     override func mouseDown(with e: NSEvent) {
-        if e.clickCount == 2 { if gesturesLocked { return }; if inPiP { onTogglePiP?() } else { window?.toggleFullScreen(nil) } } else { super.mouseDown(with: e) }
+        if e.clickCount == 2 {
+            cancelSurfaceClick()
+            surfaceMouseDown = nil
+            if gesturesLocked { return }
+            if inPiP { onTogglePiP?() } else { window?.toggleFullScreen(nil) }
+            return
+        }
+        if e.clickCount == 1, !gesturesLocked,
+           let point = screenPoint(for: e), isUncoveredSurface(at: convert(e.locationInWindow, from: nil)) {
+            surfaceMouseDown = SurfaceMouseDown(locationOnScreen: point, windowOrigin: window?.frame.origin)
+        } else {
+            surfaceMouseDown = nil
+        }
+        super.mouseDown(with: e)
+    }
+
+    override func mouseDragged(with e: NSEvent) {
+        if var down = surfaceMouseDown, hasDragged(down, to: e) {
+            down.dragged = true
+            surfaceMouseDown = down
+        }
+        super.mouseDragged(with: e)
+    }
+
+    override func mouseUp(with e: NSEvent) {
+        let down = surfaceMouseDown
+        surfaceMouseDown = nil
+        super.mouseUp(with: e)
+        guard let down, !down.dragged, !hasDragged(down, to: e), !gesturesLocked else { return }
+        scheduleSurfaceClick()
     }
     /// Full screen from Picture in Picture: back to the window first (the small floating window can't go full screen).
     private func goFullScreen() {

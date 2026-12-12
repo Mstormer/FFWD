@@ -42,6 +42,62 @@ func open(_ url: URL) -> (PlayerWindowController, [NSObjectProtocol]) {
     spin(1.0)
     return (wc, obs)
 }
+func mouse(_ view: NSView, _ type: NSEvent.EventType, _ clickCount: Int, at point: NSPoint) -> NSEvent {
+    NSEvent.mouseEvent(with: type, location: view.convert(point, to: nil), modifierFlags: [],
+                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: view.window!.windowNumber,
+                       context: nil, eventNumber: 0, clickCount: clickCount, pressure: 1)!
+}
+func surfaceClick(_ view: PlayerView, at point: NSPoint, count: Int = 1) {
+    view.mouseDown(with: mouse(view, .leftMouseDown, count, at: point))
+    view.mouseUp(with: mouse(view, .leftMouseUp, count, at: point))
+}
+/// Surface playback waits for the system double-click interval, leaves full screen on the second click,
+/// ignores control/overlay clicks and drags, and does nothing while PiP gestures are locked.
+func surfaceClickTest(_ wc: PlayerWindowController, _ what: String) {
+    let v = wc.view, w = wc.window!
+    guard v.backend != nil else { check(false, "\(what): player opened for surface-click checks"); return }
+    let initialPlaying = v.isPlayingNow
+    let point = NSPoint(x: v.bounds.width * 0.12, y: v.bounds.height * 0.58)
+    let wait = NSEvent.doubleClickInterval + 0.15
+    func setPlaying(_ on: Bool) {
+        if v.isPlayingNow != on { v.remote(.toggle) }
+        spin(0.35)
+    }
+    spin(1.5) // let the open/status badge clear before testing the uncovered surface
+    setPlaying(false)
+    surfaceClick(v, at: point)
+    spin(wait)
+    check(v.isPlayingNow, "\(what): a completed single click plays after the double-click interval")
+
+    setPlaying(false)
+    surfaceClick(v, at: point)
+    surfaceClick(v, at: point, count: 2)
+    let enteredFullScreen = until(10) { w.styleMask.contains(.fullScreen) }
+    spin(wait)
+    check(enteredFullScreen && !v.isPlayingNow, "\(what): a double-click enters full screen without toggling playback")
+    if w.styleMask.contains(.fullScreen) {
+        w.toggleFullScreen(nil)
+        _ = until(10) { !w.styleMask.contains(.fullScreen) }
+    }
+
+    setPlaying(false)
+    v.reveal(); spin(0.25)
+    surfaceClick(v, at: NSPoint(x: v.bounds.midX, y: 30))
+    spin(wait)
+    check(!v.isPlayingNow, "\(what): clicking the visible control bar does not toggle playback")
+
+    v.announce("Surface click overlay"); spin(0.1)
+    surfaceClick(v, at: NSPoint(x: v.bounds.midX, y: v.bounds.midY))
+    spin(wait)
+    check(!v.isPlayingNow, "\(what): clicking a visible overlay does not toggle playback")
+
+    v.mouseDown(with: mouse(v, .leftMouseDown, 1, at: point))
+    v.mouseDragged(with: mouse(v, .leftMouseDragged, 1, at: NSPoint(x: point.x + 20, y: point.y + 12)))
+    v.mouseUp(with: mouse(v, .leftMouseUp, 1, at: NSPoint(x: point.x + 20, y: point.y + 12)))
+    spin(wait)
+    check(!v.isPlayingNow, "\(what): dragging the player surface does not toggle playback")
+    setPlaying(initialPlaying)
+}
 /// The burned-in "00:00:05.372" of the test clips, read from the top-left of a picture with Vision.
 func ocrStamp(_ u: URL) -> Double? {
     guard let src = CGImageSourceCreateWithURL(u as CFURL, nil), let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
@@ -72,6 +128,7 @@ for path in a[2...] {
     guard let b0 = wc.view.backend else { check(false, "\(name) opened"); continue }
     let kind = String(describing: type(of: b0))
     print("--", name, "plays on", kind)
+    if path == a[2] { surfaceClickTest(wc, name) }
     check(wc.view.audioNames.count == 3, "\(name): three audio tracks listed (\(wc.view.audioNames))")
     check(wc.view.audioChoice == 0, "\(name): track 1 plays first")
     let hasPicture = !(b0 is FFAudioPlayback)
@@ -311,14 +368,19 @@ func pipTest(_ wc: PlayerWindowController, _ what: String) {
     }
     let a = snap(); spin(1.2); let b = snap()
     check(a != nil && b != nil && b! > a! + 0.5, "\(what): the picture in it moves (counter \(a.map { String($0) } ?? "unreadable") → \(b.map { String($0) } ?? "unreadable"))")
-    func mouse(_ type: NSEvent.EventType, _ n: Int) -> NSEvent {
-        NSEvent.mouseEvent(with: type, location: NSPoint(x: 40, y: 40), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: n, pressure: 1)!
+    func mouse(_ type: NSEvent.EventType, _ n: Int, at point: NSPoint = NSPoint(x: 40, y: 40)) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                           windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: n, pressure: 1)!
     }
     // the touch button: no gestures, no controls; the double-click that would go back does nothing
     wc.pipButtons?.lockButton.performClick(nil); spin(0.4)
     check(wc.pipLocked && v.gesturesLocked, "\(what): the touch button switches gestures off")
     v.mouseMoved(with: mouse(.mouseMoved, 0)); spin(0.3)
     check(v.controlBarAlphaForTest == 0, "\(what): and no controls come up when the pointer moves")
+    let lockedPoint = NSPoint(x: v.bounds.midX, y: v.bounds.midY)
+    v.mouseDown(with: mouse(.leftMouseDown, 1, at: lockedPoint))
+    v.mouseUp(with: mouse(.leftMouseUp, 1, at: lockedPoint)); spin(NSEvent.doubleClickInterval + 0.15)
+    check(v.inPiP && v.isPlayingNow, "\(what): a single click does nothing while PiP gestures are locked")
     v.mouseDown(with: mouse(.leftMouseDown, 2)); spin(0.3)
     check(v.inPiP, "\(what): and a double-click does nothing")
     wc.pipButtons?.lockButton.performClick(nil); spin(0.3)
