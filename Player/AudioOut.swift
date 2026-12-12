@@ -127,10 +127,15 @@ final class AudioOut {
     private var start = 0.0                         // media time of node sample 0 since the last reset
     private var paused = false                      // the output dropped what it held; start again from the pictures
     private var scheduled = 0.0                     // seconds scheduled since the last reset
+    private let pos = Locked((start: 0.0, scheduled: 0.0))   // start and scheduled as one pair, for `heard` on other threads
     private var observer: NSObjectProtocol?
     /// Rate, volume and mute (any thread); plus when playing started and each rate change since, in host
     /// seconds, to know how much audio is still on its way to the speakers.
     private let state = Locked((rate: Float(1), volume: Float(1), muted: false, playing: false, since: 0.0, history: [(Double, Double)]()))
+    private let edit = NSLock()                     // held across each read-change-write of `state` (main and aq both write it)
+    private func change(_ f: (inout (rate: Float, volume: Float, muted: Bool, playing: Bool, since: Double, history: [(Double, Double)])) -> Void) {
+        edit.withLock { var s = state.value; f(&s); state.value = s }
+    }
     /// Asked for the current video time when the output device changes (the engine restarts there).
     var resumeTime: (() -> Double)?
 
@@ -179,21 +184,21 @@ final class AudioOut {
     var rate: Float {
         get { state.value.rate }
         set {
-            var s = state.value
-            s.rate = newValue
-            s.history.append((Self.now(), Double(newValue)))
-            if s.history.count > 16 { s.history.removeFirst(s.history.count - 16) }
-            state.value = s
+            change { s in
+                s.rate = newValue
+                s.history.append((Self.now(), Double(newValue)))
+                if s.history.count > 16 { s.history.removeFirst(s.history.count - 16) }
+            }
             pitch.rate = newValue
         }
     }
     var volume: Float {
         get { state.value.volume }
-        set { state.value.volume = newValue; applyVolume() }
+        set { change { $0.volume = newValue }; applyVolume() }
     }
     var isMuted: Bool {
         get { state.value.muted }
-        set { state.value.muted = newValue; applyVolume() }
+        set { change { $0.muted = newValue }; applyVolume() }
     }
     private func applyVolume() {
         let s = state.value
@@ -212,8 +217,7 @@ final class AudioOut {
         scheduled = 0
         let g = gen
         if seconds < 0, let quiet = Self.silence(-seconds, decoder.output) {
-            scheduled += -seconds
-            node.scheduleBuffer(quiet, completionCallbackType: .dataConsumed) { [weak self] _ in self?.q.async { self?.fill(g) } }
+            schedule(quiet, g)
         }
         fill(gen)
     }
@@ -230,15 +234,15 @@ final class AudioOut {
         if paused { reset(at: resumeTime?() ?? start) }
         if !engine.isRunning { try? engine.start() }
         node.play()
-        var s = state.value
-        s.playing = true
-        s.since = Self.now()
-        s.history = [(s.since, Double(s.rate))]
-        state.value = s
+        change { s in
+            s.playing = true
+            s.since = Self.now()
+            s.history = [(s.since, Double(s.rate))]
+        }
     }
 
     func pause() {
-        state.value.playing = false
+        change { $0.playing = false }
         paused = true
         node.pause()
         engine.pause()
@@ -246,7 +250,7 @@ final class AudioOut {
 
     func stop() {
         gen &+= 1
-        state.value.playing = false
+        change { $0.playing = false }
         node.stop()
         engine.stop()
     }
@@ -260,9 +264,15 @@ final class AudioOut {
         let ahead = 0.5 * Double(max(1, rate))
         while scheduled - played < ahead {
             guard let b = decoder.read(4096) else { break }
-            scheduled += Double(b.frameLength) / decoder.output.sampleRate
-            node.scheduleBuffer(b, completionCallbackType: .dataConsumed) { [weak self] _ in self?.q.async { self?.fill(g) } }
+            schedule(b, g)
         }
+        pos.value = (start, scheduled)
+    }
+
+    /// Queue `b` on the node and count it in `scheduled`; once consumed it asks for more.
+    private func schedule(_ b: AVAudioPCMBuffer, _ g: Int) {
+        scheduled += Double(b.frameLength) / decoder.output.sampleRate
+        node.scheduleBuffer(b, completionCallbackType: .dataConsumed) { [weak self] _ in self?.q.async { self?.fill(g) } }
     }
 
     /// Seconds of audio the node has handed on since the last reset.
@@ -275,7 +285,7 @@ final class AudioOut {
     /// time-pitch unit and the output, which went in at the rates of the last `latency` seconds. Nil until
     /// the first audio reaches the speakers, and after the end.
     var heard: Double? {
-        let s = state.value
+        let s = state.value, (start, scheduled) = pos.value
         let now = Self.now(), l = latency
         guard s.playing, now - s.since > l, let t = node.lastRenderTime, t.isSampleTimeValid,
               let p = node.playerTime(forNodeTime: t), p.sampleTime > 0 else { return nil }
@@ -325,7 +335,7 @@ final class SyncedAudio {
             out.reset(at: seconds - d)
             if playing { out.play() }
         }
-        if playing { later(out.latency) { [sync] in sync.setRate(r, time: sync.currentTime()) } }
+        if playing { clockFollows(r) }
     }
     func pause() { pending.bump(); aq.async { [out] in out.pause() } }
     func stop() { aq.sync { out.stop() } }
@@ -339,7 +349,7 @@ final class SyncedAudio {
     func play(rate r: Float) {
         out.rate = r
         aq.async { [out] in out.play() }
-        later(out.latency) { [sync] in sync.setRate(r, time: sync.currentTime()) }
+        clockFollows(r)
     }
 
     /// New speed: the time-pitch unit takes it at once; the pictures change when that audio is heard,
@@ -349,8 +359,11 @@ final class SyncedAudio {
         // faster, the scheduled sound drains sooner: top it up now rather than when its next buffer is consumed
         out.topUp()
         guard playing else { return }
-        later(out.latency) { [sync] in sync.setRate(r, time: sync.currentTime()) }
+        clockFollows(r)
     }
+
+    /// The picture clock takes rate `r` once the sound now going out is heard.
+    private func clockFollows(_ r: Float) { later(out.latency) { [sync] in sync.setRate(r, time: sync.currentTime()) } }
 
     /// Paused or seeking: forget picture-clock changes still waiting.
     func cancelClock() { pending.bump() }
