@@ -385,6 +385,8 @@
 "Trim to Selection" = "選択範囲にトリミング";
 "Turn Gestures and Controls Off" = "ジェスチャとコントロールをオフにする";
 "Turn Gestures and Controls On" = "ジェスチャとコントロールをオンにする";
+"Turn Vivid Off" = "ビビッドをオフにする";
+"Turn Vivid On" = "ビビッドをオンにする";
 "Turn on subtitles when a video has them" = "ビデオに字幕があればオンにする";
 "Turn subtitles on first" = "先に字幕をオンにしてください";
 "Uncheck All" = "すべてのチェックを外す";

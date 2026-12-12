@@ -287,4 +287,6 @@ MORE = {
  "デフォルト：macOSが画面の追加輝度でHDRビデオを表示します。ビビッド：FFWDがHDRを自ら変換して中間調を明るく色を豊かにし、通常のビデオは影を深く色を豊かに表示します。",
  "기본값: macOS가 화면의 추가 밝기로 HDR 비디오를 표시합니다. 선명하게: FFWD가 HDR을 직접 변환해 중간 톤을 밝고 색을 풍부하게 하며, 일반 비디오는 그림자를 깊고 색을 풍부하게 표시합니다.",
  "默认：macOS 以屏幕的额外亮度显示 HDR 视频。鲜艳：FFWD 自行映射 HDR，使中间调更亮、色彩更饱满，并以更深的阴影和更丰富的色彩显示标准视频。"],
+"Turn Vivid On": ["Lebendig einschalten","Activer le mode vif","Activar vívido","Attiva vivido","Ativar vívido","ビビッドをオンにする","선명하게 켜기","打开鲜艳"],
+"Turn Vivid Off": ["Lebendig ausschalten","Désactiver le mode vif","Desactivar vívido","Disattiva vivido","Desativar vívido","ビビッドをオフにする","선명하게 끄기","关闭鲜艳"],
 }

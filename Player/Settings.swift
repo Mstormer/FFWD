@@ -422,7 +422,7 @@ final class Shortcuts {
         case .pinInfo: return L("Pin Info")
         case .pinControlBar: return L("Pin Controls")
         case .videoFit: return L("Picture: Fit")
-        case .toggleHDRMode: return L("Vivid")
+        case .toggleHDRMode: return L("Turn Vivid On")
         case .cycleAspect: return L("Next Aspect Ratio")
         case .setAspect: return AspectRatio.name(v)
         case .customAspect: return L("Custom Aspect Ratio…")

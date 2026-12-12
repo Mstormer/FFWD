@@ -385,6 +385,8 @@
 "Trim to Selection" = "선택 영역으로 자르기";
 "Turn Gestures and Controls Off" = "제스처 및 제어 끄기";
 "Turn Gestures and Controls On" = "제스처 및 제어 켜기";
+"Turn Vivid Off" = "선명하게 끄기";
+"Turn Vivid On" = "선명하게 켜기";
 "Turn on subtitles when a video has them" = "동영상에 자막이 있으면 켜기";
 "Turn subtitles on first" = "먼저 자막을 켜세요";
 "Uncheck All" = "모두 선택 해제";

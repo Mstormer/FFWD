@@ -27,12 +27,12 @@ enum MainMenu {
     /// The menu follows the table: any change to it rebuilds the menu.
     private static let followsTable: NSObjectProtocol = NotificationCenter.default.addObserver(forName: Shortcuts.changed, object: nil, queue: .main) { _ in scheduleRebuild() }
 
-    /// View › Vivid names the look it switches to; renamed on every change too, not only when the menu is checked on opening.
+    /// View › Turn Vivid On/Off; renamed on every change too, not only when the menu is checked on opening.
     private static let followsHDR: NSObjectProtocol = NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { _ in titleHDRItems() }
     static func titleHDRItems() {
         func walk(_ m: NSMenu?) {
             for i in m?.items ?? [] {
-                if (i.representedObject as? Command)?.action == .toggleHDRMode { i.title = HDRMode.current == .vivid ? L("Default") : L("Vivid"); i.state = .off }
+                if (i.representedObject as? Command)?.action == .toggleHDRMode { i.title = HDRMode.current == .vivid ? L("Turn Vivid Off") : L("Turn Vivid On"); i.state = .off }
                 walk(i.submenu)
             }
         }
@@ -494,7 +494,7 @@ final class HelpWindow: NSWindowController {
             + "It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
 
         heading("HDR Video")
-        paragraph(NSAttributedString(string: "Settings › General › HDR video sets how HDR10, HLG and HDR10+ video looks; View › Vivid or Default (\(shortcutLabel(.toggleHDRMode))) switches it while a video plays. "
+        paragraph(NSAttributedString(string: "Settings › General › HDR video sets how HDR10, HLG and HDR10+ video looks; View › Turn Vivid On/Off (\(shortcutLabel(.toggleHDRMode))) switches it while a video plays. "
             + "Default: macOS shows it with your screen's extra brightness. Vivid: FFWD maps it itself. On a normal screen mid-tones come out brighter and colours fuller; "
             + "on an HDR screen bright highlights are fitted to what the screen can show. Vivid also shows standard video with the 2.4 curve films are graded for: deeper shadows and richer colour. Files macOS plays itself look the same either way (rotated, with built-in captions, web addresses, AirPlay).", attributes: b))
 
