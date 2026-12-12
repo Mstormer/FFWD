@@ -146,10 +146,13 @@ enum CaptionParser {
 
     static func ass(_ text: String) -> [Cue] {
         var fields: [String] = ["Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"]
+        let standard = fields
         var cues: [Cue] = []
         for raw in text.components(separatedBy: .newlines) {
             let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("Format:") && cues.isEmpty {
+            if line.lowercased() == "[events]" && cues.isEmpty {
+                fields = standard                          // drop the [V4+ Styles] Format list: Events may have no Format line of its own
+            } else if line.hasPrefix("Format:") && cues.isEmpty {
                 let f = line.dropFirst(7).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
                 if !f.isEmpty { fields = f }               // an empty Format line keeps the standard fields
             } else if line.hasPrefix("Dialogue:") {
@@ -182,7 +185,7 @@ enum CaptionParser {
             }
             body = clean(body)
             let start = mkv.seconds(p.pts)
-            let end = p.duration > 0 ? mkv.seconds(p.pts + Int64(p.duration))
+            let end = p.duration > 0 ? mkv.seconds(p.pts &+ Int64(p.duration))
                                      : (i + 1 < pk.count ? mkv.seconds(pk[i + 1].pts) : start + 4)
             if !body.isEmpty { cues.append(Cue(start: start, end: end, text: body)) }
         }
@@ -192,8 +195,6 @@ enum CaptionParser {
 
 // MARK: - Rendering
 
-/// Draws cue text over the video using the user's system caption style
-/// (System Settings › Accessibility › Captions).
 /// FFWD's own subtitle size, on top of the system's caption size (Accessibility › Captions): 50–300 %, kept across launches.
 enum SubtitleSize {
     static let key = "subtitleScale", changed = Notification.Name("FFWDSubtitleSizeChanged")
@@ -211,6 +212,8 @@ enum SubtitleSize {
     }
 }
 
+/// Draws cue text over the video using the user's system caption style
+/// (System Settings › Accessibility › Captions).
 final class CaptionOverlay: NSView {
     private let label = NSTextField(wrappingLabelWithString: "")
     private let outlineLabel = NSTextField(wrappingLabelWithString: "")   // FFWD's outline, drawn behind the text
@@ -284,10 +287,10 @@ final class CaptionOverlay: NSView {
         needsLayout = true
     }
 
-    /// Show the cue for `t` (seconds on the video's timeline).
     /// Subtitle delay in seconds (positive: later), per file.
     var delay = 0.0 { didSet { shown = "\u{0}" } }
 
+    /// Show the cue for `t` (seconds on the video's timeline).
     func update(time raw: Double) {
         guard !cues.isEmpty else { return }
         lastTime = raw

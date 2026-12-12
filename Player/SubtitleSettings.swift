@@ -16,19 +16,20 @@ enum SubtitleStyle {
     }
     private static func post() { NotificationCenter.default.post(name: changed, object: nil) }
 
+    static let textKey = "subtitleTextColor", widthKey = "subtitleOutlineWidth", outlineKey = "subtitleOutlineColor"
     /// nil: the system's caption colour.
-    static var textColor: NSColor? { get { color("subtitleTextColor") } set { store(newValue, "subtitleTextColor") } }
+    static var textColor: NSColor? { get { color(textKey) } set { store(newValue, textKey) } }
     /// Outline width in points; 0: none (the system's shadow, if it has one).
     static let outlineWidths: [CGFloat] = [0, 1, 2, 3, 4]
     static var outlineWidth: CGFloat {
-        get { CGFloat(ud.double(forKey: "subtitleOutlineWidth")) }
-        set { ud.set(Double(newValue), forKey: "subtitleOutlineWidth"); post() }
+        get { CGFloat(ud.double(forKey: widthKey)) }
+        set { ud.set(Double(newValue), forKey: widthKey); post() }
     }
-    static var outlineColor: NSColor { get { color("subtitleOutlineColor") ?? .black } set { store(newValue, "subtitleOutlineColor") } }
+    static var outlineColor: NSColor { get { color(outlineKey) ?? .black } set { store(newValue, outlineKey) } }
 
-    static var isDefault: Bool { textColor == nil && outlineWidth == 0 && ud.string(forKey: "subtitleOutlineColor") == nil && SubtitleSize.scale == 1 }
+    static var isDefault: Bool { textColor == nil && outlineWidth == 0 && ud.string(forKey: outlineKey) == nil && SubtitleSize.scale == 1 }
     static func reset() {
-        for k in ["subtitleTextColor", "subtitleOutlineWidth", "subtitleOutlineColor"] { ud.removeObject(forKey: k) }
+        for k in [textKey, widthKey, outlineKey] { ud.removeObject(forKey: k) }
         SubtitleSize.scale = 1                                  // posts `changed`
     }
 
