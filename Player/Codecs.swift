@@ -2,11 +2,78 @@ import AudioToolbox
 import CoreMedia
 import CoreVideo
 import VideoToolbox
+import QuartzCore
 
 /// Matroska codec IDs → CoreMedia format descriptions. Anything returning nil falls back to the remuxer.
 enum MKVCodecs {
     /// VideoToolbox's VP9 decoder (hardware on Apple silicon) is opt-in per process.
     static let vp9Registered: Void = VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
+
+    /// An HEVC or Dolby Vision description with no parameter sets in its hvcC gets them from the first keyframe (4-byte
+    /// length-prefixed NAL units: VPS 32, SPS 33, PPS 34). The Dolby Vision record (dvcC/dvvC) and colour tags are kept.
+    static func inBandHEVC(_ f: CMVideoFormatDescription, first: UnsafeRawBufferPointer?) -> CMVideoFormatDescription {
+        let sub = CMFormatDescriptionGetMediaSubType(f)
+        guard [kCMVideoCodecType_HEVC, 0x68657631, 0x64766831, 0x64766865].contains(sub), let first, first.count > 8 else { return f }   // hvc1 hev1 dvh1 dvhe
+        let ext = (CMFormatDescriptionGetExtensions(f) as? [CFString: Any]) ?? [:]
+        var atoms = (ext[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] as? [String: Any]) ?? [:]
+        if let h = atoms["hvcC"] as? Data, h.count > 22, h[h.startIndex + 22] > 0 { return f }      // already has them
+        var sets: [[UInt8]] = [], o = 0
+        while o + 4 <= first.count, sets.count < 16 {
+            let n = Int(first[o]) << 24 | Int(first[o + 1]) << 16 | Int(first[o + 2]) << 8 | Int(first[o + 3]); o += 4
+            guard n > 1, n <= first.count - o else { break }
+            let t = (first[o] >> 1) & 0x3F
+            if t >= 32 && t <= 34, n <= 0xFFFF { sets.append(Array(first[o..<o + n])) }
+            o += n
+        }
+        guard sets.count >= 3, let h = atoms["hvcC"] as? Data, h.count >= 23 else { return f }
+        // the same record with the sets filled in: its 22-byte header (profile, level, length size) stays as the file wrote it
+        var rec = [UInt8](h.prefix(22)); rec.append(UInt8(Set(sets.map { ($0[0] >> 1) & 0x3F }).count))
+        for t: UInt8 in [32, 33, 34] {
+            let group = sets.filter { ($0[0] >> 1) & 0x3F == t }
+            guard !group.isEmpty else { continue }
+            rec += [0x80 | t, UInt8(group.count >> 8), UInt8(group.count & 0xFF)]
+            for g in group { rec += [UInt8(g.count >> 8), UInt8(g.count & 0xFF)] + g }
+        }
+        atoms["hvcC"] = Data(rec)
+        var keep = ext
+        keep[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] = atoms
+        keep[kCMFormatDescriptionExtension_VerbatimISOSampleEntry] = nil          // the file's own entry still has the empty record
+        let code: CMVideoCodecType = sub == 0x64766831 || sub == 0x64766865 ? 0x64766831 : kCMVideoCodecType_HEVC   // dvh1 keeps the Dolby Vision decode
+        var out: CMVideoFormatDescription?, d = CMVideoFormatDescriptionGetDimensions(f)
+        guard CMVideoFormatDescriptionCreate(allocator: nil, codecType: code, width: d.width, height: d.height,
+                                             extensions: keep as CFDictionary, formatDescriptionOut: &out) == noErr, let out else { return f }
+        _ = d
+        return out
+    }
+
+    /// The colour tags in an HEVC stream's own parameter sets (its VUI), read by CoreMedia from the hvcC record.
+    static func hevcColour(_ hvcC: Data) -> [CFString: Any]? {
+        let d = [UInt8](hvcC)
+        guard d.count > 23 else { return nil }
+        var o = 23, sets: [[UInt8]] = []
+        for _ in 0..<Int(d[22]) {
+            guard o + 3 <= d.count else { return nil }
+            let n = Int(d[o + 1]) << 8 | Int(d[o + 2]); o += 3
+            for _ in 0..<n {
+                guard o + 2 <= d.count else { return nil }
+                let len = Int(d[o]) << 8 | Int(d[o + 1]); o += 2
+                guard len > 0, o + len <= d.count else { return nil }
+                sets.append(Array(d[o..<o + len])); o += len
+            }
+        }
+        guard !sets.isEmpty, sets.count <= 64 else { return nil }
+        var f: CMFormatDescription?
+        let ok: OSStatus = sets.withUnsafeBufferPointer { _ in
+            let ptrs = sets.map { s -> UnsafePointer<UInt8> in let p = UnsafeMutablePointer<UInt8>.allocate(capacity: s.count); p.initialize(from: s, count: s.count); return UnsafePointer(p) }
+            defer { ptrs.forEach { UnsafeMutablePointer(mutating: $0).deallocate() } }
+            return CMVideoFormatDescriptionCreateFromHEVCParameterSets(allocator: nil, parameterSetCount: sets.count, parameterSetPointers: ptrs,
+                                                                       parameterSetSizes: sets.map(\.count), nalUnitHeaderLength: 4, extensions: nil, formatDescriptionOut: &f)
+        }
+        guard ok == noErr, let f, let e = CMFormatDescriptionGetExtensions(f) as? [CFString: Any] else { return nil }
+        let keys = [kCMFormatDescriptionExtension_ColorPrimaries, kCMFormatDescriptionExtension_TransferFunction, kCMFormatDescriptionExtension_YCbCrMatrix]
+        let out = e.filter { keys.contains($0.key) }
+        return out.isEmpty ? nil : out
+    }
 
     /// `firstFrame` is the first video packet: VP9 keeps its profile and bit depth there, not in the header.
     static func videoFormat(_ t: MKVFile.Track, firstFrame: UnsafeRawBufferPointer? = nil) -> CMVideoFormatDescription? {
@@ -22,8 +89,12 @@ enum MKVCodecs {
             cp = vpcC(t, firstFrame)
         default: return nil
         }
-        guard let cp, t.width > 0, t.height > 0 else { return nil }
+        // sizes and colour codes come straight from the file; out of range they would trap in Int32() or the products below
+        guard let cp, (1...16384).contains(t.width), (1...16384).contains(t.height), [t.primaries, t.transfer, t.matrix].allSatisfy({ (0...255).contains($0) }) else { return nil }
         var ext: [CFString: Any] = [kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: [atom: cp]]
+        if codec == kCMVideoCodecType_HEVC, t.transfer == 2 || t.primaries == 2, let vui = hevcColour(cp) {   // many muxers (ffmpeg's among them) leave HDR tags only in the stream
+            for (k, v) in vui where ext[k] == nil { ext[k] = v }
+        }
         if t.primaries != 2, let p = CVColorPrimariesGetStringForIntegerCodePoint(Int32(t.primaries))?.takeUnretainedValue() {
             ext[kCMFormatDescriptionExtension_ColorPrimaries] = p
         }
@@ -34,7 +105,7 @@ enum MKVCodecs {
             ext[kCMFormatDescriptionExtension_YCbCrMatrix] = p
         }
         if t.range == 2 { ext[kCMFormatDescriptionExtension_FullRangeVideo] = true }
-        if t.displayWidth > 0, t.displayHeight > 0, t.displayWidth * t.height != t.displayHeight * t.width {
+        if (1...65536).contains(t.displayWidth), (1...65536).contains(t.displayHeight), t.displayWidth * t.height != t.displayHeight * t.width {
             ext[kCMFormatDescriptionExtension_PixelAspectRatio] = [
                 kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing: t.displayWidth * t.height,
                 kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing: t.displayHeight * t.width]
@@ -92,18 +163,21 @@ enum MKVCodecs {
         guard profile >= 0 else { return nil }
         if depth == 0 { depth = profile >= 2 ? 10 : 8 }
         if chroma < 0 { chroma = 0 }
-        if level == 0 { level = t.width * t.height <= 1280 * 720 ? 31 : t.width * t.height <= 1920 * 1080 ? 41 : t.width * t.height <= 4096 * 2176 ? 51 : 61 }
+        if level == 0 { let px = t.width.multipliedReportingOverflow(by: t.height); let a = px.overflow ? Int.max : px.partialValue      // sizes are untrusted
+            level = a <= 1280 * 720 ? 31 : a <= 1920 * 1080 ? 41 : a <= 4096 * 2176 ? 51 : 61 }
         // colour: the track's Colour element first, else the bitstream's colour space
         let fromSpace = [1: 6, 2: 1, 3: 6, 4: 7, 5: 9, 7: 0][space] ?? 2
         let matrix = t.matrix != 2 ? t.matrix : fromSpace
         let prim = t.primaries != 2 ? t.primaries : (space == 5 ? 9 : space == 2 ? 1 : 2)
         let trc = t.transfer != 2 ? t.transfer : (space == 5 ? 14 : space == 2 ? 1 : 2)
+        guard [profile, level, prim, trc, matrix].allSatisfy({ (0...255).contains($0) }), (0...15).contains(depth), (0...3).contains(chroma) else { return nil }   // untrusted CodecPrivate/Colour values
         return Data([1, 0, 0, 0, UInt8(profile), UInt8(level), UInt8(depth << 4 | chroma << 1 | (fullRange ? 1 : 0)),
                      UInt8(prim), UInt8(trc), UInt8(matrix), 0, 0])
     }
 
     /// Audio the system decoders handle. `isPCM` tells the feeder to build sample buffers per frame.
     static func audioFormat(_ t: MKVFile.Track) -> (CMAudioFormatDescription, isPCM: Bool)? {
+        guard (1...64).contains(t.channels), (0...64).contains(t.bitDepth) else { return nil }   // untrusted counts would trap in UInt32()
         var asbd = AudioStreamBasicDescription()
         asbd.mSampleRate = t.sampleRate
         asbd.mChannelsPerFrame = UInt32(t.channels)
@@ -221,6 +295,19 @@ enum DisplayTone {
     /// The stream's description for VideoToolbox: its pictures carry the description's colour tags, so
     /// playback and scrubbing both come out right.
     static func format(_ f: CMVideoFormatDescription) -> CMVideoFormatDescription {
+        // 'hev1' (parameter sets may also sit in the stream) is HEVC all the same, but VideoToolbox makes no session for that
+        // code: 4K HDR10+ files tagged so went to software decoding. Same description under the plain HEVC code.
+        // 'dvhe' is Dolby Vision's 'hev1': plain 'dvh1' keeps the Dolby Vision decode (profile 5 needs it, or the colours go green)
+        if CMFormatDescriptionGetMediaSubType(f) == 0x64766865 {   // 'dvhe'
+            var out: CMVideoFormatDescription?, d = CMVideoFormatDescriptionGetDimensions(f)
+            if CMVideoFormatDescriptionCreate(allocator: nil, codecType: 0x64766831, width: d.width, height: d.height,      // 'dvh1'
+                                              extensions: CMFormatDescriptionGetExtensions(f), formatDescriptionOut: &out) == noErr, let out { _ = d; return format(out) }
+        }
+        if CMFormatDescriptionGetMediaSubType(f) == 0x68657631 {   // 'hev1'
+            var out: CMVideoFormatDescription?, d = CMVideoFormatDescriptionGetDimensions(f)
+            if CMVideoFormatDescriptionCreate(allocator: nil, codecType: kCMVideoCodecType_HEVC, width: d.width, height: d.height,
+                                              extensions: CMFormatDescriptionGetExtensions(f), formatDescriptionOut: &out) == noErr, let out { _ = d; return format(out) }
+        }
         if let t = CMFormatDescriptionGetExtension(f, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String,
            !sdr.contains(t) { return f }
         var ext = (CMFormatDescriptionGetExtensions(f) as? [CFString: Any]) ?? [:]
@@ -237,5 +324,12 @@ enum DisplayTone {
     static func apply(_ px: CVImageBuffer) {
         if let t = CVBufferCopyAttachment(px, kCVImageBufferTransferFunctionKey, nil) as? String, !sdr.contains(t) { return }
         CVBufferSetAttachment(px, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
+    }
+}
+
+extension CALayer {
+    /// PQ and HLG pictures shown with the display's extra brightness and macOS's tone mapping, as AVPlayer does; SDR is unchanged.
+    func allowHDR() {
+        if #available(macOS 26.0, *) { preferredDynamicRange = .high } else { wantsExtendedDynamicRangeContent = true }
     }
 }

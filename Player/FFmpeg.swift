@@ -116,7 +116,7 @@ protocol PacketFeed: AnyObject {
 final class FFAudio: AudioSource {
     let format: CMAudioFormatDescription
     private let dec: FFDecoder
-    private let feed: PacketFeed
+    let feed: PacketFeed
     private let channels: Int
     private let rate: Int32
     private var layout: AVChannelLayout             // the output's speakers (the first frame's), for frames that differ
@@ -131,7 +131,7 @@ final class FFAudio: AudioSource {
         self.init(codec: codec, feed: feed) { c in
             c.pointee.sample_rate = Int32(clamping: sampleRate)
             av_channel_layout_default(&c.pointee.ch_layout, Int32(clamping: ch))
-            if let e = extradata, !e.isEmpty, let p = av_mallocz(e.count + Int(AV_INPUT_BUFFER_PADDING_SIZE)) {
+            if let e = extradata, !e.isEmpty, e.count <= 16 << 20, let p = av_mallocz(e.count + Int(AV_INPUT_BUFFER_PADDING_SIZE)) {     // cap: CodecPrivate comes from the file, and Int32() below traps past 2 GB
                 e.copyBytes(to: p.assumingMemoryBound(to: UInt8.self), count: e.count)
                 c.pointee.extradata = p.assumingMemoryBound(to: UInt8.self)
                 c.pointee.extradata_size = Int32(e.count)
@@ -313,15 +313,14 @@ final class FFAudio: AudioSource {
 }
 
 /// Matroska audio packets (already split from their laces) for FFAudio.
-final class MKVPacketFeed: PacketFeed {
+final class MKVPacketFeed: PacketFeed, MKVPacketHolder {
     private let mkv: MKVFile
-    private let packets: MKVFile.Packets
+    private let cursor: MKVPacketCursor              // a big file swaps its tables while playing (MKVLazy)
     let timeBase: AVRational
-    private var nextIndex = 0
 
     init(_ mkv: MKVFile, track: MKVFile.Track) {
         self.mkv = mkv
-        packets = mkv.packets[track.number] ?? .init()
+        cursor = MKVPacketCursor(mkv, track: track.number)
         // exactly timecodeScale / 1e9 s (a scale that doesn't divide 1e9 would drift; one above it, divide by zero)
         var n: Int32 = 0, d: Int32 = 0
         av_reduce(&n, &d, max(1, mkv.timecodeScale), 1_000_000_000, Int64(Int32.max))
@@ -331,13 +330,14 @@ final class MKVPacketFeed: PacketFeed {
     func reset(at seconds: Double) {
         // the packet playing at `seconds`; FFAudio trims it to the exact sample
         let t = Int64(seconds / av_q2d(timeBase))
-        nextIndex = max(0, (packets.firstIndex { $0.pts > t } ?? packets.count) - 1)
+        cursor.reset { pk in (pk.firstIndex { $0.pts > t } ?? pk.count) - 1 }
     }
 
+    func replace(from tables: [Int: MKVFile.Packets]) { cursor.replace(from: tables) }
+    func expectMore(_ on: Bool) { cursor.expectMore(on) }
+
     func next(_ pkt: UnsafeMutablePointer<AVPacket>) -> Bool {
-        guard nextIndex < packets.count else { return false }
-        let p = packets[nextIndex]
-        nextIndex += 1
+        guard let p = cursor.next() else { return false }
         guard av_new_packet(pkt, p.size) >= 0 else { return false }
         memcpy(pkt.pointee.data, mkv.base + Int(p.offset), Int(p.size))
         pkt.pointee.pts = p.pts
@@ -462,25 +462,21 @@ final class FFDemux: PacketFeed {
         var c: UnsafeMutablePointer<AVFormatContext>?
         guard avformat_open_input(&c, url.path, nil, nil) >= 0, let c0 = c else { return [] }
         defer { avformat_close_input(&c) }
-        let n = Int(min(c0.pointee.nb_chapters, 10_000))
-        guard n > 0, let list = c0.pointee.chapters else { return [] }
-        return (0..<n).compactMap { i in
-            guard let ch = list[i], let t = ffSeconds(ch.pointee.start, ch.pointee.time_base) else { return nil }
-            let title = av_dict_get(ch.pointee.metadata, "title", nil, 0).flatMap { $0.pointee.value.map { String(cString: $0) } }
-            return Chapter(start: max(0, t), title: title ?? "")
-        }.sorted { $0.start < $1.start }
+        return chapters(c0).map { Chapter(start: max(0, $0.start), title: $0.title) }
     }
 
     /// The file's chapters (start seconds, title), by libavformat; empty when it has none.
-    var chapters: [Chapter] {
-        let n = Int(min(ctx.pointee.nb_chapters, 10_000))
-        guard n > 0, let list = ctx.pointee.chapters else { return [] }
+    var chapters: [Chapter] { Self.chapters(ctx) }
+
+    /// Chapters in time order: containers may store them out of order (Matroska, hand-edited chpl), and Next/Previous Chapter and the scrubber marks assume ascending starts.
+    private static func chapters(_ c: UnsafeMutablePointer<AVFormatContext>) -> [Chapter] {
+        let n = Int(min(c.pointee.nb_chapters, 10_000))
+        guard n > 0, let list = c.pointee.chapters else { return [] }
         return (0..<n).compactMap { i in
-            guard let ch = list[i] else { return nil }
-            guard let t = ffSeconds(ch.pointee.start, ch.pointee.time_base) else { return nil }
+            guard let ch = list[i], let t = ffSeconds(ch.pointee.start, ch.pointee.time_base) else { return nil }
             let title = av_dict_get(ch.pointee.metadata, "title", nil, 0).flatMap { $0.pointee.value.map { String(cString: $0) } }
             return Chapter(start: t, title: title ?? "")
-        }
+        }.sorted { $0.start < $1.start }
     }
 
     var parameters: UnsafeMutablePointer<AVCodecParameters> { ctx.pointee.streams[Int(stream)]!.pointee.codecpar }
@@ -507,7 +503,11 @@ final class FFDemux: PacketFeed {
         var aim = seconds
         for _ in 0..<6 {
             seek(aim)
-            guard let landed = firstTime() else { seek(aim); return }      // nothing after it: as good as it gets
+            // No keyframe after the landing point (a short clip with a single keyframe at its start, such as HEVC in
+            // MPEG-TS, whose parameter sets are in-band, only at that keyframe): decoding from here gives nothing
+            // ("PPS id out of range"), so it counts as landing late and steps back, in the end to the file's start.
+            // A target past the last keyframe steps back to that keyframe the same way.
+            guard let landed = firstTime() ?? (duration > 0 && seconds >= duration - 0.5 ? nil : seconds + 2) else { seek(aim); return }   // at the very end: nothing to find, as before
             if landed <= seconds + 0.1 { seek(aim); return }
             if aim <= begin { break }
             aim = max(begin, aim - max(1, 2 * (landed - seconds)))
@@ -516,7 +516,13 @@ final class FFDemux: PacketFeed {
         if av_seek_frame(ctx, -1, 0, AVSEEK_FLAG_BYTE) < 0 { seek(begin) }
     }
 
-    private func seek(_ seconds: Double) {
+    /// To a packet's byte position (from FFKeyIndex), where the container allows it.
+    fileprivate func seek(byte pos: Int64) -> Bool {
+        guard pos >= 0, ctx.pointee.iformat.pointee.flags & AVFMT_NO_BYTE_SEEK == 0 else { return false }
+        return av_seek_frame(ctx, -1, pos, AVSEEK_FLAG_BYTE) >= 0
+    }
+
+    fileprivate func seek(_ seconds: Double) {
         let ts = Int64((seconds / av_q2d(timeBase)).rounded(.down))
         if avStream.pointee.codecpar.pointee.codec_type == AVMEDIA_TYPE_AUDIO {
             // audio rarely has its own index (ASF has none): seek by the container's default stream instead
@@ -559,6 +565,11 @@ final class FFDemux: PacketFeed {
 }
 
 /// Decodes one video stream to IOSurface-backed NV12 (or P010) pixel buffers.
+extension FFDemux {
+    /// Whether FFmpeg finds a video stream it can read (opened and closed again).
+    static func hasVideo(_ url: URL) -> Bool { FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO) != nil }
+}
+
 final class FFVideo {
     let demux: FFDemux
     private let dec: FFDecoder
@@ -568,6 +579,10 @@ final class FFVideo {
     private var poolKey = (0, 0, OSType(0))
     private var lastPts = -Double.infinity
     private var unshowable = 0
+    /// Keyframe times met so far (stream seconds, sorted; a few bytes each): filled from packets as they go by, never by reading ahead.
+    /// A drag uses them to tell whether the pointer is still in the stretch being decoded.
+    fileprivate private(set) var keys: [Double] = []
+    let url: URL
     private var sws: UnsafeMutablePointer<SwsContext>?               // other pixel formats (DV's 4:1:1, RGB, palette, 12-bit…) to 4:2:0
     private var converted: UnsafeMutablePointer<AVFrame>?            // swscale's output, made on first use
     let width: Int, height: Int
@@ -585,6 +600,7 @@ final class FFVideo {
               }) else { return nil }
         demux = d
         dec = dc
+        self.url = url
         width = Int(par.pointee.width); height = Int(par.pointee.height)
         let sar = av_guess_sample_aspect_ratio(d.ctx, d.avStream, nil)
         let aspect = sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1
@@ -610,6 +626,10 @@ final class FFVideo {
         return d.pointee.flags & UInt64(AV_PIX_FMT_FLAG_HWACCEL) == 0
     }
 
+    /// Frees the pixel buffers the pool keeps for reuse (a drag leaves several 4K ones behind); playing makes them again.
+    /// `.excessBuffers`: all spare ones now (a plain flush drops only those idle past the pool's age limit).
+    func trimPool() { if let pool { CVPixelBufferPoolFlush(pool, .excessBuffers) } }
+
     func seek(to seconds: Double) {
         dec.flush()
         demux.reset(at: seconds)
@@ -620,7 +640,7 @@ final class FFVideo {
     /// The next picture in display order, or nil at the end (or when `abort` says a newer request came in).
     /// Frames `skip` turns down are decoded for their references but never converted.
     func next(skip: (Double, Double) -> Bool = { _, _ in false }, abort: () -> Bool = { false }) -> (CVPixelBuffer, pts: Double, dur: Double)? {
-        while dec.receive({ demux.next($0) }, abort: abort) {
+        while dec.receive({ demux.next($0) && { note($0); return true }($0) }, abort: abort) {
             defer { av_frame_unref(frame) }
             let f = frame.pointee
             let dur = f.duration > 0 ? Double(f.duration) * av_q2d(demux.timeBase) : frameDuration
@@ -775,6 +795,245 @@ final class FFVideo {
     }
 }
 
+// MARK: - Scrubbing
+
+extension FFVideo {
+    /// A packet's time: its pts, else its dts (AVI often keeps only those).
+    fileprivate func time(_ p: UnsafeMutablePointer<AVPacket>) -> Double? { ffSeconds(p.pointee.pts, demux.timeBase) ?? ffSeconds(p.pointee.dts, demux.timeBase) }
+
+    fileprivate func note(_ p: UnsafeMutablePointer<AVPacket>) {
+        guard p.pointee.flags & AV_PKT_FLAG_KEY != 0, let t = time(p) else { return }
+        note(key: t)
+    }
+    fileprivate func note(key t: Double) {
+        guard t.isFinite, keys.count < 200_000 else { return }
+        var lo = 0, hi = keys.count
+        while lo < hi { let m = (lo + hi) / 2; if keys[m] < t { lo = m + 1 } else { hi = m } }
+        if lo < keys.count && keys[lo] - t < 0.0005 || lo > 0 && t - keys[lo - 1] < 0.0005 { return }
+        keys.insert(t, at: lo)
+    }
+
+    /// The first keyframe met after `t` (from `keys`), if one is known.
+    fileprivate func key(after t: Double) -> Double? {
+        var lo = 0, hi = keys.count
+        while lo < hi { let m = (lo + hi) / 2; if keys[m] <= t + 0.0005 { lo = m + 1 } else { hi = m } }
+        return lo < keys.count ? keys[lo] : nil
+    }
+
+    /// Dragging: the keyframe at or before `seconds`, decoded on its own (by `hardware` when given and it works): its
+    /// packet, then the decoder drained, so a frame-threaded decoder hands it back without starting on the frames after
+    /// it (a 4K HEVC keyframe is about 70 ms here; decoding on to the exact frame can be ten times that). The picture is
+    /// nil, with nothing decoded, when the keyframe is the one `shown` or comes before `closer` (a picture nearer the
+    /// pointer is up: going back to the keyframe would flash a step backwards), or when it would not decode alone.
+    /// Leaves the decoder flushed: `seek` before decoding on. nil when no keyframe was found.
+    fileprivate func keyframe(near seconds: Double, shown: Double?, closer: Double? = nil, at known: (t: Double, pos: Int64)? = nil, hardware: FFKeyVT? = nil) -> (px: CVPixelBuffer?, pts: Double)? {
+        dec.flush(); lastPts = -.infinity; unshowable = 0
+        let pkt = dec.pkt
+        if let known {                                   // from the index: nothing to decode if it is up already, else straight to it
+            if let shown, abs(known.t - shown) < 0.0005 { return (nil, known.t) }
+            if let closer, known.t < closer - 0.0005 { return (nil, known.t) }
+        }
+        func read(noting: Bool) -> Double? {
+            for _ in 0..<3000 {                          // a damaged file may have none for a long way: give up rather than read it all
+                guard demux.next(pkt) else { return nil }
+                if noting { note(pkt) }
+                if pkt.pointee.flags & AV_PKT_FLAG_KEY != 0, let t = time(pkt) { return t }
+                av_packet_unref(pkt)
+            }
+            return nil
+        }
+        var k: Double?
+        if let known, demux.seek(byte: known.pos) {
+            k = read(noting: false)                      // nothing noted until it is known to be where the index said
+            if let t = k, abs(t - known.t) > 0.002 { av_packet_unref(pkt); k = nil }       // not there: seek as usual
+            Trace.log(String(format: "scrub byte seek for %.2f %@", known.t, k == nil ? "missed" : "landed"))
+        }
+        if k == nil {
+            demux.reset(at: seconds)                     // checked to land at or before the target (TS and PS seeks can land seconds late)
+            k = read(noting: true)
+        }
+        guard let k else { return nil }
+        if let shown, abs(k - shown) < 0.0005 { av_packet_unref(pkt); return (nil, k) }
+        if let closer, k < closer - 0.0005 { av_packet_unref(pkt); return (nil, k) }
+        if let hardware, hardware.failures < 3, let data = pkt.pointee.data, pkt.pointee.size > 0, let px = hardware.decode(data, Int(pkt.pointee.size)) {
+            av_packet_unref(pkt); return (px, k)
+        }
+        avcodec_send_packet(ctx, pkt); av_packet_unref(pkt)
+        avcodec_send_packet(ctx, nil)
+        var px: CVPixelBuffer?
+        for _ in 0..<16 {
+            let r = avcodec_receive_frame(ctx, frame)
+            if r == ff_eof() || r == ff_eagain() { break }
+            guard r >= 0 else { continue }               // damaged: threaded decoding reports it here
+            if px == nil { px = pixelBuffer() }
+            av_frame_unref(frame)
+        }
+        dec.flush()
+        return (px, k)
+    }
+}
+
+/// Every keyframe of a video stream (time and byte position), read once on a demuxer of its own at utility priority,
+/// for drags on slow streams (FFPlayback makes it at the second slow jump, never at open): a jump then goes straight to
+/// the keyframe before the pointer instead of seeking by guesswork (a TS seek on a 10 s keyframe spacing landed on the
+/// file's first keyframe for anything in the first 20 s), and a chase knows whether the pointer is still in its stretch.
+/// 16 bytes a keyframe; the demuxer is closed when the read ends (about a second a gigabyte here).
+final class FFKeyIndex {
+    private let found = Locked<(keys: [(t: Double, pos: Int64)], upTo: Double)>(([], -.infinity))
+    private let stop = Locked(false)
+
+    init(url: URL) {
+        DispatchQueue.global(qos: .utility).async { [found, stop] in
+            let t0 = CACurrentMediaTime()
+            guard let d = FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO), let pkt = av_packet_alloc() else { return }
+            var p: UnsafeMutablePointer<AVPacket>? = pkt
+            defer { av_packet_free(&p) }
+            var keys: [(t: Double, pos: Int64)] = [], last = -Double.infinity, told = CACurrentMediaTime(), n = 0
+            while !stop.value, keys.count < 500_000, d.next(pkt) {
+                defer { av_packet_unref(pkt) }
+                guard let t = ffSeconds(pkt.pointee.pts, d.timeBase) ?? ffSeconds(pkt.pointee.dts, d.timeBase), t.isFinite else { continue }
+                if pkt.pointee.flags & AV_PKT_FLAG_KEY != 0, t > (keys.last?.t ?? -.infinity) + 0.0005 { keys.append((t, pkt.pointee.pos)) }
+                last = max(last, t); n += 1
+                if n % 256 == 0, CACurrentMediaTime() - told > 0.2 { told = CACurrentMediaTime(); found.value = (keys, last) }     // usable as it goes
+            }
+            found.value = (keys, stop.value || keys.count >= 500_000 ? last : .infinity)     // cut short at the cap: not complete past `last`
+            Trace.log(String(format: "scrub index %d keyframes to %.1f s in %.0f ms%@", keys.count, last, (CACurrentMediaTime() - t0) * 1000, stop.value ? " (stopped)" : ""))
+        }
+    }
+
+    deinit { stop.value = true }
+    func cancel() { stop.value = true }
+
+    /// The keyframe at or before `t`, once the read has got past `t` (nil before: the caller seeks as before).
+    func key(atOrBefore t: Double) -> (t: Double, pos: Int64)? {
+        let f = found.value
+        guard t < f.upTo else { return nil }
+        var lo = 0, hi = f.keys.count
+        while lo < hi { let m = (lo + hi) / 2; if f.keys[m].t <= t + 0.0005 { lo = m + 1 } else { hi = m } }
+        return lo > 0 ? f.keys[lo - 1] : nil
+    }
+}
+
+/// Lone keyframes of H.264 and HEVC through VideoToolbox, for a drag: a 4K HEVC keyframe takes about 60 ms in FFmpeg
+/// (one thread: frame threading doesn't split a single picture, and broadcast streams carry one slice). Only made
+/// once software jumps prove slow (FFPlayback.costKey), and dropped soon after the drag like ScrubEngine's sessions:
+/// a 4K session holds a good deal of memory in the decoder service. Annex B packets (TS, PS, raw streams: parameter
+/// sets in the stream or in the extradata) or length-prefixed ones under an avcC/hvcC record (FLV, AVI from MP4 tools).
+/// Any failure returns nil and the caller decodes in software.
+final class FFKeyVT {
+    private let hevc: Bool
+    private let size: (w: Int32, h: Int32)
+    private let record: [UInt8]?                  // avcC/hvcC: packets are length-prefixed already
+    private var sets: [[UInt8]] = []              // Annex B: the newest parameter sets, kept in order of type
+    private var format: CMVideoFormatDescription?
+    private var session: VTDecompressionSession?
+    private(set) var failures = 0
+
+    init?(_ par: UnsafeMutablePointer<AVCodecParameters>) {
+        let id = par.pointee.codec_id
+        guard id == AV_CODEC_ID_H264 || id == AV_CODEC_ID_HEVC else { return nil }
+        hevc = id == AV_CODEC_ID_HEVC
+        size = (par.pointee.width, par.pointee.height)
+        guard VTIsHardwareDecodeSupported(hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264) else { return nil }
+        let n = Int(par.pointee.extradata_size)
+        let extra = n > 0 && n < 1 << 20 ? par.pointee.extradata.map { Array(UnsafeBufferPointer(start: $0, count: n)) } ?? [] : []
+        if extra.first == 1, extra.count > (hevc ? 22 : 6) { record = extra }
+        else { record = nil; extra.withUnsafeBufferPointer { b in if let p = b.baseAddress { take(p, Self.units(p, b.count)) } } }
+    }
+
+    deinit { if let s = session { VTDecompressionSessionInvalidate(s) } }
+
+    /// NAL units of an Annex B buffer (start codes and trailing zeros left out).
+    private static func units(_ p: UnsafePointer<UInt8>, _ n: Int) -> [Range<Int>] {
+        var out: [Range<Int>] = [], i = 0, begin = -1
+        while i + 2 < n {
+            if p[i] == 0 && p[i + 1] == 0 && p[i + 2] == 1 {
+                if begin >= 0 { var e = i; while e > begin && p[e - 1] == 0 { e -= 1 }; if e > begin { out.append(begin..<e) } }
+                i += 3; begin = i
+            } else { i += 1 }
+        }
+        if begin >= 0 && begin < n { var e = n; while e > begin && p[e - 1] == 0 { e -= 1 }; if e > begin { out.append(begin..<e) } }
+        return out
+    }
+    private func type(_ b: UInt8) -> Int { hevc ? Int(b >> 1) & 0x3F : Int(b) & 0x1F }
+    private func isSet(_ t: Int) -> Bool { hevc ? (32...34).contains(t) : t == 7 || t == 8 }
+
+    /// Parameter sets among Annex B units: a new set of a type replaces the ones of that type seen before.
+    private func take(_ p: UnsafePointer<UInt8>, _ us: [Range<Int>]) {
+        let found = us.filter { isSet(type(p[$0.lowerBound])) && $0.count < 1 << 16 }.prefix(32).map { Array(UnsafeBufferPointer(start: p + $0.lowerBound, count: $0.count)) }
+        guard !found.isEmpty else { return }
+        let types = Set(found.map { type($0[0]) })
+        sets = (sets.filter { !types.contains(type($0[0])) } + found).sorted { type($0[0]) < type($1[0]) }
+    }
+
+    private func makeFormat() -> CMVideoFormatDescription? {
+        var f: CMVideoFormatDescription?
+        if let record {
+            let ext = [kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: [hevc ? "hvcC" : "avcC": Data(record)]] as CFDictionary
+            CMVideoFormatDescriptionCreate(allocator: nil, codecType: hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264, width: size.w, height: size.h, extensions: ext, formatDescriptionOut: &f)
+        } else {
+            guard sets.contains(where: { type($0[0]) == (hevc ? 33 : 7) }) else { return nil }
+            let ptrs = sets.map { s -> UnsafeMutablePointer<UInt8> in let p = UnsafeMutablePointer<UInt8>.allocate(capacity: s.count); p.initialize(from: s, count: s.count); return p }
+            defer { ptrs.forEach { $0.deallocate() } }
+            let cp = ptrs.map { UnsafePointer($0) }
+            if hevc { CMVideoFormatDescriptionCreateFromHEVCParameterSets(allocator: nil, parameterSetCount: sets.count, parameterSetPointers: cp, parameterSetSizes: sets.map(\.count), nalUnitHeaderLength: 4, extensions: nil, formatDescriptionOut: &f) }
+            else { CMVideoFormatDescriptionCreateFromH264ParameterSets(allocator: nil, parameterSetCount: sets.count, parameterSetPointers: cp, parameterSetSizes: sets.map(\.count), nalUnitHeaderLength: 4, formatDescriptionOut: &f) }
+        }
+        return f.map(DisplayTone.format)            // the same look as the hardware path's pictures of MP4 and Matroska
+    }
+
+    /// One keyframe's packet, decoded on its own; nil if anything fails.
+    func decode(_ p: UnsafePointer<UInt8>, _ n: Int) -> CVPixelBuffer? {
+        var bytes: [UInt8]
+        if record != nil { bytes = Array(UnsafeBufferPointer(start: p, count: n)) }
+        else {
+            let us = Self.units(p, n)
+            let old = sets
+            take(p, us)
+            if sets != old { format = nil }
+            bytes = []; bytes.reserveCapacity(n + 64)
+            for u in us where !isSet(type(p[u.lowerBound])) && type(p[u.lowerBound]) != (hevc ? 35 : 9) {   // access unit delimiters left out
+                let c = u.count
+                bytes += [UInt8(c >> 24 & 0xFF), UInt8(c >> 16 & 0xFF), UInt8(c >> 8 & 0xFF), UInt8(c & 0xFF)]
+                bytes += UnsafeBufferPointer(start: p + u.lowerBound, count: c)
+            }
+        }
+        if format == nil {
+            if let s = session { VTDecompressionSessionInvalidate(s); session = nil }
+            format = makeFormat()
+        }
+        guard let format, !bytes.isEmpty else { failures += 1; return nil }
+        if session == nil {
+            let spec = [kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: true] as CFDictionary
+            let attrs = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary
+            var s: VTDecompressionSession?
+            guard VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: spec, imageBufferAttributes: attrs,
+                                               outputCallback: nil, decompressionSessionOut: &s) == noErr, let s else { failures += 1; self.format = nil; return nil }
+            session = s
+        }
+        guard let session else { return nil }
+        var block: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes.count, blockAllocator: nil, customBlockSource: nil,
+                                                 offsetToData: 0, dataLength: bytes.count, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr,
+              let block, CMBlockBufferReplaceDataBytes(with: bytes, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes.count) == noErr else { return nil }
+        var size = bytes.count, sb: CMSampleBuffer?
+        CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: 1, sampleTimingEntryCount: 0, sampleTimingArray: nil,
+                                  sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sb)
+        guard let sb else { return nil }
+        var out: CVPixelBuffer?
+        let st = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sb, flags: [], infoFlagsOut: nil) { status, _, img, _, _ in if status == noErr, let img { out = img } }
+        VTDecompressionSessionFinishDelayedFrames(session)          // a decoder that reorders holds its first picture back otherwise
+        VTDecompressionSessionWaitForAsynchronousFrames(session)
+        if st != noErr || out == nil {
+            failures += 1
+            if st == kVTInvalidSessionErr { VTDecompressionSessionInvalidate(session); self.session = nil }
+            return nil
+        }
+        failures = 0
+        return out
+    }
+}
+
 // MARK: - Playback
 
 /// Software-decoded video into a sample-buffer display layer, with audio from FFAudio (or the Matroska
@@ -805,6 +1064,8 @@ final class FFPlayback: Playback {
     let displaySize: CGSize
     var frameDuration: Double { video.frameDuration }
     var onEnd: (() -> Void)?
+    /// Harnesses: each picture handed to the layer (its stream time), on the decode queue.
+    static var probe: ((Double) -> Void)?
     var layer: CALayer { display }
     var isSuspended: Bool { false }
     func suspend() {}                              // SD software decode holds a few small frames only
@@ -826,7 +1087,7 @@ final class FFPlayback: Playback {
         start = v.demux.startSeconds
         duration = v.demux.duration
         displaySize = v.displaySize
-        display.videoGravity = .resizeAspect
+        display.videoGravity = .resizeAspect; display.allowHDR()
         sync.addRenderer(display.sampleBufferRenderer)
         sound = source.flatMap { SyncedAudio(source: $0, sync: sync) }
         sync.delaysRateChangeUntilHasSufficientMediaData = false
@@ -892,22 +1153,184 @@ final class FFPlayback: Playback {
     func teardown() {
         pause()
         wanted.bump()
+        q.async { [self] in hardware = nil; index?.cancel(); if let t = shrink { VTPixelTransferSessionInvalidate(t); shrink = nil } }
         display.sampleBufferRenderer.stopRequestingMediaData()
         sound?.stop()
+    }
+
+    // MARK: dragging
+
+    // Dragging the seek bar (PlayerView, for files with no frame index: TS, AVI, VOB…). Before, every move was a full
+    // seek (keyframe, then decode on to the exact frame) that the next move cut short, so a 4K HEVC drag showed nothing
+    // until the pointer stopped. Now the pictures come from this player's own decoder, so a drag holds no memory beyond
+    // playing: a jump shows the keyframe before the pointer, decoded alone; while the pointer is still, or moves on
+    // within reach, decoding carries on toward the exact frame (SD MPEG-2 and H.264 keep up with a drag that way). A
+    // picture being decoded is finished even when the pointer has moved on, then the newest position is taken.
+    private let aim = Locked<(t: Double, n: Int)?>(nil)     // newest pointer position (stream seconds) and its number; main writes
+    private var scrubGen: Int?                               // main: the drag's generation (`wanted`) until the next seek
+    // on q
+    private var scrubRunning = false
+    private var scrubDone = 0                                // number of the newest position handled
+    private var shownKey: Double?                            // the keyframe whose picture is up
+    private var shownAt = -Double.infinity                   // time of the picture that is up
+    private var chase: (pos: Double, key: Double, goal: Double)?   // decoding on from `key` toward `goal`, the last frame out at `pos`
+    private var costKey = 0.02, costFrame = 0.004            // seconds: a jump; one frame decoded on (running means)
+    private var slowJumps = 0                                // software jumps over 30 ms: two and H.264/HEVC keyframes go to the hardware
+    private var noHardware = false                           // not H.264/HEVC, no hardware decoder, or it failed on this stream
+    private var index: FFKeyIndex?                           // long keyframe spacing: every keyframe, read once in the background
+    private var stretchKey: Double?                          // the last jump found this keyframe again: the pointer is still in its stretch
+    private var hardware: FFKeyVT?                           // made for a drag, dropped 1.5 s after the last jump
+    private var release: DispatchWorkItem?
+    private var shrink: VTPixelTransferSession?              // drag pictures made small for the preview bubble
+    /// The seek bar's preview bubble during a drag (main thread): each drag picture, small. FFThumbnailer would decode
+    /// every one again on a second decoder (twice the CPU, and on 4K HEVC some 120 MB that stayed after the drag).
+    var onDragPicture: ((CGImage) -> Void)?
+
+    /// One drag position (main thread); `seek` ends the drag and lands on the exact frame. Pause first.
+    func scrub(to seconds: Double) {
+        let t = start + min(max(0, seconds), max(0, duration - 0.001))
+        let g: Int
+        if let s = scrubGen { g = s } else { g = wanted.bump(); scrubGen = g }       // stops a pump or seek under way
+        sync.setRate(0, time: CMTime(seconds: t, preferredTimescale: 90000))       // the clock (and the time shown) follows the pointer
+        aim.value = (t, (aim.value?.n ?? 0) + 1)
+        q.async { [self] in if !scrubRunning { scrubLoop(g) } }
+    }
+
+    /// Worth decoding on from the chase to `a` rather than jumping: ahead, and short of where the chase set out for
+    /// (a jump already showed that keyframe; the pointer holding or edging along must not restart it), or past it
+    /// with no keyframe known in between and the extra frames costing less than two jumps.
+    private func reachable(_ c: (pos: Double, key: Double, goal: Double), _ a: Double) -> Bool {
+        let fd = video.frameDuration
+        guard a >= c.pos - fd * 0.5 else { return false }
+        if a <= c.goal + fd * 0.5 { return true }
+        if let k = video.key(after: c.key), k <= a { return false }
+        // slow to decode (4K): when the keyframe before the pointer is the chase's own, a jump would only start over from
+        // it, so decoding on is the way forward (the index knows, once it has read that far)
+        if let k = index?.key(atOrBefore: a) { return abs(k.t - c.key) < 0.0005 }
+        // until the index has read that far: a jump that found the chase's keyframe again says the stretch is long; the
+        // chase notes keyframes as it reads (`key(after:)` above), so it stops at the next one
+        if let s = stretchKey, abs(s - c.key) < 0.0005 { return true }
+        return (a - max(c.pos, c.goal)) / fd * costFrame <= 2 * costKey
+    }
+
+    private func scrubLoop(_ g: Int) {
+        scrubRunning = true
+        release?.cancel()
+        defer {
+            scrubRunning = false
+            // the hardware session goes soon after the drag (as ScrubEngine's do): its memory is the drag's, not playing's
+            let w = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                hardware = nil; video.trimPool()
+                if let t = shrink { VTPixelTransferSessionInvalidate(t); shrink = nil }
+            }
+            release = w
+            q.asyncAfter(deadline: .now() + 1.5, execute: w)
+        }
+        while g == wanted.value, let (a, n) = aim.value, n != scrubDone || chase.map({ $0.pos + video.frameDuration * 0.5 < a }) == true {
+            if let c = chase, reachable(c, a) { chaseOn(g); continue }
+            let t0 = CACurrentMediaTime()
+            chase = nil
+            if hardware == nil, slowJumps >= 2, !noHardware { hardware = FFKeyVT(video.demux.parameters); noHardware = hardware == nil }
+            if let h = hardware, h.failures >= 3 { hardware = nil; noHardware = true }       // not for this stream: software from now on
+            let soft = hardware == nil
+            guard let (px, k) = video.keyframe(near: a, shown: shownKey, closer: shownAt <= a ? shownAt : nil, at: index?.key(atOrBefore: a), hardware: hardware) else { scrubDone = n; continue }
+            let took = CACurrentMediaTime() - t0
+            Trace.log(String(format: "scrub jump %.2f → key %.2f %@ %.1f ms%@", a - start, k - start, px == nil ? "same" : "shown", took * 1000, soft ? "" : " hw"))
+            if let px {
+                costKey = costKey * 0.7 + took * 0.3; show(px, k, g); shownKey = k; stretchKey = nil
+                if soft, took > 0.03 { slowJumps += 1 }
+            } else {
+                stretchKey = k
+                // two seconds or more from its keyframe: the spacing is long enough for the index to pay
+                if index == nil, a - k > 2 { index = FFKeyIndex(url: video.url) }
+            }
+            scrubDone = n
+            // the exact frame is further on: decode on from the keyframe, unless the pointer has already moved. Where
+            // decoding is slow (4K HEVC: ten threads busy, and the next jump waits for them to stop) only once it rests,
+            // unless the jump had nothing new to show (long keyframe spacing): decoding on is all there is then.
+            if a > k + video.frameDuration * 0.5 || px == nil, aim.value?.n == n {
+                let fd = video.frameDuration
+                if slowJumps >= 2, px != nil {
+                    q.asyncAfter(deadline: .now() + 0.15) { [self] in
+                        guard g == wanted.value, aim.value?.n == n, chase == nil else { return }
+                        video.seek(to: k); chase = (k - fd, k, a)
+                        if !scrubRunning { scrubLoop(g) }
+                    }
+                } else { video.seek(to: k); chase = (k - fd, k, a) }
+            }
+        }
+    }
+
+    /// Decodes on toward the newest position: frames before it are decoded for their references only, except one
+    /// every 0.1 s on a long run; the frame at it goes up. Returns there, at the end, or when the pointer goes out of reach.
+    private func chaseOn(_ g: Int) {
+        var lastShow = CACurrentMediaTime()
+        while g == wanted.value, let c = chase, let (a, n) = aim.value, reachable(c, a) {
+            if c.pos + video.frameDuration * 0.5 >= a { scrubDone = n; return }          // there already
+            let t0 = CACurrentMediaTime()
+            var frames = 0
+            let got = video.next(skip: { [aim] p, d in
+                frames += 1
+                guard p + d <= (aim.value?.t ?? a) + 0.0005 else { return false }
+                return CACurrentMediaTime() - lastShow < 0.1 || p < self.shownAt      // never a step back from the picture that is up
+            }, abort: { [self, wanted] in g != wanted.value || aim.value.map { !reachable(c, $0.t) } ?? true })
+            Trace.log(String(format: "scrub chase to %.2f got %@ after %d frames %.1f ms", a - start, got.map { String(format: "%.2f", $0.pts - start) } ?? "nil", frames, (CACurrentMediaTime() - t0) * 1000))
+            guard let (px, pts, dur) = got else { chase = nil; scrubDone = n; return }   // the end, damage, or out of reach: the loop jumps
+            costFrame = costFrame * 0.7 + (CACurrentMediaTime() - t0) / Double(max(1, frames)) * 0.3
+            show(px, pts, g); shownKey = nil; lastShow = CACurrentMediaTime()
+            chase = (pts, c.key, max(c.goal, a))
+            if pts + dur > a, aim.value?.n == n { scrubDone = n; return }
+        }
+    }
+
+    /// A drag picture, up at once whatever the clock says.
+    private func show(_ px: CVPixelBuffer, _ pts: Double, _ g: Int) {
+        guard g == wanted.value else { return }
+        if !sawHDR, VividRenderer.isHDR(px) { sawHDR = true }
+        let px = vivid.process(px)                        // Vivid, as playing pictures get it (on q, like `enqueue`)
+        var f: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &f)
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMTime(seconds: pts, preferredTimescale: 90000), decodeTimeStamp: .invalid)
+        var sb: CMSampleBuffer?
+        guard let f else { return }
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: px, formatDescription: f, sampleTiming: &timing, sampleBufferOut: &sb)
+        guard let sb else { return }
+        if let a = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: true) as? [NSMutableDictionary], let d = a.first {
+            d[kCMSampleAttachmentKey_DisplayImmediately] = true
+        }
+        // pictures queued ahead for playing must not show as the clock is moved about
+        display.sampleBufferRenderer.flush(removingDisplayedImage: false, completionHandler: nil)
+        display.sampleBufferRenderer.enqueue(sb)
+        Self.probe?(pts)
+        shownAt = pts
+        queued = []; shown = [(pts, pts)]
+        let size = (w: CVPixelBufferGetWidth(px), h: CVPixelBufferGetHeight(px))
+        let bw = min(384, Int(displaySize.width)) & ~1, bh = max(2, bw * Int(displaySize.height) / max(1, Int(displaySize.width))) & ~1
+        guard size.w > 0, bw > 0 else { return }
+        if shrink == nil { VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &shrink) }
+        var small: CVPixelBuffer?, img: CGImage?
+        CVPixelBufferCreate(nil, bw, bh, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &small)
+        guard let shrink, let small, VTPixelTransferSessionTransferImage(shrink, from: px, to: small) == noErr else { return }
+        VTCreateCGImageFromCVPixelBuffer(small, options: nil, imageOut: &img)
+        if let img { DispatchQueue.main.async { [weak self] in if g == self?.wanted.value { self?.onDragPicture?(img) } } }
     }
 
     // MARK: feeding
 
     private func go(to seconds: Double, completion: ((Bool) -> Void)? = nil) {
+        scrubGen = nil
         let g = wanted.bump()
         let target = start + min(max(0, seconds), max(0, duration - 0.001))
         q.async { [self] in
             guard g == wanted.value else { DispatchQueue.main.async { completion?(false) }; return }
             display.sampleBufferRenderer.stopRequestingMediaData()
             flushedGen = -1
-            display.sampleBufferRenderer.flush(removingDisplayedImage: true) { [weak self] in self?.q.async { self?.flushedGen = g } }
+            // keep the last picture up until the new one is decoded: removing it showed black through a whole drag
+            display.sampleBufferRenderer.flush(removingDisplayedImage: false) { [weak self] in self?.q.async { self?.flushedGen = g } }
             sync.setRate(0, time: CMTime(seconds: target, preferredTimescale: 90000))
             queued = []; shown = []
+            chase = nil; shownKey = nil; shownAt = -.infinity; stretchKey = nil
             ended = false
             pumpPending = false
             hideBefore = target
@@ -960,7 +1383,12 @@ final class FFPlayback: Playback {
         }
     }
 
+    private let vivid = VividRenderer()
+    /// A PQ or HLG picture has gone through (the HUD names the mode "HDR: …" only then).
+    private(set) var sawHDR = false
     private func enqueue(_ px: CVPixelBuffer, _ pts: Double, _ dur: Double, _ g: Int) {
+        if !sawHDR, VividRenderer.isHDR(px) { sawHDR = true }
+        let px = vivid.process(px)                        // Vivid HDR (a no-op otherwise)
         var f: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &f)
         // the first picture after a seek can start a little before the target: show it at the target
@@ -971,7 +1399,9 @@ final class FFPlayback: Playback {
         guard let f else { return }
         CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: px, formatDescription: f, sampleTiming: &timing, sampleBufferOut: &sb)
         guard let sb else { return }
+        FrameStats.note(late: sync.rate > 0 && t < sync.currentTime().seconds)
         display.sampleBufferRenderer.enqueue(sb)
+        Self.probe?(pts)
         queued.append(t)
         shown.append((t, pts))
         targetQueuedGen = g
@@ -1166,7 +1596,8 @@ final class FFThumbnailer: PreviewSource {
 /// One exact picture for a screenshot: seeks to the keyframe before `t`, then decodes forward to the frame
 /// shown at `t`, and returns it at the video's own size (its square-pixel display size). Off the main thread.
 enum FFStill {
-    static func frame(url: URL, at t: Double) -> CGImage? {
+    /// `vividOnly`: the picture tone-mapped as Vivid does for an SDR screen, or nil if the video isn't PQ/HLG.
+    static func frame(url: URL, at t: Double, vividOnly: Bool = false) -> CGImage? {
         guard let v = FFVideo(url: url, threads: true), v.supported else { return nil }
         let want = v.demux.startSeconds + max(0, t)
         v.seek(to: want)
@@ -1178,7 +1609,12 @@ enum FFStill {
             if pts > want + 0.002 { if last == nil { last = px }; break }
             last = px
         }
-        guard let px = last else { return nil }
+        guard var px = last else { return nil }
+        if vividOnly {
+            guard VividRenderer.isHDR(px) else { return nil }
+            px = VividRenderer().process(px, to: .init(edr: false, peak: 203))
+            guard !VividRenderer.isHDR(px) else { return nil }
+        }
         let w = max(2, Int(v.displaySize.width)) & ~1, h = max(2, Int(v.displaySize.height)) & ~1
         var session: VTPixelTransferSession?
         VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session)

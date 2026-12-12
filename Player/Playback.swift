@@ -131,7 +131,7 @@ final class AVPlayerPlayback: Playback {
     private let boostTap = BoostTap()
     private var boostMix: AVAudioMix?
     private var boostAsked = false
-    private var streamed: Bool { (asset as? AVURLAsset)?.url.absoluteString.lowercased().contains(".m3u8") ?? false }
+    private var streamed: Bool { asset.url.absoluteString.lowercased().contains(".m3u8") }
     var boostStats: (peakIn: Float, peakOut: Float) { (boostTap.storage.peakIn, boostTap.storage.peakOut) }
     var volume: Float {
         get { level }
@@ -164,9 +164,26 @@ final class AVPlayerPlayback: Playback {
         player.playImmediately(atRate: rate)
     }
     func pause() { player.pause() }
+    private var scrubBusy = false, scrubNext: Double?
+    /// A drag on the seek bar: the newest position only, one seek at a time, to the nearest picture AVPlayer has at hand
+    /// (the exact seek comes at release). Main thread.
+    func scrub(to seconds: Double) {
+        revive()
+        if scrubBusy { scrubNext = seconds; return }
+        scrubBusy = true
+        let tol = CMTime(seconds: 0.5, preferredTimescale: 600)
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 90000), toleranceBefore: tol, toleranceAfter: tol) { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.scrubBusy = false
+                if let n = self.scrubNext { self.scrubNext = nil; self.scrub(to: n) }
+            }
+        }
+    }
     func setRate(_ r: Float) { player.defaultRate = r; if player.rate != 0 { player.rate = r } }
     func seek(to seconds: Double, completion: @escaping (Bool) -> Void) {
         revive()
+        scrubNext = nil                                  // an exact seek replaces any drag position still waiting
         let go = { [player] in
             player.seek(to: CMTime(seconds: seconds, preferredTimescale: 90000), toleranceBefore: .zero, toleranceAfter: .zero) { ok in
                 DispatchQueue.main.async { completion(ok) }
@@ -206,14 +223,56 @@ protocol AudioSource: AnyObject {
 
 extension AudioSource { var codecDelay: Double { 0 } }
 
+/// An audio source reading a Matroska packet table that a big file (MKVLazy) swaps for the next stretch's, then
+/// the whole table's, while it plays: the packet next in line is found again by its offset (same mapping).
+protocol MKVPacketHolder: AnyObject {
+    func replace(from tables: [Int: MKVFile.Packets])
+    /// A stretch is being read: at the end of this one, wait for it (a few seconds at most) instead of ending.
+    func expectMore(_ on: Bool)
+}
+
+/// The packet tables of one track as `MKVPacketHolder` swaps them; every use under the lock.
+final class MKVPacketCursor {
+    private let cond = NSCondition()
+    private var packets: MKVFile.Packets
+    private var expecting = false
+    private(set) var nextIndex = 0
+    let track: Int
+    init(_ mkv: MKVFile, track: Int) { self.track = track; packets = mkv.packets[track] ?? .init() }
+
+    func reset(_ first: (MKVFile.Packets) -> Int) { cond.lock(); nextIndex = max(0, min(packets.count, first(packets))); cond.unlock() }
+
+    /// The next packet, or nil at the end (after waiting for a stretch on its way).
+    func next() -> MKVFile.Packet? {
+        cond.lock(); defer { cond.unlock() }
+        let until = Date().addingTimeInterval(5)
+        while nextIndex >= packets.count {
+            guard expecting, cond.wait(until: until) else { return nil }
+        }
+        nextIndex += 1
+        return packets[nextIndex - 1]
+    }
+
+    func replace(from tables: [Int: MKVFile.Packets]) {
+        guard let p = tables[track] else { return }
+        cond.lock()
+        let off = nextIndex < packets.count ? packets[nextIndex].offset : (packets.last.map { $0.offset + 1 } ?? 0)
+        packets = p
+        nextIndex = p.first(atOrAfter: off)
+        cond.broadcast()
+        cond.unlock()
+    }
+
+    func expectMore(_ on: Bool) { cond.lock(); expecting = on; cond.broadcast(); cond.unlock() }
+}
+
 /// Matroska audio packets straight from the mapped file.
-final class MKVAudio: AudioSource {
+final class MKVAudio: AudioSource, MKVPacketHolder {
     let format: CMAudioFormatDescription
     private let mkv: MKVFile
-    private let packets: MKVFile.Packets
+    private let cursor: MKVPacketCursor
     private let isPCM: Bool
     private let tscale: Double                     // seconds per MKV timestamp unit
-    private var nextIndex = 0
     let codecDelay: Double
 
     init?(_ mkv: MKVFile, track chosen: MKVFile.Track) {
@@ -221,7 +280,7 @@ final class MKVAudio: AudioSource {
         self.mkv = mkv
         format = f.0
         isPCM = f.isPCM
-        packets = mkv.packets[chosen.number] ?? .init()
+        cursor = MKVPacketCursor(mkv, track: chosen.number)
         tscale = Double(mkv.timecodeScale) / 1e9
         // Opus pre-skip: macOS's Opus decoder doesn't drop it (its AC-3, E-AC-3 and MP3 decoders already line up)
         // and AAC's 1024-sample decoder delay, which an MP4 records as trim but Matroska doesn't
@@ -230,17 +289,19 @@ final class MKVAudio: AudioSource {
     }
 
     func reset(at seconds: Double) {
-        nextIndex = packets.firstIndex { Double($0.pts) * tscale >= seconds } ?? packets.count
+        let tscale = tscale
+        cursor.reset { pk in pk.firstIndex { Double($0.pts) * tscale >= seconds } ?? pk.count }
     }
 
     func next() -> CMSampleBuffer? {
-        while nextIndex < packets.count {
-            let p = packets[nextIndex]
-            nextIndex += 1
+        while let p = cursor.next() {
             if let sb = buffer(p) { return sb }
         }
         return nil
     }
+
+    func replace(from tables: [Int: MKVFile.Packets]) { cursor.replace(from: tables) }
+    func expectMore(_ on: Bool) { cursor.expectMore(on) }
 
     private func buffer(_ p: MKVFile.Packet) -> CMSampleBuffer? {
         guard let block = mappedBlock(mkv.base + Int(p.offset), Int(p.size)) else { return nil }
@@ -326,7 +387,14 @@ final class AssetAudio: AudioSource {
 }
 
 final class NativePlayback: Playback {
-    private let index: MediaIndex
+    /// On q only after init: a big Matroska file (MKVLazy) swaps its stretch for the next and then for the whole table.
+    private var index: MediaIndex
+    private let origin: Int64, timescale: Int32          // the same in every table it swaps in
+    private var lazy: MKVLazy?                           // on q: playing from stretches until the whole table comes
+    /// Set once at init (read on main): the big file this plays from stretches of, until `useWhole`.
+    private(set) var stretches: MKVLazy?
+    private var reach: (from: Int64, to: Int64) = (.min, .max)   // on q: presentation times the current table covers
+    private var extending = false                        // on q: the next stretch is being read
     private var display = AVSampleBufferDisplayLayer()
     private(set) var isSuspended = false
     private weak var host: CALayer?
@@ -369,6 +437,8 @@ final class NativePlayback: Playback {
 
     init(index: MediaIndex, audio source: AudioSource?) {
         self.index = index
+        origin = index.startPTS
+        timescale = index.timescale
         duration = index.duration
         audioSource = source
         let n = index.byPTS.count
@@ -380,7 +450,7 @@ final class NativePlayback: Playback {
         }
         grid = cfr ? (first, step) : nil
         fps = cfr ? Double(index.timescale) / step : 1 / max(index.frameDuration, 0.001)
-        display.videoGravity = .resizeAspect
+        display.videoGravity = .resizeAspect; display.allowHDR()
         sync.addRenderer(display.sampleBufferRenderer)
         sound = source.flatMap { SyncedAudio(source: $0, sync: sync) }
         sync.delaysRateChangeUntilHasSufficientMediaData = false
@@ -389,10 +459,80 @@ final class NativePlayback: Playback {
 
     /// Which of the file's audio tracks is playing (an index into `mkv.audioTracks`); 0 when there is none.
     private(set) var audioIndex = 0
-    convenience init(mkv: MKVFile, index: MediaIndex, audioIndex: Int? = nil) {
+    /// `stretches`: a big file opened on its first stretch (`index`, `mkv` are that stretch's); others are read as needed.
+    convenience init(mkv: MKVFile, index: MediaIndex, audioIndex: Int? = nil, stretches: (MKVLazy, MKVLazy.Stretch)? = nil) {
         let c = MKVCodecs.audioChoice(mkv, index: audioIndex)
         self.init(index: index, audio: c?.0)
         self.audioIndex = c?.1 ?? 0
+        if let (lz, s) = stretches {
+            self.stretches = lz
+            q.sync { lazy = lz; reach = Self.bounds(s) }
+        }
+    }
+
+    // MARK: big Matroska files (MKVLazy)
+
+    private static func bounds(_ s: MKVLazy.Stretch) -> (Int64, Int64) {
+        let i = s.index
+        return (s.atStart ? .min : i.samples[Int(i.byPTS[0])].pts, s.atEnd ? .max : i.samples[Int(i.byPTS[i.byPTS.count - 1])].pts)
+    }
+
+    private var packetHolder: MKVPacketHolder? { audioSource as? MKVPacketHolder ?? (audioSource as? FFAudio)?.feed as? MKVPacketHolder }
+
+    /// The whole table has been read: play on from it. Video and sound go on from the packet next in line.
+    func useWhole(_ whole: MediaIndex, mkv: MKVFile) {
+        let tables = mkv.packets                         // taken now: the caller drops them from `mkv` next
+        q.async { [self] in
+            guard lazy != nil else { return }
+            install(whole, tables, reach: (.min, .max))
+            lazy = nil
+            pump(gen)
+        }
+    }
+
+    /// On q: file offset of the frame next in line (one past the last when all are fed).
+    private var nextOffset: Int64 { vNext < index.samples.count ? index.samples[vNext].offset : (index.samples.last.map { $0.offset + 1 } ?? 0) }
+
+    /// On q: swap in another table, the frame next in line found again by its offset.
+    private func install(_ new: MediaIndex, _ tables: [Int: MKVFile.Packets], reach r: (Int64, Int64)) {
+        let off = nextOffset
+        index = new
+        vNext = new.first(atOrAfter: off)
+        reach = r
+        packetHolder?.replace(from: tables)
+    }
+
+    /// On q, before a seek: a time outside the current stretch (or near its end) reads the stretch around it.
+    private func cover(_ seconds: Double) {
+        guard let lz = lazy else { return }
+        let tp = origin &+ Int64((seconds * Double(timescale)).rounded(.down))
+        guard tp < reach.from || (reach.to != .max && tp > reach.to &- Int64(timescale) * 3) else { return }
+        if let s = lz.stretch(at: seconds) { install(s.index, s.mkv.packets, reach: Self.bounds(s)) }
+    }
+
+    /// On q, from pump: when what's next is within 20 s of the stretch's end, read the next stretch in the background.
+    private func extendIfNeeded() {
+        guard let lz = lazy, !extending, reach.to != .max else { return }
+        let ahead = vNext < index.samples.count ? index.samples[vNext].pts : reach.to
+        guard ahead > reach.to &- Int64(timescale) * 20 else { return }
+        extending = true
+        let holder = packetHolder
+        holder?.expectMore(true)
+        let at = Double(ahead &- origin) / Double(timescale)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let s = lz.stretch(at: at)
+            self?.q.async {
+                guard let self else { return }
+                self.extending = false
+                defer { holder?.expectMore(false) }
+                guard let s, self.lazy === lz else { return }
+                // still the right stretch (a seek may have moved on meanwhile): it must hold what is next in line
+                let off = self.nextOffset
+                guard let f = s.index.samples.first, let l = s.index.samples.last, f.offset <= off, s.atEnd || off <= l.offset else { return }
+                self.install(s.index, s.mkv.packets, reach: Self.bounds(s))
+                self.pump(self.gen)
+            }
+        }
     }
 
     /// A plain MP4/MOV (one video track, at most one audio track, no embedded subtitles, no rotation, SDR)
@@ -408,10 +548,9 @@ final class NativePlayback: Playback {
               let audios = try? await asset.loadTracks(withMediaType: .audio),
               (try? await asset.loadMediaSelectionGroup(for: .legible))?.embeddedCaptions.isEmpty ?? true,
               let transform = try? await v.load(.preferredTransform), transform.isIdentity,
-              let vfmt = try? await v.load(.formatDescriptions).first
+              let _ = try? await v.load(.formatDescriptions).first
         else { return nil }
-        let tf = CMFormatDescriptionGetExtension(vfmt, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String
-        if tf == (kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ as String) || tf == (kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG as String) { return nil }
+        // PQ and HLG play here too since the display layers allow HDR (allowHDR): measured equal to AVPlayer's picture
         var source: AudioSource?
         var names: [String] = [], choice = 0
         if !audios.isEmpty {
@@ -448,7 +587,7 @@ final class NativePlayback: Playback {
         return (p, idx)
     }
 
-    var currentSeconds: Double { max(0, sync.currentTime().seconds - Double(index.startPTS) / Double(index.timescale)) }
+    var currentSeconds: Double { max(0, sync.currentTime().seconds - Double(origin) / Double(timescale)) }
     var usesFFmpegAudio: Bool { audioSource is FFAudio }
     var supportsAudioDelay: Bool { sound != nil }
     func setAudioDelay(_ d: Double) { sound?.setDelay(d, at: sync.currentTime().seconds, playing: isPlaying, rate: rate) }
@@ -469,7 +608,7 @@ final class NativePlayback: Playback {
         let frame = display.frame
         display.removeFromSuperlayer()
         display = AVSampleBufferDisplayLayer()
-        display.videoGravity = .resizeAspect
+        display.videoGravity = .resizeAspect; display.allowHDR()
         display.frame = frame
         isSuspended = true
     }
@@ -535,22 +674,25 @@ final class NativePlayback: Playback {
 
     func teardown() {
         pause()
-        q.sync { gen &+= 1; dropSession() }
+        stretches?.stop.value = true
+        q.sync { gen &+= 1; dropSession(); lazy = nil; packetHolder?.expectMore(false) }
         display.sampleBufferRenderer.stopRequestingMediaData()
         sound?.stop()
     }
 
     // MARK: feeding
 
-    private func pts(_ p: Int64) -> CMTime { CMTime(value: p, timescale: index.timescale) }
+    private func pts(_ p: Int64) -> CMTime { CMTime(value: p, timescale: timescale) }
 
     /// Flush both renderers and restart feeding from the keyframe before `seconds`; frames before the
     /// target are decoded but never shown, so the first picture is the exact one.
     private func start(at seconds: Double, completion: ((Bool) -> Void)? = nil) {
-        let d = index.frame(at: min(max(0, seconds), duration))
-        let targetPTS = index.samples[d].pts
-        let start = index.gopStart(for: d)
+        let seconds = min(max(0, seconds), duration)
         q.async { [self] in
+            cover(seconds)
+            let d = index.frame(at: seconds)
+            let targetPTS = index.samples[d].pts
+            let start = index.gopStart(for: d)
             gen &+= 1
             let g = gen
             display.sampleBufferRenderer.stopRequestingMediaData()
@@ -571,7 +713,7 @@ final class NativePlayback: Playback {
             if sessionBroken { dropSession() }
             // audio waits (paused) at the exact target until play resumes
             sound?.pause()
-            sound?.reset(at: Double(targetPTS) / Double(index.timescale))
+            sound?.reset(at: Double(targetPTS) / Double(timescale))
             pump(g)
             if let completion { waitForPicture(g, deadline: CACurrentMediaTime() + 2, completion) }
         }
@@ -625,7 +767,8 @@ final class NativePlayback: Playback {
             }
             if st != noErr { inflight -= 1; sessionBroken = true; outstanding.removeLast(); Trace.log("submit error \(st) at \(fed)") }
         }
-        if vNext >= index.samples.count { VTDecompressionSessionFinishDelayedFrames(s) }
+        if vNext >= index.samples.count && reach.to == .max { VTDecompressionSessionFinishDelayedFrames(s) }
+        extendIfNeeded()
         // playing: come back once about half the queue has been shown
         // playing, not only while the clock runs (it starts once the sound is heard, see FFPlayback.pump)
         if (sync.rate > 0 || isPlaying) && !pumpPending && vNext < index.samples.count {
@@ -664,7 +807,9 @@ final class NativePlayback: Playback {
         pump(g)
     }
 
+    private let vivid = VividRenderer()
     private func show(_ image: CVImageBuffer, at t: CMTime, pts p: Int64, _ g: Int) {
+        let image = vivid.process(image)                  // Vivid HDR: tone-mapped here, on q (a no-op otherwise)
         if outFormat == nil || !CMVideoFormatDescriptionMatchesImageBuffer(outFormat!, imageBuffer: image) {
             var f: CMVideoFormatDescription?
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &f)
@@ -683,7 +828,7 @@ final class NativePlayback: Playback {
                                                      sampleTiming: &timing, sampleBufferOut: &sb)
         }
         guard let sb else { return }
-        if sync.rate > 0, CMTimeCompare(t, sync.currentTime()) < 0 { Trace.log("late \(p)") }
+        if sync.rate > 0, CMTimeCompare(t, sync.currentTime()) < 0 { Trace.log("late \(p)"); FrameStats.note(late: true) } else { FrameStats.note(late: false) }
         if let l = queued.last, p <= l { Trace.log("ooo \(p) after \(l)") }
         display.sampleBufferRenderer.enqueue(sb)
         queued.append(p)

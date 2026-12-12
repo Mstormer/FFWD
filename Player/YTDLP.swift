@@ -24,10 +24,11 @@ enum YTDLP {
         return await withCheckedContinuation { (cont: CheckedContinuation<(url: URL, title: String)?, Never>) in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: exe)
-            // one file with sound and picture that macOS can play; "--" so the address can never be taken for an option.
+            // the HLS master playlist where there is one (sound and picture at every size, AVPlayer adapts; YouTube answers 403 to its
+            // single-file MP4 since late 2026), else one file with sound and picture that macOS can play; "--" so the address can never be taken for an option.
             // The address is printed first: a title is free text (it may be empty or hold a line break), the address is one line.
-            p.arguments = ["--no-playlist", "--no-warnings", "-f", "best[ext=mp4][vcodec^=avc1]/best[ext=mp4]/best",
-                           "--print", "%(url)s", "--print", "%(title)s", "--", page.absoluteString]
+            p.arguments = ["--no-playlist", "--no-warnings", "-f", "bv*[protocol^=m3u8]/best[ext=mp4][vcodec^=avc1]/best[ext=mp4]/best",
+                           "--print", "%(manifest_url,url)s", "--print", "%(title)s", "--", page.absoluteString]
             var env = ProcessInfo.processInfo.environment
             env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" + (env["PATH"] ?? "")
             p.environment = env

@@ -14,6 +14,7 @@ Bench/keytap
 Bench/shot
 Bench/winid
 Bench/captest/captest
+Bench/hdrtest/hdrtest
 Bench/energy/energy
 Bench/enginetest/enginetest
 Bench/enginetest/enginetest-dbg
@@ -35,3 +36,14 @@ Bench/swipetest/swipetest
 Bench/energy/energy*
 Bench/perftest/perftest[-0-9]*
 Bench/pointer-home
+Bench/aspecttest/aspecttest
+Bench/bigmkvtest/bigmkvtest
+Bench/feedbacktest/feedbacktest
+Bench/hdrtest/hdrtest
+Bench/openprefstest/openprefstest
+Bench/scrubtest/scrubtest
+Bench/sizetest/sizetest
+Bench/subsontest/subsontest
+Bench/promo/
+Bench/hovertest/
+Bench/vividtest/vividtest

@@ -42,6 +42,29 @@ FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.
 FFmpeg's own license summary (LICENSE.md) and the full text of the GNU Lesser
 General Public License version 2.1 follow the LAME notice below.
 
+dav1d
+-----
+FFWD plays AV1 video on Macs without an AV1 hardware decoder (M1 and M2) with
+the dav1d decoder (https://code.videolan.org/videolan/dav1d), version 1.5.5,
+unmodified, under the BSD 2-Clause licence (VideoLAN and dav1d authors).
+FFmpeg's libavcodec loads it.
+
+  Library:        libdav1d, the library only: no command-line program, no tests.
+  Location:       FFWD.app/Contents/Frameworks/libdav1d.7.dylib (a separate
+                  dynamic library)
+  Source code:    dav1d-1.5.5.tar.xz, at
+                  https://github.com/Mstormer/FFWD/releases/tag/third-party-source
+                  (where FFWD itself is downloaded) and at
+                  https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
+                  (SHA-256 ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e)
+  Built with:     Tools/build-dav1d.sh in FFWD's source: meson setup
+                  --buildtype=release --default-library=shared
+                  -Denable_tools=false -Denable_tests=false, ninja; stripped of
+                  local symbols (strip -x) and code-signed.
+
+Its licence text (dav1d's COPYING file) is near the end of this file, before
+Sparkle's and FFWD's own.
+
 Sparkle
 -------
 FFWD checks for updates with Sparkle 2.10.1 (https://sparkle-project.org), unmodified,

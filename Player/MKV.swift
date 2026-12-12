@@ -1,8 +1,9 @@
 import Foundation
 
 /// A Matroska / WebM reader: parses the EBML tree straight out of a memory-mapped file and produces
-/// a packet table per track. No demuxer library; ~1 µs per block on Apple silicon, so a two-hour
-/// film indexes in well under a second once the pages are cached.
+/// a packet table per track. No demuxer library; ~1 µs per block on Apple silicon. On a big file the time
+/// goes into reading the pages that hold the block headers, so the clusters are read in parallel parts
+/// (`scan`), and `MKVLazy` plays a big file from the stretch around the playing point before the rest is read.
 final class MKVFile {
     struct Track {
         var number = 0
@@ -32,6 +33,25 @@ final class MKVFile {
         var duration: Int32     // timecodeScale units, 0 if unknown
     }
 
+    /// One read-only mapping of the file, shared by every table read from it (`MKVLazy`'s stretches and the whole table).
+    final class Mapping {
+        let raw: UnsafeMutableRawPointer
+        let length: Int
+        init?(url: URL) {
+            let fd = open(url.path, O_RDONLY)
+            guard fd >= 0 else { return nil }
+            defer { close(fd) }
+            var st = stat()
+            guard fstat(fd, &st) == 0, st.st_size > 64, let p = mmap(nil, Int(st.st_size), PROT_READ, MAP_PRIVATE, fd, 0), p != MAP_FAILED else { return nil }
+            // The system's usual read-ahead: measured 2026-12-11 against MADV_SEQUENTIAL (what this used before) and
+            // MADV_RANDOM on a cold 1.7 GB file of small frames and a 1 GB one of 220 KB frames, the default was
+            // fastest or within noise of it with the parallel scan; MADV_RANDOM was the slowest (16 KB reads).
+            raw = p
+            length = Int(st.st_size)
+        }
+        deinit { munmap(raw, length) }
+    }
+
     let url: URL
     private(set) var tracks: [Track] = []
     typealias Packets = MappedTable<Packet>
@@ -42,30 +62,52 @@ final class MKVFile {
     private(set) var chapters: [Chapter] = []
     private(set) var timecodeScale: Int64 = 1_000_000  // ns per timestamp unit
     private(set) var duration: Double = 0              // seconds
+    /// The duration the Info element states (seconds), 0 when it states none.
+    private(set) var statedDuration: Double = 0
     let base: UnsafePointer<UInt8>
     let length: Int
     let headerOnly: Bool
-    private let raw: UnsafeMutableRawPointer
+    let map: Mapping
+    /// Where the Segment's data starts and ends, and the first Cluster (-1: none). Absolute offsets.
+    private(set) var segStart = 0, segEnd = 0, firstCluster = -1
+    /// The seek index (Cues) for the video track, sorted by time, positions never going back; empty until `loadCues()`.
+    struct CuePoint { var time: Int64; var cluster: Int }
+    private(set) var cues: [CuePoint] = []
+    private var cuesAt: (Int, Int)?
+    private var seekTo: [UInt32: Int] = [:]          // SeekHead: element ID → absolute offset
+    /// Set from another thread to cut a scan short (MKVLazy's background read when the player goes away).
+    private var stop: Locked<Bool>?
 
     /// `headerOnly`: stop at the first cluster, so only the tracks and info are read (a few KB instead of
     /// every block header, which on a network share means pulling most of the file across).
     init?(url: URL, headerOnly: Bool = false) {
+        guard let m = Mapping(url: url) else { return nil }
         self.url = url
         self.headerOnly = headerOnly
-        let fd = open(url.path, O_RDONLY)
-        guard fd >= 0 else { return nil }
-        defer { close(fd) }
-        var st = stat()
-        fstat(fd, &st)
-        guard st.st_size > 64, let p = mmap(nil, Int(st.st_size), PROT_READ, MAP_PRIVATE, fd, 0), p != MAP_FAILED else { return nil }
-        madvise(p, Int(st.st_size), MADV_SEQUENTIAL)
-        raw = p
-        base = UnsafePointer(p.assumingMemoryBound(to: UInt8.self))
-        length = Int(st.st_size)
-        guard parse() else { munmap(raw, length); return nil }
+        map = m
+        base = UnsafePointer(m.raw.assumingMemoryBound(to: UInt8.self))
+        length = m.length
+        guard parseHeader() else { return nil }
+        if headerOnly {
+            guard firstCluster >= 0, video != nil else { return nil }
+            return
+        }
+        if firstCluster >= 0 { scan(firstCluster, segEnd) }
+        finish()
+        guard let v = video, !(packets[v.number]?.isEmpty ?? true) else { return nil }
     }
 
-    deinit { munmap(raw, length) }
+    /// The clusters in [from, to) of `file` (header, mapping and cues shared): a stretch for `MKVLazy`, or the whole table.
+    init(stretch file: MKVFile, from: Int, to: Int, stop: Locked<Bool>?) {
+        url = file.url; map = file.map; base = file.base; length = file.length; headerOnly = false
+        tracks = file.tracks; chapters = file.chapters; timecodeScale = file.timecodeScale
+        statedDuration = file.statedDuration; segStart = file.segStart; segEnd = file.segEnd
+        firstCluster = file.firstCluster; cues = file.cues
+        self.stop = stop
+        for t in tracks { packets[t.number] = Packets() }
+        if from >= firstCluster, firstCluster >= 0, from < to { scan(from, min(to, segEnd)) }
+        finish()
+    }
 
     /// Once the players are built (they keep their own copies of what they play), the audio and video
     /// tables aren't needed here: two hours of three audio tracks is ~30 MB. Subtitle tables stay for captions.
@@ -89,7 +131,7 @@ final class MKVFile {
 
     /// Element ID with its length-marker bits kept (as the spec writes IDs).
     private func readID(_ o: inout Int) -> UInt32? {
-        guard o < length else { return nil }
+        guard o >= 0, o < length else { return nil }
         let b = base[o]
         var len = 1
         var mask: UInt8 = 0x80
@@ -103,7 +145,7 @@ final class MKVFile {
 
     /// Data size (marker stripped). All-ones means "unknown" (live / streamed clusters).
     private func readSize(_ o: inout Int) -> Int64? {
-        guard o < length else { return nil }
+        guard o >= 0, o < length else { return nil }
         let b = base[o]
         var len = 1
         var mask: UInt8 = 0x80
@@ -152,58 +194,111 @@ final class MKVFile {
 
     private static let clusterLevelIDs: Set<UInt32> = [0x1F43B675, 0x1C53BB6B, 0x1254C367, 0x1941A469, 0x1043A770, 0x114D9B74, 0x1549A966, 0x1654AE6B]
 
-    private func parse() -> Bool {
+    /// EBML header, then the Segment's top-level elements up to the first Cluster; Info, Tracks and Chapters
+    /// stored after the clusters are found through the SeekHead.
+    private func parseHeader() -> Bool {
         var o = 0
         guard readID(&o) == 0x1A45DFA3, let hs = readSize(&o), hs >= 0 else { return false }   // EBML header
         o += Int(hs)
         guard readID(&o) == 0x18538067, let segSize = readSize(&o) else { return false }       // Segment
-        let segEnd = segSize < 0 ? length : min(length, o + Int(segSize))
-
+        segStart = o
+        segEnd = segSize < 0 ? length : min(length, o + Int(segSize))
+        var seen = Set<UInt32>()
         while o < segEnd {
             let elemStart = o
             guard let id = readID(&o), let sz = readSize(&o) else { break }
-            switch id {
-            case 0x1549A966: // Info
-                let end = sz < 0 ? segEnd : min(segEnd, o + Int(sz))
-                var dur = 0.0
-                children(o, end) { cid, co, cn in
-                    if cid == 0x2AD7B1 { let s = self.uint(co, cn); if s > 0 && s <= 1_000_000_000 { self.timecodeScale = s } }   // 0 or absurd: keep 1 ms
-                    if cid == 0x4489 { dur = self.float(co, cn) }
-                }
-                duration = dur * Double(timecodeScale) / 1e9
-                o = end
-            case 0x1654AE6B: // Tracks
-                let end = sz < 0 ? segEnd : min(segEnd, o + Int(sz))
-                children(o, end) { cid, co, cn in if cid == 0xAE { self.parseTrack(co, co + cn) } }
-                o = end
-            case 0x1043A770: // Chapters
-                let end = sz < 0 ? segEnd : min(segEnd, o + Int(sz))
-                parseChapters(o, end, depth: 0)
-                chapters.sort { $0.start < $1.start }
-                o = end
-            case 0x1F43B675: // Cluster
-                if headerOnly { return video != nil }
-                if sz < 0 {
-                    o = parseCluster(o, segEnd, unknownSize: true)
-                } else {
-                    let end = min(segEnd, o + Int(sz))
-                    _ = parseCluster(o, end, unknownSize: false)
-                    o = end
-                }
-            default:
-                if sz < 0 { return !tracks.isEmpty }
-                o += Int(sz)
-            }
+            if id == 0x1F43B675 { firstCluster = elemStart; break }
+            let end = sz < 0 ? segEnd : min(segEnd, o + Int(sz))
+            if top(id, o, end) { seen.insert(id) }
+            if sz < 0 { break }
+            o = end
             if o <= elemStart { break }
         }
+        for id: UInt32 in [0x1549A966, 0x1654AE6B, 0x1043A770] where !seen.contains(id) {
+            if let r = element(id) { _ = top(id, r.0, r.1) }
+        }
+        return !tracks.isEmpty
+    }
+
+    /// The element with this ID at the offset the SeekHead gives, if that is really where it is: (data start, end).
+    private func element(_ id: UInt32) -> (Int, Int)? {
+        guard var o = seekTo[id], o >= segStart, o < segEnd, readID(&o) == id, let sz = readSize(&o) else { return nil }
+        return (o, sz < 0 ? segEnd : min(segEnd, o + Int(sz)))
+    }
+
+    /// One top-level element other than a Cluster; true if it was one of these.
+    private func top(_ id: UInt32, _ o: Int, _ end: Int) -> Bool {
+        switch id {
+        case 0x1549A966: // Info
+            var dur = 0.0
+            children(o, end) { cid, co, cn in
+                if cid == 0x2AD7B1 { let s = self.uint(co, cn); if s > 0 && s <= 1_000_000_000 { self.timecodeScale = s } }   // 0 or absurd: keep 1 ms
+                if cid == 0x4489 { dur = self.float(co, cn) }
+            }
+            duration = dur * Double(timecodeScale) / 1e9
+            statedDuration = duration.isFinite && duration > 0 ? duration : 0
+            duration = statedDuration   // NaN or inf from the file: 0, so finish() works one out
+        case 0x1654AE6B: // Tracks
+            children(o, end) { cid, co, cn in if cid == 0xAE { self.parseTrack(co, co + cn) } }
+        case 0x1043A770: // Chapters
+            parseChapters(o, end, depth: 0)
+            chapters.sort { $0.start < $1.start }
+        case 0x114D9B74: // SeekHead: Seek (0x4DBB) → SeekID (0x53AB), SeekPosition (0x53AC, from the Segment's data start)
+            children(o, end) { sid, so, sn in
+                guard sid == 0x4DBB else { return }
+                var target: UInt32 = 0, pos: Int64 = -1
+                self.children(so, so + sn) { cid, co, cn in
+                    if cid == 0x53AB, cn <= 4 { target = UInt32(truncatingIfNeeded: self.uint(co, cn)) }
+                    if cid == 0x53AC { pos = self.uint(co, cn) }
+                }
+                if target != 0, pos >= 0, pos < Int64(self.segEnd - self.segStart), self.seekTo[target] == nil { self.seekTo[target] = self.segStart + Int(pos) }
+            }
+        case 0x1C53BB6B: // Cues before the clusters (read on request)
+            cuesAt = (o, end)
+        default: return false
+        }
+        return true
+    }
+
+    /// Reads the Cues for the video track (directly, or through the SeekHead when they come after the clusters).
+    /// Every position is checked to be a cluster offset inside the segment; false when there are none.
+    func loadCues() -> Bool {
+        guard let v = video, firstCluster >= 0 else { return false }
+        guard let (s, e) = cuesAt ?? element(0x1C53BB6B) else { return false }
+        var out: [CuePoint] = []
+        children(s, e) { id, o, n in
+            guard id == 0xBB, out.count < 4_000_000 else { return }   // CuePoint
+            var t: Int64 = -1, pos = -1
+            self.children(o, o + n) { cid, co, cn in
+                if cid == 0xB3 { t = self.uint(co, cn) }                                   // CueTime
+                if cid == 0xB7, pos < 0 {                                                  // CueTrackPositions
+                    var track: Int64 = -1, cp: Int64 = -1
+                    self.children(co, co + cn) { pid, po, pn in
+                        if pid == 0xF7 { track = self.uint(po, pn) }
+                        if pid == 0xF1 { cp = self.uint(po, pn) }
+                    }
+                    if track == Int64(v.number), cp >= 0, cp < Int64(self.segEnd - self.segStart) { pos = self.segStart + Int(cp) }
+                }
+            }
+            if t >= 0, pos >= self.firstCluster, pos < self.segEnd { out.append(CuePoint(time: t, cluster: pos)) }
+        }
+        out.sort { $0.time < $1.time }
+        var kept: [CuePoint] = []
+        kept.reserveCapacity(out.count)
+        for c in out where c.cluster >= (kept.last?.cluster ?? 0) { kept.append(c) }   // a position going back is damage
+        cues = kept
+        return !cues.isEmpty
+    }
+
+    /// Per-track totals, file order, and a duration from the video when Info states none.
+    private func finish() {
         for (k, a) in packets {
             a.sort { $0.offset < $1.offset }
             totals[k] = Totals(count: a.count, bytes: a.reduce(0) { $0 + Int($1.size) }, first: a.first)
         }
         if duration <= 0, let v = video, let last = packets[v.number]?.max(by: { $0.pts < $1.pts }) {
-            duration = seconds(last.pts + Int64(last.duration))
+            duration = seconds(last.pts &+ Int64(last.duration))
         }
-        return !tracks.isEmpty && video != nil && !(packets[video!.number]?.isEmpty ?? true)
     }
 
     /// EditionEntry (0x45B9) → ChapterAtom (0xB6): start in ns (0x91), hidden (0x98), disabled (0x4598), title in
@@ -279,8 +374,104 @@ final class MKVFile {
         if t.number > 0 { tracks.append(t); packets[t.number] = Packets() }
     }
 
+    // MARK: clusters
+
+    /// The tables one part of a scan fills; parts are joined in file order.
+    private final class Sink {
+        var tables: [Int: Packets] = [:]
+        var steps: [Int: Int64] = [:]
+        var chaptersAt: (Int, Int)?
+    }
+
+    /// Reads every block in the clusters of [from, to). On a big file the time goes into the page faults of the
+    /// block headers (one per frame of a remux), so the range is cut at cluster starts into parts read at once
+    /// and joined in file order: the same table a read from the front gives.
+    private func scan(_ from: Int, _ to: Int) {
+        let parts = min(48, max(1, (to - from) / (16 << 20)))
+        var cuts = [from]
+        if parts > 1 {
+            for k in 1..<parts {
+                if let c = clusterStart(from + (to - from) / parts * k, before: to), c > cuts.last! { cuts.append(c) }
+            }
+        }
+        cuts.append(to)
+        let sinks = (0..<(cuts.count - 1)).map { _ -> Sink in
+            let s = Sink()
+            for t in tracks where s.tables[t.number] == nil { s.tables[t.number] = Packets(); s.steps[t.number] = frameStep(t) }
+            return s
+        }
+        DispatchQueue.concurrentPerform(iterations: sinks.count) { i in scanPart(cuts[i], cuts[i + 1], sinks[i]) }
+        for (n, dst) in packets {
+            dst.reserve(dst.count + sinks.reduce(0) { $0 + ($1.tables[n]?.count ?? 0) })
+            for s in sinks { if let src = s.tables[n] { dst.append(contentsOf: src) } }
+        }
+        // Chapters stored among the clusters with no SeekHead entry (the old read from the front found them too)
+        if chapters.isEmpty, let r = sinks.lazy.compactMap(\.chaptersAt).first {
+            parseChapters(r.0, r.1, depth: 0)
+            chapters.sort { $0.start < $1.start }
+        }
+    }
+
+    private func scanPart(_ start: Int, _ end: Int, _ sink: Sink) {
+        var o = start
+        while o < end {
+            if let stop, stop.value { return }
+            let elemStart = o
+            guard let id = readID(&o), let sz = readSize(&o) else { return }
+            if id == 0x1F43B675 {
+                if sz < 0 {
+                    o = parseCluster(o, end, unknownSize: true, sink)
+                } else {
+                    let e = min(end, o + Int(sz))
+                    _ = parseCluster(o, e, unknownSize: false, sink)
+                    o = e
+                }
+            } else {
+                if sz < 0 { return }
+                if id == 0x1043A770, sink.chaptersAt == nil { sink.chaptersAt = (o, min(end, o + Int(sz))) }
+                o += Int(sz)
+            }
+            if o <= elemStart { return }
+        }
+    }
+
+    /// The first cluster starting at or after `p` and before `end`, found by its ID and checked: a Timestamp (after
+    /// an optional CRC-32) first inside, and a top-level element where it ends. A split point for `scan`.
+    private func clusterStart(_ p: Int, before end: Int) -> Int? {
+        let limit = min(end - 4, p + (64 << 20))
+        var q = max(0, p)
+        while q < limit {
+            guard let hit = memchr(base + q, 0x1F, limit - q) else { return nil }
+            q = UnsafeRawPointer(base).distance(to: UnsafeRawPointer(hit))
+            if base[q + 1] == 0x43, base[q + 2] == 0xB6, base[q + 3] == 0x75, isCluster(q) { return q }
+            q += 1
+        }
+        return nil
+    }
+
+    /// A Cluster really starts at `q` (see `clusterStart`).
+    fileprivate func isCluster(_ q: Int) -> Bool {
+        var o = q
+        guard readID(&o) == 0x1F43B675, let sz = readSize(&o) else { return false }
+        var c = o
+        guard var cid = readID(&c), let csz = readSize(&c) else { return false }
+        if cid == 0xBF {                                   // CRC-32 (FFmpeg writes one first)
+            guard csz == 4 else { return false }
+            c += 4
+            guard let n = readID(&c) else { return false }
+            cid = n
+        }
+        guard cid == 0xE7 else { return false }
+        if sz < 0 { return true }
+        let next = o + Int(sz)
+        if next == segEnd || next == length { return true }
+        var n = next
+        guard next < length, let nid = readID(&n) else { return false }
+        return MKVFile.clusterLevelIDs.contains(nid) || nid == 0xEC
+    }
+
     /// Returns where parsing stopped (needed for unknown-size clusters).
-    private func parseCluster(_ start: Int, _ end: Int, unknownSize: Bool) -> Int {
+    private func parseCluster(_ start: Int, _ end: Int, unknownSize: Bool, _ sink: Sink) -> Int {
         var o = start
         var clusterTime: Int64 = 0
         while o < end {
@@ -291,7 +482,7 @@ final class MKVFile {
             let n = Int(min(sz, Int64(end - o)))
             switch id {
             case 0xE7: clusterTime = uint(o, n)
-            case 0xA3: block(o, n, clusterTime: clusterTime, simple: true, refs: false, duration: 0)
+            case 0xA3: block(o, n, clusterTime: clusterTime, simple: true, refs: false, duration: 0, sink)
             case 0xA0:
                 var bo = -1, bn = 0, hasRef = false, dur: Int64 = 0
                 children(o, o + n) { cid, co, cn in
@@ -299,7 +490,7 @@ final class MKVFile {
                     if cid == 0xFB { hasRef = true }
                     if cid == 0x9B { dur = self.uint(co, cn) }
                 }
-                if bo >= 0 { block(bo, bn, clusterTime: clusterTime, simple: false, refs: hasRef, duration: dur) }
+                if bo >= 0 { block(bo, bn, clusterTime: clusterTime, simple: false, refs: hasRef, duration: dur, sink) }
             default: break
             }
             o += n
@@ -307,10 +498,10 @@ final class MKVFile {
         return end
     }
 
-    private func block(_ start: Int, _ n: Int, clusterTime: Int64, simple: Bool, refs: Bool, duration: Int64) {
+    private func block(_ start: Int, _ n: Int, clusterTime: Int64, simple: Bool, refs: Bool, duration: Int64, _ sink: Sink) {
         var o = start
         // every number below comes from the file: nothing here may trap on a damaged or hostile one
-        guard n <= Int(Int32.max), let tn = readSize(&o), o + 3 <= start + n, packets[Int(tn)] != nil else { return }
+        guard n <= Int(Int32.max), let tn = readSize(&o), o + 3 <= start + n, let table = sink.tables[Int(tn)] else { return }
         let rel = Int16(bitPattern: UInt16(base[o]) << 8 | UInt16(base[o + 1]))
         let flags = base[o + 2]
         o += 3
@@ -318,10 +509,9 @@ final class MKVFile {
         let key = simple ? flags & 0x80 != 0 : !refs
         let disc = simple && flags & 0x01 != 0
         let end = start + n
-        let track = Int(tn)
         let lacing = (flags >> 1) & 3
         if lacing == 0 {
-            packets[track]?.append(Packet(pts: pts, offset: Int64(o), size: Int32(end - o), keyframe: key, discardable: disc, duration: Int32(clamping: max(0, duration))))
+            table.append(Packet(pts: pts, offset: Int64(o), size: Int32(end - o), keyframe: key, discardable: disc, duration: Int32(clamping: max(0, duration))))
             return
         }
         // Laced frames (audio): split, and give each its own timestamp from the track's frame duration.
@@ -354,11 +544,111 @@ final class MKVFile {
         }
         let used = sizes.reduce(0, +)
         sizes.append(end - o - used)
-        let step = tracks.first { $0.number == track }.map(frameStep) ?? 0
+        let step = sink.steps[Int(tn)] ?? 0
         for (i, s) in sizes.enumerated() where s > 0 && o + s <= end {
-            packets[track]?.append(Packet(pts: pts &+ Int64(i) &* step, offset: Int64(o), size: Int32(s), keyframe: key, discardable: disc, duration: Int32(clamping: step)))
+            table.append(Packet(pts: pts &+ Int64(i) &* step, offset: Int64(o), size: Int32(s), keyframe: key, discardable: disc, duration: Int32(clamping: step)))
             o += s
         }
+    }
+
+    /// A stretch that starts mid-file: video before its first keyframe belongs to a picture group whose start isn't in it.
+    fileprivate func dropVideoBeforeKeyframe() {
+        guard let v = video, let pk = packets[v.number], let k = pk.firstIndex(where: \.keyframe), k > 0 else { return }
+        let t = Packets()
+        for i in k..<pk.count { t.append(pk[i]) }
+        packets[v.number] = t
+    }
+}
+
+/// Big Matroska files play from the stretch of clusters around the playing point, found through the Cues (the
+/// file's seek index), while the whole table is read in the background. Before, every block header was read
+/// before the first picture: most of the file, seconds for a two-hour film and far longer for a 70 GB remux.
+/// The stretch's tables share the timeline's zero (`origin`) and length (the Info duration) with the whole table,
+/// and decode order is file order, so a frame is the same frame in every table: found again by its offset.
+final class MKVLazy {
+    /// A stretch's file and video index, and whether it reaches the file's start or its end.
+    struct Stretch { let mkv: MKVFile; let index: MediaIndex; let atStart: Bool; let atEnd: Bool }
+    let head: MKVFile
+    let origin: Int64
+    let duration: Double
+    let first: Stretch
+    /// Set when the player goes: stops a read in progress.
+    let stop: Locked<Bool>
+
+    /// Files smaller than this are read whole (fast enough, and the simpler path); FFWD_MKV_LAZY=1 / 0 forces it on / off.
+    static var threshold: Int {
+        switch ProcessInfo.processInfo.environment["FFWD_MKV_LAZY"] {
+        case "1": return 0
+        case "0": return .max
+        default: return 256 << 20
+        }
+    }
+
+    /// nil when the file can't be read this way (small, no Cues, no stated duration, a timestamp unit MediaIndex can't
+    /// take, or a first stretch that doesn't make a table): the caller reads it whole.
+    init?(header h: MKVFile) {
+        guard h.length >= Self.threshold, let v = h.video, h.firstCluster >= 0, 1_000_000_000 % h.timecodeScale == 0,
+              h.statedDuration > 0, h.statedDuration < 1e7, h.loadCues(), let last = h.cues.last,
+              h.seconds(last.time) <= h.statedDuration + 60 else { return nil }
+        head = h
+        duration = h.statedDuration
+        let st = Locked(false)
+        stop = st
+        // the first 40 s; its earliest picture is the timeline's zero, in every table after it too
+        let to = Self.end(h, after: h.firstCluster, at: Self.units(h, 40))
+        let w = MKVFile(stretch: h, from: h.firstCluster, to: to, stop: st)
+        guard let pk = w.packets[v.number], !pk.isEmpty else { return nil }
+        let o = pk.reduce(Int64.max) { min($0, $1.pts) }
+        origin = o
+        guard let i = MediaIndex(mkv: w, origin: o, duration: h.statedDuration) else { return nil }
+        first = Stretch(mkv: w, index: i, atStart: true, atEnd: to >= h.segEnd)
+    }
+
+    private static func units(_ h: MKVFile, _ seconds: Double) -> Int64 {
+        Int64(min(9e15, max(0, seconds) * 1e9 / Double(h.timecodeScale)))
+    }
+
+    /// The first cue cluster after `from` whose time is `t` or later (the segment's end if none).
+    private static func end(_ h: MKVFile, after from: Int, at t: Int64) -> Int {
+        var lo = 0, hi = h.cues.count
+        while lo < hi { let m = (lo + hi) / 2; if h.cues[m].time < t { lo = m + 1 } else { hi = m } }
+        while lo < h.cues.count, h.cues[lo].cluster <= from { lo += 1 }
+        return lo < h.cues.count ? h.cues[lo].cluster : h.segEnd
+    }
+
+    /// The clusters from the keyframe before the one at or before `seconds` (an open picture group's leading
+    /// pictures need the one before) to `span` seconds on. nil if the index points somewhere that isn't a cluster.
+    func stretch(at seconds: Double, span: Double = 60) -> Stretch? {
+        let h = head
+        let s = seconds.isFinite ? min(max(0, seconds), duration) : 0
+        let t = origin &+ Self.units(h, s)
+        var lo = 0, hi = h.cues.count
+        while lo < hi { let m = (lo + hi) / 2; if h.cues[m].time <= t { lo = m + 1 } else { hi = m } }
+        let k = lo - 1                                       // last cue at or before t (-1: none)
+        let from = k >= 1 ? h.cues[k - 1].cluster : h.firstCluster
+        let to = Self.end(h, after: from, at: t &+ Self.units(h, span))
+        guard from >= h.firstCluster, from < to, h.isCluster(from), !stop.value else { return nil }
+        let w = MKVFile(stretch: h, from: from, to: to, stop: stop)
+        let atStart = from == h.firstCluster
+        if !atStart { w.dropVideoBeforeKeyframe() }
+        guard let i = MediaIndex(mkv: w, origin: origin, duration: duration) else { return nil }
+        return Stretch(mkv: w, index: i, atStart: atStart, atEnd: to >= h.segEnd)
+    }
+
+    /// The whole table, read in the background (utility priority, so playing reads go first); nil once stopped.
+    /// FFWD_MKV_HOLD=seconds holds it back (tests of the stretch-only state).
+    func full() async -> (MKVFile, MediaIndex)? {
+        let h = head, stop = stop, origin = origin, duration = duration
+        return await Task.detached(priority: .utility) { () -> (MKVFile, MediaIndex)? in
+            if let hold = ProcessInfo.processInfo.environment["FFWD_MKV_HOLD"].flatMap(Double.init), hold > 0 {
+                let until = Date().addingTimeInterval(min(hold, 3600))
+                while Date() < until, !stop.value { usleep(50_000) }
+            }
+            guard !stop.value else { return nil }
+            let m = MKVFile(stretch: h, from: h.firstCluster, to: h.segEnd, stop: stop)
+            guard !stop.value, let i = MediaIndex(mkv: m, origin: origin, duration: duration) else { return nil }
+            return (m, i)
+        }.value
     }
 }
 
@@ -379,9 +669,16 @@ final class MappedTable<Element: BitwiseCopyable>: RandomAccessCollection {
     subscript(i: Int) -> Element { precondition(i >= 0 && i < count); return base![i] }
 
     func append(_ e: Element) {
-        if count == capacity { grow() }
+        if count == capacity { grow(count + 1) }
         base![count] = e
         count += 1
+    }
+
+    func append(contentsOf t: MappedTable<Element>) {
+        guard t.count > 0, let src = t.base else { return }
+        if count + t.count > capacity { grow(count + t.count) }
+        (base! + count).update(from: src, count: t.count)
+        count += t.count
     }
 
     func sort(by less: (Element, Element) -> Bool) {
@@ -390,14 +687,30 @@ final class MappedTable<Element: BitwiseCopyable>: RandomAccessCollection {
         if zip(b, b.dropFirst()).contains(where: { less($1, $0) }) { b.sort(by: less) }   // file order normally is offset order
     }
 
-    private func grow() {
+    /// Room for `n` in all, made once (joining parts would otherwise double it on the way).
+    func reserve(_ n: Int) { if n > capacity { grow(n) } }
+
+    /// Bytes this table holds in memory (its whole mapping).
+    var bytes: Int { capacity * MemoryLayout<Element>.stride }
+
+    private func grow(_ need: Int) {
         let stride = MemoryLayout<Element>.stride
-        let n = Swift.max(16384 / stride, capacity * 2)                       // whole pages
-        guard let p = mmap(nil, n * stride, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0), p != MAP_FAILED
+        let n = Swift.max(16384 / stride, need > capacity + 1 ? need : capacity * 2)          // whole pages
+        let len = (n * stride + 16383) & ~16383
+        guard let p = mmap(nil, len, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0), p != MAP_FAILED
         else { fatalError("out of memory") }
-        let fresh = p.bindMemory(to: Element.self, capacity: n)
+        let fresh = p.bindMemory(to: Element.self, capacity: len / stride)
         if let base { fresh.update(from: base, count: count); munmap(base, capacity * stride) }
         base = fresh
-        capacity = n
+        capacity = len / stride
+    }
+}
+
+extension MappedTable where Element == MKVFile.Packet {
+    /// The first packet stored at `offset` or after it (tables are in file order).
+    func first(atOrAfter offset: Int64) -> Int {
+        var lo = 0, hi = count
+        while lo < hi { let m = (lo + hi) / 2; if self[m].offset < offset { lo = m + 1 } else { hi = m } }
+        return lo
     }
 }

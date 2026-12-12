@@ -9,9 +9,10 @@ struct MediaInfo {
     var sections: [Section] = []
 
     @MainActor static func load(_ url: URL, mkv: MKVFile?, decoder: String) async -> MediaInfo {
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        let rv = try? url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
+        let size = rv?.fileSize.map(Int64.init) ?? 0
         var info: MediaInfo
-        var container = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType?.localizedDescription) ?? url.pathExtension.uppercased()
+        var container = rv?.contentType?.localizedDescription ?? url.pathExtension.uppercased()
         var duration = 0.0
         let asset = AVURLAsset(url: url)
         let playable = (try? await asset.load(.isPlayable)) == true
@@ -227,7 +228,7 @@ struct MediaInfo {
                     rows.append((L("Codec"), t.codecID == "V_MS/VFW/FOURCC" ? vfw(t.codecPrivate) : mkvCodec(t.codecID)))
                 }
                 rows.append((L("Resolution"), "\(t.width) × \(t.height)"))
-                if t.displayWidth > 0, t.displayHeight > 0, t.displayWidth * t.height != t.displayHeight * t.width {
+                if t.displayWidth > 0, t.displayHeight > 0, Double(t.displayWidth) * Double(t.height) != Double(t.displayHeight) * Double(t.width) {   // Double: sizes from the file can overflow Int
                     rows.append((L("Display size"), "\(t.displayWidth) × \(t.displayHeight)"))
                 }
                 if t.defaultDuration > 0 { rows.append((L("Frame rate"), frames(1e9 / Double(t.defaultDuration)))) }

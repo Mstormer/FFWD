@@ -104,12 +104,10 @@ final class Tour: NSView {
 
     override func draw(_ dirty: NSRect) {
         let dim = NSBezierPath(rect: bounds)
-        if let h = hole {
-            let ring = NSBezierPath(roundedRect: h, xRadius: 8, yRadius: 8)
-            dim.append(ring); dim.windingRule = .evenOdd
-            NSColor.black.withAlphaComponent(0.55).setFill(); dim.fill()
-            NSColor.controlAccentColor.setStroke(); ring.lineWidth = 2; ring.stroke()
-        } else { NSColor.black.withAlphaComponent(0.55).setFill(); dim.fill() }
+        let ring = hole.map { NSBezierPath(roundedRect: $0, xRadius: 8, yRadius: 8) }
+        if let ring { dim.append(ring); dim.windingRule = .evenOdd }
+        NSColor.black.withAlphaComponent(0.55).setFill(); dim.fill()
+        if let ring { NSColor.controlAccentColor.setStroke(); ring.lineWidth = 2; ring.stroke() }
     }
 
     @objc private func goNext() { index == Tour.steps.count - 1 ? close() : show(index + 1) }

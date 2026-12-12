@@ -27,9 +27,22 @@ enum MainMenu {
     /// The menu follows the table: any change to it rebuilds the menu.
     private static let followsTable: NSObjectProtocol = NotificationCenter.default.addObserver(forName: Shortcuts.changed, object: nil, queue: .main) { _ in scheduleRebuild() }
 
+    /// View › Turn Vivid On/Off; renamed on every change too, not only when the menu is checked on opening.
+    private static let followsHDR: NSObjectProtocol = NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { _ in titleHDRItems() }
+    static func titleHDRItems() {
+        func walk(_ m: NSMenu?) {
+            for i in m?.items ?? [] {
+                if (i.representedObject as? Command)?.action == .toggleHDRMode { i.title = HDRMode.current == .vivid ? L("Turn Vivid Off") : L("Turn Vivid On"); i.state = .off }
+                walk(i.submenu)
+            }
+        }
+        walk(NSApp.mainMenu)
+    }
+
     static func build(_ app: AppDelegate) -> NSMenu {
         self.app = app
         _ = followsTable
+        _ = followsHDR
         let all = entries
         let main = NSMenu()
         /// The rows for these commands, in the order given (ties keep table order).
@@ -47,6 +60,11 @@ enum MainMenu {
                 else { shown.append(e.row) }
                 m.addItem(item)
             }
+        }
+        /// A submenu filled when it opens (menuNeedsUpdate dispatches on the unlocalized title).
+        func dynamic(_ m: NSMenu, _ title: String) {
+            let i = m.addItem(withTitle: L(title), action: nil, keyEquivalent: "")
+            let s = NSMenu(title: title); s.delegate = app; i.submenu = s
         }
         /// A separator between groups, only when both sides have items.
         func group(_ m: NSMenu, _ groups: [() -> Void]) {
@@ -80,10 +98,7 @@ enum MainMenu {
         group(file, [
             { add(file, rows(.newRecording)) },
             { add(file, rows(.openFile, .openURL))
-              let recentItem = file.addItem(withTitle: L("Open Recent"), action: nil, keyEquivalent: "")
-              let recent = NSMenu(title: "Open Recent")
-              recent.delegate = app
-              recentItem.submenu = recent
+              dynamic(file, "Open Recent")
               add(file, rows(.openMostRecent)) },
             { add(file, rows(.addSubtitleFile)) },
             { add(file, rows(.closeWindow))
@@ -110,14 +125,23 @@ enum MainMenu {
         // View
         let view = submenu(main, L("View"))
         group(view, [
-            { add(view, rows(.toggleFullScreen, .videoFit, .pictureInPicture, .airPlay)) },
+            { add(view, rows(.toggleFullScreen, .videoFit, .toggleHDRMode))
+              let aspectItem = NSMenuItem(title: L("Aspect Ratio"), action: nil, keyEquivalent: "")
+              let aspect = NSMenu(title: "Aspect Ratio")
+              aspectItem.submenu = aspect
+              view.addItem(aspectItem)
+              group(aspect, [
+                  { add(aspect, rows(.resetAspect)) },
+                  { add(aspect, rows(.setAspect)) },                  // table order: the presets as offered, then any the user added
+                  { add(aspect, rows(.customAspect)) },
+                  { add(aspect, rows(.cycleAspect)) },
+              ])
+              add(view, rows(.pictureInPicture, .airPlay)) },
             { add(view, rows(.toggleController, .pinControlBar, .togglePlaylist, .toggleInfo, .pinInfo))
-              let subsItem = view.addItem(withTitle: L("Subtitles"), action: nil, keyEquivalent: "")
-              let subs = NSMenu(title: "Subtitles")
-              subs.delegate = app
-              subsItem.submenu = subs
-              add(view, rows(.toggleSubtitles)) },
+              dynamic(view, "Subtitles")
+              add(view, rows(.toggleSubtitles, .cycleSubtitles)) },
             { add(view, rows(.subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay)) },
+            { add(view, rows(.subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize)) },
         ])
 
         // Playback (app-specific: between View and Window)
@@ -136,14 +160,8 @@ enum MainMenu {
             { add(pb, rows(.nextFrame, .previousFrame)) },
             { add(pb, rows(.toggleLoop, .toggleABLoop)) },
             { add(pb, rows(.nextChapter, .previousChapter))
-              let chItem = pb.addItem(withTitle: L("Chapters"), action: nil, keyEquivalent: "")
-              let ch = NSMenu(title: "Chapters")
-              ch.delegate = app
-              chItem.submenu = ch },
-            { let auItem = pb.addItem(withTitle: L("Audio Track"), action: nil, keyEquivalent: "")
-              let au = NSMenu(title: "Audio Track")
-              au.delegate = app
-              auItem.submenu = au
+              dynamic(pb, "Chapters") },
+            { dynamic(pb, "Audio Track")
               add(pb, rows(.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay)) },
             { add(pb, rows(.screenshot)) },
             { if !speed.items.isEmpty { pb.addItem(speedItem) } },
@@ -216,7 +234,7 @@ enum MainMenu {
         rebuildPending = true
         DispatchQueue.main.async {
             rebuildPending = false
-            if let app { NSApp.mainMenu = build(app) }
+            if let app { NSApp.mainMenu = build(app); titleHDRItems() }
         }
     }
 
@@ -263,18 +281,16 @@ extension AppDelegate: NSMenuDelegate {
             }
             menu.addItem(.separator())
             menu.addItem(withTitle: L("Clear Menu"), action: #selector(clearRecents(_:)), keyEquivalent: "").target = self
-        } else if menu.title == "Subtitles" {
+        } else if ["Subtitles", "Audio Track", "Chapters"].contains(menu.title) {
             guard let view = (NSApp.mainWindow?.windowController as? PlayerWindowController)?.view else {
                 menu.addItem(withTitle: L("No Video Open"), action: nil, keyEquivalent: "").isEnabled = false
                 return
             }
-            view.fillSubtitlesMenu(menu)
-        } else if menu.title == "Audio Track" || menu.title == "Chapters" {
-            guard let view = (NSApp.mainWindow?.windowController as? PlayerWindowController)?.view else {
-                menu.addItem(withTitle: L("No Video Open"), action: nil, keyEquivalent: "").isEnabled = false
-                return
+            switch menu.title {
+            case "Subtitles": view.fillSubtitlesMenu(menu)
+            case "Chapters": view.fillChaptersMenu(menu)
+            default: view.fillAudioMenu(menu)
             }
-            if menu.title == "Chapters" { view.fillChaptersMenu(menu) } else { view.fillAudioMenu(menu) }
         }
     }
 
@@ -284,12 +300,26 @@ extension AppDelegate: NSMenuDelegate {
 
     @objc func clearRecents(_ s: Any?) { NSDocumentController.shared.clearRecentDocuments(s) }
 
-    /// The most recently opened video that isn't already on screen (or the newest one, if all are).
+    /// The most recently opened video that isn't already on screen (or the newest one, if all are). Pressed again
+    /// while that window is still in front, the one opened before it, in the same window, back through the list
+    /// (macOS keeps 10 by default); a beep past the oldest. The list is the one from the first press, since each open reorders it.
+    private static var recentWalk: (list: [URL], i: Int, wc: PlayerWindowController)?
     @objc func openMostRecent(_ s: Any?) {
+        func same(_ a: URL?, _ b: URL) -> Bool { a?.standardizedFileURL.path == b.standardizedFileURL.path }
+        if let w = Self.recentWalk, windows.contains(where: { $0 === w.wc }), w.wc.window?.isKeyWindow == true, same(w.wc.url, w.list[w.i]) {
+            let others = Set(windows.filter { $0 !== w.wc }.compactMap { $0.url?.standardizedFileURL.path })
+            guard let n = w.list.indices.first(where: { $0 > w.i && !others.contains(w.list[$0].standardizedFileURL.path) && FileManager.default.fileExists(atPath: w.list[$0].path) })
+            else { NSSound.beep(); return }
+            Self.recentWalk?.i = n
+            NSDocumentController.shared.noteNewRecentDocumentURL(w.list[n])
+            w.wc.show([w.list[n]])
+            return
+        }
         let urls = NSDocumentController.shared.recentDocumentURLs.filter { FileManager.default.fileExists(atPath: $0.path) }
         let openPaths = Set(windows.compactMap { $0.url?.standardizedFileURL.path })
-        guard let u = urls.first(where: { !openPaths.contains($0.standardizedFileURL.path) }) ?? urls.first else { NSSound.beep(); return }
-        open(u)
+        guard let i = urls.firstIndex(where: { !openPaths.contains($0.standardizedFileURL.path) }) ?? urls.indices.first else { NSSound.beep(); return }
+        open(urls[i])
+        Self.recentWalk = windows.first(where: { same($0.url, urls[i]) }).map { (urls, i, $0) }
     }
 
     /// Table rows for the app-level commands (they work with no video open).
@@ -401,7 +431,9 @@ final class HelpWindow: NSWindowController {
             func collect(_ m: NSMenu) {
                 for i in m.items {
                     if let sub = i.submenu, !["Services", "Open Recent", "Subtitles"].contains(sub.title) { collect(sub); continue }
-                    guard !i.keyEquivalent.isEmpty, i.action != nil, !i.isHidden else { continue }
+                    guard !i.keyEquivalent.isEmpty, i.action != nil else { continue }
+                    // a hidden item is a command's second key (see add): listed beside its first; the hidden system ⌘? Help item is left out
+                    if i.isHidden && (!i.allowsKeyEquivalentWhenHidden || i.action == #selector(AppDelegate.showHelp(_:)) || !rowsHere.contains(where: { $0.title == i.title })) { continue }
                     if let n = rowsHere.firstIndex(where: { $0.title == i.title }) { rowsHere[n].keys.append(label(i)) }
                     else { rowsHere.append((i.title, [label(i)])) }
                 }
@@ -454,6 +486,11 @@ final class HelpWindow: NSWindowController {
             + "Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. "
             + "It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
 
+        heading("HDR Video")
+        paragraph(NSAttributedString(string: "Settings › General › Picture sets how video looks, HDR10, HLG and HDR10+ included; View › Turn Vivid On/Off (\(shortcutLabel(.toggleHDRMode))) switches it while a video plays. "
+            + "Default: macOS shows it with your screen's extra brightness. Vivid: FFWD maps it itself. On a normal screen mid-tones come out brighter and colours fuller; "
+            + "on an HDR screen bright highlights are fitted to what the screen can show. Vivid also shows standard video with the 2.4 curve films are graded for: deeper shadows and richer colour. Files macOS plays itself look the same either way (rotated, with built-in captions, web addresses, AirPlay).", attributes: b))
+
         heading("Loop, Picture in Picture and AirPlay")
         paragraph(NSAttributedString(string: "Loop repeats the video; A-B Loop sets a start, then an end, then clears. Picture in Picture makes the player window small and keeps it above everything, with all its gestures and controls "
             + "(point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it "
@@ -467,7 +504,7 @@ final class HelpWindow: NSWindowController {
         let text = NSMutableAttributedString(string: "FFWD is free software under the GNU General Public License version 3; its source is at "
             + "github.com/Mstormer/FFWD. "
             + "AVI, VOB, MPEG and transport streams, FLV, RealMedia, Ogg, WMV and other formats macOS can't play (DivX, "
-            + "MPEG-1/2, VC-1, DV, Opus, DTS, TrueHD, Vorbis, WMA…), sound-only files, and damaged MP4/MKV files are read and decoded with "
+            + "MPEG-1/2, VC-1, DV, Opus, DTS, TrueHD, Vorbis, WMA…), sound-only files, and damaged MP4/MKV files, and AV1 on Macs without an AV1 chip (with the dav1d decoder, BSD 2-Clause), are read and decoded with "
             + "libavformat, libavcodec, libavutil, libswscale and libswresample from the FFmpeg project (version 9.0.2, unmodified), licensed under the GNU Lesser "
             + "General Public License version 2.1 or later. They are separate libraries inside FFWD.app/Contents/Frameworks "
             + "and can be replaced with your own build. ", attributes: b)

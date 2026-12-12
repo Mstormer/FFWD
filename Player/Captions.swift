@@ -146,10 +146,13 @@ enum CaptionParser {
 
     static func ass(_ text: String) -> [Cue] {
         var fields: [String] = ["Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"]
+        let standard = fields
         var cues: [Cue] = []
         for raw in text.components(separatedBy: .newlines) {
             let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("Format:") && cues.isEmpty {
+            if line.lowercased() == "[events]" && cues.isEmpty {
+                fields = standard                          // drop the [V4+ Styles] Format list: Events may have no Format line of its own
+            } else if line.hasPrefix("Format:") && cues.isEmpty {
                 let f = line.dropFirst(7).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
                 if !f.isEmpty { fields = f }               // an empty Format line keeps the standard fields
             } else if line.hasPrefix("Dialogue:") {
@@ -182,7 +185,7 @@ enum CaptionParser {
             }
             body = clean(body)
             let start = mkv.seconds(p.pts)
-            let end = p.duration > 0 ? mkv.seconds(p.pts + Int64(p.duration))
+            let end = p.duration > 0 ? mkv.seconds(p.pts &+ Int64(p.duration))
                                      : (i + 1 < pk.count ? mkv.seconds(pk[i + 1].pts) : start + 4)
             if !body.isEmpty { cues.append(Cue(start: start, end: end, text: body)) }
         }
@@ -192,10 +195,28 @@ enum CaptionParser {
 
 // MARK: - Rendering
 
+/// FFWD's own subtitle size, on top of the system's caption size (Accessibility › Captions): 50–300 %, kept across launches.
+enum SubtitleSize {
+    static let key = "subtitleScale", changed = Notification.Name("FFWDSubtitleSizeChanged")
+    static let steps: [CGFloat] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+    static var scale: CGFloat {
+        get { let v = UserDefaults.standard.double(forKey: key); return v > 0 ? CGFloat(v) : 1 }
+        set { UserDefaults.standard.set(Double(newValue), forKey: key); NotificationCenter.default.post(name: changed, object: nil) }
+    }
+    /// One step bigger (+1) or smaller (−1); false at either end.
+    @discardableResult static func step(_ by: Int) -> Bool {
+        let i = steps.lastIndex { $0 <= scale + 0.001 } ?? 2
+        let j = max(0, min(steps.count - 1, i + by))
+        guard j != i else { return false }
+        scale = steps[j]; return true
+    }
+}
+
 /// Draws cue text over the video using the user's system caption style
 /// (System Settings › Accessibility › Captions).
 final class CaptionOverlay: NSView {
     private let label = NSTextField(wrappingLabelWithString: "")
+    private let outlineLabel = NSTextField(wrappingLabelWithString: "")   // FFWD's outline, drawn behind the text
     private let backdrop = NSView()
     private var cues: [Cue] = []
     private var reach: [Double] = []                 // reach[i]: the latest end of cues[0...i], so the scan back knows when to stop
@@ -214,11 +235,15 @@ final class CaptionOverlay: NSView {
         label.setAccessibilityRole(.staticText)
         label.setAccessibilityLabel(L("Caption"))
         addSubview(backdrop)
+        outlineLabel.alignment = .center; outlineLabel.maximumNumberOfLines = 4; outlineLabel.isSelectable = false
+        outlineLabel.setAccessibilityElement(false); outlineLabel.isHidden = true
+        addSubview(outlineLabel)
         addSubview(label)
         isHidden = true
         applyStyle()
         NotificationCenter.default.addObserver(self, selector: #selector(styleChanged),
                                                name: kMACaptionAppearanceSettingsChangedNotification as NSNotification.Name, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(styleChanged), name: SubtitleSize.changed, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -232,9 +257,11 @@ final class CaptionOverlay: NSView {
         shown = "\u{0}"; isHidden = c.isEmpty
     }
 
-    @objc private func styleChanged() { applyStyle(); shown = "\u{0}" }
+    @objc private func styleChanged() { applyStyle(); shown = "\u{0}"; if let t = lastTime { update(time: t) } }
+    private var lastTime: Double?
 
-    private var fontSize: CGFloat { max(13, bounds.height * 0.029) * MACaptionAppearanceGetRelativeCharacterSize(.user, nil) }
+    var fontSizeForTest: CGFloat { fontSize }
+    private var fontSize: CGFloat { max(13, bounds.height * 0.029) * MACaptionAppearanceGetRelativeCharacterSize(.user, nil) * SubtitleSize.scale }
 
     private func applyStyle() {
         let fg = MACaptionAppearanceCopyForegroundColor(.user, nil).takeRetainedValue()
@@ -244,7 +271,7 @@ final class CaptionOverlay: NSView {
         let fd = MACaptionAppearanceCopyFontDescriptorForStyle(.user, nil, .default).takeRetainedValue()
         let font = CTFontCreateWithFontDescriptor(fd, fontSize, nil) as NSFont
         label.font = font
-        label.textColor = NSColor(cgColor: fg)?.withAlphaComponent(fgA) ?? .white
+        label.textColor = SubtitleStyle.textColor ?? NSColor(cgColor: fg)?.withAlphaComponent(fgA) ?? .white
         let edge = MACaptionAppearanceGetTextEdgeStyle(.user, nil)
         if edge == .dropShadow || edge == .raised || edge == .uniform || edge == .undefined {
             let sh = NSShadow(); sh.shadowColor = NSColor(white: 0, alpha: 0.9); sh.shadowBlurRadius = 3; sh.shadowOffset = NSSize(width: 0, height: -1)
@@ -260,12 +287,13 @@ final class CaptionOverlay: NSView {
         needsLayout = true
     }
 
-    /// Show the cue for `t` (seconds on the video's timeline).
     /// Subtitle delay in seconds (positive: later), per file.
     var delay = 0.0 { didSet { shown = "\u{0}" } }
 
+    /// Show the cue for `t` (seconds on the video's timeline).
     func update(time raw: Double) {
         guard !cues.isEmpty else { return }
+        lastTime = raw
         let t = raw - delay
         var lo = 0, hi = cues.count
         while lo < hi { let m = (lo + hi) / 2; if cues[m].start <= t { lo = m + 1 } else { hi = m } }
@@ -278,22 +306,38 @@ final class CaptionOverlay: NSView {
         let text = active.joined(separator: "\n")
         guard text != shown else { return }
         shown = text
-        if let tb = textBackground {
-            label.attributedStringValue = NSAttributedString(string: text, attributes: [
-                .backgroundColor: tb, .font: label.font as Any, .foregroundColor: label.textColor as Any,
-                .paragraphStyle: { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()])
-        } else {
-            label.stringValue = text
-        }
+        render(text)
         label.isHidden = text.isEmpty
+        if text.isEmpty { outlineLabel.isHidden = true }
         backdrop.isHidden = text.isEmpty
         if !text.isEmpty { NSAccessibility.post(element: label, notification: .valueChanged) }
         needsLayout = true
     }
 
+    /// Plain text, or attributed when there is a per-line background or FFWD's outline.
+    private func render(_ text: String) {
+        let outline = SubtitleStyle.outline(fontSize: fontSize)
+        let para = { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()
+        if let tb = textBackground {
+            label.attributedStringValue = NSAttributedString(string: text, attributes: [.backgroundColor: tb, .font: label.font as Any, .foregroundColor: label.textColor as Any, .paragraphStyle: para])
+        } else {
+            label.stringValue = text
+        }
+        outlineLabel.isHidden = outline.isEmpty || text.isEmpty
+        if !outline.isEmpty {
+            var a: [NSAttributedString.Key: Any] = [.font: label.font as Any, .paragraphStyle: para]
+            a.merge(outline) { $1 }
+            outlineLabel.attributedStringValue = NSAttributedString(string: text, attributes: a)
+        }
+        label.shadow = outline.isEmpty ? label.shadow : nil
+    }
+    var attributedForTest: NSAttributedString { outlineLabel.isHidden ? label.attributedStringValue : outlineLabel.attributedStringValue }
+
     override func layout() {
         super.layout()
+        let old = label.font?.pointSize
         label.font = label.font.map { NSFont(descriptor: $0.fontDescriptor, size: fontSize) ?? $0 }
+        if old != label.font?.pointSize, !shownText.isEmpty { render(shownText) }    // the outline is a share of the font size
         let maxW = bounds.width * 0.84
         label.preferredMaxLayoutWidth = maxW
         let size = label.sizeThatFits(NSSize(width: maxW, height: .greatestFiniteMagnitude))
@@ -301,5 +345,6 @@ final class CaptionOverlay: NSView {
         // Sit above the control bar; captions stay readable whether controls are up or not.
         label.frame = NSRect(x: bounds.midX - w / 2, y: bounds.height * 0.08 + 18, width: w, height: h)
         backdrop.frame = label.frame.insetBy(dx: -12, dy: -6)
+        outlineLabel.preferredMaxLayoutWidth = label.preferredMaxLayoutWidth; outlineLabel.frame = label.frame
     }
 }

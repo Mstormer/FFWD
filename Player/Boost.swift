@@ -49,9 +49,9 @@ final class BoostTap {
         guard let tracks = try? await asset.loadTracks(withMediaType: .audio), !tracks.isEmpty else { return nil }
         if tap == nil {
             var cb = MTAudioProcessingTapCallbacks(
-                version: kMTAudioProcessingTapCallbacksVersion_0, clientInfo: Unmanaged.passUnretained(storage).toOpaque(),
+                version: kMTAudioProcessingTapCallbacksVersion_0, clientInfo: Unmanaged.passRetained(storage).toOpaque(),   // the tap can outlive us (the item holds it): it owns a reference
                 init: { _, info, out in out.pointee = info },
-                finalize: { _ in },
+                finalize: { t in Unmanaged<Storage>.fromOpaque(MTAudioProcessingTapGetStorage(t)).release() },
                 prepare: { t, _, fmt in
                     let s = Unmanaged<Storage>.fromOpaque(MTAudioProcessingTapGetStorage(t)).takeUnretainedValue()
                     s.isFloat = fmt.pointee.mFormatFlags & kAudioFormatFlagIsFloat != 0 && fmt.pointee.mBitsPerChannel == 32
@@ -74,7 +74,9 @@ final class BoostTap {
                     s.peakIn = max(s.peakIn, pin); s.peakOut = max(s.peakOut, pout)
                 })
             var t: MTAudioProcessingTap?
-            guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &cb, kMTAudioProcessingTapCreationFlag_PostEffects, &t) == noErr else { return nil }
+            guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &cb, kMTAudioProcessingTapCreationFlag_PostEffects, &t) == noErr else {
+                Unmanaged<Storage>.fromOpaque(cb.clientInfo!).release(); return nil
+            }
             tap = t
         }
         let m = AVMutableAudioMix()

@@ -13,8 +13,11 @@ if Bundle.main.bundleIdentifier == "com.amplifyinteractions.flick", !UserDefault
 // once, copy every setting the old domain has and the new one lacks,
 // and move the folders named Flick to FFWD when no FFWD folder exists yet. Nothing is deleted.
 if Bundle.main.bundleIdentifier == "com.amplifyinteractions.ffwd", !UserDefaults.standard.bool(forKey: "migratedFromFlick") {
-    for (k, v) in UserDefaults.standard.persistentDomain(forName: "com.amplifyinteractions.flick") ?? [:] where UserDefaults.standard.object(forKey: k) == nil {
-        UserDefaults.standard.set(v, forKey: k)
+    // newest first; app.flick.player too, for anyone who skipped the 0.2.9+ Flick builds
+    for old in ["com.amplifyinteractions.flick", "app.flick.player"] {
+        for (k, v) in UserDefaults.standard.persistentDomain(forName: old) ?? [:] where UserDefaults.standard.object(forKey: k) == nil {
+            UserDefaults.standard.set(v, forKey: k)
+        }
     }
     let fm = FileManager.default
     for dir in [FileManager.SearchPathDirectory.applicationSupportDirectory, .picturesDirectory] {

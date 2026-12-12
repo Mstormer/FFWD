@@ -126,6 +126,7 @@ enum RecordingInput: Equatable {
         get { max(-12, min(24, UserDefaults.standard.double(forKey: "recordingGainDB"))) }
         set { UserDefaults.standard.set(max(-12, min(24, newValue)), forKey: "recordingGainDB") }
     }
+    static var gainLinear: Float { Float(pow(10, gainDB / 20)) }
 }
 
 final class MicCapture: AudioCapture {
@@ -228,7 +229,7 @@ final class SystemAudioCapture: NSObject, AudioCapture, SCStreamOutput, SCStream
             }
         }
     }
-    func stop() { stopped = true; stream?.stopCapture { _ in }; stream = nil }
+    func stop() { stopped = true; stream?.stopCapture { _ in }; stream = nil; queue.sync { onBuffer = nil } }   // nothing handed on after stop
 
     func stream(_ s: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         if type == .audio, let pcm = pcmBuffer(sb) { onBuffer?(pcm) }
@@ -668,7 +669,12 @@ final class Recording {
     private(set) var sampleRate = 48000.0
     private(set) var channels = 1
     var clips: [Range<Int64>] = []
-    var saved = false                              // nothing kept is unsaved
+    /// 16-bit little-endian PCM: the working files and the WAV export share one format.
+    static func pcm16(rate: Double, channels: Int) -> [String: Any] {
+        [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: channels, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+    }
+    var saved = false { didSet { if !saved { changes += 1 } } }   // nothing kept is unsaved
+    private(set) var changes = 0                   // bumped by every unsave, so a finished export knows if edits came in meanwhile
 
     /// Two tracks (a microphone with the Mac's sound): `url` holds the microphone, mono, and this file the Mac's side,
     /// stereo, both 48 kHz and frame for frame the same length, so `clips` cuts both alike. Their levels are chosen
@@ -719,7 +725,7 @@ final class Recording {
         try? FileManager.default.removeItem(at: cleanURL)
         var failed = false
         do {
-            let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+            let settings = Recording.pcm16(rate: sampleRate, channels: 1)
             guard let out = try? AVAudioFile(forWriting: cleanURL, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false) else { return }
             let perBin = sampleRate / Recording.binsPerSecond
             var fill = 0.0, peak: Float = 0
@@ -808,9 +814,8 @@ final class Recording {
         do {
             if file == nil {
                 sampleRate = m.format.sampleRate; channels = 2; hasSide = true
-                func pcm(_ ch: Int) -> [String: Any] { [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: ch, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false] }
-                file = try AVAudioFile(forWriting: url, settings: pcm(1), commonFormat: .pcmFormatFloat32, interleaved: false)
-                sideFile = try AVAudioFile(forWriting: sideURL, settings: pcm(2), commonFormat: .pcmFormatFloat32, interleaved: false)
+                file = try AVAudioFile(forWriting: url, settings: Recording.pcm16(rate: sampleRate, channels: 1), commonFormat: .pcmFormatFloat32, interleaved: false)
+                sideFile = try AVAudioFile(forWriting: sideURL, settings: Recording.pcm16(rate: sampleRate, channels: 2), commonFormat: .pcmFormatFloat32, interleaved: false)
             }
             try file?.write(from: m); try sideFile?.write(from: s)
         } catch { writeError = error; return }
@@ -835,8 +840,7 @@ final class Recording {
         do {
             if file == nil {
                 sampleRate = b.format.sampleRate; channels = Int(b.format.channelCount)
-                let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels,
-                                               AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+                let settings = Recording.pcm16(rate: sampleRate, channels: channels)
                 file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: b.format.commonFormat, interleaved: b.format.isInterleaved)
             }
             try file?.write(from: b)
@@ -866,7 +870,7 @@ final class Recording {
         let groups: [[Range<Int64>]] = separately && clips.count > 1 ? clips.map { [$0] } : [clips]
         var written: [URL] = []
         for (n, group) in groups.enumerated() {
-            let target = groups.count == 1 ? out : out.deletingPathExtension().appendingPathExtension("")
+            let target = groups.count == 1 ? out : out
                 .deletingLastPathComponent().appendingPathComponent("\(out.deletingPathExtension().lastPathComponent) \(n + 1).\(out.pathExtension)")
             if groups.count == 1 { try? FileManager.default.removeItem(at: target) }        // the save panel asked about this one
             else if FileManager.default.fileExists(atPath: target.path) {                   // …but not about the numbered ones
@@ -884,8 +888,7 @@ final class Recording {
                 var settings: [String: Any] = format == .m4a
                     ? [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels,
                        AVEncoderBitRateKey: perChannel * Int(channels)]
-                    : [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels,
-                       AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+                    : Recording.pcm16(rate: sampleRate, channels: Int(channels))
                 var o: AVAudioFile?
                 do { o = try AVAudioFile(forWriting: target, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false) } catch {
                     guard format == .m4a else { throw error }          // an unusual rate: let the encoder choose its own bit rate
@@ -1044,7 +1047,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         cleanBox.target = self; cleanBox.action = #selector(toggleCleanMicrophone(_:)); cleanBox.controlSize = .small; cleanBox.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         cleanBox.toolTip = L("For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones.")
         syncSources()
-        recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
+        recording.gain = RecordingInput.gainLinear
         let stack = NSStackView(views: [wave, levelsRow, cleanBox, row, status])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
         wave.setContentHuggingPriority(.init(1), for: .vertical)             // the waveform takes the spare height
@@ -1199,7 +1202,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
     func setGain(_ db: Double) {
         RecordingInput.gainDB = db
         gainSlider.doubleValue = RecordingInput.gainDB
-        recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
+        recording.gain = RecordingInput.gainLinear
         refresh()
     }
 
@@ -1211,11 +1214,11 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         levelsRow.isHidden = !(state == .stopped && recording.hasSide)
         cleanBox.isHidden = levelsRow.isHidden || recording.sideMutes.isEmpty; cleanBox.state = recording.useClean ? .on : .off
         for (slider, label) in [(micLevelSlider, micLevelLabel), (sideLevelSlider, sideLevelLabel)] {
-            label.stringValue = slider.doubleValue <= -30 ? L("Off") : slider.doubleValue == 0 ? "0 dB" : String(format: "%+.0f dB", slider.doubleValue)
+            label.stringValue = slider.doubleValue <= -30 ? L("Off") : RecorderWindowController.dbText(slider.doubleValue)
         }
         micTrackName.stringValue = recording.micName; sideTrackName.stringValue = recording.sideName
         startOverButton.isHidden = state != .stopped
-        gainLabel.stringValue = gainSlider.doubleValue == 0 ? "0 dB" : String(format: "%+.0f dB", gainSlider.doubleValue)
+        gainLabel.stringValue = RecorderWindowController.dbText(gainSlider.doubleValue)
         recordButton.isHidden = state == .stopped
         recordButton.image = NSImage(systemSymbolName: recordingNow ? "stop.circle.fill" : "record.circle.fill", accessibilityDescription: recordingNow ? L("Stop") : L("Record"))?
             .withSymbolConfiguration(.init(pointSize: 20, weight: .medium))
@@ -1351,6 +1354,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         let old = recording.clips
         guard new != old else { return }
         if player.isPlaying { player.stop() }
+        ticker?.invalidate(); ticker = nil          // else its next fire resets pausedAt to the old position
         edits.groupsByEvent = false                 // one edit, one undo step (not one per pass of the run loop)
         edits.beginUndoGrouping()
         edits.registerUndo(withTarget: self) { $0.setClips(old, name) }
@@ -1368,6 +1372,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         let old = (recording.micMutes, recording.sideMutes)
         guard mic != old.0 || side != old.1 else { return }
         if player.isPlaying { player.stop() }
+        ticker?.invalidate(); ticker = nil          // else its next fire resets pausedAt to the old position
         edits.groupsByEvent = false
         edits.beginUndoGrouping()
         edits.registerUndo(withTarget: self) { $0.setMutes(old.0, old.1, name) }
@@ -1448,7 +1453,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
 
     /// Start Over: back to an empty recorder in the same window. An unsaved recording asks first and goes to the Trash.
     @objc func startOver(_ s: Any?) {
-        guard state == .stopped, let w = window else { return }
+        guard state == .stopped, !saving, let w = window else { return }   // a running export still reads the working file
         guard hasAudio, !recording.saved else { resetRecording(trash: false); return }
         let a = NSAlert()
         a.messageText = L("Start over?")
@@ -1462,7 +1467,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         ticker?.invalidate(); ticker = nil
         recording.removeFiles(trash: trash)             // not trashed: saved elsewhere or empty, as when the window closes
         recording = Recording()
-        recording.gain = Float(pow(10, RecordingInput.gainDB / 20))
+        recording.gain = RecordingInput.gainLinear
         edits.removeAllActions()
         cleaning = false
         wave.selection = nil; pausedAt = 0
@@ -1483,7 +1488,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         case #selector(trim(_:)): return state == .stopped && wave.selection != nil
         case #selector(split(_:)): return state == .stopped && canSplit
         case #selector(deleteSelection(_:)), #selector(saveDocument(_:)): return state == .stopped && hasAudio
-        case #selector(startOver(_:)): return state == .stopped
+        case #selector(startOver(_:)): return state == .stopped && !saving
         case #selector(toggleCleanMicrophone(_:)): item.state = recording.useClean ? .on : .off; return state == .stopped && recording.hasSide && !recording.sideMutes.isEmpty
         default: return true
         }
@@ -1507,7 +1512,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
     }
 
     @objc func saveDocument(_ s: Any?) {
-        guard state == .stopped, hasAudio, let w = window else { return }
+        guard state == .stopped, hasAudio, !saving, let w = window else { closeAfterSave = false; return }
         if player.isPlaying { togglePlay(nil) }
         let panel = RecorderWindowController.savePanel()
         let formats = ExportFormat.usable
@@ -1549,23 +1554,28 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         panel.nameFieldStringValue = recording.url.deletingPathExtension().lastPathComponent
         panel.beginSheetModal(for: w) { [self] r in
             _ = follow                                                // kept alive while the panel is up
-            guard r == .OK, let url = panel.url else { return }
+            guard r == .OK, let url = panel.url else { closeAfterSave = false; return }
             let format = formats[popup.indexOfSelectedItem], separately = each.state == .on && !each.isHidden
             let level = quality.isEnabled ? quality.indexOfSelectedItem : nil
             UserDefaults.standard.set(format.rawValue, forKey: "recordingFormat")
             if let level { format.level = level }
             status.stringValue = L("Saving…")
             saveButton.isEnabled = false
+            saving = true
+            let changes = recording.changes
             DispatchQueue.global(qos: .userInitiated).async { [recording] in
                 let result = Result { try recording.export(to: url, format: format, level: level, separately: separately) }
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
+                    self.saving = false
+                    let close = self.closeAfterSave; self.closeAfterSave = false
                     switch result {
                     case .success(let files):
-                        self.recording.saved = true
+                        if self.recording === recording, recording.changes == changes { recording.saved = true }   // edits made meanwhile stay unsaved
                         self.refresh()
                         self.status.stringValue = files.count == 1 ? String(format: L("Saved %@."), files[0].lastPathComponent) : String(format: L("Saved %d files."), files.count)
                         files.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+                        if close, self.recording.saved { self.window?.close() }
                     case .failure(let e):
                         self.refresh()
                         self.status.stringValue = String(format: L("Couldn't save: %@"), (e as? LocalizedError)?.errorDescription ?? e.localizedDescription)
@@ -1586,12 +1596,14 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
         a.informativeText = L("It hasn't been saved. Delete moves it to the Trash.")
         a.addButton(withTitle: L("Save…")); a.addButton(withTitle: L("Cancel")); a.addButton(withTitle: L("Delete"))
         a.beginSheetModal(for: sender) { [self] r in
-            if r == .alertFirstButtonReturn { saveDocument(nil) }
+            if r == .alertFirstButtonReturn { closeAfterSave = true; saveDocument(nil) }
             else if r == .alertThirdButtonReturn { recording.saved = true; discardToTrash = true; sender.close() }
         }
         return false
     }
     private var discardToTrash = false
+    static func dbText(_ v: Double) -> String { v == 0 ? "0 dB" : String(format: "%+.0f dB", v) }
+    private var saving = false, closeAfterSave = false
 
     func windowWillClose(_ n: Notification) {
         if state == .recording { stopRecording() }

@@ -11,6 +11,17 @@ import AppKit
 NSApplication.shared.setActivationPolicy(.prohibited)
 PlayerView.startMuted = true
 let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "perf test")
+// PERFTEST_HDR=vivid plays with Vivid HDR (never written to defaults). Each line also gives the memory footprint and the
+// pictures queued / queued after their time (late = dropped by the display layer).
+HDRMode.forTest = true
+HDRMode.current = ProcessInfo.processInfo.environment["PERFTEST_HDR"] == "vivid" ? .vivid : .standard
+FrameStats.on = true
+func footprintMB() -> Double {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+    let kr = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+    return kr == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : 0
+}
 
 func procCPU() -> Double {
     var r = rusage(); getrusage(RUSAGE_SELF, &r)
@@ -42,11 +53,13 @@ if args.count > 2, args[1] == "play" {
     for phase in ["controls shown", "controls hidden"] {
         if phase == "controls hidden" { RunLoop.main.run(until: Date().addingTimeInterval(4)) }       // they fade after a few seconds without the mouse
         let p0 = procCPU(), m0 = mainCPU(), t0 = CACurrentMediaTime(), c0 = b.currentSeconds
+        FrameStats.counts.value = (0, 0)
         RunLoop.main.run(until: Date().addingTimeInterval(secs / 2))                                    // one call: no harness loop on the main thread
         let wall = CACurrentMediaTime() - t0
-        print(String(format: "%@ %@ | %@ | process %.1f%% of a core, main thread %.2f%% | clock moved %.1f s in %.1f s",
-                     (args[2] as NSString).lastPathComponent, String(describing: type(of: b)), phase,
-                     (procCPU() - p0) / wall * 100, (mainCPU() - m0) / wall * 100, b.currentSeconds - c0, wall))
+        let fs = FrameStats.counts.value
+        print(String(format: "%@ %@ %@ | %@ | process %.1f%% of a core, main thread %.2f%% | clock moved %.1f s in %.1f s | footprint %.0f MB | frames %d, late %d",
+                     (args[2] as NSString).lastPathComponent, String(describing: type(of: b)), HDRMode.current == .vivid ? "vivid" : "default", phase,
+                     (procCPU() - p0) / wall * 100, (mainCPU() - m0) / wall * 100, b.currentSeconds - c0, wall, footprintMB(), fs.queued, fs.late))
     }
     exit(0)
 }
