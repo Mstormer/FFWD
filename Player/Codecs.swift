@@ -163,7 +163,8 @@ enum MKVCodecs {
         guard profile >= 0 else { return nil }
         if depth == 0 { depth = profile >= 2 ? 10 : 8 }
         if chroma < 0 { chroma = 0 }
-        if level == 0 { level = t.width * t.height <= 1280 * 720 ? 31 : t.width * t.height <= 1920 * 1080 ? 41 : t.width * t.height <= 4096 * 2176 ? 51 : 61 }
+        if level == 0 { let px = t.width.multipliedReportingOverflow(by: t.height); let a = px.overflow ? Int.max : px.partialValue      // sizes are untrusted
+            level = a <= 1280 * 720 ? 31 : a <= 1920 * 1080 ? 41 : a <= 4096 * 2176 ? 51 : 61 }
         // colour: the track's Colour element first, else the bitstream's colour space
         let fromSpace = [1: 6, 2: 1, 3: 6, 4: 7, 5: 9, 7: 0][space] ?? 2
         let matrix = t.matrix != 2 ? t.matrix : fromSpace
