@@ -1576,6 +1576,18 @@ final class PlayerView: NSView {
             ffScrub(ff, duration > 0 ? max(0, min(duration - 0.001, f * duration)) : 0)
             return
         }
+        // a web video (AVPlayer, no index): paused for the drag, one quick seek in flight at a time, the exact spot when let go.
+        // An exact seek per move soon after opening made AVPlayer drop to paused for good (owner, 2026-12-12, YouTube over HLS).
+        if index == nil, dragging, let av = backend as? AVPlayerPlayback, duration > 0 {
+            let t = max(0, min(duration - 0.001, f * duration))
+            if ffDrag == nil { ffDrag = (t, av.isPlaying); av.pause() }
+            ffDrag?.at = t
+            av.scrub(to: t)
+            wakeClock()
+            controls.setTime(t, playing: ffDrag?.resume == true)
+            captionOverlay.update(time: t)
+            return
+        }
         seek(seconds: f * duration, settleAfter: nil)
     }
 

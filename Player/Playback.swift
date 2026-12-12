@@ -164,9 +164,26 @@ final class AVPlayerPlayback: Playback {
         player.playImmediately(atRate: rate)
     }
     func pause() { player.pause() }
+    private var scrubBusy = false, scrubNext: Double?
+    /// A drag on the seek bar: the newest position only, one seek at a time, to the nearest picture AVPlayer has at hand
+    /// (the exact seek comes at release). Main thread.
+    func scrub(to seconds: Double) {
+        revive()
+        if scrubBusy { scrubNext = seconds; return }
+        scrubBusy = true
+        let tol = CMTime(seconds: 0.5, preferredTimescale: 600)
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 90000), toleranceBefore: tol, toleranceAfter: tol) { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.scrubBusy = false
+                if let n = self.scrubNext { self.scrubNext = nil; self.scrub(to: n) }
+            }
+        }
+    }
     func setRate(_ r: Float) { player.defaultRate = r; if player.rate != 0 { player.rate = r } }
     func seek(to seconds: Double, completion: @escaping (Bool) -> Void) {
         revive()
+        scrubNext = nil                                  // an exact seek replaces any drag position still waiting
         let go = { [player] in
             player.seek(to: CMTime(seconds: seconds, preferredTimescale: 90000), toleranceBefore: .zero, toleranceAfter: .zero) { ok in
                 DispatchQueue.main.async { completion(ok) }
