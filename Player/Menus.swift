@@ -61,6 +61,11 @@ enum MainMenu {
                 m.addItem(item)
             }
         }
+        /// A submenu filled when it opens (menuNeedsUpdate dispatches on the unlocalized title).
+        func dynamic(_ m: NSMenu, _ title: String) {
+            let i = m.addItem(withTitle: L(title), action: nil, keyEquivalent: "")
+            let s = NSMenu(title: title); s.delegate = app; i.submenu = s
+        }
         /// A separator between groups, only when both sides have items.
         func group(_ m: NSMenu, _ groups: [() -> Void]) {
             for g in groups {
@@ -93,10 +98,7 @@ enum MainMenu {
         group(file, [
             { add(file, rows(.newRecording)) },
             { add(file, rows(.openFile, .openURL))
-              let recentItem = file.addItem(withTitle: L("Open Recent"), action: nil, keyEquivalent: "")
-              let recent = NSMenu(title: "Open Recent")
-              recent.delegate = app
-              recentItem.submenu = recent
+              dynamic(file, "Open Recent")
               add(file, rows(.openMostRecent)) },
             { add(file, rows(.addSubtitleFile)) },
             { add(file, rows(.closeWindow))
@@ -136,10 +138,7 @@ enum MainMenu {
               ])
               add(view, rows(.pictureInPicture, .airPlay)) },
             { add(view, rows(.toggleController, .pinControlBar, .togglePlaylist, .toggleInfo, .pinInfo))
-              let subsItem = view.addItem(withTitle: L("Subtitles"), action: nil, keyEquivalent: "")
-              let subs = NSMenu(title: "Subtitles")
-              subs.delegate = app
-              subsItem.submenu = subs
+              dynamic(view, "Subtitles")
               add(view, rows(.toggleSubtitles, .cycleSubtitles)) },
             { add(view, rows(.subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay)) },
             { add(view, rows(.subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize)) },
@@ -161,14 +160,8 @@ enum MainMenu {
             { add(pb, rows(.nextFrame, .previousFrame)) },
             { add(pb, rows(.toggleLoop, .toggleABLoop)) },
             { add(pb, rows(.nextChapter, .previousChapter))
-              let chItem = pb.addItem(withTitle: L("Chapters"), action: nil, keyEquivalent: "")
-              let ch = NSMenu(title: "Chapters")
-              ch.delegate = app
-              chItem.submenu = ch },
-            { let auItem = pb.addItem(withTitle: L("Audio Track"), action: nil, keyEquivalent: "")
-              let au = NSMenu(title: "Audio Track")
-              au.delegate = app
-              auItem.submenu = au
+              dynamic(pb, "Chapters") },
+            { dynamic(pb, "Audio Track")
               add(pb, rows(.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay)) },
             { add(pb, rows(.screenshot)) },
             { if !speed.items.isEmpty { pb.addItem(speedItem) } },
@@ -288,18 +281,16 @@ extension AppDelegate: NSMenuDelegate {
             }
             menu.addItem(.separator())
             menu.addItem(withTitle: L("Clear Menu"), action: #selector(clearRecents(_:)), keyEquivalent: "").target = self
-        } else if menu.title == "Subtitles" {
+        } else if ["Subtitles", "Audio Track", "Chapters"].contains(menu.title) {
             guard let view = (NSApp.mainWindow?.windowController as? PlayerWindowController)?.view else {
                 menu.addItem(withTitle: L("No Video Open"), action: nil, keyEquivalent: "").isEnabled = false
                 return
             }
-            view.fillSubtitlesMenu(menu)
-        } else if menu.title == "Audio Track" || menu.title == "Chapters" {
-            guard let view = (NSApp.mainWindow?.windowController as? PlayerWindowController)?.view else {
-                menu.addItem(withTitle: L("No Video Open"), action: nil, keyEquivalent: "").isEnabled = false
-                return
+            switch menu.title {
+            case "Subtitles": view.fillSubtitlesMenu(menu)
+            case "Chapters": view.fillChaptersMenu(menu)
+            default: view.fillAudioMenu(menu)
             }
-            if menu.title == "Chapters" { view.fillChaptersMenu(menu) } else { view.fillAudioMenu(menu) }
         }
     }
 
@@ -440,7 +431,9 @@ final class HelpWindow: NSWindowController {
             func collect(_ m: NSMenu) {
                 for i in m.items {
                     if let sub = i.submenu, !["Services", "Open Recent", "Subtitles"].contains(sub.title) { collect(sub); continue }
-                    guard !i.keyEquivalent.isEmpty, i.action != nil, !i.isHidden else { continue }
+                    guard !i.keyEquivalent.isEmpty, i.action != nil else { continue }
+                    // a hidden item is a command's second key (see add): listed beside its first; the hidden system ⌘? Help item is left out
+                    if i.isHidden && (!i.allowsKeyEquivalentWhenHidden || i.action == #selector(AppDelegate.showHelp(_:)) || !rowsHere.contains(where: { $0.title == i.title })) { continue }
                     if let n = rowsHere.firstIndex(where: { $0.title == i.title }) { rowsHere[n].keys.append(label(i)) }
                     else { rowsHere.append((i.title, [label(i)])) }
                 }

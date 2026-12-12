@@ -244,12 +244,22 @@ final class Shortcuts {
 
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
+    /// The table version the last migration step brings a saved table to; a fresh table starts there.
+    private static let currentVersion = 9
+
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
     private init() {
         let ud = UserDefaults.standard
         if let d = ud.data(forKey: "shortcuts"), let saved = try? JSONDecoder().decode([Shortcut].self, from: d) {
             items = saved.filter { $0.action != .searchSubtitles }
+            /// One migration: runs once on a table saved below version `v`, then saves it and records `v`.
+            func step(_ v: Int, _ f: (inout [Shortcut]) -> Void) {
+                guard ud.integer(forKey: "shortcutsVersion") < v else { return }
+                var merged = items; f(&merged); items = merged
+                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
+                ud.set(v, forKey: "shortcutsVersion")
+            }
             // 0.2.10 (version 2): every menu command became a row, added once to a table saved before that. A key that
             // used to be built in arrives whenever the key itself is free (0.2.10 itself skipped it if the table had the
             // same command on another key, so Play on P lost Space); one of the table's own older defaults arrives only
@@ -266,70 +276,32 @@ final class Shortcuts {
                 ud.set(2, forKey: "shortcutsVersion")
             }
             // 0.3.0 (version 3): the audio recorder's commands, each added once where its key is free
-            if ud.integer(forKey: "shortcutsVersion") < 3 {
-                var merged = items
+            step(3) { merged in
                 for def in Shortcuts.defaults where (def.action == .newRecording || def.action.isRecorder)
                     && !merged.contains(where: { $0.action == def.action || ($0.key == def.key && $0.modifiers == def.modifiers) }) { merged.append(def) }
-                items = merged
-                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
-                ud.set(3, forKey: "shortcutsVersion")
             }
             // 0.4.0 (version 4): audio track, delays, chapters, screenshot, Open URL: each added once where its key is free
-            if ud.integer(forKey: "shortcutsVersion") < 4 {
-                var merged = items
-                Shortcuts.addNewCommands(to: &merged)
-                items = merged
-                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
-                ud.set(4, forKey: "shortcutsVersion")
-            }
+            step(4) { merged in Shortcuts.addNewCommands(to: &merged) }
             // 0.4.0 (version 5, owner: new defaults for everyone): New Audio Recording moves from ⌃⌥⌘N to ⇧⌘N where it still has the old default and ⇧⌘N is free; the 0.4.0
             // commands are added again where missing and their key is free (a table saved by a test build of 0.4.0 stopped at version 4 before the later ones existed).
             // A key the user set themselves stays theirs, and a clash is won by the user's own row.
-            if ud.integer(forKey: "shortcutsVersion") < 5 {
-                var merged = items
+            step(5) { merged in
                 let ctrlOptCmd = NSEvent.ModifierFlags([.control, .option, .command]).rawValue, shiftCmd = NSEvent.ModifierFlags([.shift, .command]).rawValue
                 if let i = merged.firstIndex(where: { $0.action == .newRecording && $0.key == "n" && $0.modifiers == ctrlOptCmd }),
                    !merged.contains(where: { $0.key == "n" && $0.modifiers == shiftCmd }) { merged[i].modifiers = shiftCmd }
                 Shortcuts.addNewCommands(to: &merged)
-                items = merged
-                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
-                ud.set(5, forKey: "shortcutsVersion")
             }
             // 0.4.1 (version 6): Fit, Fill or Stretch, added once: on ⇧F where that is free, else with no key
-            if ud.integer(forKey: "shortcutsVersion") < 6 {
-                var merged = items
-                Shortcuts.addNewCommands(to: &merged) { $0.addedIn041 }
-                items = merged
-                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
-                ud.set(6, forKey: "shortcutsVersion")
-            }
+            step(6) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedIn041 } }
             // 0.4.10 (version 7): subtitle size on = - 0, added once where the keys are free
-            if ud.integer(forKey: "shortcutsVersion") < 7 {
-                var merged = items
-                Shortcuts.addNewCommands(to: &merged) { $0.addedIn0410 }
-                items = merged
-                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
-                ud.set(7, forKey: "shortcutsVersion")
-            }
+            step(7) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedIn0410 } }
             // 0.4.11 (version 8): aspect ratio overrides, added once: E cycles them where that key is free, the rest have no key
-            if ud.integer(forKey: "shortcutsVersion") < 8 {
-                var merged = items
-                Shortcuts.addNewCommands(to: &merged) { $0.addedIn0411 }
-                items = merged
-                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
-                ud.set(8, forKey: "shortcutsVersion")
-            }
+            step(8) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedIn0411 } }
             // Vivid HDR (version 9): its on/off, added once: on ⇧H where that is free, else with no key
-            if ud.integer(forKey: "shortcutsVersion") < 9 {
-                var merged = items
-                Shortcuts.addNewCommands(to: &merged) { $0.addedInVivid }
-                items = merged
-                if let e = try? JSONEncoder().encode(merged) { ud.set(e, forKey: "shortcuts") }
-                ud.set(9, forKey: "shortcutsVersion")
-            }
+            step(Self.currentVersion) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInVivid } }
         } else {
             items = Shortcuts.defaults
-            ud.set(9, forKey: "shortcutsVersion")
+            ud.set(Self.currentVersion, forKey: "shortcutsVersion")
         }
     }
 
@@ -531,7 +503,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
-        if !fitting { lastFitted = (-1, 0); fitSelectedTab() }            // a close mid-animation may have left the frame between two heights
+        if !fitting { lastFitted = 0; fitSelectedTab() }            // a close mid-animation may have left the frame between two heights
         if tabs.selectedTabViewItemIndex == 0 { general.refresh() }       // another app may have changed a default meanwhile
         if !shortcutsShown { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in guard let self, !self.shortcutsShown else { return }; self.shortcutsShown = true; self.reload() } }   // rows built a few at a time before they are needed
     }
@@ -544,14 +516,13 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
     private let pages = NSSegmentedControl()
     private static let pagesItem = NSToolbarItem.Identifier("pages")
 
-    private var lastFitted: (Int, CGFloat) = (-1, 0)
+    private var lastFitted: CGFloat = 0
     private var fitting = false
     /// The window is as tall as the selected page needs, with its top edge staying put.
     private func fitSelectedTab() {
         guard let w = window else { return }
-        let i = tabs.selectedTabViewItemIndex
         let h = Self.pageHeight(w.screen)                         // one height for every page: switching never resizes the window
-        guard h > 0, lastFitted.1 != h else { return }
+        guard h > 0, lastFitted != h else { return }
         var f = w.frame
         let newH = w.frameRect(forContentRect: NSRect(x: 0, y: 0, width: Self.width, height: h)).height
         f.origin.y += f.height - newH
@@ -559,8 +530,8 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         if w.isVisible, SettingsTabs.animates {
             fitting = true                          // recorded as done only when the animation has run out (or was cut short)
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.22; $0.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut); w.animator().setFrame(f, display: true) },
-                                                 completionHandler: { [weak self] in self?.fitting = false; self?.lastFitted = (i, h) })
-        } else { lastFitted = (i, h); w.setFrame(f, display: true) }
+                                                 completionHandler: { [weak self] in self?.fitting = false; self?.lastFitted = h })
+        } else { lastFitted = h; w.setFrame(f, display: true) }
     }
 
     /// Every page is this tall: up to 600 pt, less on a short screen; a longer page scrolls inside it.
@@ -810,7 +781,7 @@ private final class KeyRecorder: NSButton {
         super.init(frame: .zero)
         bezelStyle = .rounded
         setButtonType(.momentaryPushIn)
-        title = shortcut.label.isEmpty ? "—" : shortcut.label
+        cancel()
         target = self; action = #selector(startRecording)
         setAccessibilityLabel(L("Shortcut key"))
     }
