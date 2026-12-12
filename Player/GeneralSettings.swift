@@ -229,7 +229,7 @@ final class GeneralPane: NSObject {
         hdrPopup.addItems(withTitles: [L("Default"), L("Vivid")])
         hdrPopup.target = self; hdrPopup.action = #selector(hdrChanged)
         hdrPopup.selectItem(at: HDRMode.current.rawValue)
-        let hdrRow = NSStackView(views: [NSTextField(labelWithString: L("HDR video:")), hdrPopup])
+        let hdrRow = NSStackView(views: [NSTextField(labelWithString: L("Picture:")), hdrPopup])
         hdrRow.spacing = 8
         let hdrHint = NSTextField(wrappingLabelWithString: L("Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and shows standard video with deeper shadows and richer colour."))
         hdrHint.font = .systemFont(ofSize: 11); hdrHint.textColor = .secondaryLabelColor

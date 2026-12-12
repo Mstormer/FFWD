@@ -129,7 +129,6 @@
 "Gestures and Controls Off" = "Gesten und Steuerung aus";
 "Gestures and Controls On" = "Gesten und Steuerung ein";
 "HDR" = "HDR";
-"HDR video:" = "HDR-Video:";
 "HDR: Default" = "HDR: Standard";
 "HDR: Vivid" = "HDR: Lebendig";
 "Heavy" = "Sehr dick";
@@ -237,6 +236,7 @@
 "Picture in Picture" = "Bild-in-Bild";
 "Picture in Picture Off" = "Bild-in-Bild aus";
 "Picture in Picture needs a video with a picture" = "Bild-in-Bild braucht ein Video mit Bild";
+"Picture:" = "Bild:";
 "Picture: Fill" = "Bild: Füllen";
 "Picture: Fit" = "Bild: Einpassen";
 "Picture: Stretch" = "Bild: Strecken";

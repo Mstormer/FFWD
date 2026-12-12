@@ -129,7 +129,6 @@
 "Gestures and Controls Off" = "Gestes et commandes désactivés";
 "Gestures and Controls On" = "Gestes et commandes activés";
 "HDR" = "HDR";
-"HDR video:" = "Vidéo HDR :";
 "HDR: Default" = "HDR : par défaut";
 "HDR: Vivid" = "HDR : vif";
 "Heavy" = "Très épais";
@@ -237,6 +236,7 @@
 "Picture in Picture" = "Image dans l’image";
 "Picture in Picture Off" = "Image dans l’image désactivée";
 "Picture in Picture needs a video with a picture" = "L’image dans l’image nécessite une vidéo avec image";
+"Picture:" = "Image :";
 "Picture: Fill" = "Image : Remplir";
 "Picture: Fit" = "Image : Adapter";
 "Picture: Stretch" = "Image : Étirer";

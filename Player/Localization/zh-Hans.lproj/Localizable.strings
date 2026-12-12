@@ -129,7 +129,6 @@
 "Gestures and Controls Off" = "手势和控制已关闭";
 "Gestures and Controls On" = "手势和控制已打开";
 "HDR" = "HDR";
-"HDR video:" = "HDR 视频：";
 "HDR: Default" = "HDR：默认";
 "HDR: Vivid" = "HDR：鲜艳";
 "Heavy" = "特粗";
@@ -237,6 +236,7 @@
 "Picture in Picture" = "画中画";
 "Picture in Picture Off" = "画中画已关闭";
 "Picture in Picture needs a video with a picture" = "画中画需要带画面的视频";
+"Picture:" = "画面：";
 "Picture: Fill" = "画面：填充";
 "Picture: Fit" = "画面：适应";
 "Picture: Stretch" = "画面：拉伸";

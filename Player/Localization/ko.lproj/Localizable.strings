@@ -129,7 +129,6 @@
 "Gestures and Controls Off" = "제스처 및 제어 끔";
 "Gestures and Controls On" = "제스처 및 제어 켬";
 "HDR" = "HDR";
-"HDR video:" = "HDR 비디오:";
 "HDR: Default" = "HDR: 기본값";
 "HDR: Vivid" = "HDR: 선명하게";
 "Heavy" = "아주 굵게";
@@ -237,6 +236,7 @@
 "Picture in Picture" = "화면 속 화면";
 "Picture in Picture Off" = "화면 속 화면 끔";
 "Picture in Picture needs a video with a picture" = "화면 속 화면에는 영상이 있는 비디오가 필요합니다";
+"Picture:" = "화면:";
 "Picture: Fill" = "화면: 채우기";
 "Picture: Fit" = "화면: 맞춤";
 "Picture: Stretch" = "화면: 늘이기";
