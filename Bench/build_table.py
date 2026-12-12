@@ -1,11 +1,13 @@
 """The published comparison from barcoded runs, in the shape of the earlier table.json / averages.json:
-    python3 build_table.py OUTDIR SEEK_RUN [PLAY_RUN] [DRAG_RUN]
+    python3 build_table.py OUTDIR SEEK_RUN [PLAY_RUN] [DRAG_RUN] [POWER_RUN]
 Click and drag (and memory.tsv) come from SEEK_RUN; play 1x/4x from PLAY_RUN (default SEEK_RUN); with DRAG_RUN, drag comes
 from its hand-like drags (draghand: bursts with short holds, as a hand moves) instead of SEEK_RUN's steady drag. Every figure is
 read off the barcode on screen (analyze.py). Per clip and player: click = median of all answered clicks of all runs,
 missed = clicks with no new picture before the next click, summed over runs; the rest = median of the runs.
 Memory = app + the decoders it started, settled, from memory.tsv (one pass, two clips). Writes OUTDIR/table.json,
-averages.json (mean of the clips; memory over its two clips; missed = total) and tally.json (a lead needs > 5 %)."""
+averages.json (mean of the clips; memory over its two clips; missed = total) and tally.json (a lead needs > 5 %).
+With POWER_RUN (power.sh + power.py: powermetrics, CPU and GPU), playN_power_w = the whole Mac's power while playing minus
+the quiet-Mac reading of the same round, median of the rounds, in W (below zero reads as 0); it replaces CPU-only energy."""
 import glob, json, os, statistics, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze import summarise
@@ -13,7 +15,8 @@ FFWD = lambda p: "FFWD" if p == "Flick" else p   # results from before the renam
 
 out, seek = sys.argv[1], sys.argv[2]
 play = sys.argv[3] if len(sys.argv) > 3 else seek
-drag = sys.argv[4] if len(sys.argv) > 4 else None
+drag = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] != "-" else None
+power = sys.argv[5] if len(sys.argv) > 5 else None
 os.makedirs(out, exist_ok=True)
 CLIP = lambda v: v.replace("-bar", "").replace(".", "-")      # DJI_0894-bar.mp4 -> DJI_0894-mp4
 acc = {}
@@ -33,6 +36,15 @@ for f in sorted(files):
         put(v, p, sc + "_cpu_pct", r["cpu_pct"]); put(v, p, sc + "_joules", r["energy_j_per_10s"])
         put(v, p, sc + "_dropped_pct", r["dropped_pct"] or 0.0)
         put(v, p, sc + "_speed", r["speed_ratio"] * r["rate"])
+if power:
+    P = json.load(open(os.path.join(power, "power.json")))
+    quiet = {r["rep"]: r for r in P.get("idle", [])}
+    for key, runs in P.items():
+        if key == "idle": continue
+        p, rest = key.split("-", 1); v, sc = rest.rsplit("-", 1)            # FFWD-DJI_0705-bar-play1
+        for r in runs:
+            q = quiet.get(r["rep"]) or min(quiet.values(), key=lambda x: abs(x["rep"] - r["rep"]))
+            put(v + ".mp4", FFWD(p), sc + "_power_w", max(0.0, (r["comb"] - q["comb"]) / 1000))
 mem = os.path.join(seek, "memory.tsv")
 if os.path.exists(mem):
     for line in open(mem).read().splitlines()[1:]:
@@ -50,8 +62,8 @@ for p in ("FFWD", "IINA", "VLC"):
     keys = {k for c in T.values() for k in c.get(p, {}) if k != "n"}
     A[p] = {k: (sum(T[c][p][k] for c in T if k in T[c][p]) if k in ("click_missed", "clicks") else
                 round(statistics.mean(T[c][p][k] for c in T if k in T[c][p]), 2)) for k in sorted(keys)}
-LOW = {"click_first_ms", "click_missed", "drag_freeze_ms", "play1_cpu_pct", "play1_joules", "play4_cpu_pct",
-       "play4_joules", "play4_dropped_pct", "mem_none_mb", "mem_drag_mb"}
+LOW = {"click_first_ms", "click_missed", "drag_freeze_ms", "play1_cpu_pct", "play4_cpu_pct",
+       "play4_dropped_pct", "mem_none_mb", "mem_drag_mb"} | ({"play1_power_w", "play4_power_w"} if power else {"play1_joules", "play4_joules"})
 HIGH = {"drag_pps", "play4_speed"}
 tally = {"FFWD": 0, "IINA": 0, "VLC": 0, "even": 0}
 for c in list(T) + ["avg"]:

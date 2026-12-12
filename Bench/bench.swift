@@ -557,19 +557,23 @@ Task.detached {
         tap(49)                                                     // Space: play
         log("playStart")
         sleep(0.8)                                                  // let playback settle before measuring
+        // BENCH_NOCAPTURE (power runs): the screen capture stops before the measured stretch; it would add GPU and
+        // WindowServer work of its own (240 captures a second) to every player's reading
+        if ProcessInfo.processInfo.environment["BENCH_NOCAPTURE"] != nil { try? await stream.stopCapture(); sleep(1.0) }
         let ps = pids()
         let before = ps.map(usage)
-        log("measureStart")
-        sleep(10.0)
+        let secs = Double(ProcessInfo.processInfo.environment["BENCH_PLAYSECS"] ?? "") ?? 10
+        log("measureStart", ["epoch": Date().timeIntervalSince1970])
+        sleep(secs)
         let after = ps.map(usage)
-        log("measureEnd")
+        log("measureEnd", ["epoch": Date().timeIntervalSince1970])
         if ProcessInfo.processInfo.environment["BENCH_KEEP"] == nil { tap(49) }   // kept open for a memory sample: keep playing
         var appCPU = 0.0, vtCPU = 0.0, appJ = 0.0, vtJ = 0.0
         for (i, pid) in ps.enumerated() {
             let c = after[i].cpu - before[i].cpu, j = (after[i].nj - before[i].nj) / 1e9
             if pid == app.processIdentifier { appCPU += c; appJ += j } else { vtCPU += c; vtJ += j }
         }
-        result["playback"] = ["rate": rate, "seconds": 10, "appCPU": appCPU, "vtCPU": vtCPU, "appJoules": appJ, "vtJoules": vtJ,
+        result["playback"] = ["rate": rate, "seconds": secs, "appCPU": appCPU, "vtCPU": vtCPU, "appJoules": appJ, "vtJoules": vtJ,
                               "decoders": ps.count - 1, "otherDecoders": decoderPIDs().filter { preexistingDecoders.contains($0) }.count]
         sleep(0.3)
     case "ui":

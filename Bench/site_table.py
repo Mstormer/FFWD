@@ -11,11 +11,11 @@ ROWS = [("click_first_ms", "Click the seek bar: new picture on screen", "ms", Tr
         ("drag_pps", "Drag the playhead: new positions shown per second", "", False),
         ("drag_freeze_ms", "Drag the playhead: longest freeze", "ms", True),
         ("play1_cpu_pct", "Play at 1×: CPU, app and its video decoder", "%", True),
-        ("play1_joules", "Play at 1×: CPU energy per 10 s", "J", True),
+        ("play1_power_w", "Play at 1×: power added, CPU and GPU", "W", True),
         ("play4_speed", "Play at 4×: speed the video actually kept", "×", False),
         ("play4_dropped_pct", "Play at 4×: frames skipped", "%s", True),
         ("play4_cpu_pct", "Play at 4×: CPU, app and its video decoder", "%", True),
-        ("play4_joules", "Play at 4×: CPU energy per 10 s", "J", True),
+        ("play4_power_w", "Play at 4×: power added, CPU and GPU", "W", True),
         ("mem_none_mb", "Memory: opened, paused*", "MB", True),
         ("mem_drag_mb", "Memory: 6 s after a drag*", "MB", True)]
 CLIPS = [("DJI_0894-mp4", "Sunrise coast", "H.264, 4K30, 93 Mb/s"), ("DJI_0705-mp4", "Cliffs", "H.264, 4K30, 93 Mb/s"),
@@ -25,6 +25,7 @@ def fmt(v, u):
     if u == "%": return f"{v:.1f} %"
     if u == "%s": return f"{v:.1f} %" if v >= 1 or v == 0 else f"{v:.2f} %"
     if u == "J": return f"{v:.2f} J"
+    if u == "W": return f"{v:.2f} W"
     if u == "×": return f"{v:.2f}×"
     return f"{v:.0f}" if (v >= 100 or v == int(v)) else f"{v:.1f}"
 def body(src, head, note):
