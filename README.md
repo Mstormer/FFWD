@@ -112,7 +112,7 @@ Every command has a row in Settings (⌘,), where you can change its key, add mo
 | `,` / `.` | Step one frame back / forward |
 | `[` / `]` | Slower / faster by one step; 1–4 set 1×–4×; ⌫ is normal speed |
 | ↑ / ↓ | Volume, up to 200% (past 100% is FFWD's own gain behind a limiter; the Mac's volume is never touched); M mutes; double-click the volume slider for 100% |
-| F or ⌘F | Full screen |
+| F or ⌘F | Full screen (or double-click the video; a single click plays or pauses) |
 | ⌘= / ⌘− | Bigger / smaller: the window grows until it fills the screen, then the picture zooms in (and back) |
 | ⌘0 | Whole picture (zoom back to 1×) |
 

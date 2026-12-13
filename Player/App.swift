@@ -2422,10 +2422,26 @@ final class PlayerView: NSView {
         else { super.keyDown(with: e) }
     }
 
-    /// A double-click: full screen, or out of Picture in Picture back to the window as it was.
+    /// A double-click: full screen, or out of Picture in Picture back to the window as it was. A single click plays or pauses
+    /// (owner 2026-12-12, as in VLC, IINA and QuickTime), once the double-click time has passed with no second click, the button
+    /// up and neither the window nor a zoomed picture moved: a drag is never a click. Clicks on the control bar and other
+    /// overlays never reach this view.
     override func mouseDown(with e: NSEvent) {
-        if e.clickCount == 2 { if gesturesLocked { return }; if inPiP { onTogglePiP?() } else { window?.toggleFullScreen(nil) } } else { super.mouseDown(with: e) }
+        clickWork?.cancel(); clickWork = nil
+        if e.clickCount == 2 { if gesturesLocked { return }; if inPiP { onTogglePiP?() } else { window?.toggleFullScreen(nil) }; return }
+        if e.clickCount == 1, !gesturesLocked, backend != nil {
+            let origin = window?.frame.origin, pan = picturePan
+            let w = DispatchWorkItem { [weak self] in
+                guard let self, !self.tornDown, NSEvent.pressedMouseButtons & 1 == 0,
+                      self.window?.frame.origin == origin, self.picturePan == pan else { return }
+                self.togglePlay()
+            }
+            clickWork = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: w)
+        }
+        super.mouseDown(with: e)
     }
+    private var clickWork: DispatchWorkItem?
     /// Full screen from Picture in Picture: back to the window first (the small floating window can't go full screen).
     private func goFullScreen() {
         if inPiP { onTogglePiP?() }
