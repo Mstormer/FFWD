@@ -7,6 +7,43 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.5.0</title>
+      <pubDate>Sun, 13 Dec 2026 04:42:46 +0000</pubDate>
+      <sparkle:version>31</sparkle:version>
+      <sparkle:shortVersionString>0.5.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Play to two headphones at once</h3>
+<p>Playback › Sound Output lists every speaker and headphone. Tick two or more, such as two sets of Bluetooth headphones, and FFWD plays to all of them, with no setup in Audio MIDI Setup.</p>
+<h3>Zoom into the picture</h3>
+<p>Spread two fingers, or press ⌘=, and the window grows to fill the screen, then the picture zooms in. Drag or swipe to move around; pinch in or press ⌘− to come back, ⌘0 for the whole picture.</p>
+<h3>ProRes RAW looks right</h3>
+<p>ProRes RAW clips are tone-mapped the way QuickTime shows them, instead of looking washed out with blown highlights.</p>
+<h3>Blu-ray and DVD subtitles in MKV</h3>
+<p>Picture subtitles (PGS, DVD and DVB) in MKV files are now shown.</p>
+<h3>A second look for the controls</h3>
+<p>Settings › Appearance offers the FFWD style: the speed and the played part of the seek bar in FFWD’s coral, like the browser extension.</p>
+<h3>Play on through a folder</h3>
+<p>Turn on “Autoplay next video in folder” in Settings › General, and when a video ends FFWD opens the next one beside it.</p>
+<h3>Add-ons</h3>
+<p>Settings › Add-ons installs the browser extensions, the Alfred recording workflow and yt-dlp.</p>
+<ul>
+<li>F or ⌘F for full screen</li>
+<li>Right-click pauses and shows the menu; right-click again plays</li>
+<li>A quality menu for streams</li>
+<li>The info panel scrolls when it lists many tracks</li>
+<li>A clear message when subtitles can't be shown</li>
+<li>Help › Submit Bug Report… prepares a report file you can attach if FFWD hangs or won't quit</li>
+<li>Q and W go to the previous and next video</li>
+<li>With several outputs ticked, all of them play, at the same volume</li>
+<li>A two-finger swipe either seeks or changes the volume, never both</li>
+<li>No sound-only symbol over web videos</li>
+<li>The Playback menu lists the 10-second skips; the other skips moved to Playback › Skip</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.5.0-update.zip" type="application/zip" sparkle:edSignature="sNApXagH/p1/OaYT4DNvHBzaSoaeaelo2X9I+Ai1ARSlwVnOr6aYH7JSYrdJeyGopeLM2NuMEyED7dxa4qlpCA==" length="17430052"/>
+    </item>
+    <item>
       <title>Version 0.4.13</title>
       <pubDate>Fri, 11 Dec 2026 23:59:03 +0000</pubDate>
       <sparkle:version>29</sparkle:version>
