@@ -34,6 +34,25 @@ if let q = ProcessInfo.processInfo.environment["WEBDRAG_QUALITY"], let av = b as
     }
     exit(0)
 }
+// WEBRATE=3,4: plays 12 s at 1x so HD loads, then 30 s at each rate, reporting quality, buffer, waits, dropped frames
+if let rs = ProcessInfo.processInfo.environment["WEBRATE"], let av = b as? AVPlayerPlayback, let p = av.player as AVPlayer?, let it = p.currentItem {
+    var waits = 0; let o = p.observe(\.timeControlStatus) { pl, _ in if pl.timeControlStatus == .waitingToPlayAtSpecifiedRate { waits += 1 } }
+    if ProcessInfo.processInfo.environment["NOWAIT"] != nil { p.automaticallyWaitsToMinimizeStalling = false }
+    if ProcessInfo.processInfo.environment["SPECTRAL"] != nil { it.audioTimePitchAlgorithm = .spectral }
+    if ProcessInfo.processInfo.environment["VARISPEED"] != nil { it.audioTimePitchAlgorithm = .varispeed }
+    b.setRate(1); spin(12)
+    for r in rs.split(separator: ",").compactMap({ Float($0) }) {
+        let t0 = b.currentSeconds, d0 = it.accessLog()?.events.reduce(0) { $0 + $1.numberOfDroppedVideoFrames } ?? 0; waits = 0
+        b.setRate(r)
+        for k in 1...6 { spin(5)
+            let ahead = it.loadedTimeRanges.map { $0.timeRangeValue }.first { $0.containsTime(p.currentTime()) }.map { $0.end.seconds - p.currentTime().seconds } ?? 0
+            let dropped = (it.accessLog()?.events.reduce(0) { $0 + $1.numberOfDroppedVideoFrames } ?? 0) - d0
+            print(String(format: "  %.0fx %2ds %dp %.0f kbps ahead %.1f s waits %d dropped %d", r, k*5, av.playingHeight, (it.accessLog()?.events.last?.indicatedBitrate ?? 0)/1000, ahead, waits, dropped)) }
+        print(String(format: "rate %.0f: %.2fx actual", r, (b.currentSeconds - t0) / 30))
+        b.setRate(1); spin(3)
+    }
+    _ = o; exit(0)
+}
 let scrubber = (Mirror(reflecting: wc.view).children.first { $0.label == "controls" }?.value as? ControlBar)!.scrubber
 var late = 0.0
 func tick(_ s: Double) { let t0 = CACurrentMediaTime(); spin(s); late = max(late, CACurrentMediaTime() - t0 - s) }

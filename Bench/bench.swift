@@ -560,6 +560,15 @@ Task.detached {
         // BENCH_NOCAPTURE (power runs): the screen capture stops before the measured stretch; it would add GPU and
         // WindowServer work of its own (240 captures a second) to every player's reading
         if ProcessInfo.processInfo.environment["BENCH_NOCAPTURE"] != nil { try? await stream.stopCapture(); sleep(1.0) }
+        // BENCH_FULLSCREEN (power runs, 2026-12-13, after a reader's point that drawing cost scales with pixels): every player
+        // full screen on the same display for the measured stretch, through the window's own AXFullScreen, then back.
+        let fullScreen = !(ProcessInfo.processInfo.environment["BENCH_FULLSCREEN"] ?? "").isEmpty
+        func setFull(_ on: Bool) {
+            let ax = AXUIElementCreateApplication(app.processIdentifier); var v: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(ax, kAXWindowsAttribute as CFString, &v) == .success, let w = (v as? [AXUIElement])?.first else { return }
+            AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, (on ? kCFBooleanTrue : kCFBooleanFalse)!)
+        }
+        if fullScreen { setFull(true); sleep(3.0); log("fullScreen") }
         let ps = pids()
         let before = ps.map(usage)
         let secs = Double(ProcessInfo.processInfo.environment["BENCH_PLAYSECS"] ?? "") ?? 10
@@ -567,6 +576,7 @@ Task.detached {
         sleep(secs)
         let after = ps.map(usage)
         log("measureEnd", ["epoch": Date().timeIntervalSince1970])
+        if fullScreen { setFull(false); sleep(2.0) }
         if ProcessInfo.processInfo.environment["BENCH_KEEP"] == nil { tap(49) }   // kept open for a memory sample: keep playing
         var appCPU = 0.0, vtCPU = 0.0, appJ = 0.0, vtJ = 0.0
         for (i, pid) in ps.enumerated() {

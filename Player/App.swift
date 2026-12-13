@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        if Bundle.main.bundleIdentifier != nil { DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5) { WebCache.prune() } }   // old saved web videos go
         buildMenu()
         let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }
         if !args.isEmpty { open(args.map { URL(fileURLWithPath: $0) }) }
@@ -300,6 +301,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             self.play(0, autoplay: true)
         }
         v.onInfoToggled = { [weak self] on in self?.infoShown = on }
+        v.onWebCached = { [weak self, weak v] in guard let self, self.view === v else { return }; self.reopen(audio: nil) }
         v.pipOn = { [weak self] in self?.inPiP ?? false }
         v.onTogglePiP = { [weak self] in self?.togglePiP() }
         v.gesturesLocked = pipLocked
@@ -475,7 +477,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     func windowWillEnterFullScreen(_ n: Notification) { window?.resizeIncrements = NSSize(width: 1, height: 1) }   // clears contentAspectRatio
     func windowDidExitFullScreen(_ n: Notification) { view.fitWindow() }
     func windowDidFailToEnterFullScreen(_ w: NSWindow) { view.fitWindow() }
-    func windowWillClose(_ n: Notification) { rememberSize(); view.teardown(); onClose?() }
+    func windowWillClose(_ n: Notification) { rememberSize(); if let p = view.webPage { WebCache.windowClosed(p) }; view.teardown(); onClose?() }
     func windowDidEndLiveResize(_ n: Notification) { rememberSize() }
     /// A size the user chose, not full screen or Picture in Picture; the height follows each video's shape.
     private func rememberSize() {
@@ -735,6 +737,28 @@ final class PlayerView: NSView {
     var onReopen: ((_ audio: Int) -> Void)?
     /// The title yt-dlp found for a web page (shown instead of the address).
     private(set) var resolvedTitle: String?
+    /// The web page this view plays (streamed, or from its cached file), for WebCache.
+    private(set) var webPage: URL?
+    private var cacheTitle = ""
+    /// The page's file is ready: the window reopens it there, at the same spot (PlayerWindowController).
+    var onWebCached: (() -> Void)?
+    /// A stream is playing: download it, hold the speed at 2× meanwhile (AVPlayer stalls above that), and switch when it is on disk.
+    private func cacheWhileStreaming(_ av: AVPlayerPlayback, tries: Int = 0) {
+        guard let page = webPage, WebCache.enabled, YTDLP.executable != nil, !forceAVPlayer else { return }
+        // an HLS asset often reports no length until its item is ready: ask the item for up to 15 s; a live stream (no length) is never saved
+        guard duration > 0 || (av.player.currentItem?.duration.seconds).map({ $0.isFinite && $0 > 0 }) == true else {
+            if tries < 30, !tornDown { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak av] in if let av { self?.cacheWhileStreaming(av, tries: tries + 1) } } }
+            else { Trace.log("webcache: not started (no length)") }
+            return
+        }
+        av.maxRate = 2
+        WebCache.fetch(page, title: cacheTitle) { [weak self, weak av] file in
+            guard let self, !self.tornDown else { return }
+            av?.maxRate = 0
+            if file != nil { self.onWebCached?() }
+            else if self.rate > 2 { self.flash(self.status, L("Couldn't keep this video on disk: it plays at up to 2×"), width: 440) }
+        }
+    }
     /// Reopen through AVPlayer (AirPlay needs it), then show the AirPlay menu.
     var onReopenAV: ((_ then: AVThen) -> Void)?
     enum AVThen { case airPlay }
@@ -1029,6 +1053,11 @@ final class PlayerView: NSView {
 
     func load(_ url: URL) {
         loadedURL = url
+        // a web page FFWD has on disk plays from the file, through FFWD's own player (WebCache); `page` stays its key
+        let page = url
+        let cached = url.isFileURL ? nil : WebCache.hit(page)
+        let url = cached?.file ?? page
+        if let cached { resolvedTitle = cached.title; webPage = page; window?.title = cached.title }
         // a slow open (a file on a network drive, a big index to read) says so after a moment instead of a silent black window
         openingNotice = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -1046,7 +1075,9 @@ final class PlayerView: NSView {
             // AVFoundation plays MPEG program/transport streams too, but its pictures can't be retagged (they
             // look washed out, see DisplayTone): with video they go to FFmpeg; sound alone stays here
             let remote = !url.isFileURL                        // http(s) and HLS: AVFoundation only
+            let t0 = CACurrentMediaTime()
             if remote, (try? await asset.load(.isPlayable)) != true {
+                Trace.log(String(format: "web: isPlayable no after %.1f s", CACurrentMediaTime() - t0))
                 // a web page (YouTube…): the user's own yt-dlp finds the stream behind it, if they have one
                 guard YTDLP.executable != nil else {
                     openFailed = true; flash(status, L("This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links."), hold: true, width: 480); return
@@ -1060,7 +1091,8 @@ final class PlayerView: NSView {
                     if a.runModal() != .alertFirstButtonReturn { openFailed = true; flash(status, L("Not opened: the page needs yt-dlp"), hold: true, width: 400); return }
                 }
                 flash(status, L("Finding the video…"), hold: true)
-                if let found = await YTDLP.resolve(url) { asset = AVURLAsset(url: found.url); resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0 }
+                let t1 = CACurrentMediaTime(); defer { Trace.log(String(format: "web: yt-dlp %.1f s", CACurrentMediaTime() - t1)) }
+                if let found = await YTDLP.resolve(url) { asset = AVURLAsset(url: found.url); resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0; webPage = page; cacheTitle = found.title }
                 else if !tornDown { openFailed = true; flash(status, L("yt-dlp couldn't find a video at this address"), hold: true, width: 420); return }
             }
             let hasVideo = (try? await asset.loadTracks(withMediaType: .video))?.isEmpty == false
@@ -1098,6 +1130,7 @@ final class PlayerView: NSView {
                     if remote { controls.setQuality(StreamQuality.name(av.maxHeight)) }     // a stream: the quality button
                     let d = (try? await asset.load(.duration).seconds) ?? 0
                     duration = d.isFinite ? d : 0              // a live stream has no length
+                    if remote { cacheWhileStreaming(av) }
                     if let g = try? await asset.loadMediaSelectionGroup(for: .audible), g.options.count > 1 {
                         av.audibleGroup = g
                         audioNames = g.options.enumerated().map { "\($0 + 1). \($1.displayName)" }
@@ -1184,7 +1217,7 @@ final class PlayerView: NSView {
             fitWindow()
             controls.duration = duration
             applyChapterMarks()
-            let remembered = PlaybackMemory.delays(for: url)
+            let remembered = PlaybackMemory.delays(for: page)
             audioDelay = remembered.audio; subtitleDelay = remembered.subtitle
             captionOverlay.delay = subtitleDelay
             if audioDelay != 0, backend.supportsAudioDelay { backend.setAudioDelay(audioDelay) }
@@ -1193,8 +1226,8 @@ final class PlayerView: NSView {
             tick()
             controls.setRate(rate)
             backend.setRate(rate)
-            if startAt == nil, let h = PlayerView.handoffStart.removeValue(forKey: url) { startAt = h }   // continues where the browser paused
-            if let t = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: url, duration: duration) : nil) {
+            if startAt == nil, let h = PlayerView.handoffStart.removeValue(forKey: page) { startAt = h }   // continues where the browser paused
+            if let t = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: duration) : nil) {
                 // where it was left last time (or where the video was when it was reopened for another audio track)
                 let resuming = startAt == nil
                 controls.setTime(t, playing: !startPaused)
@@ -1709,6 +1742,7 @@ final class PlayerView: NSView {
         nowPlayingChanged()
         volumeBadge.hide()
         flash(hud, PlayerView.label(r), width: speedBadgeWidth)
+        if r > 2, let av = backend as? AVPlayerPlayback, av.maxRate > 0 { flash(status, L("Plays at 2× until the video is downloaded for faster speeds…"), width: 460) }
     }
 
     /// The speed badge keeps one width, just wider than its longest label ("0.25×"), so it doesn't jump.

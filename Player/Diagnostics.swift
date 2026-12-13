@@ -98,6 +98,7 @@ enum Diagnostics {
             text += "\n===== \(title): \(url.lastPathComponent) =====\n" + String(decoding: d.suffix(limit), as: UTF8.self) + "\n"
         }
         let own = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !$0.hasPrefix("report-") }.sorted(by: >)
+        text += AudioReport.text()
         own.forEach { add("FFWD record", folder.appendingPathComponent($0)) }
         let since = Date().addingTimeInterval(-30 * 86400)
         let reports = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/DiagnosticReports")
@@ -111,6 +112,71 @@ enum Diagnostics {
         let out = folder.appendingPathComponent("report-\(stamp()).txt")
         guard (try? text.write(to: out, atomically: true, encoding: .utf8)) != nil else { return nil }
         prune()
+        return out
+    }
+}
+
+import CoreAudio
+
+/// The sound devices and who is using them, for the bug report (a user, 2026-12: macOS showed the microphone in use while
+/// FFWD only played a video). Written when the report is made, so choosing Submit Bug Report while the indicator shows
+/// catches that moment. Read only: nothing is opened or started.
+enum AudioReport {
+    private static func get<T>(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, empty: T) -> T {
+        var a = AudioObjectPropertyAddress(mSelector: sel, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+        var v = empty, size = UInt32(MemoryLayout<T>.size)
+        return AudioObjectGetPropertyData(obj, &a, 0, nil, &size, &v) == noErr ? v : empty
+    }
+    private static func list(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> [AudioObjectID] {
+        var a = AudioObjectPropertyAddress(mSelector: sel, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(obj, &a, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        return AudioObjectGetPropertyData(obj, &a, 0, nil, &size, &ids) == noErr ? ids : []
+    }
+    private static func string(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector) -> String {
+        var a = AudioObjectPropertyAddress(mSelector: sel, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var s: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(obj, &a, 0, nil, &size, &s) == noErr, let v = s?.takeRetainedValue() else { return "" }
+        return v as String
+    }
+    private static let system = AudioObjectID(kAudioObjectSystemObject)
+    private static func name(_ d: AudioObjectID) -> String { let n = string(d, kAudioObjectPropertyName); return n.isEmpty ? "device \(d)" : n }
+
+    static func text() -> String {
+        var out = "\n===== Sound devices (at the moment of this report) =====\n"
+        let defIn: AudioObjectID = get(system, kAudioHardwarePropertyDefaultInputDevice, empty: 0)
+        let defOut: AudioObjectID = get(system, kAudioHardwarePropertyDefaultOutputDevice, empty: 0)
+        for d in list(system, kAudioHardwarePropertyDevices) {
+            let ins = !list(d, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput).isEmpty
+            let outs = !list(d, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput).isEmpty
+            let busy: UInt32 = get(d, kAudioDevicePropertyDeviceIsRunningSomewhere, empty: 0)
+            var tags = [String]()
+            if ins { tags.append(d == defIn ? "input (default)" : "input") }
+            if outs { tags.append(d == defOut ? "output (default)" : "output") }
+            if busy != 0 { tags.append("in use") }
+            out += "- \(name(d)): \(tags.joined(separator: ", "))\n"
+        }
+        out += "\n===== Apps using sound =====\n"
+        let me = getpid()
+        var anyInput = false
+        for p in list(system, kAudioHardwarePropertyProcessObjectList) {
+            let pid: pid_t = get(p, kAudioProcessPropertyPID, empty: 0)
+            let inRun: UInt32 = get(p, kAudioProcessPropertyIsRunningInput, empty: 0)
+            let outRun: UInt32 = get(p, kAudioProcessPropertyIsRunningOutput, empty: 0)
+            guard inRun != 0 || outRun != 0 || pid == me else { continue }
+            let id = string(p, kAudioProcessPropertyBundleID)
+            let who = pid == me ? "FFWD (this app)" : (id.isEmpty ? "process \(pid)" : id)
+            var parts = [String]()
+            if inRun != 0 {
+                anyInput = true
+                let devs = list(p, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput).map(name)
+                parts.append("INPUT running" + (devs.isEmpty ? "" : " on " + devs.joined(separator: ", ")))
+            }
+            if outRun != 0 { parts.append("output running") }
+            out += "- \(who): \(parts.isEmpty ? "no input, no output" : parts.joined(separator: "; "))\n"
+        }
+        if !anyInput { out += "No app is taking sound input.\n" }
         return out
     }
 }

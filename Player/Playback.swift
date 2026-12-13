@@ -166,7 +166,13 @@ final class AVPlayerPlayback: Playback {
     }
     var isMuted: Bool { get { player.isMuted } set { player.isMuted = newValue } }
 
-    func play(rate: Float) {
+    /// Highest speed to play at (0 = any): a web stream stalls above 2× in AVPlayer, so it plays at 2× until its file is cached.
+    var maxRate: Float = 0 { didSet { if player.rate != 0 { player.rate = capped(wanted) } } }
+    private var wanted: Float = 1
+    private func capped(_ r: Float) -> Float { maxRate > 0 ? min(r, maxRate) : r }
+    func play(rate r: Float) {
+        wanted = r
+        let rate = capped(r)
         if isSuspended {
             revive()
             player.seek(to: savedTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
@@ -204,7 +210,7 @@ final class AVPlayerPlayback: Playback {
             }
         }
     }
-    func setRate(_ r: Float) { player.defaultRate = r; if player.rate != 0 { player.rate = r } }
+    func setRate(_ r: Float) { wanted = r; player.defaultRate = capped(r); if player.rate != 0 { player.rate = capped(r) } }
     func seek(to seconds: Double, completion: @escaping (Bool) -> Void) {
         revive()
         scrubNext = nil                                  // an exact seek replaces any drag position still waiting
