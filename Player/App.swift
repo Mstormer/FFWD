@@ -1513,6 +1513,7 @@ final class PlayerView: NSView {
     /// from the picture on screen (which lags while seeks land, so a swipe used to lose most of its travel).
     /// The controls stay up until it ends.
     private var swipeTarget: (seconds: Double, at: CFTimeInterval)?
+    var scrollAxis: NSUserInterfaceLayoutOrientation?     // the direction a two-finger gesture started in
 
     /// The time of the picture on screen (the scrubbed frame while seeking, else the player's clock).
     private var shownSeconds: Double { currentFrame.flatMap { index?.seconds($0) } ?? backend?.currentSeconds ?? 0 }
@@ -2438,7 +2439,15 @@ final class PlayerView: NSView {
         // Fingers up: the trackpad sends momentum events only after a real flick, so wait a beat for them (each one replaces this) and settle if none come, as letting go of the scrub bar does.
         if e.phase.contains(.ended) || e.phase.contains(.cancelled), swipeTarget != nil { endSwipe(after: 0.07) }
         if e.momentumPhase.contains(.ended) || e.momentumPhase.contains(.cancelled), swipeTarget != nil { endSwipe(after: 0) }      // the coasting is over
-        if abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) {
+        // One gesture does one thing (owner 2026-12-12: a diagonal swipe seeked and changed the volume at once): the direction of
+        // its first movement decides, held through the fingers' lift and the coasting. A mouse wheel (no phases) decides per notch.
+        if e.phase.contains(.began) || e.phase.contains(.mayBegin) { scrollAxis = nil }
+        let gesture = !e.phase.isEmpty || !e.momentumPhase.isEmpty
+        if scrollAxis == nil || !gesture, e.scrollingDeltaX != 0 || e.scrollingDeltaY != 0 {
+            scrollAxis = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? .horizontal : .vertical
+        }
+        if scrollAxis == .horizontal {
+            guard e.scrollingDeltaX != 0 else { return }
             let right = Double(e.isDirectionInvertedFromDevice ? e.scrollingDeltaX : -e.scrollingDeltaX)
             let track = Double(max(200, controls.scrubber.frame.width))
             swipe(right * (e.hasPreciseScrollingDeltas ? min(0.5, max(0.05, duration / (track * 1.5))) : 5))

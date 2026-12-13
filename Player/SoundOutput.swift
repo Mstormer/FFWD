@@ -11,7 +11,7 @@ enum SoundOutput {
     static let key = "soundOutputs"
     struct Device { let id: AudioDeviceID; let uid: String; let name: String; let bluetooth: Bool }
 
-    private static let aggregateUID = "com.amplifyinteractions.ffwd.output"
+    private static let aggregateUID = "com.amplifyinteractions.ffwd.output.\(ProcessInfo.processInfo.processIdentifier)"   // one per process: a second FFWD or a harness would otherwise be refused (kAudioHardwareIllegalOperationError)
     private static var aggregate: (id: AudioDeviceID, uids: [String])?
 
     /// The devices chosen, by UID, in the order they were picked (empty: the Mac's own output).
