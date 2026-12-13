@@ -1168,7 +1168,7 @@ final class PlayerView: NSView {
             backend.layer.frame = videoHost.bounds
             videoHost.addSublayer(backend.layer)
             applyVideoFit()
-            if size.width == 0 { showSoundArt() }
+            if size.width == 0, url.isFileURL { showSoundArt() }     // a web video has no size yet when it opens (owner saw the waveform over YouTube, 2026-12-12)
             CATransaction.commit()
             videoSize = size
             fitWindow()
