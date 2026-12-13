@@ -157,7 +157,12 @@ enum MainMenu {
         ])
         group(pb, [
             { add(pb, rows(.playPause)) },
-            { add(pb, rows(.advance, .rewind) { ($0.row.value, $0.action == .rewind ? 1 : 0) < ($1.row.value, $1.action == .rewind ? 1 : 0) }) },
+            // only the 10-second skips are listed (owner 2026-12-12: ten skip items were too many); the other skip keys stay as
+            // hidden items so they still work. With no 10-second row, the shortest skips are listed instead.
+            { let skips = rows(.advance, .rewind) { ($0.row.value, $0.action == .rewind ? 1 : 0) < ($1.row.value, $1.action == .rewind ? 1 : 0) }
+              let keep = skips.contains { $0.row.value == 10 } ? 10 : skips.first?.row.value
+              add(pb, skips)
+              for (e, item) in zip(skips, pb.items.suffix(skips.count)) where e.row.value != keep { item.isHidden = true; item.allowsKeyEquivalentWhenHidden = true } },
             { add(pb, rows(.nextFrame, .previousFrame)) },
             { add(pb, rows(.toggleLoop, .toggleABLoop)) },
             { add(pb, rows(.nextChapter, .previousChapter))
