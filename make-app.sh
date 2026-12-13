@@ -64,6 +64,36 @@ DAV1DVER=$(sed -n 's/^VER=//p' Tools/build-dav1d.sh)
 cp "Extras/FFWD Recording.alfredworkflow" $APP/Contents/Resources/    # Settings › Add-ons installs it into Alfred
 EXT=${FFWD_EXTENSION_DIR:-../FFWD-Browser-Extension}               # the browser extension's build (python3 build.py there), for Settings › Add-ons
 if [[ -f $EXT/native/host.py ]]; then
+  # Every build embeds the extension as its source stands now (owner, 2026-12-13: an old copy must never ship in a new version).
+  # Chrome and the folders are remade from source each time; the Safari app is rebuilt when its files or signature are behind;
+  # the Firefox .xpi can only be signed by Mozilla, so a build with one that is behind warns, and a release build stops.
+  python3 $EXT/build.py
+  ext_same() {   # $1 = a folder of built extension files, $2 = the folder made from source: same files, apart from the manifest's version
+    diff -rq -x manifest.json -x META-INF -x .amo-upload-uuid -x .DS_Store -x _CodeSignature "$1" "$2" >/dev/null &&
+      python3 -c 'import json,sys; a,b=[json.load(open(f+"/manifest.json")) for f in sys.argv[1:3]]; a.pop("version",0); b.pop("version",0); sys.exit(a!=b)' "$1" "$2"
+  }
+  SAFARI="$EXT/build/Safari-App/FFWD Extension.app"
+  SAFARI_RES="$SAFARI/Contents/PlugIns/FFWD Extension Extension.appex/Contents/Resources"
+  safari_ok() {
+    [[ -d $SAFARI_RES ]] && ext_same "$SAFARI_RES" $EXT/build/Safari || return 1
+    [[ -z $FFWD_SIGN_IDENTITY ]] || codesign -dvv "$SAFARI" 2>&1 | grep -qF "Authority=$FFWD_SIGN_IDENTITY"
+  }
+  if ! safari_ok; then
+    echo "make-app: the Safari extension is behind its source (or signed differently): rebuilding it"
+    TEAM=${${FFWD_SIGN_IDENTITY##*\(}%\)*}
+    CODE_SIGN_IDENTITY=${FFWD_SIGN_IDENTITY:--} DEVELOPMENT_TEAM=${FFWD_SIGN_IDENTITY:+$TEAM} bash $EXT/native/build-safari.sh
+    safari_ok || { echo "make-app: the rebuilt Safari extension still differs from its source" >&2; exit 1; }
+  fi
+  XPI=$EXT/build/FFWD-Firefox.xpi
+  if [[ -f $XPI ]]; then
+    XDIR=$(mktemp -d); unzip -q $XPI -d $XDIR
+    if ! ext_same $XDIR $EXT/build/Firefox; then
+      echo "make-app: build/FFWD-Firefox.xpi (signed by Mozilla) is behind the extension's source." >&2
+      echo "          Sign build/Firefox.zip again (unlisted, with a version Mozilla has not seen) and save it as $XPI." >&2
+      [[ -n $FFWD_SIGN_IDENTITY && -z $FFWD_ALLOW_OLD_XPI ]] && { echo "          A release build stops here (FFWD_ALLOW_OLD_XPI=1 builds anyway)." >&2; exit 1; }
+    fi
+    /usr/bin/trash $XDIR
+  fi
   mkdir -p $APP/Contents/Resources/Extensions; cp $EXT/native/host.py $APP/Contents/Resources/Extensions/
   [[ -d "$EXT/build/Safari-App/FFWD Extension.app" ]] && ditto "$EXT/build/Safari-App/FFWD Extension.app" "$APP/Contents/Resources/Extensions/FFWD Extension.app"
   for f in FFWD-Firefox.xpi Firefox.zip Chrome; do [[ -e $EXT/build/$f ]] && cp -R "$EXT/build/$f" $APP/Contents/Resources/Extensions/; done
