@@ -20,6 +20,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case cycleAspect, setAspect, customAspect, resetAspect
     case toggleHDRMode
     case zoomIn, zoomOut, zoomReset
+    case showLibrary
 
     var title: String {
         switch self {
@@ -54,6 +55,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .trimRecording: return "Trim recording"
         case .splitRecording: return "Split recording"
         case .checkForUpdates: return "Check for updates"
+        case .showLibrary: return "Library"
         case .cycleAudioTrack: return "Next audio track"
         case .audioDelayEarlier: return "Audio earlier"
         case .audioDelayLater: return "Audio later"
@@ -115,7 +117,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     }
 
     /// The commands that act on the app, not on a player window: they work with no video open.
-    var isAppLevel: Bool { [.openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates].contains(self) }
+    var isAppLevel: Bool { [.openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates, .showLibrary].contains(self) }
 
     /// The commands that came with 0.4.0 (the saved-table migration to version 4 adds exactly these).
     var addedIn040: Bool { [.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay, .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay, .nextChapter, .previousChapter, .screenshot, .openURL, .searchSubtitles, .toggleLoop, .toggleABLoop, .pictureInPicture, .airPlay, .pinInfo, .pinControlBar].contains(self) }
@@ -134,6 +136,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     /// Keyboard window size and picture zoom, as pinch does (owner 2026-12-12; the migration to version 11 adds them).
     var addedInZoom: Bool { [.zoomIn, .zoomOut, .zoomReset].contains(self) }
+
+    /// Window › Library (the migration to version 13 adds it).
+    var addedInLibrary: Bool { self == .showLibrary }
 
     /// The commands of the audio recorder window.
     var isRecorder: Bool { self == .trimRecording || self == .splitRecording }
@@ -232,6 +237,7 @@ final class Shortcuts {
             row(.zoomIn, "=", cmd), row(.zoomOut, "-", cmd), row(.zoomReset, "0", cmd),
             row(.cycleSubtitles, "c", shift), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
+            row(.showLibrary, "l", cmd),
         ]
     }()
 
@@ -254,7 +260,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 12
+    private static let currentVersion = 13
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -321,6 +327,8 @@ final class Shortcuts {
                 for def in Shortcuts.defaults where (def.key == "q" || def.key == "w") && def.modifiers == 0
                     && !merged.contains(where: { $0.key == def.key && $0.modifiers == 0 }) { merged.append(def) }
             }
+            // Version 13: Window › Library, added once: on ⌘L where that is free, else with no key
+            step(13) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInLibrary } }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
@@ -428,6 +436,7 @@ final class Shortcuts {
         case .customAspect: return L("Custom Aspect Ratio…")
         case .resetAspect: return L("Default Aspect Ratio")
         case .checkForUpdates: return L("Check for Updates…")
+        case .showLibrary: return L("Library")
         }
     }
 

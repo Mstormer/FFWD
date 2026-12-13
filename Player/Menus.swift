@@ -187,6 +187,8 @@ enum MainMenu {
         win.addItem(withTitle: L("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         win.addItem(withTitle: L("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         win.addItem(.separator())
+        add(win, rows(.showLibrary))
+        win.addItem(.separator())
         win.addItem(withTitle: L("Bring All to Front"), action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
         NSApp.windowsMenu = win
 
@@ -222,7 +224,7 @@ enum MainMenu {
         case .closeWindow where windowOwn: sel = #selector(NSWindow.performClose(_:))
         case .toggleFullScreen where windowOwn: sel = #selector(NSWindow.toggleFullScreen(_:))
         case .addSubtitleFile: sel = #selector(PlayerView.addSubtitleFile(_:))
-        case .openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates: sel = #selector(AppDelegate.performCommand(_:)); target = app
+        case .openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates, .showLibrary: sel = #selector(AppDelegate.performCommand(_:)); target = app
         case .trimRecording: sel = #selector(RecorderWindowController.trim(_:))
         case .splitRecording: sel = #selector(RecorderWindowController.split(_:))
         default: sel = #selector(PlayerView.performShortcutItem(_:))
@@ -385,6 +387,7 @@ extension AppDelegate: NSMenuDelegate {
         case .newRecording: newRecording(start: false)
         case .checkForUpdates: MainActor.assumeIsolated { Updater.shared.checkNow() }
         case .openURL: openURLPrompt()
+        case .showLibrary: LibraryWindowController.shared.show()
         default: break
         }
     }

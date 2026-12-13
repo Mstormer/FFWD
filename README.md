@@ -78,6 +78,7 @@ To build it yourself:
 - **Languages:** menus, Settings titles and messages in German, French, Spanish, Italian, Brazilian Portuguese, Japanese, Korean and Simplified Chinese (machine translations, not yet reviewed). Help and the recorder are English.
 - **Window size:** a new video opens at the width you last sized the player to, in its own shape (never taller than the screen).
 - **Playlists:** open or drop several files or a folder. They play in one window with a list on the left.
+- **Library:** Window › Library (⌘L) is a small window with a saved list of files that stays between launches. Add files with + or by dropping them, search by name, remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click plays the file in place of the video in the front player window (or the one in Picture in Picture), on its own rather than as a playlist; with the Play All button the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick "Always do this", or click the start button, to stop asking). The pin keeps the Library above FFWD's windows, and above every app while a video is in Picture in Picture. The Library opens again at launch if it was open when FFWD quit.
 - **Default app:** Settings › General makes FFWD the app for each group of file types (MP4, MKV, AVI, MP3…), and Restore puts the old app back.
 - **Updates:** FFWD › Check for Updates…, plus an optional daily check that never runs during playback or recording. Nothing installs without asking, and every update is signature-checked.
 - **Audio recording:** File › New Audio Recording (⇧⌘N) or `ffwd://record` ([Alfred workflow](Extras/FFWD%20Recording.alfredworkflow)) records the microphone, the Mac's sound, or both. Trim, split or delete, save M4A, MP3, Ogg or WAV.
@@ -135,6 +136,7 @@ Zoomed in, drag or swipe with two fingers to move around the picture. **Playback
 | ⇧L, ⇧A | Loop; A-B loop (set A, set B, clear) |
 | ⌥P, ⌥A | Picture in Picture; AirPlay |
 | ⌘U | Open a web address |
+| ⌘L | The Library |
 | ? | This list, in FFWD Help (every key above, one ruled row each) |
 
 Also set in Settings by default: A and S change the speed by 0.1× and 0.2×, Z and X skip 10 s, D resets the speed (and goes back), R jumps to 2× (and back).

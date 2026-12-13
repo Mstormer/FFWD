@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }
         if !args.isEmpty { open(args.map { URL(fileURLWithPath: $0) }) }
         if CommandLine.arguments.contains("--record") { newRecording(start: true) }
+        LibraryWindowController.reopenIfWasOpen()                                 // Window › Library, if it was open at quit
         MainActor.assumeIsolated { Updater.shared.scheduleFirstCheck() }          // a timer only: nothing of Sparkle loads until it fires
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { DefaultApps.takeOverFromFlick() } }   // a Flick install's file types, once
         // nothing to open: a blank player to drop a video on (Finder's open event arrives inside this wait), and the
@@ -214,6 +215,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     var onClose: (() -> Void)?
+    /// Asked when the last video of the window ends; true: handled (Window › Library plays its next file).
+    var onLastFinished: (() -> Bool)?
     /// The player for the current video; a new one per video, so nothing carries over by accident.
     private(set) var view: PlayerView
     private let host = PlayerHost()
@@ -294,6 +297,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.onFinished = { [weak self] in
             guard let self else { return }
             if self.current + 1 < self.items.count { self.play(self.current + 1, autoplay: true); return }
+            if self.onLastFinished?() == true { return }   // a video from the Library: it decides what comes next
             // a single video, with Settings › General › Autoplay next video in folder on: the next one beside it
             guard self.items.count == 1, OpenPrefs.nextInFolder, let next = Playlist.nextInFolder(after: self.items[0]) else { return }
             self.items[0] = next
@@ -2410,7 +2414,7 @@ final class PlayerView: NSView {
         case .nextVideo: onSwitch?(1)
         case .volumeUp: changeVolume(0.05)
         case .volumeDown: changeVolume(-0.05)
-        case .openFile, .openMostRecent, .showHelp, .newRecording, .checkForUpdates: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
+        case .openFile, .openMostRecent, .showHelp, .newRecording, .checkForUpdates, .showLibrary: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
         case .cycleAudioTrack: cycleAudio()
         case .audioDelayEarlier: changeAudioDelay(-sc.value)
         case .audioDelayLater: changeAudioDelay(sc.value)
