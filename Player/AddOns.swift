@@ -155,7 +155,7 @@ enum BrowserBridge {
             switch self {
             case .firefox: return L("The helper is in place. Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F.")
             case .chrome: return L("The helper is in place. Until FFWD is in the Chrome Web Store, Chrome adds it as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.")
-            case .safari: return L("FFWD Extension is now in Applications. In Safari, open Settings › Extensions and turn on FFWD. Until it is signed for release, first turn on Develop › Allow Unsigned Extensions.")
+            case .safari: return L("FFWD Extension is now in Applications. In Safari, open Settings › Extensions, tick FFWD – Video Speed Control, then allow it on all websites.")
             }
         }
         var openTitle: String { self == .safari ? L("Open Safari Settings") : self == .firefox ? L("Add to Firefox") : L("Show Extension") }
@@ -170,6 +170,8 @@ enum BrowserBridge {
     /// The extension IDs the helper accepts messages from (from the extension's manifests).
     static let firefoxID = "vsc-feeds@ericlouw.local"
     static var chromeID: String? { "icfbghdedlfaeogfbjflhgoibpfninje" }
+    /// The Chrome Web Store copy has its own ID (the store strips the `key`); both may talk to the helper.
+    static let chromeStoreID = "aimdbccjlhmhfogokiggnffkddighghm"
     private static var support: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0] }
     private static func manifest(_ b: Browser) -> URL? {
         switch b {
@@ -227,7 +229,7 @@ enum BrowserBridge {
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: host.path)
         var json: [String: Any] = ["name": hostName, "description": "Open web videos in FFWD", "path": host.path, "type": "stdio"]
         if b == .firefox { json["allowed_extensions"] = [firefoxID] }
-        else if let id = chromeID { json["allowed_origins"] = ["chrome-extension://\(id)/"] }
+        else if let id = chromeID { json["allowed_origins"] = [id, chromeStoreID].map { "chrome-extension://\($0)/" } }
         else { throw NSError(domain: "FFWD", code: 2, userInfo: [NSLocalizedDescriptionKey: L("The Chrome extension isn't ready yet.")]) }
         try fm.createDirectory(at: m.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]).write(to: m)

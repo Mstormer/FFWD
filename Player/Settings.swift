@@ -217,6 +217,7 @@ final class Shortcuts {
             row(.stepFaster, "]"), row(.stepSlower, "["), row(.setSpeed, "\u{7f}", 0, 1),
             row(.setSpeed, "1", 0, 1), row(.setSpeed, "2", 0, 2), row(.setSpeed, "3", 0, 3), row(.setSpeed, "4", 0, 4),
             row(.previousVideo, f(NSUpArrowFunctionKey), opt), row(.nextVideo, f(NSDownArrowFunctionKey), opt),
+            row(.previousVideo, "q"), row(.nextVideo, "w"),     // owner 2026-12-12
             row(.volumeUp, f(NSUpArrowFunctionKey)), row(.volumeDown, f(NSDownArrowFunctionKey)), row(.mute, "m"),
             row(.showHelp, "?"),
             row(.newRecording, "n", cmd | shift), row(.trimRecording, "t", cmd), row(.splitRecording, "y", cmd),
@@ -253,7 +254,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 11
+    private static let currentVersion = 12
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -315,6 +316,11 @@ final class Shortcuts {
             }
             // Version 11 (owner 2026-12-12): ⌘= ⌘- ⌘0 for window size and picture zoom, added once where the keys are free
             step(11) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInZoom } }
+            // Version 12 (owner 2026-12-12): Q and W for Previous and Next Video, added beside the user's own rows where the keys are free
+            step(12) { merged in
+                for def in Shortcuts.defaults where (def.key == "q" || def.key == "w") && def.modifiers == 0
+                    && !merged.contains(where: { $0.key == def.key && $0.modifiers == 0 }) { merged.append(def) }
+            }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
@@ -332,7 +338,10 @@ final class Shortcuts {
 
     /// Which command a row means right now. With a playlist showing, the keys for volume switch videos and
     /// the keys for previous/next video set the volume; with a single video the video keys are volume too.
-    static func effective(_ a: ShortcutAction, playlist: Bool, visible: Bool) -> ShortcutAction {
+    /// Only the arrow rows swap; letter keys such as Q and W always mean what they say.
+    static func effective(_ row: Shortcut, playlist: Bool, visible: Bool) -> ShortcutAction {
+        let a = row.action
+        guard row.key == MainMenu.key(NSUpArrowFunctionKey) || row.key == MainMenu.key(NSDownArrowFunctionKey) else { return a }
         if !playlist {
             switch a {
             case .previousVideo: return .volumeUp

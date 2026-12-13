@@ -28,6 +28,7 @@ if Bundle.main.bundleIdentifier == "com.amplifyinteractions.ffwd", !UserDefaults
     UserDefaults.standard.set(true, forKey: "migratedFromFlick")
 }
 
+Diagnostics.start()
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

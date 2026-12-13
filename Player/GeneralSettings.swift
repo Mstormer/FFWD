@@ -139,7 +139,7 @@ final class GeneralPane: NSObject {
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
     private var checks: [NSButton] = []                      // one per row: which kinds the two top buttons act on
-    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton(), autoplayCheck = NSButton(), resumeCheck = NSButton()
+    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton(), autoplayCheck = NSButton(), resumeCheck = NSButton(), nextCheck = NSButton()
     private let checkAll = NSButton(), uncheckAll = NSButton()
     private static let uncheckedKey = "defaultAppsUnchecked"  // first extension of each unchecked row; every row starts checked
     private var checkedTypes: [UTType] { zip(buttons, checks).filter { $1.state == .on }.flatMap { $0.0.group.types } }
@@ -219,6 +219,8 @@ final class GeneralPane: NSObject {
         autoplayCheck.target = self; autoplayCheck.action = #selector(videoPrefsChanged)
         resumeCheck.setButtonType(.switch); resumeCheck.title = L("Resume where you left off")
         resumeCheck.target = self; resumeCheck.action = #selector(videoPrefsChanged)
+        nextCheck.setButtonType(.switch); nextCheck.title = L("Autoplay next video in folder")
+        nextCheck.target = self; nextCheck.action = #selector(videoPrefsChanged)
         let videoHint = NSTextField(wrappingLabelWithString: L("Off: a video opens paused on its first picture, or starts from the beginning. A playlist still plays on to its next video, and FFWD keeps remembering where you stopped."))
         videoHint.font = .systemFont(ofSize: 11); videoHint.textColor = .secondaryLabelColor
         videoHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
@@ -236,7 +238,7 @@ final class GeneralPane: NSObject {
         hdrHint.widthAnchor.constraint(equalToConstant: 520).isActive = true
         hdrObserver = NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { [weak self] _ in self?.hdrPopup.selectItem(at: HDRMode.current.rawValue) }
 
-        let stack = NSStackView(views: [openHeading, openPanel, openHint, videoHeading, autoplayCheck, resumeCheck, videoHint, hdrHeading, hdrRow, hdrHint, heading, hint, top, rows, status, upHeading, autoCheck, upHint])
+        let stack = NSStackView(views: [openHeading, openPanel, openHint, videoHeading, autoplayCheck, resumeCheck, nextCheck, videoHint, hdrHeading, hdrRow, hdrHint, heading, hint, top, rows, status, upHeading, autoCheck, upHint])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 24, right: 20)
         stack.setCustomSpacing(12, after: hint); stack.setCustomSpacing(12, after: top)       // a heading sits close to its section,
@@ -321,12 +323,12 @@ final class GeneralPane: NSObject {
         run(g.types, make: !DefaultApps.status(g).allFFWD)
     }
     @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
-    private func syncVideoPrefs() { autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off }
+    private func syncVideoPrefs() { autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off; nextCheck.state = OpenPrefs.nextInFolder ? .on : .off }
     let hdrPopup = NSPopUpButton()
     private var hdrObserver: NSObjectProtocol?
     /// Every open player shows the change on its HUD (`PlayerView.hdrModeChanged`).
     @objc private func hdrChanged() { HDRMode.current = HDRMode(rawValue: hdrPopup.indexOfSelectedItem) ?? .standard }
-    @objc private func videoPrefsChanged() { OpenPrefs.autoplay = autoplayCheck.state == .on; OpenPrefs.resume = resumeCheck.state == .on }
+    @objc private func videoPrefsChanged() { OpenPrefs.autoplay = autoplayCheck.state == .on; OpenPrefs.resume = resumeCheck.state == .on; OpenPrefs.nextInFolder = nextCheck.state == .on }
     func setVideoPrefsForTest(autoplay: Bool, resume: Bool) { autoplayCheck.state = autoplay ? .on : .off; resumeCheck.state = resume ? .on : .off; videoPrefsChanged() }
     @objc private func autoChanged() { let on = autoCheck.state == .on; MainActor.assumeIsolated { Updater.automatic = on } }
     @objc private func makeAllDefault() { run(checkedTypes, make: true) }

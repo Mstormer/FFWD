@@ -128,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// closed yet, so this isn't asked.)
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { openedAny }
     func applicationWillTerminate(_ n: Notification) {
+        Diagnostics.quitting()
         windows.forEach { $0.view.savePosition() }
         PlaybackMemory.flush(wait: true)
         RecorderWindowController.all.forEach { $0.removeWorkingFileIfDone() }
@@ -290,8 +291,13 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.playlistVisible = { [weak self] in self?.list.isHidden == false }
         v.onTogglePlaylist = { [weak self] in self?.togglePlaylist() }
         v.onFinished = { [weak self] in
-            guard let self, self.current + 1 < self.items.count else { return }
-            self.play(self.current + 1, autoplay: true)
+            guard let self else { return }
+            if self.current + 1 < self.items.count { self.play(self.current + 1, autoplay: true); return }
+            // a single video, with Settings › General › Autoplay next video in folder on: the next one beside it
+            guard self.items.count == 1, OpenPrefs.nextInFolder, let next = Playlist.nextInFolder(after: self.items[0]) else { return }
+            self.items[0] = next
+            NSDocumentController.shared.noteNewRecentDocumentURL(next)
+            self.play(0, autoplay: true)
         }
         v.onInfoToggled = { [weak self] on in self?.infoShown = on }
         v.pipOn = { [weak self] in self?.inPiP ?? false }
@@ -490,6 +496,11 @@ enum OpenPrefs {
     static var preferSidecars: Bool {
         get { UserDefaults.standard.object(forKey: "preferSidecarSubtitles") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "preferSidecarSubtitles") }
+    }
+    /// When a single video ends, open the next video in its folder (owner 2026-12-12; off by default).
+    static var nextInFolder: Bool {
+        get { UserDefaults.standard.bool(forKey: "nextInFolder") }
+        set { UserDefaults.standard.set(newValue, forKey: "nextInFolder") }
     }
     static var subtitles: Bool {
         get { UserDefaults.standard.object(forKey: subtitlesKey) as? Bool ?? true }
@@ -937,12 +948,11 @@ final class PlayerView: NSView {
                         }]
         styleBadges()
     }
-    /// The HUD and status badges follow the player style: a soft black rounded box, or the FFWD style's dark pill.
+    /// The HUD and status badges: a soft black rounded box.
     private func styleBadges() {
-        let ffwd = PlayerStyle.current == .ffwd
-        for t in [hud, status] {
-            t.layer?.backgroundColor = ffwd ? PlayerStyle.pillColor() : NSColor(white: 0, alpha: 0.6).cgColor
-            t.layer?.cornerRadius = ffwd ? 16 : 10
+        for t in [hud, status] {        // the same in both styles: a style only recolours (owner 2026-12-12)
+            t.layer?.backgroundColor = NSColor(white: 0, alpha: 0.6).cgColor
+            t.layer?.cornerRadius = 10
         }
     }
 
@@ -2404,7 +2414,7 @@ final class PlayerView: NSView {
     /// Previous/Next Video (see `Shortcuts.effective`). Esc leaves full screen and isn't configurable.
     override func keyDown(with e: NSEvent) {
         if var sc = Shortcuts.shared.match(e) {
-            sc.action = Shortcuts.effective(sc.action, playlist: playlistCount() > 1, visible: playlistVisible())
+            sc.action = Shortcuts.effective(sc, playlist: playlistCount() > 1, visible: playlistVisible())
             perform(sc)
             return
         }
@@ -2883,11 +2893,12 @@ final class ControlBar: NSView {
     private let pill = CALayer()                       // the FFWD style's backing (PlayerStyle), in place of the gradient
     private var styleObserver: NSObjectProtocol?
     private var style = PlayerStyle.current
-    /// Standard: the gradient up from the bottom edge. FFWD: a floating dark pill, coral speed and played bar.
+    /// Both styles keep the gradient up from the bottom edge; FFWD only turns the speed and the played bar coral (owner
+    /// 2026-12-12: no dark bar, no new elements, colour only).
     func applyStyle() {
         style = PlayerStyle.current
         let ffwd = style == .ffwd
-        gradient.isHidden = ffwd; pill.isHidden = !ffwd
+        gradient.isHidden = false; pill.isHidden = true
         pill.backgroundColor = PlayerStyle.pillColor()
         scrubber.accent = ffwd ? PlayerStyle.coral : .white
         setRate(Float(playbackRate)); needsLayout = true
@@ -3049,7 +3060,7 @@ final class ControlBar: NSView {
         CATransaction.commit()
         // Every element sized to what it draws, 20 pt from the edges and 20 pt apart (HIG: consistent spacing); in the pill,
         // 20 pt inside its ends.
-        let edge: CGFloat = style == .ffwd ? 30 : 20, gap: CGFloat = 20, mid: CGFloat = 28
+        let edge: CGFloat = 20, gap: CGFloat = 20, mid: CGFloat = 28
         func place(_ v: NSView, _ x: CGFloat, _ w: CGFloat, _ h: CGFloat) { v.frame = NSRect(x: x, y: (mid - h / 2).rounded(), width: w, height: h) }
         let playW = Self.playWidth
         let muteW = Self.speakerWidth

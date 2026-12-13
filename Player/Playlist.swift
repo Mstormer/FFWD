@@ -30,6 +30,16 @@ enum Playlist {
     }
 
     /// Files as given (in the given order); each folder becomes its videos, sorted like Finder.
+    /// The video after `u` in its own folder (not subfolders), in Finder's name order; nil at the last one.
+    static func nextInFolder(after u: URL) -> URL? {
+        guard u.isFileURL, let all = try? FileManager.default.contentsOfDirectory(at: u.deletingLastPathComponent(), includingPropertiesForKeys: [.isRegularFileKey],
+                                                                                   options: [.skipsHiddenFiles]) else { return nil }
+        let vids = all.filter { isFile($0) && (isVideo($0) || isVideo($0.resolvingSymlinksInPath())) }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        guard let i = vids.firstIndex(where: { $0.standardizedFileURL.path == u.standardizedFileURL.path }), i + 1 < vids.count else { return nil }
+        return vids[i + 1]
+    }
+
     static func expand(_ urls: [URL]) -> [URL] {
         var out: [URL] = []
         for u in urls {

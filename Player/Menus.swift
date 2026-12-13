@@ -21,7 +21,7 @@ enum MainMenu {
         for d in Shortcuts.defaults where !rows.contains(where: { $0.sameCommand(as: d) }) {
             rows.append(Shortcut(action: d.action, key: "", modifiers: 0, value: d.value))
         }
-        return rows.map { Entry(row: $0, action: Shortcuts.effective($0.action, playlist: playlist, visible: playlistVisible)) }
+        return rows.map { Entry(row: $0, action: Shortcuts.effective($0, playlist: playlist, visible: playlistVisible)) }
     }
 
     /// The menu follows the table: any change to it rebuilds the menu.
@@ -364,14 +364,16 @@ extension AppDelegate: NSMenuDelegate {
         performApp(c.action)
     }
 
-    /// Help › Submit Bug Report… (owner 2026-12-12): a new GitHub issue with the FFWD and macOS versions filled in; nothing else
-    /// about the user or their files is sent, and nothing leaves the Mac until they submit it in the browser.
+    /// Help › Submit Bug Report… (owner 2026-12-12): a new GitHub issue with the FFWD and macOS versions filled in, plus a report
+    /// file (`Diagnostics.makeReport`: FFWD's hang and quit records, macOS's crash reports for FFWD) shown in Finder for the user
+    /// to read and drag into the issue. Nothing leaves the Mac until they attach it and submit in the browser.
     @objc func submitBugReport(_ s: Any?) {
-        let info = Bundle.main.infoDictionary, v = info?["CFBundleShortVersionString"] as? String ?? "?", b = info?["CFBundleVersion"] as? String ?? "?"
-        let os = ProcessInfo.processInfo.operatingSystemVersion
-        let body = "**What happened**\n\n\n**What you expected**\n\n\n**Steps to reproduce**\n1. \n\n**File type** (e.g. MKV, MP4; please don't attach private videos)\n\n\n---\nFFWD \(v) (\(b)), macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
+        let v = Diagnostics.versions(), report = Diagnostics.makeReport()
+        let attach = report == nil ? "" : "\n**Report file** (FFWD put it in Finder; drag \(report!.lastPathComponent) here)\n\n"
+        let body = "**What happened**\n\n\n**What you expected**\n\n\n**Steps to reproduce**\n1. \n\n**File type** (e.g. MKV, MP4; please don't attach private videos)\n\n\(attach)\n---\n\(v.app), \(v.os), \(v.model)"
         var c = URLComponents(string: "https://github.com/Mstormer/FFWD/issues/new")!
         c.queryItems = [URLQueryItem(name: "labels", value: "bug"), URLQueryItem(name: "body", value: body)]
+        if let r = report { NSWorkspace.shared.activateFileViewerSelecting([r]) }
         if let u = c.url { NSWorkspace.shared.open(u) }
     }
 
