@@ -59,7 +59,7 @@ enum SoundOutput {
         let present = Set(outputs().map(\.uid)), uids = chosen.filter { present.contains($0) }
         if let a = aggregate, a.uids == uids { return }
         if let a = aggregate { AudioHardwareDestroyAggregateDevice(a.id); aggregate = nil }
-        guard uids.count >= 2 else { return }
+        guard uids.count >= 2 else { followVolume([]); return }
         let subs = uids.enumerated().map { i, u in [kAudioSubDeviceUIDKey: u, kAudioSubDeviceDriftCompensationKey: i == 0 ? 0 : 1] as [String: Any] }
         let desc: [String: Any] = [kAudioAggregateDeviceNameKey: "FFWD", kAudioAggregateDeviceUIDKey: aggregateUID,
                                    kAudioAggregateDeviceIsPrivateKey: 1, kAudioAggregateDeviceIsStackedKey: 1,
@@ -68,7 +68,43 @@ enum SoundOutput {
         var id: AudioDeviceID = 0
         let err = AudioHardwareCreateAggregateDevice(desc as CFDictionary, &id)
         Trace.log("sound output: combined \(uids.count) devices -> \(err == noErr ? "\(id)" : "error \(err)")")
-        if err == noErr { aggregate = (id, uids) }
+        if err == noErr { aggregate = (id, uids); followVolume(uids) }
+    }
+
+    // Each output keeps its own volume, so a combined pair can play one pair of AirPods much louder than the other (owner
+    // 2026-12-12). The others follow the first chosen output's volume: copied now, and again whenever it changes.
+    private static var followed: (AudioObjectID, [AudioObjectID])?
+    private static let volumeQueue = DispatchQueue(label: "ffwd.soundoutput.volume")
+    private static func volumeAddress(_ el: UInt32) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyVolumeScalar, mScope: kAudioObjectPropertyScopeOutput, mElement: el)
+    }
+    private static func volume(_ id: AudioObjectID) -> (Float32, [UInt32])? {
+        for els in [[0], [1, 2]] as [[UInt32]] {
+            var vals: [Float32] = []
+            for el in els { var a = volumeAddress(el), v: Float32 = 0, sz = UInt32(4)
+                if AudioObjectHasProperty(id, &a), AudioObjectGetPropertyData(id, &a, 0, nil, &sz, &v) == noErr { vals.append(v) } }
+            if !vals.isEmpty { return (vals.max()!, els) }
+        }
+        return nil
+    }
+    private static func setVolume(_ id: AudioObjectID, _ v: Float32) {
+        for el: UInt32 in [0, 1, 2] { var a = volumeAddress(el), x = v, ok: DarwinBoolean = false
+            guard AudioObjectHasProperty(id, &a), AudioObjectIsPropertySettable(id, &a, &ok) == noErr, ok.boolValue else { continue }
+            AudioObjectSetPropertyData(id, &a, 0, nil, UInt32(4), &x) }
+    }
+    private static let volumeChanged: AudioObjectPropertyListenerBlock = { _, _ in syncVolume() }
+    private static func syncVolume() {
+        guard let (main, others) = followed, let (v, _) = volume(main) else { return }
+        for o in others { setVolume(o, v) }
+    }
+    private static func followVolume(_ uids: [String]) {
+        if let (m, _) = followed { for el: UInt32 in [0, 1, 2] { var a = volumeAddress(el); AudioObjectRemovePropertyListenerBlock(m, &a, volumeQueue, volumeChanged) } }
+        followed = nil
+        let ids = uids.compactMap { u in outputs().first { $0.uid == u }?.id }
+        guard ids.count >= 2 else { return }
+        followed = (ids[0], Array(ids.dropFirst()))
+        for el: UInt32 in [0, 1, 2] { var a = volumeAddress(el); if AudioObjectHasProperty(ids[0], &a) { AudioObjectAddPropertyListenerBlock(ids[0], &a, volumeQueue, volumeChanged) } }
+        syncVolume()
     }
 
     /// At quit (a private device also goes when the process ends; this is tidier).
