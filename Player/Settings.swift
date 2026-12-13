@@ -463,11 +463,12 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
     private var scrollHeight: NSLayoutConstraint!
     private var shortcutsOverhead: CGFloat?
     private let tabs = SettingsTabs()
-    private let generalVC = NSViewController(), shortcutsVC = NSViewController(), subtitlesVC = NSViewController(), addOnsVC = NSViewController()
+    private let generalVC = NSViewController(), shortcutsVC = NSViewController(), subtitlesVC = NSViewController(), addOnsVC = NSViewController(), appearanceVC = NSViewController()
     private let addOns = AddOnsPane()
+    private let appearance = AppearancePane()
     private let general = GeneralPane()
     private let subtitles = SubtitlesPane()
-    private static let width: CGFloat = 560
+    private static let width: CGFloat = 620
     private var rows: [ShortcutRow] = []
     private var shownItems: [Shortcut] = []                   // the table the rows show once all are made (see pageChanged)
     private var shortcutsShown = false                       // the Shortcuts page builds its rows the first time it is looked at
@@ -479,10 +480,11 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         generalVC.view = Self.scrolled(general.view)
         subtitlesVC.view = Self.scrolled(subtitles.view)
         addOnsVC.view = Self.scrolled(addOns.view)
-        for vc in [generalVC, subtitlesVC, addOnsVC] { vc.preferredContentSize = NSSize(width: Self.width, height: Self.pageHeight(nil)) }
+        appearanceVC.view = Self.scrolled(appearance.view)
+        for vc in [generalVC, subtitlesVC, addOnsVC, appearanceVC] { vc.preferredContentSize = NSSize(width: Self.width, height: Self.pageHeight(nil)) }
         shortcutsVC.view = buildContent()
         tabs.tabStyle = .unspecified              // the page buttons sit in the title bar instead (owner: the tall toolbar looked bad)
-        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble"), (addOnsVC, L("Add-ons"), "puzzlepiece.extension")] {
+        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble"), (addOnsVC, L("Add-ons"), "puzzlepiece.extension"), (appearanceVC, L("Appearance"), "paintpalette")] {
             let item = NSTabViewItem(viewController: vc)
             item.label = label
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
@@ -490,12 +492,12 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         }
         win.contentViewController = tabs
         // one compact row: the traffic lights, then three wide buttons, each a small symbol beside its name, in the title bar's middle
-        pages.segmentCount = 4; pages.trackingMode = .selectOne; pages.target = self; pages.action = #selector(pagePicked)
+        pages.segmentCount = 5; pages.trackingMode = .selectOne; pages.target = self; pages.action = #selector(pagePicked)
         let sym = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
-        for (i, (label, symbol)) in [(L("General"), "gearshape"), (L("Shortcuts"), "keyboard"), (L("Subtitles"), "captions.bubble"), (L("Add-ons"), "puzzlepiece.extension")].enumerated() {
+        for (i, (label, symbol)) in [(L("General"), "gearshape"), (L("Shortcuts"), "keyboard"), (L("Subtitles"), "captions.bubble"), (L("Add-ons"), "puzzlepiece.extension"), (L("Appearance"), "paintpalette")].enumerated() {
             pages.setLabel(label, forSegment: i)
             pages.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(sym), forSegment: i)
-            pages.setImageScaling(.scaleNone, forSegment: i); pages.setWidth(110, forSegment: i)
+            pages.setImageScaling(.scaleNone, forSegment: i); pages.setWidth(0, forSegment: i)      // each sized to its name (five no longer fit at 110 pt)
         }
         pages.selectedSegment = 0
         let bar = NSToolbar(identifier: "SettingsPages"); bar.delegate = self; bar.displayMode = .iconOnly; bar.allowsUserCustomization = false
@@ -518,7 +520,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             shortcutsShown = true
             if rows.count == shownItems.count, shownItems == Shortcuts.shared.items { fitSelectedTab(); return }   // nothing changed since it was last shown: no relabelling or layout (about 60 ms for 100 rows)
             reload()
-        } else if page == 0 { general.refresh() } else if page == 2 { subtitles.sync() } else if page == 3 { addOns.refresh() }
+        } else if page == 0 { general.refresh() } else if page == 2 { subtitles.sync() } else if page == 3 { addOns.refresh() } else if page == 4 { appearance.sync() }
         fitSelectedTab()
     }
 
@@ -531,7 +533,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    /// 0 = General, 1 = Shortcuts, 2 = Subtitles.
+    /// 0 = General, 1 = Shortcuts, 2 = Subtitles, 3 = Add-ons, 4 = Appearance.
     func select(tab: Int) { tabs.selectedTabViewItemIndex = tab; pages.selectedSegment = tab; pageChanged() }
     @objc private func pagePicked() { tabs.selectedTabViewItemIndex = pages.selectedSegment }   // the tab controller then calls pageChanged
     private let pages = NSSegmentedControl()
@@ -560,8 +562,13 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
     /// A page in a scroll view as wide as the window and `pageHeight` tall.
     private static func scrolled(_ page: NSView) -> NSView {
+        // measured at the window's width: unconstrained, wrapping labels fit as tall narrow columns and the page came out far
+        // taller than its content (owner 2026-12-12: an enormous scroll to nowhere on Add-ons)
+        page.translatesAutoresizingMaskIntoConstraints = false
+        let wc = page.widthAnchor.constraint(equalToConstant: width); wc.isActive = true
         page.layoutSubtreeIfNeeded()
         let fs = page.fittingSize
+        wc.isActive = false
         let doc = FlippedView(frame: NSRect(x: 0, y: 0, width: width, height: fs.height))
         page.translatesAutoresizingMaskIntoConstraints = true
         page.frame = doc.bounds; page.autoresizingMask = [.width]

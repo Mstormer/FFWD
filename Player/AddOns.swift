@@ -76,9 +76,12 @@ final class AddOnsPane: NSViewController {
         let text = NSStackView(views: [name, detail, statusRow]); text.orientation = .vertical; text.alignment = .leading; text.spacing = 3
         let b = NSButton(title: it.action, target: self, action: #selector(act(_:))); b.tag = i; b.bezelStyle = .rounded; b.controlSize = .regular
         b.setContentHuggingPriority(.required, for: .horizontal)
-        let h = NSStackView(views: [icon, text, b]); h.spacing = 12; h.alignment = .centerY
+        let spring = NSView(); spring.setContentHuggingPriority(.init(1), for: .horizontal)   // pushes every button to the right edge
+        spring.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+        let h = NSStackView(views: [icon, text, spring, b]); h.spacing = 12; h.alignment = .centerY
         h.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        text.setContentHuggingPriority(.init(1), for: .horizontal)      // the text takes the room, so every button sits at the right edge
         statusLabels.append(status); dots.append(dot); buttons.append(b)
         return h
     }

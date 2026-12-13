@@ -116,7 +116,7 @@ Every command has a row in Settings (⌘,), where you can change its key, add mo
 | ⌘= / ⌘− | Bigger / smaller: the window grows until it fills the screen, then the picture zooms in (and back) |
 | ⌘0 | Whole picture (zoom back to 1×) |
 
-Zoomed in, drag or swipe with two fingers to move around the picture. **Playback › Sound Output** sends FFWD's sound to any output, or to two or more at once (tick each: two sets of Bluetooth headphones, say) without setting up a Multi-Output Device; the Mac's own output setting is left alone.
+Zoomed in, drag or swipe with two fingers to move around the picture. **Playback › Sound Output** sends FFWD's sound to any output, or to two or more at once (tick each: two sets of Bluetooth headphones, say) without setting up a Multi-Output Device; the Mac's own output setting is left alone. **Settings › Appearance** switches the controls between Standard and FFWD (a dark floating bar with a coral speed and seek bar).
 | ⇧F | Fit, fill or stretch the picture (stretch fills the whole window or screen; not on an AirPlay screen) |
 | E | Next aspect ratio: Default, 4:3, 16:9, 16:10, 1.85:1, 2.35:1, 2.39:1, 1:1, 5:4, 21:9, back to Default (View › Aspect Ratio lists them, with Custom… for any W:H; the window takes the shape, full screen letterboxes it in Fit and fills in Stretch; for this video only) |
 | I, ⇧I | File info; pin it so it stays up |

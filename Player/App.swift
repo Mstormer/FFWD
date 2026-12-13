@@ -929,7 +929,21 @@ final class PlayerView: NSView {
         addSubview(previewBubble)
         addSubview(infoPanel)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
-        hdrObservers = [NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { [weak self] _ in self?.hdrModeChanged() }]
+        hdrObservers = [NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { [weak self] _ in self?.hdrModeChanged() },
+                        NotificationCenter.default.addObserver(forName: PlayerStyle.changed, object: nil, queue: .main) { [weak self] _ in
+                            guard let self else { return }
+                            self.styleBadges()
+                            self.flash(self.hud, PlayerStyle.current == .ffwd ? L("Controls: FFWD") : L("Controls: Standard"))
+                        }]
+        styleBadges()
+    }
+    /// The HUD and status badges follow the player style: a soft black rounded box, or the FFWD style's dark pill.
+    private func styleBadges() {
+        let ffwd = PlayerStyle.current == .ffwd
+        for t in [hud, status] {
+            t.layer?.backgroundColor = ffwd ? PlayerStyle.pillColor() : NSColor(white: 0, alpha: 0.6).cgColor
+            t.layer?.cornerRadius = ffwd ? 16 : 10
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -2857,6 +2871,18 @@ final class ControlBar: NSView {
     var volumeSliderForTest: VolumeSlider { volume }
     private let volume = VolumeSlider(value: 1, minValue: 0, maxValue: Double(Boost.maxVolume), target: nil, action: nil)
     private let gradient = CAGradientLayer()
+    private let pill = CALayer()                       // the FFWD style's backing (PlayerStyle), in place of the gradient
+    private var styleObserver: NSObjectProtocol?
+    private var style = PlayerStyle.current
+    /// Standard: the gradient up from the bottom edge. FFWD: a floating dark pill, coral speed and played bar.
+    func applyStyle() {
+        style = PlayerStyle.current
+        let ffwd = style == .ffwd
+        gradient.isHidden = ffwd; pill.isHidden = !ffwd
+        pill.backgroundColor = PlayerStyle.pillColor()
+        scrubber.accent = ffwd ? PlayerStyle.coral : .white
+        setRate(Float(playbackRate)); needsLayout = true
+    }
     var onPlay: (() -> Void)?
     var onRate: ((NSView) -> Void)?
     var onCaptions: ((NSView) -> Void)?
@@ -2944,6 +2970,8 @@ final class ControlBar: NSView {
         gradient.colors = [NSColor(white: 0, alpha: contrast ? 0.92 : 0.7).cgColor, NSColor(white: 0, alpha: contrast ? 0.6 : 0).cgColor]
         gradient.startPoint = CGPoint(x: 0.5, y: 0); gradient.endPoint = CGPoint(x: 0.5, y: 1)
         layer?.addSublayer(gradient)
+        pill.cornerRadius = 20; pill.isHidden = true
+        layer?.addSublayer(pill)
         play.isBordered = false
         play.contentTintColor = .white
         play.target = self; play.action = #selector(tapPlay)
@@ -2983,9 +3011,11 @@ final class ControlBar: NSView {
         setVolume(1, muted: false)
         refreshTips()
         shortcutObserver = NotificationCenter.default.addObserver(forName: Shortcuts.changed, object: nil, queue: .main) { [weak self] _ in self?.refreshTips() }
+        styleObserver = NotificationCenter.default.addObserver(forName: PlayerStyle.changed, object: nil, queue: .main) { [weak self] _ in self?.applyStyle() }
+        applyStyle()
     }
     private var shortcutObserver: NSObjectProtocol?
-    deinit { if let o = shortcutObserver { NotificationCenter.default.removeObserver(o) } }
+    deinit { [shortcutObserver, styleObserver].compactMap { $0 }.forEach(NotificationCenter.default.removeObserver) }
 
     /// "Mute (M)": the tooltip names the key the shortcut table has now, so a remapped key shows correctly.
     private func tip(_ title: String, _ a: ShortcutAction) -> String {
@@ -3006,9 +3036,11 @@ final class ControlBar: NSView {
         super.layout()
         CATransaction.begin(); CATransaction.setDisableActions(true)
         gradient.frame = bounds
+        pill.frame = NSRect(x: 10, y: 8, width: max(0, bounds.width - 20), height: 40)      // centred on the controls' row (mid)
         CATransaction.commit()
-        // Every element sized to what it draws, 20 pt from the edges and 20 pt apart (HIG: consistent spacing).
-        let edge: CGFloat = 20, gap: CGFloat = 20, mid: CGFloat = 28
+        // Every element sized to what it draws, 20 pt from the edges and 20 pt apart (HIG: consistent spacing); in the pill,
+        // 20 pt inside its ends.
+        let edge: CGFloat = style == .ffwd ? 30 : 20, gap: CGFloat = 20, mid: CGFloat = 28
         func place(_ v: NSView, _ x: CGFloat, _ w: CGFloat, _ h: CGFloat) { v.frame = NSRect(x: x, y: (mid - h / 2).rounded(), width: w, height: h) }
         let playW = Self.playWidth
         let muteW = Self.speakerWidth
@@ -3102,7 +3134,7 @@ final class ControlBar: NSView {
         if showRemaining { refreshDuration() }
         rateButton.attributedTitle = NSAttributedString(string: PlayerView.label(r), attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium),
-            .foregroundColor: r == 1 ? NSColor(white: 1, alpha: 0.75) : NSColor.systemYellow])
+            .foregroundColor: style == .ffwd ? PlayerStyle.coral : r == 1 ? NSColor(white: 1, alpha: 0.75) : NSColor.systemYellow])
         needsLayout = true
     }
 
@@ -3194,6 +3226,8 @@ extension AVRoutePickerView {
 }
 
 final class Scrubber: NSView {
+    /// The played part and the knob: white, or coral in the FFWD style.
+    var accent: NSColor = .white { didSet { if accent != oldValue { needsDisplay = true } } }
     /// Chapter starts as fractions of the length, drawn as small gaps in the bar.
     var marks: [Double] = [] { didSet { needsDisplay = true } }
     var onBegin: (() -> Void)?
@@ -3253,7 +3287,7 @@ final class Scrubber: NSView {
         NSBezierPath(roundedRect: track, xRadius: h / 2, yRadius: h / 2).fill()
         var done = track; done.size.width *= progress
         if rtl { done.origin.x = track.maxX - done.width }
-        NSColor.white.setFill()
+        accent.setFill()
         NSBezierPath(roundedRect: done, xRadius: h / 2, yRadius: h / 2).fill()
         if !marks.isEmpty {
             NSColor(white: 0, alpha: 0.7).setFill()

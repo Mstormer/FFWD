@@ -157,12 +157,17 @@ enum MainMenu {
         ])
         group(pb, [
             { add(pb, rows(.playPause)) },
-            // only the 10-second skips are listed (owner 2026-12-12: ten skip items were too many); the other skip keys stay as
-            // hidden items so they still work. With no 10-second row, the shortest skips are listed instead.
+            // only the 10-second skips at the top level (owner 2026-12-12: ten skip items were too many); the others in a Skip
+            // submenu, keys and all (HIG: disable, don't hide; a submenu when one term starts many items). With no 10-second
+            // row, the shortest skips stay at the top.
             { let skips = rows(.advance, .rewind) { ($0.row.value, $0.action == .rewind ? 1 : 0) < ($1.row.value, $1.action == .rewind ? 1 : 0) }
               let keep = skips.contains { $0.row.value == 10 } ? 10 : skips.first?.row.value
-              add(pb, skips)
-              for (e, item) in zip(skips, pb.items.suffix(skips.count)) where e.row.value != keep { item.isHidden = true; item.allowsKeyEquivalentWhenHidden = true } },
+              add(pb, skips.filter { $0.row.value == keep })
+              let more = skips.filter { $0.row.value != keep }
+              if !more.isEmpty {
+                  let item = NSMenuItem(title: L("Skip"), action: nil, keyEquivalent: ""), sub = NSMenu(title: "Skip")
+                  item.submenu = sub; add(sub, more); pb.addItem(item)
+              } },
             { add(pb, rows(.nextFrame, .previousFrame)) },
             { add(pb, rows(.toggleLoop, .toggleABLoop)) },
             { add(pb, rows(.nextChapter, .previousChapter))
@@ -193,6 +198,7 @@ enum MainMenu {
         // which AppKit has cleared its key. If ⌘? matters more than ?, give the Help row ⌘? in Settings instead.
         let std = item(help, L("FFWD Help"), #selector(AppDelegate.showHelp(_:)), "?", [.command])
         std.target = app; std.isHidden = true; std.allowsKeyEquivalentWhenHidden = true
+        help.addItem(.separator())                  // HIG: additional items apart from the primary help
         help.addItem(withTitle: L("Onboarding"), action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "").target = app
         help.addItem(withTitle: L("Submit Bug Report…"), action: #selector(AppDelegate.submitBugReport(_:)), keyEquivalent: "").target = app
         help.addItem(.separator())
@@ -315,7 +321,6 @@ extension AppDelegate: NSMenuDelegate {
         for d in all.sorted(by: { ($0.bluetooth ? 0 : 1, $0.name) < ($1.bluetooth ? 0 : 1, $1.name) }) {
             let i = menu.addItem(withTitle: d.name, action: #selector(chooseSoundOutput(_:)), keyEquivalent: "")
             i.target = self; i.representedObject = d.uid; i.state = chosen.contains(d.uid) ? .on : .off
-            i.image = NSImage(systemSymbolName: d.bluetooth ? "headphones" : "hifispeaker", accessibilityDescription: nil)
         }
     }
     @objc func chooseSoundOutput(_ s: NSMenuItem) {
