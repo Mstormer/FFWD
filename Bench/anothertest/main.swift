@@ -87,6 +87,13 @@ tw.view.togglePlay(); spin(0.5); if !tw.view.isPlayingNow { tw.view.togglePlay()
 tw.tearOff(2, at: NSPoint(x: (tw.window?.frame.maxX ?? 0) + 400, y: tw.window?.frame.midY ?? 0)); spin(1.5)
 check(tw.view.isPlayingNow && players().last?.view.isPlayingNow == true, "side by side: a row dragged out plays and the old window keeps playing")
 closeAll()
+// Open in New Window (the row menu and VoiceOver): no drop point, the window cascades from this one
+OpenAnother.choice = .newWindow
+d.open([c[0], c[1], c[2]]); spin(2)
+let mw = players().first!
+mw.tearOff(1, at: nil); spin(1.5)
+check(mw.items == [c[0], c[2]] && players().count == 2 && players().last?.url == c[1], "Open in New Window: the row opens in a window of its own")
+closeAll()
 UserDefaults.standard.removeObject(forKey: "whenOpeningAnother")
 print(fails == 0 ? "ALL PASS" : "\(fails) FAILED")
 exit(fails == 0 ? 0 : 1)

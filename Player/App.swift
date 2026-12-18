@@ -713,8 +713,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
 
     /// A playlist row dragged out of the window (owner, 2026-12-17): it leaves this list and plays in a window of its own.
     /// The one up carries its place and play state over; this window then shows the next, paused, so the two don't sound at once.
-    func tearOff(_ i: Int, at p: NSPoint) {
-        guard items.count > 1, items.indices.contains(i), !(window.map { $0.frame.contains(p) } ?? false) else { return }
+    /// `p` nil: Open in New Window, the new window cascaded from this one (a drag let go inside this window does nothing).
+    func tearOff(_ i: Int, at p: NSPoint?) {
+        guard items.count > 1, items.indices.contains(i), let frame = window?.frame else { return }
+        if let p, frame.contains(p) { return }
+        let p = p ?? NSPoint(x: frame.midX + 30, y: frame.maxY - 44)            // tornOff hangs the window's top 14 pt above the point
         let u = items[i]
         let st: (at: Double, playing: Bool)? = i == current ? { let r = view.reopenState; return (r.at, r.playing) }() : nil
         undoable(L("Move to New Window")) {
@@ -1214,6 +1217,12 @@ final class PlayerView: NSView {
         return w.convertToScreen(convert(r, to: nil))
     }
     var ambientQuarter: Int { quarter }
+    /// Why Ambient Mode can't start now (nil: it can): the menu item's dimming and the key's note say the same.
+    private var ambientBlocked: String? {
+        if window?.styleMask.contains(.fullScreen) != false { return L("Leave full screen to use Ambient Mode") }
+        if inPiP { return L("Leave Picture in Picture to use Ambient Mode") }
+        return videoSize.width == 0 ? L("Ambient Mode needs a video") : nil
+    }
     /// The touch button of Picture in Picture: no pointer gestures and no controls on hover, so nothing is set off by accident.
     var gesturesLocked = false {
         didSet {
@@ -3031,7 +3040,7 @@ final class PlayerView: NSView {
             case .windowScale: return backend != nil && videoSize.width > 0 && !inPiP && window?.styleMask.contains(.fullScreen) == false   // dimmed in full screen; the key says to leave it
             case .toggleAmbient, .toggleAmbientAll:
                 item.state = ambientOn() && (c.action == .toggleAmbientAll) == ambientEverywhere() ? .on : .off
-                return ambientOn() || (videoSize.width > 0 && !inPiP && window?.styleMask.contains(.fullScreen) == false)
+                return ambientOn() || ambientBlocked == nil
             case .videoFit: item.title = videoFit.menuTitle; return backend != nil
             case .toggleHDRMode: item.title = L("Next Picture Mode"); item.state = .off; return true   // a verb, as the HIG asks of toggled items ("Default" alone read as a state)
             case .cycleAspect, .customAspect: if c.action == .customAspect { item.state = aspect.map { !AspectRatio.isPreset($0) } == true ? .on : .off }; return backend != nil && videoSize.width > 0
@@ -3118,11 +3127,7 @@ final class PlayerView: NSView {
         case .rotateRight: rotate(by: 1)
         case .windowScale: setWindowScale(CGFloat(v), name: Shortcuts.title(.windowScale, Double(v)))
         case .toggleAmbient, .toggleAmbientAll:
-            if !ambientOn() {
-                if window?.styleMask.contains(.fullScreen) == true { flash(hud, L("Leave full screen to use Ambient Mode")); return }
-                if inPiP { flash(hud, L("Leave Picture in Picture to use Ambient Mode")); return }
-                if videoSize.width == 0 { flash(hud, L("Ambient Mode needs a video")); return }
-            }
+            if !ambientOn(), let why = ambientBlocked { flash(hud, why); return }
             onToggleAmbient?(sc.action == .toggleAmbientAll)
         case .rotateLeft: rotate(by: -1)
         case .setAspect: setAspect(Double(v))

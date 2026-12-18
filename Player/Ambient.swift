@@ -29,6 +29,8 @@ final class AmbientTap: @unchecked Sendable {
     private var armed = false, interval = 0.1, last = 0.0, flushQueued = false
     private var pending: CVPixelBuffer?
     private var session: VTPixelTransferSession?, small: CVPixelBuffer?
+    /// A deferred copy is made here, off the main thread (review 2026-12-18); only the finished copy goes to main.
+    private static let q = DispatchQueue(label: "ffwd.ambient", qos: .utility)
 
     func arm(_ on: Bool, fps: Int) {
         lock.withLock {
@@ -52,7 +54,7 @@ final class AmbientTap: @unchecked Sendable {
         if !flushQueued {
             flushQueued = true
             let wait = max(0.005, interval - (now - last))
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.flush() }
+            Self.q.asyncAfter(deadline: .now() + wait) { [weak self] in self?.flush() }
         }
         lock.unlock()
     }
@@ -203,39 +205,55 @@ final class AmbientGlow: NSObject {
 
     /// Glows that show now; while any does, the menu bar and the Dock hide until the pointer reaches them.
     private static var showing = Set<ObjectIdentifier>()
-    private static var barsHidden = false
+    private static var fullScreenLeft: NSObjectProtocol?
+    /// Read from the options as they are, not remembered: AppKit puts back the options it saved when a window leaves full screen,
+    /// so a glow turned off meanwhile would otherwise leave the bars hiding (review 2026-12-18).
     private static func applyBars() {
-        let want = !showing.isEmpty && !invisibleForTest
-        guard want != barsHidden else { return }
+        if fullScreenLeft == nil {
+            fullScreenLeft = NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: nil, queue: .main) { _ in
+                DispatchQueue.main.async { applyBars() }
+            }
+        }
         var o = NSApp.presentationOptions
-        // full screen keeps its own options: only add or take away ours
-        guard !o.contains(.fullScreen) else { return }
+        let want = !showing.isEmpty && !invisibleForTest
+        // full screen keeps its own options: only add or take away ours, outside it
+        guard want != o.contains(.autoHideMenuBar), !o.contains(.fullScreen) else { return }
         if want { o.insert(.autoHideMenuBar); if !o.contains(.hideDock) { o.insert(.autoHideDock) } }
         else { o.remove(.autoHideMenuBar); o.remove(.autoHideDock) }
         NSApp.presentationOptions = o
-        barsHidden = want
     }
 
     /// Places a window on each screen the glow covers, below the player, and draws the rays from the last copy of the picture.
     func refresh(order: Bool = false) {
         guard wanted, let pw = wc?.window, let screen = pw.screen else { hide(); return }
         let pic = bound?.ambientPictureOnScreen
-        let areas: [NSRect]
-        if let pic, let a = Self.areaForTest?(pic) { areas = allScreens ? [a, a.offsetBy(dx: a.width, dy: 0)] : [a] }
-        else { areas = allScreens ? [screen.frame] + NSScreen.screens.filter { $0 != screen }.map(\.frame) : [screen.frame] }
+        // the screens' areas at a normal level, below the player; then, while FFWD is active, a strip over the menu bar of each other
+        // screen above it (every screen has its own menu bar and hiding it reaches only the one in front). A whole screen raised
+        // that high covered FFWD's other windows there: Settings, the Library, another player (review 2026-12-18).
+        var areas: [(rect: NSRect, bar: Bool)]
+        if let pic, let a = Self.areaForTest?(pic) { areas = (allScreens ? [a, a.offsetBy(dx: a.width, dy: 0)] : [a]).map { ($0, false) } }
+        else {
+            let others = allScreens ? NSScreen.screens.filter { $0 != screen } : []
+            areas = ([screen] + others).map { ($0.frame, false) }
+            if NSApp.isActive {
+                areas += others.compactMap { s in
+                    let h = s.frame.maxY - s.visibleFrame.maxY
+                    return h > 0 ? (NSRect(x: s.frame.minX, y: s.visibleFrame.maxY, width: s.frame.width, height: h), true) : nil
+                }
+            }
+        }
         while panes.count < areas.count { panes.append(Pane { [weak self] in self?.wc?.window?.makeKeyAndOrderFront(nil) }) }
         while panes.count > areas.count { fadeOut(panes.removeLast(), close: true) }
         let added = panes.contains { !$0.win.isVisible }
+        let src = frame.map { (Self.soften($0), $0.w, $0.h) }          // softened once for every screen
         for (p, area) in zip(panes, areas) {
-            if p.win.frame != area { p.win.setFrame(area, display: false) }
-            if let v = bound, let r = pic, let f = frame { draw(f, picture: r, quarter: v.ambientQuarter, screen: area, into: p) }
+            if p.win.frame != area.rect { p.win.setFrame(area.rect, display: false) }
+            if let v = bound, let r = pic, let src { draw(src, picture: r, quarter: v.ambientQuarter, screen: area.rect, into: p) }
         }
         if Self.invisibleForTest { shown = true; pollIfNeeded(); return }
-        // Every screen has its own menu bar, and hiding it (below) reaches only the one in front: on the other screens the
-        // glow rises over theirs while FFWD is active (owner 2026-12-17), and goes back to a normal window when another app is.
         let high = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-        for (i, p) in panes.enumerated() {
-            let lvl: NSWindow.Level = i > 0 && NSApp.isActive ? high : .normal
+        for (p, area) in zip(panes, areas) {
+            let lvl: NSWindow.Level = area.bar ? high : .normal
             let changed = p.win.level != lvl
             if changed { p.win.level = lvl }
             if lvl == high { if changed || !p.win.isVisible || order { p.win.orderFrontRegardless() } }
@@ -280,11 +298,10 @@ final class AmbientGlow: NSObject {
     /// Every cell of a grid over the screen (one per 16 points) takes the colour of the picture's edge where the line from
     /// the picture's middle to the cell crosses it, read from the 32×18 copy softened first, so neighbouring rays blend;
     /// the grid is smoothed once more and scaled up by the layer, which leaves no visible cells.
-    private func draw(_ f: AmbientTap.Frame, picture p: NSRect, quarter: Int, screen s: NSRect, into pane: Pane) {
+    private func draw(_ f: (rgb: [Float], w: Int, h: Int), picture p: NSRect, quarter: Int, screen s: NSRect, into pane: Pane) {
         guard p.width > 4, p.height > 4 else { return }
         let cell: CGFloat = 16
         let gw = max(2, Int((s.width / cell).rounded(.up))), gh = max(2, Int((s.height / cell).rounded(.up)))
-        let src = Self.soften(f)
         let cx = p.midX - s.minX, cy = p.midY - s.minY, hw = p.width / 2, hh = p.height / 2
         var out = [Float](repeating: 0, count: gw * gh * 3)
         for gy in 0..<gh {
@@ -298,7 +315,7 @@ final class AmbientGlow: NSObject {
                 // the copy is the picture as decoded: undo the quarter turns
                 let (su, sv): (CGFloat, CGFloat)
                 switch quarter { case 1: (su, sv) = (w, 1 - u); case 2: (su, sv) = (1 - u, 1 - w); case 3: (su, sv) = (1 - w, u); default: (su, sv) = (u, w) }
-                let c = Self.sample(src, f.w, f.h, Float(su), Float(sv))
+                let c = Self.sample(f.rgb, f.w, f.h, Float(su), Float(sv))
                 let i = ((gh - 1 - gy) * gw + gx) * 3                       // image rows top first
                 out[i] = c.0; out[i + 1] = c.1; out[i + 2] = c.2
             }

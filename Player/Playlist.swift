@@ -89,7 +89,8 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
     private(set) var current = 0
     var onPick: ((Int) -> Void)?
     /// A row dragged out of the window and let go there (row, screen point).
-    var onTearOff: ((Int, NSPoint) -> Void)? { didSet { table.onTearOff = onTearOff } }
+    /// A row out to a window of its own: where it was let go, or nil for Open in New Window (cascaded from this one).
+    var onTearOff: ((Int, NSPoint?) -> Void)? { didSet { table.onTearOff = onTearOff } }
 
     static let width: CGFloat = 300
 
@@ -197,7 +198,7 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
 final class PlaylistTable: NSTableView {   // NSTableView is already an NSDraggingSource
     var onClick: ((Int) -> Void)?
     /// A row dragged out of the window (owner, 2026-12-17): it becomes a player of its own where it is let go.
-    var onTearOff: ((Int, NSPoint) -> Void)?
+    var onTearOff: ((Int, NSPoint?) -> Void)?
     static let rowType = NSPasteboard.PasteboardType("com.amplifyinteractions.ffwd.playlist-row")
     private var dragged = -1
     override var acceptsFirstResponder: Bool { false }
@@ -233,16 +234,13 @@ final class PlaylistTable: NSTableView {   // NSTableView is already an NSDraggi
         i.target = self; i.tag = r
         return m
     }
-    @objc private func openInNewWindow(_ i: NSMenuItem) {
-        guard let w = window else { return }
-        onTearOff?(i.tag, NSPoint(x: w.frame.minX + 60, y: w.frame.maxY - 60))      // cascaded from this window
-    }
+    @objc private func openInNewWindow(_ i: NSMenuItem) { onTearOff?(i.tag, nil) }
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         guard onTearOff != nil, selectedRow >= 0 else { return nil }
         let r = selectedRow
         return [NSAccessibilityCustomAction(name: L("Open in New Window")) { [weak self] in
-            guard let self, let w = self.window else { return false }
-            self.onTearOff?(r, NSPoint(x: w.frame.minX + 60, y: w.frame.maxY - 60)); return true }]
+            guard let self, let t = self.onTearOff else { return false }
+            t(r, nil); return true }]
     }
     override func draggingSession(_ s: NSDraggingSession, sourceOperationMaskFor c: NSDraggingContext) -> NSDragOperation { c == .outsideApplication ? [] : .move }
     override func draggingSession(_ s: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) {
