@@ -7,6 +7,43 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.5.9</title>
+      <pubDate>Fri, 18 Dec 2026 23:45:02 +0000</pubDate>
+      <sparkle:version>40</sparkle:version>
+      <sparkle:shortVersionString>0.5.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Ambient Mode</h3>
+<p>Press ` and the screen around the player glows with the colours at the edges of the picture, softly and dimmed, following the video while it plays. ⇧` spreads the glow over every screen, and in full screen it lights up your other screens. While it shows, the menu bars and the Dock step aside; press the key again to turn it off. How often the glow follows the video is in Settings › Audio/Visual.</p>
+<h3>Equalizer</h3>
+<p>Settings is a little narrower and has a new Audio/Visual page (it was Appearance) with a 10-band equalizer, from 31 Hz to 16 kHz. Pick a preset such as Bass Boost or Voice, move the sliders yourself, and save your own presets.</p>
+<h3>Spatial audio</h3>
+<p>Turn on Spatial audio on the same page and the sound surrounds you on AirPods and other headphones, staying put as you turn your head.</p>
+<h3>Actual, double and half size</h3>
+<p>⌘1, ⌘2 and ⌘3 size the window to the video at actual size, double size and half size, measured in screen pixels.</p>
+<h3>Every shortcut in one list</h3>
+<p>Settings › Shortcuts now lists every command by category, each with its key, and a search field finds one by name or key. Click a key to change it.</p>
+<ul>
+<li>Drag a video out of the Library to open it in a window of its own, as from the playlist; hold ⌥ as you start dragging to hand the file to another app instead.</li>
+<li>Right-click a video in the playlist or the Library to open it in a new window.</li>
+<li>Dragging a video out of the playlist pauses the video that was playing, unless videos are set to play side by side.</li>
+<li>Widescreen videos stored squeezed now open at their proper width.</li>
+<li>⌥R now also goes back through the web videos you watched, picking up where you left off.</li>
+<li>After a pause, sound on AirPods and other Bluetooth headphones starts with the picture again.</li>
+<li>Web videos from sites that can't stream them now download first and play, instead of “Can't open this address”.</li>
+</ul>
+<h3>The browser extension works more like FFWD</h3>
+<p>Two-finger swipes on a video seek sideways and change the volume up and down, as in the app, and each can be turned off in Settings. New keys: T for theatre mode, ` for Ambient Mode, ⌥P for the browser's floating video, and comma and full stop to step a frame. It remembers the speed for each site and resumes videos where you left off.</p>
+<p>The speed overlay is smaller until you point at it, then shows its buttons and the time left. Drag the speed left or right to change it, double-click it for 1×, and drag the rest of the overlay to move it: it stays where you drop it, on every site. Click the FFWD mark to show or hide the time left; double-click it to open the video in FFWD. ⌥-click the speed to swap it with the time left.</p>
+<ul>
+<li>The extension keeps your speed on the next YouTube Short and the next Facebook, Instagram or Reddit reel, and two-finger left/right swipes seek reels.</li>
+<li>Settings shows how much time you have watched and saved, kept only in your browser.</li>
+<li>The extension's menu shows its version.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.5.9-update.zip" type="application/zip" sparkle:edSignature="uG9mFgC+nybYyI+oxk670kwn62cFCUb3NysPD1+6Ewmkng8qqCVoE/7eVMBNd7ZXlgIWRFxqL7yNl38ucNldCQ==" length="19094344"/>
+    </item>
+    <item>
       <title>Version 0.5.8</title>
       <pubDate>Thu, 17 Dec 2026 16:40:10 +0000</pubDate>
       <sparkle:version>39</sparkle:version>
