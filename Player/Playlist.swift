@@ -225,6 +225,25 @@ final class PlaylistTable: NSTableView {   // NSTableView is already an NSDraggi
         dragged = r
         beginDraggingSession(with: [d], event: e, source: self).animatesToStartingPositionsOnCancelOrFail = false
     }
+    /// Open in New Window: the drag-out for the keyboard, VoiceOver and anyone who can't drag (HIG audit 2026-12-17).
+    override func menu(for e: NSEvent) -> NSMenu? {
+        let r = row(at: convert(e.locationInWindow, from: nil))
+        guard r >= 0, onTearOff != nil else { return nil }
+        let m = NSMenu(), i = m.addItem(withTitle: L("Open in New Window"), action: #selector(openInNewWindow(_:)), keyEquivalent: "")
+        i.target = self; i.tag = r
+        return m
+    }
+    @objc private func openInNewWindow(_ i: NSMenuItem) {
+        guard let w = window else { return }
+        onTearOff?(i.tag, NSPoint(x: w.frame.minX + 60, y: w.frame.maxY - 60))      // cascaded from this window
+    }
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        guard onTearOff != nil, selectedRow >= 0 else { return nil }
+        let r = selectedRow
+        return [NSAccessibilityCustomAction(name: L("Open in New Window")) { [weak self] in
+            guard let self, let w = self.window else { return false }
+            self.onTearOff?(r, NSPoint(x: w.frame.minX + 60, y: w.frame.maxY - 60)); return true }]
+    }
     override func draggingSession(_ s: NSDraggingSession, sourceOperationMaskFor c: NSDraggingContext) -> NSDragOperation { c == .outsideApplication ? [] : .move }
     override func draggingSession(_ s: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) {
         let r = dragged; dragged = -1

@@ -1,7 +1,9 @@
 /* Machine translation, not reviewed by a native speaker. */
 " (HI)" = " (SME)";
 "%@ (%d kbps)" = "%@ (%d kbps)";
+"%@ amount" = "%@ : valeur";
 "%@ isn't open. Open it, then start again." = "%@ n’est pas ouvert. Ouvrez-le, puis recommencez.";
+"%@ shortcut" = "Raccourci de %@";
 "%d ch" = "%d can.";
 "%d channels" = "%d canaux";
 "%d clips. Drag to select a part, click to move the playhead." = "%d clips. Faites glisser pour sélectionner une partie, cliquez pour déplacer la tête de lecture.";
@@ -9,6 +11,7 @@
 "%d of %d" = "%d sur %d";
 "%d of %d videos" = "%d sur %d vidéos";
 "%d subtitle downloads left today" = "Encore %d téléchargements de sous-titres aujourd’hui";
+"%d times a second" = "%d fois par seconde";
 "%d types could not be changed (macOS declined, or no other app can open it)." = "%d types n’ont pas pu être modifiés (macOS a refusé, ou aucune autre app ne peut les ouvrir).";
 "%d-bit" = "%d bits";
 "%g Minute%@" = "%g min";
@@ -23,13 +26,20 @@
 "AAC and M4A" = "AAC et M4A";
 "AVI and DivX" = "AVI et DivX";
 "About FFWD" = "À propos de FFWD";
-"Add Shortcut" = "Ajouter un raccourci";
+"Actual Size" = "Taille réelle";
 "Add Subtitle File…" = "Ajouter un fichier de sous-titres…";
 "Added." = "Ajouté.";
 "Added. %d downloads left today." = "Ajouté. Encore %d téléchargements aujourd’hui.";
 "Afrikaans" = "Afrikaans";
 "AirPlay" = "AirPlay";
 "AirPlay…" = "AirPlay…";
+"Ambient Mode" = "Mode ambiance";
+"Ambient Mode Off" = "Mode ambiance désactivé";
+"Ambient Mode On" = "Mode ambiance activé";
+"Ambient Mode needs a video" = "Le mode ambiance nécessite une vidéo";
+"Ambient Mode on All Screens" = "Mode ambiance sur tous les écrans";
+"Ambient:" = "Ambiance :";
+"Ambient: %d a second" = "Ambiance : %d par seconde";
 "An Ogg page came out too large." = "Une page Ogg est devenue trop grande.";
 "Any language" = "Toutes les langues";
 "Arabic" = "Arabe";
@@ -43,6 +53,7 @@
 "Audio Recording" = "Enregistrement audio";
 "Audio delay %@" = "Décalage audio %@";
 "Audio delay isn't available for this file" = "Le décalage audio n’est pas disponible pour ce fichier";
+"Audio recorder" = "Enregistreur audio";
 "Audio track %d" = "Piste audio %d";
 "Back" = "Retour";
 "Best" = "Meilleure";
@@ -108,6 +119,7 @@
 "Done" = "Terminé";
 "Done. FFWD now opens these." = "Terminé. FFWD ouvre désormais ces fichiers.";
 "Done. The earlier apps are back." = "Terminé. Les apps précédentes ont été rétablies.";
+"Double Size" = "Taille double";
 "Downloading…" = "Téléchargement…";
 "Downloads" = "Téléchargements";
 "Drag on one track to select a part of it, or across both tracks. Click to move the playhead." = "Faites glisser sur une piste pour en sélectionner une partie, ou sur les deux pistes. Cliquez pour déplacer la tête de lecture.";
@@ -120,6 +132,8 @@
 "Enter Full Screen" = "Passer en plein écran";
 "Enter Picture in Picture" = "Activer l’image dans l’image";
 "Enter the width and height of the picture, such as 16:9 or 2.2:1." = "Saisissez la largeur et la hauteur de l’image, par exemple 16:9 ou 2,2:1.";
+"Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself." = "Toutes les commandes, par type. Cliquez sur une case de touche, puis appuyez sur la touche (avec modificateurs si vous le souhaitez). Échap annule. ⌫ vide la case ; appuyez à nouveau pour utiliser ⌫ elle-même.";
+"Every key and number you changed goes back to how FFWD came." = "Chaque touche et chaque nombre modifiés reviennent à leur état d’origine dans FFWD.";
 "Every key can be changed in Settings (⌘,) under Shortcuts. Press ? at any time to see the whole list." = "Chaque touche peut être modifiée dans Réglages (⌘,) sous Raccourcis. Appuyez à tout moment sur ? pour voir la liste complète.";
 "Exit Full Screen" = "Quitter le plein écran";
 "Exit Picture in Picture" = "Quitter l’image dans l’image";
@@ -156,6 +170,7 @@
 "HDR video:" = "Vidéo HDR :";
 "HDR: Default" = "HDR : par défaut";
 "HDR: Vivid" = "HDR : vif";
+"Half Size" = "Demi-taille";
 "Heavy" = "Très épais";
 "Hebrew" = "Hébreu";
 "Help" = "Aide";
@@ -166,6 +181,7 @@
 "Hide Playlist" = "Masquer la liste de lecture";
 "High" = "Haute";
 "How loud this track is when played and saved. Double-click to return to 0 dB." = "Le volume de cette piste à la lecture et à l’enregistrement. Double-cliquez pour revenir à 0 dB.";
+"How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "Fréquence à laquelle la lueur autour de la fenêtre suit la vidéo pendant la lecture (jamais en pause). ` active ou désactive le mode ambiance hors plein écran, ⇧` l’étend à tous les écrans, et la barre des menus et le Dock se masquent tant qu’il est actif.";
 "Increase Speed by %g×" = "Augmenter la vitesse de %g×";
 "Info Off" = "Informations désactivées";
 "Info On" = "Informations activées";
@@ -180,7 +196,11 @@
 "Language" = "Langue";
 "Language:" = "Langue :";
 "Larger Subtitles" = "Sous-titres plus grands";
+"Largest size" = "Taille maximale";
 "Last chapter" = "Dernier chapitre";
+"Leave Picture in Picture to use Ambient Mode" = "Quittez l’incrustation vidéo pour utiliser le mode ambiance";
+"Leave full screen to change the window size" = "Quittez le plein écran pour changer la taille de la fenêtre";
+"Leave full screen to use Ambient Mode" = "Quittez le plein écran pour utiliser le mode ambiance";
 "Leave full screen to use Picture in Picture" = "Quittez le plein écran pour utiliser l’image dans l’image";
 "License:" = "Licence :";
 "Look" = "Apparence";
@@ -224,6 +244,7 @@
 "No chapters" = "Aucun chapitre";
 "No microphone or other sound input was found." = "Aucun microphone ni autre entrée audio n’a été trouvé.";
 "No other audio track" = "Aucune autre piste audio";
+"No shortcuts match “%@”" = "Aucun raccourci ne correspond à « %@ »";
 "No sound was recorded" = "Aucun son n’a été enregistré";
 "No subtitles found." = "Aucun sous-titre trouvé.";
 "None" = "Aucun";
@@ -251,6 +272,7 @@
 "Open dialog at launch: Off" = "Fenêtre Ouvrir au lancement : désactivée";
 "Open dialog at launch: On" = "Fenêtre Ouvrir au lancement : activée";
 "Open in FFWD" = "Ouvrir dans FFWD";
+"Open in New Window" = "Ouvrir dans une nouvelle fenêtre";
 "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up." = "Ouvrez ou déposez plusieurs fichiers ou un dossier : ils sont lus dans une seule fenêtre. L affiche la liste ; Q et W passent à la vidéo précédente et suivante. I affiche les détails de la vidéo, et ⇧I les garde à l’écran.";
 "Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "Ouvrir dans FFWD les fichiers vidéo et audio courants qu’ouvrait Flick (%d types) ? macOS vous demande de confirmer chaque type. Les autres types se règlent dans Réglages › Général.";
 "Open with FFWD" = "Ouvrir avec FFWD";
@@ -269,8 +291,10 @@
 "Outline colour" = "Couleur du contour";
 "Outline:" = "Contour :";
 "PGS (Blu-ray, picture-based)" = "PGS (Blu-ray, basé sur des images)";
+"Panels" = "Panneaux";
 "Paste" = "Coller";
 "Pause" = "Pause";
+"Picture and window" = "Image et fenêtre";
 "Picture in Picture" = "Image dans l’image";
 "Picture in Picture Off" = "Image dans l’image désactivée";
 "Picture in Picture needs a video with a picture" = "L’image dans l’image nécessite une vidéo avec image";
@@ -318,14 +342,14 @@
 "Reduce system audio bleed from mic track" = "Réduire la repisse de l’audio système dans la piste du micro";
 "Release" = "Version";
 "Remove the selection, or the clip under the playhead (⌫)" = "Supprimer la sélection ou le clip sous la tête de lecture (⌫)";
-"Remove this shortcut" = "Supprimer ce raccourci";
 "Reset Audio Delay" = "Réinitialiser le décalage audio";
 "Reset Speed" = "Réinitialiser la vitesse";
 "Reset Subtitle Delay" = "Réinitialiser le décalage des sous-titres";
 "Resolution" = "Résolution";
 "Restore" = "Restaurer";
 "Restore Checked" = "Restaurer les éléments cochés";
-"Restore Defaults" = "Rétablir les réglages par défaut";
+"Restore Defaults" = "Rétablir les valeurs par défaut";
+"Restore all shortcuts to their defaults?" = "Rétablir tous les raccourcis par défaut ?";
 "Restoring… macOS may ask you to confirm each change." = "Restauration… macOS peut vous demander de confirmer chaque modification.";
 "Resume where you left off" = "Reprendre là où vous vous étiez arrêté";
 "Resuming at %@" = "Reprise à %@";
@@ -368,11 +392,14 @@
 "Show Playlist" = "Afficher la liste de lecture";
 "Show/Hide Subtitles" = "Afficher/masquer les sous-titres";
 "Size" = "Taille";
+"Size %@×" = "Taille %@×";
 "Size:" = "Taille :";
 "Skip Back %@" = "Reculer de %@";
 "Skip Forward %@" = "Avancer de %@";
 "Slower" = "Plus lent";
 "Smaller Subtitles" = "Sous-titres plus petits";
+"Smallest size" = "Taille minimale";
+"Sound" = "Son";
 "Sound from One App" = "Son d’une seule app";
 "Source code:" = "Code source :";
 "Source for FFmpeg, LAME and dav1d:" = "Source de FFmpeg, LAME et dav1d :";
@@ -428,6 +455,7 @@
 "This recording hasn't been saved. Starting over moves it to the Trash." = "Cet enregistrement n’a pas été enregistré. Recommencer le place dans la corbeille.";
 "Time left" = "Temps restant";
 "Time left at this speed (click for total length)" = "Temps restant à cette vitesse (cliquez pour la durée totale)";
+"Times the video's size" = "Multiple de la taille de la vidéo";
 "Title" = "Titre";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "Les téléchargements gratuits de sous-titres du jour sont épuisés. D’autres seront disponibles demain.";
 "Total length" = "Durée totale";

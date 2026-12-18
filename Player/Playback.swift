@@ -861,9 +861,12 @@ final class NativePlayback: Playback {
     }
 
     private let vivid = VividRenderer()
+    /// Ambient mode's copy of the pictures (set by the player; cheap while ambient mode is off).
+    var ambientTap: AmbientTap?
     private var lastShown: CMTime?
     private func show(_ image: CVImageBuffer, at t: CMTime, pts p: Int64, _ g: Int) {
         let image = vivid.process(image)                  // Vivid HDR: tone-mapped here, on q (a no-op otherwise)
+        ambientTap?.offer(image)
         if outFormat == nil || !CMVideoFormatDescriptionMatchesImageBuffer(outFormat!, imageBuffer: image) {
             var f: CMVideoFormatDescription?
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &f)

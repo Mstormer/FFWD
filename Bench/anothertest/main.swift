@@ -72,11 +72,20 @@ let out = NSPoint(x: (pw.window?.frame.maxX ?? 0) + 400, y: (pw.window?.frame.mi
 pw.tearOff(2, at: out); spin(1.5)
 check(pw.items == [c[0], c[1]] && pw.url == c[0], "a row dragged out leaves the list; what was playing stays up")
 check(players().count == 2 && players().last?.url == c[2], "and opens in a window of its own")
+check(pw.view.isPlayingNow == false && players().last?.view.isPlayingNow == true, "the old window pauses and the new one plays")
+pw.view.togglePlay(); spin(1)
 pw.tearOff(0, at: NSPoint(x: pw.window!.frame.midX, y: pw.window!.frame.midY)); spin(0.5)
 check(pw.items.count == 2, "let go inside its own window: nothing happens")
 pw.tearOff(0, at: out); spin(1.5)
 check(pw.items == [c[1]] && pw.view.isPlayingNow == false, "the one up dragged out: the next shows, paused")
 check(players().count == 3 && players().last?.url == c[0] && players().last?.view.isPlayingNow == true, "and it plays on in its new window")
+closeAll()
+OpenAnother.choice = .together
+d.open([c[0], c[1], c[2]]); spin(2)
+let tw = players().first!
+tw.view.togglePlay(); spin(0.5); if !tw.view.isPlayingNow { tw.view.togglePlay(); spin(0.5) }
+tw.tearOff(2, at: NSPoint(x: (tw.window?.frame.maxX ?? 0) + 400, y: tw.window?.frame.midY ?? 0)); spin(1.5)
+check(tw.view.isPlayingNow && players().last?.view.isPlayingNow == true, "side by side: a row dragged out plays and the old window keeps playing")
 closeAll()
 UserDefaults.standard.removeObject(forKey: "whenOpeningAnother")
 print(fails == 0 ? "ALL PASS" : "\(fails) FAILED")

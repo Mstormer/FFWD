@@ -361,6 +361,19 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     private(set) var pipLocked = false
     var inPiP: Bool { pipSaved != nil }
     var pipButtons: PiPChrome? { pipChrome }
+    /// Ambient mode for this window (nil: off). It lasts while the window plays one video after another.
+    private(set) var ambient: AmbientGlow?
+    /// ` on and off; ⇧` on over every screen, or from the player's screen out to every screen, and off from there.
+    func toggleAmbient(allScreens all: Bool = false) {
+        if let a = ambient {
+            if all, !a.allScreens { a.setAllScreens(true); view.note(L("Ambient Mode on All Screens")); return }
+            a.stop(); ambient = nil; view.note(L("Ambient Mode Off")); return
+        }
+        let a = AmbientGlow(self, allScreens: all)
+        ambient = a
+        a.bind(view)
+        view.note(all ? L("Ambient Mode on All Screens") : L("Ambient Mode On"))
+    }
     /// A harness keeps the small window where its test window is parked (the corner of the screen is the user's).
     static var pipPlace: ((NSWindow, NSRect) -> NSRect)?
 
@@ -488,6 +501,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.onWebCached = { [weak self, weak v] in guard let self, self.view === v else { return }; self.reopen(audio: nil) }
         v.pipOn = { [weak self] in self?.inPiP ?? false }
         v.onTogglePiP = { [weak self] in self?.togglePiP() }
+        v.ambientOn = { [weak self] in self?.ambient != nil }
+        v.ambientEverywhere = { [weak self] in self?.ambient?.allScreens == true }
+        v.onToggleAmbient = { [weak self] all in self?.toggleAmbient(allScreens: all) }
+        ambient?.bind(v)
         v.gesturesLocked = pipLocked
         v.onChrome = { [weak self] on, d in
             guard let self else { return }
@@ -634,6 +651,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     /// Picture in Picture: this same window, small in the bottom right corner and above every app and Space, so the player keeps all
     /// its gestures, keys and controls. ✕ and the touch button appear on hover (`PiPChrome`); a double-click or ⌥P goes back.
     func togglePiP() {
+        defer { ambient?.refresh(order: true) }               // hidden in Picture in Picture, back after it
         guard let w = window else { return }
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { w.standardWindowButton($0) }
         let animate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && Self.pipPlace == nil
@@ -708,6 +726,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             host.needsLayout = true
             updateMenuKeys()
         }
+        // owner 2026-12-17: the video dragged out plays on its own, so the one here pauses (as when opening another), unless side by side is chosen
+        if st == nil, OpenAnother.choice != .together { view.pauseForAnother() }
         onTearOff?(u, st, p)
     }
 
@@ -736,6 +756,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         if let w = window { ref.frame = w.frame }
         VideoHistory.shared.record(ref, L("Close Video"), before: snap, after: nil)
         if ref.wc === self { ref.wc = nil }                // Undo opens a new window: AppKit may keep this controller a while
+        ambient?.stop(); ambient = nil
         rememberSize(); if let p = view.webPage { WebCache.windowClosed(p) }; view.teardown(); onClose?() }
     func windowDidEndLiveResize(_ n: Notification) { rememberSize() }
     /// A size the user chose, not full screen or Picture in Picture; the height follows each video's shape.
@@ -1173,6 +1194,26 @@ final class PlayerView: NSView {
     /// Picture in Picture belongs to the window (it outlives a video): the view asks whether it is on and asks for the switch.
     var pipOn: () -> Bool = { false }
     var onTogglePiP: (() -> Void)?
+    /// Ambient mode (`AmbientGlow`, kept by the window controller across videos): its state, the switch, and the tap every
+    /// picture of this view's video passes on its way to the screen.
+    var ambientOn: () -> Bool = { false }
+    var ambientEverywhere: () -> Bool = { false }
+    var onToggleAmbient: ((_ allScreens: Bool) -> Void)?
+    let ambientTap = AmbientTap()
+    /// A seek, a step or another change while paused: an AVPlayer file's glow reads the picture again for a moment.
+    var onPictureChanged: (() -> Void)?
+    /// Where the picture is on the screen: the player's area, or the part a fitted picture of another shape takes up.
+    var ambientPictureOnScreen: NSRect? {
+        guard let w = window, backend != nil, videoSize.width > 0, videoSize.height > 0, bounds.width > 0, bounds.height > 0 else { return nil }
+        var r = bounds
+        let s = shape
+        if videoFit == .fit, pictureZoom <= 1, s.width > 0, s.height > 0 {
+            let k = min(r.width / s.width, r.height / s.height)
+            r = NSRect(x: r.midX - s.width * k / 2, y: r.midY - s.height * k / 2, width: s.width * k, height: s.height * k)
+        }
+        return w.convertToScreen(convert(r, to: nil))
+    }
+    var ambientQuarter: Int { quarter }
     /// The touch button of Picture in Picture: no pointer gestures and no controls on hover, so nothing is set off by accident.
     var gesturesLocked = false {
         didSet {
@@ -1378,6 +1419,10 @@ final class PlayerView: NSView {
         hdrObservers = [NotificationCenter.default.addObserver(forName: SeekWave.changed, object: nil, queue: .main) { [weak self] _ in self?.applySeekWave() },
                         NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { [weak self] _ in self?.hdrModeChanged() },
                         NotificationCenter.default.addObserver(forName: Picture.adjusted, object: nil, queue: .main) { [weak self] _ in self?.pictureAdjusted() },
+                        NotificationCenter.default.addObserver(forName: AmbientRate.changed, object: nil, queue: .main) { [weak self] _ in
+                            guard let self else { return }
+                            self.flash(self.hud, String(format: L("Ambient: %d a second"), AmbientRate.fps))
+                        },
                         NotificationCenter.default.addObserver(forName: PlayerStyle.changed, object: nil, queue: .main) { [weak self] _ in
                             guard let self else { return }
                             self.styleBadges()
@@ -1504,6 +1549,7 @@ final class PlayerView: NSView {
         Task { @MainActor in
             let opened = CACurrentMediaTime()
             var size = CGSize.zero
+            var pixelHeight: CGFloat = 0                     // where `size` is only a shape (Matroska's display size can be 16×9)
             var asset = AVURLAsset(url: url)
             var newIndex: MediaIndex?
             var playAsset: AVURLAsset?
@@ -1597,6 +1643,7 @@ final class PlayerView: NSView {
                 chapters = mkv.chapters
                 let v = mkv.video!
                 size = CGSize(width: v.displayWidth > 0 ? v.displayWidth : v.width, height: v.displayHeight > 0 ? v.displayHeight : v.height)
+                pixelHeight = CGFloat(v.height)
             } else if let (mkv, v, a, extras) = await Task.detached(operation: { [startAudio] () -> (MKVFile?, FFVideo, AudioSource?, FFExtras)? in
                           // WMV, VC-1, VP9 the hardware decoder refuses, AVI, VOB…: decoded in software by the bundled FFmpeg.
                           // Matroska: when FFmpeg decodes all of it, it reads the file as it plays (instant, even on a
@@ -1651,6 +1698,7 @@ final class PlayerView: NSView {
             if size.width == 0, url.isFileURL { showSoundArt() }     // a web video has no size yet when it opens (owner saw the waveform over YouTube, 2026-12-12)
             CATransaction.commit()
             videoSize = size
+            videoPixelHeight = pixelHeight > 0 ? pixelHeight : size.height
             fitWindow()
             controls.duration = duration
             applyChapterMarks()
@@ -1725,6 +1773,7 @@ final class PlayerView: NSView {
     private func adopt(_ b: Playback) {
         b.onEnd = { [weak self] in self?.controls.setTime(self?.duration ?? 0, playing: false); self?.finished() }
         backend = b
+        (b as? NativePlayback)?.ambientTap = ambientTap; (b as? FFPlayback)?.ambientTap = ambientTap
         if Library.made, let wc = window?.windowController as? PlayerWindowController { Library.shared.videoChanged(in: wc) }   // the Subtitles page follows the video
     }
     private func adopt(_ native: NativePlayback, index: MediaIndex, _ url: URL) {
@@ -1821,6 +1870,7 @@ final class PlayerView: NSView {
     private func wakeClock() {
         guard !inTick, !tornDown else { return }
         fastUntil = CACurrentMediaTime() + 1
+        onPictureChanged?()
         if let c = clock, c.isValid {
             // playing, the pending tick is soon enough (as before); paused, it may be a slow one, and the change must show now
             guard backend?.isPlaying != true, c.fireDate.timeIntervalSinceNow > 0.04 else { return }
@@ -1836,7 +1886,7 @@ final class PlayerView: NSView {
         inTick = true; defer { inTick = false }
         applyVideoFit()                                       // a native player that woke from its suspend has a fresh layer
         // a web video has no size when it opens: taken once the stream says it, so Rotate and Aspect Ratio are not left dimmed
-        if videoSize.width == 0, let av = backend as? AVPlayerPlayback, av.playingSize.width > 0 { videoSize = av.playingSize }
+        if videoSize.width == 0, let av = backend as? AVPlayerPlayback, av.playingSize.width > 0 { videoSize = av.playingSize; videoPixelHeight = av.playingSize.height }
         if let h = waveHold, SeekWave.on, videoPeaks == nil, (backend as? AVPlayerPlayback)?.audibleTrackID.map({ $0 != h }) == true { applySeekWave() }   // the switched track is playing now
         if !waveTried, backend != nil, duration > 0 { waveTried = true; applySeekWave() }   // a video opened with the waveform seek bar on
         if CACurrentMediaTime() - lastSaved > 5, backend?.isPlaying == true { savePosition(now: false) }
@@ -1944,6 +1994,7 @@ final class PlayerView: NSView {
     private let scrubVivid = VividRenderer(), scrubVividLock = NSLock()
     private func display(_ px: CVPixelBuffer) {
         let px = scrubVividLock.withLock { scrubVivid.process(px) }   // the engine's lanes can call from several threads
+        ambientTap.offer(px)
         if fmtCache == nil || !CMVideoFormatDescriptionMatchesImageBuffer(fmtCache!, imageBuffer: px) {
             var f: CMVideoFormatDescription?
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &f)
@@ -2977,6 +3028,10 @@ final class PlayerView: NSView {
             case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
             case .toggleSeekWave: item.state = SeekWave.on ? .on : .off; return canWave
             case .rotateRight, .rotateLeft: return backend != nil && videoSize.width > 0      // nothing to turn in a sound file
+            case .windowScale: return backend != nil && videoSize.width > 0 && !inPiP && window?.styleMask.contains(.fullScreen) == false   // dimmed in full screen; the key says to leave it
+            case .toggleAmbient, .toggleAmbientAll:
+                item.state = ambientOn() && (c.action == .toggleAmbientAll) == ambientEverywhere() ? .on : .off
+                return ambientOn() || (videoSize.width > 0 && !inPiP && window?.styleMask.contains(.fullScreen) == false)
             case .videoFit: item.title = videoFit.menuTitle; return backend != nil
             case .toggleHDRMode: item.title = L("Next Picture Mode"); item.state = .off; return true   // a verb, as the HIG asks of toggled items ("Default" alone read as a state)
             case .cycleAspect, .customAspect: if c.action == .customAspect { item.state = aspect.map { !AspectRatio.isPreset($0) } == true ? .on : .off }; return backend != nil && videoSize.width > 0
@@ -3061,6 +3116,14 @@ final class PlayerView: NSView {
         case .zoomReset: if pictureZoom > 1.001 { setPictureZoom(1, pan: .zero) } else { flash(hud, L("Whole picture")) }
         case .cycleAspect: cycleAspect()
         case .rotateRight: rotate(by: 1)
+        case .windowScale: setWindowScale(CGFloat(v), name: Shortcuts.title(.windowScale, Double(v)))
+        case .toggleAmbient, .toggleAmbientAll:
+            if !ambientOn() {
+                if window?.styleMask.contains(.fullScreen) == true { flash(hud, L("Leave full screen to use Ambient Mode")); return }
+                if inPiP { flash(hud, L("Leave Picture in Picture to use Ambient Mode")); return }
+                if videoSize.width == 0 { flash(hud, L("Ambient Mode needs a video")); return }
+            }
+            onToggleAmbient?(sc.action == .toggleAmbientAll)
         case .rotateLeft: rotate(by: -1)
         case .setAspect: setAspect(Double(v))
         case .customAspect: askCustomAspect()
@@ -3271,6 +3334,30 @@ final class PlayerView: NSView {
         setPictureZoom(pictureZoom, pan: CGPoint(x: picturePan.x + e.deltaX, y: picturePan.y - e.deltaY))
     }
 
+    /// ⌘1 Actual Size, ⌘2 Double Size, ⌘3 Half Size (owner 2026-12-17): at 1× one video pixel on one screen pixel (owner chose screen
+    /// pixels over QuickTime's one per point: on a Retina laptop 1080p is 540 pt tall and sharp, and the three keys give three sizes).
+    /// The height follows the video's pixels (`videoPixelHeight`, turned with the picture), the width the shape on screen, so
+    /// anamorphic video, a chosen ratio and a quarter turn keep their shape. Too big: the largest that fits; too small: the smallest
+    /// window; the HUD says which. Kept round the window's middle and on the screen; picture zoom goes back to whole.
+    func setWindowScale(_ m: CGFloat, name: String) {
+        guard !inPiP, let w = window, let screen = w.screen, m > 0 else { return }
+        if w.styleMask.contains(.fullScreen) { flash(hud, L("Leave full screen to change the window size")); return }
+        let s = shape, vis = screen.visibleFrame
+        guard s.width > 0, s.height > 0, videoSize.width > 0, videoSize.height > 0, videoPixelHeight > 0 else { return }
+        let pixels = quarter % 2 == 1 ? videoPixelHeight * videoSize.width / videoSize.height : videoPixelHeight
+        var height = pixels * m / screen.backingScaleFactor, width = height * s.width / s.height
+        let shrink = min(1, vis.width / width, vis.height / height); width *= shrink; height *= shrink
+        let grow = max(1, 320 / width); width *= grow; height *= grow                  // 320 pt: the smallest pinch and ⌘− make it
+        let content = w.contentRect(forFrameRect: w.frame)
+        let c = NSRect(x: (content.midX - width / 2).rounded(), y: (content.midY - height / 2).rounded(), width: width.rounded(), height: height.rounded())
+        var f = w.frameRect(forContentRect: c)
+        f.origin.x = min(max(f.minX, vis.minX), vis.maxX - f.width); f.origin.y = min(max(f.minY, vis.minY), vis.maxY - f.height)
+        if pictureZoom > 1.001 { setPictureZoom(1, pan: .zero) }
+        zoomCarry = nil
+        w.setFrame(f, display: true)
+        flash(hud, shrink < 1 ? L("Largest size") : grow > 1 ? L("Smallest size") : name)
+    }
+
     private var zoomCarry: CGFloat?
     func zoomWindow(by m: CGFloat) {
         guard let w = window, !w.styleMask.contains(.fullScreen), let screen = w.screen?.visibleFrame, m != 0 else { return }
@@ -3422,6 +3509,9 @@ final class PlayerView: NSView {
     }
     /// The video's own shape (zero for sound only).
     private(set) var videoSize = CGSize.zero
+    var videoSizeForTest: CGSize { videoSize }
+    /// The video's height in pixels, for Actual Size (`videoSize` is only a shape for a Matroska file whose display size is a ratio).
+    private(set) var videoPixelHeight: CGFloat = 0
     /// Where the picture goes inside the player, for a chosen aspect ratio: whole (Fit), covering with the edges cut (Fill), or the
     /// whole area (Stretch). With no ratio chosen the layers fill the area and the layer's own gravity does the same (`videoFit.gravity`).
     private func pictureRect() -> CGRect {

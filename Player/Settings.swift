@@ -25,6 +25,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case toggleSeekWave
     case showLibrary
     case rotateRight, rotateLeft
+    case windowScale                            // value: the window as that many points per video pixel (owner 2026-12-17: ⌘1 ⌘2 ⌘3)
+    case toggleAmbient                          // ` : the screen around the window glows with the picture's edge colours (owner 2026-12-17)
+    case toggleAmbientAll                       // ⇧` (typed as ~): the same over every screen (owner 2026-12-17)
 
     var title: String {
         switch self {
@@ -62,6 +65,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .showLibrary: return "Library"
         case .rotateRight: return "Rotate clockwise"
         case .rotateLeft: return "Rotate counterclockwise"
+        case .windowScale: return "Window size (× the video)"
+        case .toggleAmbient: return "Ambient mode"
+        case .toggleAmbientAll: return "Ambient mode on all screens"
         case .cycleAudioTrack: return "Next audio track"
         case .audioDelayEarlier: return "Audio earlier"
         case .audioDelayLater: return "Audio later"
@@ -101,7 +107,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     }
 
     /// Whether the value column means something for this action (greyed out otherwise).
-    var takesValue: Bool { [.slower, .faster, .rewind, .advance, .preferredSpeed, .setSpeed, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater, .setAspect].contains(self) }
+    var takesValue: Bool { [.slower, .faster, .rewind, .advance, .preferredSpeed, .setSpeed, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater, .setAspect, .windowScale].contains(self) }
 
     /// Value shown for actions that don't take one, and the starting value for those that do.
     var defaultValue: Double {
@@ -109,7 +115,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .slower: return 0.1
         case .faster: return 0.2
         case .rewind, .advance: return 10
-        case .resetSpeed, .setSpeed: return 1
+        case .resetSpeed, .setSpeed, .windowScale: return 1
         case .setAspect: return 16.0 / 9
         case .preferredSpeed: return 2
         case .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater: return 0.1
@@ -120,7 +126,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     var unit: String {
         switch self {
         case .rewind, .advance, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater: return "s"
-        case .slower, .faster, .preferredSpeed, .resetSpeed, .setSpeed: return "×"
+        case .slower, .faster, .preferredSpeed, .resetSpeed, .setSpeed, .windowScale: return "×"
         case .setAspect: return ":1"
         default: return ""
         }
@@ -159,6 +165,42 @@ enum ShortcutAction: String, CaseIterable, Codable {
     var addedInRotate: Bool { self == .rotateRight || self == .rotateLeft }
     /// File › Search Online Subtitles… again (the migration to version 18 adds it; 0.4.10 to 0.5.5 dropped its rows).
     var addedInOnlineSubs: Bool { self == .searchSubtitles }
+    /// View › Actual, Double and Half Size (the migration to version 19 adds them).
+    var addedInWindowScale: Bool { self == .windowScale }
+    /// View › Ambient Mode (the migration to version 20 adds it).
+    var addedInAmbient: Bool { self == .toggleAmbient || self == .toggleAmbientAll }
+
+    /// The Shortcuts page's headings and the commands under each, in order (owner 2026-12-17: every command listed once, by category,
+    /// no adding or removing). A command missing here would show under File.
+    static let groups: [(String, [ShortcutAction])] = [
+        ("Playback", [.playPause, .rewind, .advance, .nextFrame, .previousFrame, .previousChapter, .nextChapter, .previousVideo, .nextVideo, .toggleLoop, .toggleABLoop]),
+        ("Speed", [.faster, .slower, .stepFaster, .stepSlower, .resetSpeed, .preferredSpeed, .setSpeed]),
+        ("Sound", [.volumeUp, .volumeDown, .mute, .cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay]),
+        ("Subtitles", [.toggleSubtitles, .cycleSubtitles, .addSubtitleFile, .searchSubtitles, .subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize,
+                       .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay]),
+        ("Picture and window", [.toggleFullScreen, .toggleAmbient, .toggleAmbientAll, .windowScale, .zoomIn, .zoomOut, .zoomReset, .videoFit, .cycleAspect, .setAspect, .customAspect, .resetAspect,
+                                .rotateRight, .rotateLeft, .toggleHDRMode, .pictureInPicture, .airPlay]),
+        ("Panels", [.toggleController, .pinControlBar, .toggleInfo, .pinInfo, .togglePlaylist, .showLibrary, .toggleSeekWave]),
+        ("File", [.openFile, .openMostRecent, .openURL, .closeWindow, .screenshot, .saveWebVideo, .editAudio, .exportAudio, .newRecording, .checkForUpdates, .showHelp]),
+        ("Audio recorder", [.trimRecording, .splitRecording]),
+    ]
+    static var categories: [String] { groups.map(\.0) }
+    /// A heading as shown (literal keys so Tools/extract-strings.py finds them).
+    static func heading(_ c: String) -> String {
+        switch c {
+        case "Playback": return L("Playback")
+        case "Speed": return L("Speed")
+        case "Sound": return L("Sound")
+        case "Subtitles": return L("Subtitles")
+        case "Picture and window": return L("Picture and window")
+        case "Panels": return L("Panels")
+        case "File": return L("File")
+        default: return L("Audio recorder")
+        }
+    }
+    var category: String { Self.groups.first { $0.1.contains(self) }?.0 ?? "File" }
+    /// Its place under its heading.
+    var placeInCategory: Int { Self.groups.first { $0.1.contains(self) }?.1.firstIndex(of: self) ?? 99 }
 
     /// The commands of the audio recorder window.
     var isRecorder: Bool { self == .trimRecording || self == .splitRecording }
@@ -259,6 +301,8 @@ final class Shortcuts {
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
             row(.showLibrary, "l", cmd),
             row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift),       // QuickTime Player's keys
+            row(.windowScale, "1", cmd, 1), row(.windowScale, "2", cmd, 2), row(.windowScale, "3", cmd, 0.5),    // owner 2026-12-17
+            row(.toggleAmbient, "`"), row(.toggleAmbientAll, "~"),                                                                         // owner 2026-12-17, as in the browser extension
         ]
     }()
 
@@ -281,7 +325,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 18
+    private static let currentVersion = 20
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -360,10 +404,26 @@ final class Shortcuts {
             step(17) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInRotate } }
             // Version 18 (owner 2026-12-15): Search Online Subtitles… back, on ⇧⌘D where that is free, else with no key
             step(18) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInOnlineSubs } }
+            // Version 19 (owner 2026-12-17): Actual, Double and Half Size on ⌘1 ⌘2 ⌘3, added once where the keys are free
+            step(19) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInWindowScale } }
+            // Version 20 (owner 2026-12-17): Ambient Mode on ` where that is free
+            step(20) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInAmbient } }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
         }
+        // the Shortcuts page lists every command and has no Add button (owner 2026-12-17): one the user removed before comes back keyless
+        let full = Shortcuts.complete(items)
+        if full != items { items = full }
+    }
+
+    /// The table with a keyless row for each command it lacks, at that command's default value.
+    static func complete(_ t: [Shortcut]) -> [Shortcut] {
+        var t = t
+        for a in ShortcutAction.allCases where !t.contains(where: { $0.action == a }) {
+            t.append(Shortcut(action: a, key: "", modifiers: 0, value: Shortcuts.defaults.first { $0.action == a }?.value ?? a.defaultValue))
+        }
+        return t
     }
 
     /// The 0.4.0 commands the table lacks: with their default key where it is free, else as a row with no key (the user's own key
@@ -468,12 +528,15 @@ final class Shortcuts {
         case .zoomReset: return L("Whole Picture")
         case .cycleAspect: return L("Next Aspect Ratio")
         case .setAspect: return AspectRatio.name(v)
+        case .windowScale: return v == 1 ? L("Actual Size") : v == 2 ? L("Double Size") : v == 0.5 ? L("Half Size") : String(format: L("Size %@×"), String(format: "%g", v))
         case .customAspect: return L("Custom Aspect Ratio…")
         case .resetAspect: return L("Default Aspect Ratio")
         case .checkForUpdates: return L("Check for Updates…")
         case .showLibrary: return L("Library")
         case .rotateRight: return L("Rotate Clockwise")
         case .rotateLeft: return L("Rotate Counterclockwise")
+        case .toggleAmbient: return L("Ambient Mode")
+        case .toggleAmbientAll: return L("Ambient Mode on All Screens")
         }
     }
 
@@ -512,11 +575,14 @@ private final class SettingsTabs: NSTabViewController {
     }
 }
 
+final class FlippedClip: NSClipView { override var isFlipped: Bool { true } }
+
 final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
     static let shared = SettingsWindowController()
     private let list = NSStackView()
     private let scroll = NSScrollView()
     private let search = NSSearchField()
+    private let noMatch = NSTextField(labelWithString: "")
     private var scrollHeight: NSLayoutConstraint!
     private var shortcutsOverhead: CGFloat?
     private let tabs = SettingsTabs()
@@ -650,20 +716,26 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         let root = NSView()
         let heading = NSTextField(labelWithString: L("Shortcuts"))
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
-        let hint = NSTextField(wrappingLabelWithString: "Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself.")
+        let hint = NSTextField(wrappingLabelWithString: L("Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself."))
         hint.font = .systemFont(ofSize: 11); hint.preferredMaxLayoutWidth = 520         // without it the label is measured too tall (an empty band)
         hint.setContentHuggingPriority(.required, for: .vertical); heading.setContentHuggingPriority(.required, for: .vertical)
         hint.textColor = .secondaryLabelColor
 
         list.orientation = .vertical
         list.alignment = .leading
-        list.spacing = 8
+        list.spacing = 6
         list.translatesAutoresizingMaskIntoConstraints = false
+        // flipped (owner 2026-12-17: the list scrolled out of sight): unflipped, the list grew down into negative y and
+        // every "scroll to y" below (the kept place, the top) pointed past it until the next wheel turn
+        scroll.contentView = FlippedClip()
         scroll.hasVerticalScroller = true
         scroll.scrollerStyle = .overlay
         scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false
         scroll.documentView = list
+        noMatch.textColor = .secondaryLabelColor; noMatch.alignment = .center; noMatch.isHidden = true
+        noMatch.translatesAutoresizingMaskIntoConstraints = false; scroll.addSubview(noMatch)
+        NSLayoutConstraint.activate([noMatch.centerXAnchor.constraint(equalTo: scroll.centerXAnchor), noMatch.topAnchor.constraint(equalTo: scroll.topAnchor, constant: 40)])
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scrollHeight = scroll.heightAnchor.constraint(equalToConstant: 400)
         NSLayoutConstraint.activate([
@@ -672,9 +744,8 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             scroll.widthAnchor.constraint(equalToConstant: 520), scrollHeight,
         ])
 
-        let add = NSButton(title: L("Add Shortcut"), target: self, action: #selector(addRow))
         let restore = NSButton(title: L("Restore Defaults"), target: self, action: #selector(restoreDefaults))
-        let buttons = NSStackView(views: [add, restore])
+        let buttons = NSStackView(views: [restore])
         buttons.spacing = 8
 
         search.placeholderString = L("Search shortcuts"); search.target = self; search.action = #selector(filterChanged)
@@ -700,7 +771,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
     /// Makes the rows match the table. Existing rows are re-labelled; missing ones are made, the first screenful at
     /// once and the rest a few per turn of the run loop, so the page shows without a pause.
-    func reload(scrollToEnd: Bool = false) {
+    func reload() {
         guard shortcutsShown else { return }
         let items = Shortcuts.shared.items
         let rowsRemoved = rows.count > items.count
@@ -709,8 +780,9 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         var budget = 3                                          // a row's first layout costs ~35 ms on macOS 27: a few per turn of the run loop, never a hang
         while rows.count < items.count, budget > 0 {
             let r = ShortcutRow(index: rows.count, shortcut: items[rows.count]) { [weak self] in self?.reload() }
-            rows.append(r); list.addArrangedSubview(r); budget -= 1
+            rows.append(r); budget -= 1
         }
+        arrange(items)
         let keep = scroll.contentView.bounds.origin.y          // editing a row must not jump the list
         // the list scrolls; the window grows with it up to 520 pt or what the screen can hold
         // the list fills what the fixed page height leaves under the heading and buttons
@@ -725,9 +797,35 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         } else { list.layoutSubtreeIfNeeded() }                  // already at full height: more rows change nothing, so no sizing pass
         applyFilter()
         let maxY = max(0, list.frame.height - scrollHeight.constant)
-        scroll.contentView.scroll(to: NSPoint(x: 0, y: scrollToEnd ? maxY : min(keep, maxY)))
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: min(keep, maxY)))
         scroll.reflectScrolledClipView(scroll.contentView)
-        if rows.count < items.count { DispatchQueue.main.async { [weak self] in self?.reload(scrollToEnd: scrollToEnd) } } else { shownItems = items }
+        if rows.count < items.count { DispatchQueue.main.async { [weak self] in self?.reload() } } else { shownItems = items }
+    }
+
+    /// The rows under their category headings, each category in the order of the commands' cases, then the table's order. Rows are
+    /// only moved, never made again; nothing moves when the order is already right (every key edit comes through here).
+    private var headings: [String: NSTextField] = [:]
+    private func arrange(_ items: [Shortcut]) {
+        var views: [NSView] = []
+        for cat in ShortcutAction.categories {
+            let mine = rows.indices.filter { items.indices.contains($0) && items[$0].action.category == cat }
+                .sorted { (items[$0].action.placeInCategory, $0) < (items[$1].action.placeInCategory, $1) }
+            guard !mine.isEmpty else { continue }
+            let h = headings[cat] ?? {
+                let t = NSTextField(labelWithString: ShortcutAction.heading(cat)); t.font = .systemFont(ofSize: 13, weight: .semibold)
+                headings[cat] = t; return t
+            }()
+            views.append(h); views += mine.map { rows[$0] }
+        }
+        guard views != list.arrangedSubviews else { return }
+        for v in list.arrangedSubviews where !views.contains(v) { list.removeArrangedSubview(v); v.removeFromSuperview() }
+        for (i, v) in views.enumerated() where list.arrangedSubviews.firstIndex(of: v) != i {
+            if v.superview === list { list.removeArrangedSubview(v) }
+            list.insertArrangedSubview(v, at: i)
+        }
+        for v in views { list.setCustomSpacing(NSStackView.useDefaultSpacing, after: v) }          // a row that used to sit before a heading
+        for (i, v) in views.enumerated() where headings.values.contains(where: { $0 === v }) && i > 0 { list.setCustomSpacing(16, after: views[i - 1]) }
+        for v in views where headings.values.contains(where: { $0 === v }) { list.setCustomSpacing(8, after: v) }
     }
 
     /// Hides the rows whose command, value or key doesn't contain every word typed (case and accents ignored); empty shows all.
@@ -741,19 +839,31 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             let hide = (!on && s.action == .searchSubtitles) || !words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
             if r.isHidden != hide { r.isHidden = hide }
         }
+        for (cat, h) in headings {
+            let none = !rows.indices.contains { items.indices.contains($0) && items[$0].action.category == cat && !rows[$0].isHidden }
+            if h.isHidden != none { h.isHidden = none }
+        }
+        // a search that matches nothing says so instead of leaving an empty page (HIG audit 2026-12-17)
+        let empty = !words.isEmpty && headings.values.allSatisfy(\.isHidden)
+        if empty { noMatch.stringValue = String(format: L("No shortcuts match “%@”"), search.stringValue) }
+        if noMatch.isHidden == empty { noMatch.isHidden = !empty }
     }
 
-    @objc private func addRow() {
-        search.stringValue = ""                    // a new row must be visible
-        window?.makeFirstResponder(nil)            // commit a value being typed while its row index still holds
-        Shortcuts.shared.items.append(Shortcut(action: .advance, key: "", modifiers: 0, value: ShortcutAction.advance.defaultValue))
-        reload(scrollToEnd: true)
-    }
-
+    /// Asks first: it puts back every key and number at once, with no undo (HIG audit 2026-12-17).
     @objc private func restoreDefaults() {
-        window?.makeFirstResponder(nil)
-        Shortcuts.shared.items = Shortcuts.defaults
-        reload()
+        guard let w = window else { return }
+        let a = NSAlert()
+        a.messageText = L("Restore all shortcuts to their defaults?")
+        a.informativeText = L("Every key and number you changed goes back to how FFWD came.")
+        a.addButton(withTitle: L("Restore Defaults")); a.addButton(withTitle: L("Cancel"))
+        a.beginSheetModal(for: w) { [weak self] r in
+            guard let self, r == .alertFirstButtonReturn else { return }
+            w.makeFirstResponder(nil)
+            Shortcuts.shared.items = Shortcuts.complete(Shortcuts.defaults)
+            self.search.stringValue = ""
+            self.reload()
+            self.applyFilter()
+        }
     }
 }
 
@@ -762,17 +872,23 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 private final class ShortcutRow: NSStackView {
     private var index: Int
     private let onChange: () -> Void
-    private let actionPopup = NSPopUpButton()
+    private let name = NSTextField(labelWithString: "")
     private let keyField: KeyRecorder
     private let valueField = NSTextField()
-    private let remove = NSButton()
+    private let unit = NSTextField(labelWithString: "")
 
     /// Shows another table row in these controls.
     func show(index i: Int, _ s: Shortcut) {
         index = i
-        actionPopup.selectItem(at: ShortcutAction.listed.firstIndex(of: s.action) ?? 0)
+        name.stringValue = s.action.title
         keyField.set(s)
         if valueField.currentEditor() == nil { setValueField(s) }      // not under the user's cursor
+        speak(s)
+    }
+    /// VoiceOver and Voice Control names that tell the rows apart ("Skip Back 10 s shortcut"), not one "Shortcut key" × 150.
+    private func speak(_ s: Shortcut) {
+        keyField.setAccessibilityLabel(String(format: L("%@ shortcut"), Shortcuts.title(s.action, s.value)))
+        valueField.setAccessibilityLabel(String(format: L("%@ amount"), s.action.title))
     }
 
     init(index: Int, shortcut: Shortcut, onChange: @escaping () -> Void) {
@@ -783,9 +899,8 @@ private final class ShortcutRow: NSStackView {
         orientation = .horizontal
         spacing = 8
 
-        actionPopup.addItems(withTitles: ShortcutAction.listed.map(\.title))
-        actionPopup.selectItem(at: ShortcutAction.listed.firstIndex(of: shortcut.action) ?? 0)
-        actionPopup.target = self; actionPopup.action = #selector(actionChanged)
+        name.stringValue = shortcut.action.title
+        name.lineBreakMode = .byTruncatingTail; name.toolTip = shortcut.action.title
 
         keyField.onRecord = { [weak self] key, mods in
             guard let self, Shortcuts.shared.items.indices.contains(self.index) else { return }
@@ -811,36 +926,26 @@ private final class ShortcutRow: NSStackView {
         valueField.target = self; valueField.action = #selector(valueChanged)
         valueField.delegate = self
         setValueField(shortcut)
+        speak(shortcut)
 
-        remove.isBordered = false
-        remove.image = NSImage(systemSymbolName: "minus.circle.fill", accessibilityDescription: "Remove shortcut")?
-            .withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
-        remove.contentTintColor = .tertiaryLabelColor
-        remove.toolTip = L("Remove this shortcut")
-        remove.target = self; remove.action = #selector(removeRow)
-
-        for v in [actionPopup, keyField, valueField, remove] { addArrangedSubview(v) }
-        actionPopup.widthAnchor.constraint(equalToConstant: 200).isActive = true
+        unit.textColor = .secondaryLabelColor
+        for v in [name, keyField, valueField, unit] { addArrangedSubview(v) }
+        setCustomSpacing(4, after: valueField)
+        name.widthAnchor.constraint(equalToConstant: 230).isActive = true
         keyField.widthAnchor.constraint(equalToConstant: 130).isActive = true
-        valueField.widthAnchor.constraint(equalToConstant: 100).isActive = true
-        remove.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        valueField.widthAnchor.constraint(equalToConstant: 64).isActive = true
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The number field and its unit only on a command that takes a number (speed, seconds, a ratio, a window size).
     private func setValueField(_ s: Shortcut) {
-        valueField.doubleValue = s.action.takesValue ? s.value : s.action.defaultValue
-        valueField.isEnabled = s.action.takesValue
-        valueField.toolTip = s.action.unit == "s" ? L("Seconds") : s.action.unit == "×" ? L("Playback speed") : nil
-    }
-
-    @objc private func actionChanged() {
-        guard Shortcuts.shared.items.indices.contains(index) else { return }
-        let a = ShortcutAction.listed[actionPopup.indexOfSelectedItem]
-        var row = Shortcuts.shared.items[index]
-        row.action = a; row.value = a.defaultValue
-        Shortcuts.shared.items[index] = row                      // one write: one save, one menu rebuild
-        setValueField(row)
+        let on = s.action.takesValue
+        if valueField.isHidden == on { valueField.isHidden = !on; unit.isHidden = !on }
+        guard on else { return }
+        valueField.doubleValue = s.value
+        unit.stringValue = s.action.unit
+        valueField.toolTip = s.action.unit == "s" ? L("Seconds") : s.action == .windowScale ? L("Times the video's size") : s.action.unit == "×" ? L("Playback speed") : nil
     }
 
     @objc private func valueChanged() {
@@ -850,13 +955,6 @@ private final class ShortcutRow: NSStackView {
         if Shortcuts.shared.items[index].value != v { Shortcuts.shared.items[index].value = v }
     }
 
-    @objc private func removeRow() {
-        // finish any typing first: ending it later (when reload drops the field) would write into a shifted row
-        window?.makeFirstResponder(nil)
-        guard Shortcuts.shared.items.indices.contains(index) else { return }
-        Shortcuts.shared.items.remove(at: index)
-        onChange()
-    }
 }
 
 extension ShortcutRow: NSTextFieldDelegate {

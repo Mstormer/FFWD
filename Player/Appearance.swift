@@ -25,7 +25,7 @@ enum PlayerStyle: Int {
 /// that change the playing video as they move).
 final class AppearancePane: NSObject {
     let view: NSView
-    private let popup = NSPopUpButton()
+    private let popup = NSPopUpButton(), ambient = NSPopUpButton()
     private var observers: [NSObjectProtocol] = []
     private let mode = NSPopUpButton(), base = NSPopUpButton(), rename = NSButton(), remove = NSButton(), reset = NSButton()
     private let baseLabel = NSTextField(labelWithString: "")
@@ -51,6 +51,8 @@ final class AppearancePane: NSObject {
         popup.addItems(withTitles: [L("Standard"), L("FFWD")])
         let row = form([[NSTextField(labelWithString: L("Controls:")), popup]])
         let styleHint = hint(L("Standard: white controls. FFWD: the speed and the played part of the seek bar in FFWD’s coral, like the browser extension."))
+        let ambientRow = form([[NSTextField(labelWithString: L("Ambient:")), ambient]])
+        let ambientHint = hint(L("How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on."))
 
         for b in [rename, remove, reset] { b.bezelStyle = .rounded }
         rename.title = L("Rename…"); remove.title = L("Delete"); reset.title = L("Reset Sliders")
@@ -77,15 +79,16 @@ final class AppearancePane: NSObject {
         for r in 0..<grid.numberOfRows { grid.row(at: r).yPlacement = .center }
         let modeHint = hint(L("Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and gives standard video deeper shadows and richer colour."))
         let pictureHint = hint(L("Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. View › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted."))
-        let stack = NSStackView(views: [heading(L("Player")), row, styleHint, heading(L("Picture")), modeRow, modeHint, grid, pictureHint])
+        let stack = NSStackView(views: [heading(L("Player")), row, styleHint, ambientRow, ambientHint, heading(L("Picture")), modeRow, modeHint, grid, pictureHint])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
         // a hint 4 pt under its control and 12 pt above the next; sections 28 pt apart; page edges as on every other page
-        for v in [row, modeRow, grid] { stack.setCustomSpacing(4, after: v) }
-        stack.setCustomSpacing(28, after: styleHint); stack.setCustomSpacing(12, after: modeHint)
+        for v in [row, ambientRow, modeRow, grid] { stack.setCustomSpacing(4, after: v) }
+        stack.setCustomSpacing(12, after: styleHint); stack.setCustomSpacing(28, after: ambientHint); stack.setCustomSpacing(12, after: modeHint)
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         view = stack
         super.init()
         popup.target = self; popup.action = #selector(changed)
+        ambient.target = self; ambient.action = #selector(ambientChanged)
         mode.target = self; mode.action = #selector(modeChanged)
         base.target = self; base.action = #selector(baseChanged)
         rename.target = self; rename.action = #selector(renamePreset)
@@ -95,13 +98,23 @@ final class AppearancePane: NSObject {
         sync(); syncPicture()
         let nc = NotificationCenter.default
         observers = [nc.addObserver(forName: PlayerStyle.changed, object: nil, queue: .main) { [weak self] _ in self?.sync() },
+                     nc.addObserver(forName: AmbientRate.changed, object: nil, queue: .main) { [weak self] _ in self?.sync() },
                      nc.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { [weak self] _ in self?.syncPicture() }]
     }
     deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
     var popupForTest: NSPopUpButton { popup }
     var slidersForTest: [NSSlider] { sliders }
     var modeTitlesForTest: [String] { mode.itemTitles }
-    func sync() { popup.selectItem(at: PlayerStyle.current.rawValue) }
+    func sync() {
+        popup.selectItem(at: PlayerStyle.current.rawValue)
+        // the usual rates, and one set some other way (defaults) as its own item
+        let now = AmbientRate.fps, list = Set(AmbientRate.choices + [now]).sorted()
+        ambient.removeAllItems()
+        for n in list { ambient.addItem(withTitle: String(format: L("%d times a second"), n)); ambient.lastItem?.tag = n }
+        ambient.selectItem(withTag: now)
+    }
+    var ambientForTest: NSPopUpButton { ambient }
+    @objc private func ambientChanged() { AmbientRate.fps = ambient.selectedTag() }
     @objc private func changed() { PlayerStyle.current = PlayerStyle(rawValue: popup.indexOfSelectedItem) ?? .standard }
 
     /// The menu and the sliders as the mode in use has them (not while a slider is being dragged: `slid` shows its own figure).

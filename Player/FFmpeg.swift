@@ -1349,6 +1349,7 @@ final class FFPlayback: Playback {
         guard g == wanted.value else { return }
         if !sawHDR, VividRenderer.isHDR(px) { sawHDR = true }
         let px = vivid.process(px)                        // Vivid, as playing pictures get it (on q, like `enqueue`)
+        ambientTap?.offer(px)
         var f: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &f)
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMTime(seconds: pts, preferredTimescale: 90000), decodeTimeStamp: .invalid)
@@ -1444,11 +1445,14 @@ final class FFPlayback: Playback {
     }
 
     private let vivid = VividRenderer()
+    /// Ambient mode's copy of the pictures (set by the player; cheap while ambient mode is off).
+    var ambientTap: AmbientTap?
     /// A PQ or HLG picture has gone through (the HUD names the mode "HDR: …" only then).
     private(set) var sawHDR = false
     private func enqueue(_ px: CVPixelBuffer, _ pts: Double, _ dur: Double, _ g: Int) {
         if !sawHDR, VividRenderer.isHDR(px) { sawHDR = true }
         let px = vivid.process(px)                        // Vivid HDR (a no-op otherwise)
+        ambientTap?.offer(px)
         var f: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &f)
         // the first picture after a seek can start a little before the target: show it at the target

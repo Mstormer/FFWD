@@ -1,8 +1,10 @@
 " (HI)" = " (HI)";
 "%@ (%d kbps)" = "%@ (%d kbps)";
+"%@ amount" = "%@ amount";
 "%@ is not installed" = "%@ is not installed";
 "%@ isn't open. Open it, then start again." = "%@ isn't open. Open it, then start again.";
 "%@ of %@" = "%@ of %@";
+"%@ shortcut" = "%@ shortcut";
 "%d ch" = "%d ch";
 "%d channels" = "%d channels";
 "%d clips. Drag to select a part, click to move the playhead." = "%d clips. Drag to select a part, click to move the playhead.";
@@ -11,6 +13,7 @@
 "%d of %d" = "%d of %d";
 "%d of %d videos" = "%d of %d videos";
 "%d subtitle downloads left today" = "%d subtitle downloads left today";
+"%d times a second" = "%d times a second";
 "%d types could not be changed (macOS declined, or no other app can open it)." = "%d types could not be changed (macOS declined, or no other app can open it).";
 "%d-bit" = "%d-bit";
 "%g Minute%@" = "%g Minute%@";
@@ -27,9 +30,9 @@
 "AAC and M4A" = "AAC and M4A";
 "AVI and DivX" = "AVI and DivX";
 "About FFWD" = "About FFWD";
+"Actual Size" = "Actual Size";
 "Add" = "Add";
 "Add Files…" = "Add Files…";
-"Add Shortcut" = "Add Shortcut";
 "Add Subtitle File…" = "Add Subtitle File…";
 "Add the Current Video" = "Add the Current Video";
 "Add the extension to %@" = "Add the extension to %@";
@@ -48,6 +51,13 @@
 "Always Start at the Last Position" = "Always Start at the Last Position";
 "Always Start from the Beginning" = "Always Start from the Beginning";
 "Always do this" = "Always do this";
+"Ambient Mode" = "Ambient Mode";
+"Ambient Mode Off" = "Ambient Mode Off";
+"Ambient Mode On" = "Ambient Mode On";
+"Ambient Mode needs a video" = "Ambient Mode needs a video";
+"Ambient Mode on All Screens" = "Ambient Mode on All Screens";
+"Ambient:" = "Ambient:";
+"Ambient: %d a second" = "Ambient: %d a second";
 "An Ogg page came out too large." = "An Ogg page came out too large.";
 "Any language" = "Any language";
 "Appearance" = "Appearance";
@@ -66,6 +76,7 @@
 "Audio Recording" = "Audio Recording";
 "Audio delay %@" = "Audio delay %@";
 "Audio delay isn't available for this file" = "Audio delay isn't available for this file";
+"Audio recorder" = "Audio recorder";
 "Audio track %d" = "Audio track %d";
 "Auto" = "Auto";
 "Auto (now %@)" = "Auto (now %@)";
@@ -163,6 +174,7 @@
 "Done in %@" = "Done in %@";
 "Done. FFWD now opens these." = "Done. FFWD now opens these.";
 "Done. The earlier apps are back." = "Done. The earlier apps are back.";
+"Double Size" = "Double Size";
 "Download web videos for smooth speeds above 2×" = "Download web videos for smooth speeds above 2×";
 "Downloading…" = "Downloading…";
 "Downloads" = "Downloads";
@@ -181,6 +193,8 @@
 "Enter Full Screen" = "Enter Full Screen";
 "Enter Picture in Picture" = "Enter Picture in Picture";
 "Enter the width and height of the picture, such as 16:9 or 2.2:1." = "Enter the width and height of the picture, such as 16:9 or 2.2:1.";
+"Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself." = "Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself.";
+"Every key and number you changed goes back to how FFWD came." = "Every key and number you changed goes back to how FFWD came.";
 "Every key can be changed in Settings (⌘,) under Shortcuts. Press ? at any time to see the whole list." = "Every key can be changed in Settings (⌘,) under Shortcuts. Press ? at any time to see the whole list.";
 "Exit Full Screen" = "Exit Full Screen";
 "Exit Picture in Picture" = "Exit Picture in Picture";
@@ -230,6 +244,7 @@
 "HDR video:" = "HDR video:";
 "HDR: Default" = "HDR: Default";
 "HDR: Vivid" = "HDR: Vivid";
+"Half Size" = "Half Size";
 "HandBrake installs with Homebrew" = "HandBrake installs with Homebrew";
 "HandBrake isn't installed. Settings › Add-ons can install it." = "HandBrake isn't installed. Settings › Add-ons can install it.";
 "HandBrake stopped with an error (%d)." = "HandBrake stopped with an error (%d).";
@@ -246,6 +261,7 @@
 "Higher-quality H.265 conversion in File › Save Video As…: smaller files than this Mac’s own encoder makes, more slowly. It starts at x265 quality 22, and More Options there changes that." = "Higher-quality H.265 conversion in File › Save Video As…: smaller files than this Mac’s own encoder makes, more slowly. It starts at x265 quality 22, and More Options there changes that.";
 "How loud this part is when played and saved. Double-click to return to 0 dB." = "How loud this part is when played and saved. Double-click to return to 0 dB.";
 "How loud this track is when played and saved. Double-click to return to 0 dB." = "How loud this track is when played and saved. Double-click to return to 0 dB.";
+"How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on.";
 "In GB, from 1 to 1000. When saved videos pass this, the ones played longest ago are removed." = "In GB, from 1 to 1000. When saved videos pass this, the ones played longest ago are removed.";
 "Increase Speed by %g×" = "Increase Speed by %g×";
 "Info Off" = "Info Off";
@@ -269,6 +285,9 @@
 "Largest size" = "Largest size";
 "Last Position" = "Last Position";
 "Last chapter" = "Last chapter";
+"Leave Picture in Picture to use Ambient Mode" = "Leave Picture in Picture to use Ambient Mode";
+"Leave full screen to change the window size" = "Leave full screen to change the window size";
+"Leave full screen to use Ambient Mode" = "Leave full screen to use Ambient Mode";
 "Leave full screen to use Picture in Picture" = "Leave full screen to use Picture in Picture";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases.";
 "Library" = "Library";
@@ -328,6 +347,7 @@
 "No microphone or other sound input was found." = "No microphone or other sound input was found.";
 "No other audio track" = "No other audio track";
 "No playlist: only one video is open" = "No playlist: only one video is open";
+"No shortcuts match “%@”" = "No shortcuts match “%@”";
 "No sound was recorded" = "No sound was recorded";
 "No subtitles found." = "No subtitles found.";
 "No videos saved" = "No videos saved";
@@ -367,6 +387,7 @@
 "Open dialog at launch: On" = "Open dialog at launch: On";
 "Open in FFWD" = "Open in FFWD";
 "Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment." = "Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment.";
+"Open in New Window" = "Open in New Window";
 "Open in a new window and pause the other" = "Open in a new window and pause the other";
 "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up." = "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up.";
 "Open side by side, all playing" = "Open side by side, all playing";
@@ -389,10 +410,12 @@
 "Outline colour" = "Outline colour";
 "Outline:" = "Outline:";
 "PGS (Blu-ray, picture-based)" = "PGS (Blu-ray, picture-based)";
+"Panels" = "Panels";
 "Paste" = "Paste";
 "Path" = "Path";
 "Pause" = "Pause";
 "Picture" = "Picture";
+"Picture and window" = "Picture and window";
 "Picture in Picture" = "Picture in Picture";
 "Picture in Picture Off" = "Picture in Picture Off";
 "Picture in Picture needs a video with a picture" = "Picture in Picture needs a video with a picture";
@@ -457,7 +480,6 @@
 "Remove all files from the Library?" = "Remove all files from the Library?";
 "Remove from Library" = "Remove from Library";
 "Remove the selection, or the clip under the playhead (⌫)" = "Remove the selection, or the clip under the playhead (⌫)";
-"Remove this shortcut" = "Remove this shortcut";
 "Rename" = "Rename";
 "Rename Preset" = "Rename Preset";
 "Rename…" = "Rename…";
@@ -470,6 +492,7 @@
 "Restore" = "Restore";
 "Restore Checked" = "Restore Checked";
 "Restore Defaults" = "Restore Defaults";
+"Restore all shortcuts to their defaults?" = "Restore all shortcuts to their defaults?";
 "Restoring… macOS may ask you to confirm each change." = "Restoring… macOS may ask you to confirm each change.";
 "Resume at %@" = "Resume at %@";
 "Resume where you left off" = "Resume where you left off";
@@ -538,6 +561,7 @@
 "Show on the Right" = "Show on the Right";
 "Show/Hide Subtitles" = "Show/Hide Subtitles";
 "Size" = "Size";
+"Size %@×" = "Size %@×";
 "Size:" = "Size:";
 "Skip" = "Skip";
 "Skip Back %@" = "Skip Back %@";
@@ -546,6 +570,7 @@
 "Smaller" = "Smaller";
 "Smaller Subtitles" = "Smaller Subtitles";
 "Smallest size" = "Smallest size";
+"Sound" = "Sound";
 "Sound from One App" = "Sound from One App";
 "Sound: %@" = "Sound: %@";
 "Sound: This Mac’s Output" = "Sound: This Mac’s Output";
@@ -641,6 +666,7 @@
 "Tick two or more to play on all of them" = "Tick two or more to play on all of them";
 "Time left" = "Time left";
 "Time left at this speed (click for total length)" = "Time left at this speed (click for total length)";
+"Times the video's size" = "Times the video's size";
 "Title" = "Title";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "Today's free subtitle downloads are used up. More are available tomorrow.";
 "Total length" = "Total length";
