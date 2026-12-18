@@ -1,6 +1,6 @@
 import AppKit
 
-/// How the player's controls look (owner 2026-12-12: an alternate theme in the browser extension's style, Settings › Appearance).
+/// How the player's controls look (owner 2026-12-12: an alternate theme in the browser extension's style, Settings › Audio/Visual).
 /// Both fade up from the bottom edge. Standard is white; FFWD only recolours the speed and the played part of the seek bar in
 /// FFWD's coral, as the extension's overlay draws them (owner 2026-12-12: no dark bar, no new elements).
 enum PlayerStyle: Int {
@@ -21,7 +21,8 @@ enum PlayerStyle: Int {
     }
 }
 
-/// Settings › Appearance: how the controls look, and the picture (Default, Vivid and the owner's presets, 2026-12-13: sliders
+/// Settings › Audio/Visual (was Appearance until 2026-12-18): how the controls look, the picture, and the sound's equalizer.
+/// The picture part: (Default, Vivid and the owner's presets, 2026-12-13: sliders
 /// that change the playing video as they move).
 final class AppearancePane: NSObject {
     let view: NSView
@@ -30,6 +31,7 @@ final class AppearancePane: NSObject {
     private let mode = NSPopUpButton(), base = NSPopUpButton(), rename = NSButton(), remove = NSButton(), reset = NSButton()
     private let baseLabel = NSTextField(labelWithString: "")
     private var sliders: [NSSlider] = [], figures: [NSTextField] = []
+    let eqSection: EqualizerSection
     private static let rows: [(String, Double, WritableKeyPath<PicturePreset, Double>)] = [
         ("Brightness:", 100, \.brightness), ("Contrast:", 100, \.contrast), ("Saturation:", 100, \.saturation), ("Gamma:", 100, \.gamma), ("Hue:", 180, \.hue)]
 
@@ -39,7 +41,7 @@ final class AppearancePane: NSObject {
         let labelW: CGFloat = 84, inset = labelW + 8
         func hint(_ t: String) -> NSView {
             let h = NSTextField(wrappingLabelWithString: t); h.font = .systemFont(ofSize: 11); h.textColor = .secondaryLabelColor
-            h.preferredMaxLayoutWidth = 520 - inset; h.widthAnchor.constraint(equalToConstant: 520 - inset).isActive = true
+            h.preferredMaxLayoutWidth = 530 - inset; h.widthAnchor.constraint(equalToConstant: 530 - inset).isActive = true
             let box = NSStackView(views: [h]); box.edgeInsets = NSEdgeInsets(top: 0, left: inset, bottom: 0, right: 0); return box
         }
         func form(_ rows: [[NSView]]) -> NSGridView {
@@ -65,7 +67,7 @@ final class AppearancePane: NSObject {
         grid.addRow(with: [baseLabel, base])
         for (n, r) in Self.rows.enumerated() {
             let sl = NSSlider(value: 0, minValue: -r.1, maxValue: r.1, target: nil, action: nil)
-            sl.isContinuous = true; sl.tag = n; sl.widthAnchor.constraint(equalToConstant: 300).isActive = true
+            sl.isContinuous = true; sl.tag = n; sl.widthAnchor.constraint(equalToConstant: 362).isActive = true
             sl.numberOfTickMarks = 3; sl.allowsTickMarkValuesOnly = false                 // the middle mark is "untouched"
             let fig = NSTextField(labelWithString: "0"); fig.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular); fig.alignment = .right
             fig.widthAnchor.constraint(equalToConstant: 36).isActive = true
@@ -79,11 +81,14 @@ final class AppearancePane: NSObject {
         for r in 0..<grid.numberOfRows { grid.row(at: r).yPlacement = .center }
         let modeHint = hint(L("Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and gives standard video deeper shadows and richer colour."))
         let pictureHint = hint(L("Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. View › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted."))
-        let stack = NSStackView(views: [heading(L("Player")), row, styleHint, ambientRow, ambientHint, heading(L("Picture")), modeRow, modeHint, grid, pictureHint])
+        eqSection = EqualizerSection(hint: { t in
+            let h = NSTextField(wrappingLabelWithString: t); h.font = .systemFont(ofSize: 11); h.textColor = .secondaryLabelColor
+            h.preferredMaxLayoutWidth = 530; h.widthAnchor.constraint(equalToConstant: 530).isActive = true; return h })
+        let stack = NSStackView(views: [heading(L("Player")), row, styleHint, ambientRow, ambientHint, heading(L("Picture")), modeRow, modeHint, grid, pictureHint, heading(L("Sound")), eqSection.view])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
         // a hint 4 pt under its control and 12 pt above the next; sections 28 pt apart; page edges as on every other page
         for v in [row, ambientRow, modeRow, grid] { stack.setCustomSpacing(4, after: v) }
-        stack.setCustomSpacing(12, after: styleHint); stack.setCustomSpacing(28, after: ambientHint); stack.setCustomSpacing(12, after: modeHint)
+        stack.setCustomSpacing(12, after: styleHint); stack.setCustomSpacing(28, after: ambientHint); stack.setCustomSpacing(12, after: modeHint); stack.setCustomSpacing(28, after: pictureHint)
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         view = stack
         super.init()

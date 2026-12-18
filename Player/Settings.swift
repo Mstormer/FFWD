@@ -591,7 +591,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
     private let appearance = AppearancePane()
     private let general = GeneralPane()
     private let subtitles = SubtitlesPane()
-    private static let width: CGFloat = 620
+    private static let width: CGFloat = 570
     private var rows: [ShortcutRow] = []
     private var shownItems: [Shortcut] = []                   // the table the rows show once all are made (see pageChanged)
     private var shortcutsShown = false                       // the Shortcuts page builds its rows the first time it is looked at
@@ -607,7 +607,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         for vc in [generalVC, subtitlesVC, addOnsVC, appearanceVC] { vc.preferredContentSize = NSSize(width: Self.width, height: Self.pageHeight(nil)) }
         shortcutsVC.view = buildContent()
         tabs.tabStyle = .unspecified              // the page buttons sit in the title bar instead (owner: the tall toolbar looked bad)
-        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble"), (addOnsVC, L("Add-ons"), "puzzlepiece.extension"), (appearanceVC, L("Appearance"), "paintpalette")] {
+        for (vc, label, symbol) in [(generalVC, L("General"), "gearshape"), (shortcutsVC, L("Shortcuts"), "keyboard"), (subtitlesVC, L("Subtitles"), "captions.bubble"), (addOnsVC, L("Add-ons"), "puzzlepiece.extension"), (appearanceVC, L("Audio/Visual"), "slider.horizontal.3")] {
             let item = NSTabViewItem(viewController: vc)
             item.label = label
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
@@ -616,11 +616,13 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         win.contentViewController = tabs
         // one compact row: the traffic lights, then three wide buttons, each a small symbol beside its name, in the title bar's middle
         pages.segmentCount = 5; pages.trackingMode = .selectOne; pages.target = self; pages.action = #selector(pagePicked)
-        let sym = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
-        for (i, (label, symbol)) in [(L("General"), "gearshape"), (L("Shortcuts"), "keyboard"), (L("Subtitles"), "captions.bubble"), (L("Add-ons"), "puzzlepiece.extension"), (L("Appearance"), "paintpalette")].enumerated() {
+        // small size, names only (349 pt): a centred toolbar item needs room on both sides of the traffic lights in the 570-pt window
+        pages.controlSize = .small; pages.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
+        let sym = NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
+        for (i, (label, symbol)) in [(L("General"), "gearshape"), (L("Shortcuts"), "keyboard"), (L("Subtitles"), "captions.bubble"), (L("Add-ons"), "puzzlepiece.extension"), (L("Audio/Visual"), "slider.horizontal.3")].enumerated() {
             pages.setLabel(label, forSegment: i)
-            pages.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(sym), forSegment: i)
-            pages.setImageScaling(.scaleNone, forSegment: i); pages.setWidth(0, forSegment: i)      // each sized to its name (five no longer fit at 110 pt)
+            _ = (symbol, sym); pages.setWidth(0, forSegment: i)                        // names only: with symbols the centred row needs 434 pt
+                                                                                   // and went into the toolbar's » menu at 570 pt (owner 2026-12-18)      // each sized to its name (five no longer fit at 110 pt)
         }
         pages.selectedSegment = 0
         let bar = NSToolbar(identifier: "SettingsPages"); bar.delegate = self; bar.displayMode = .iconOnly; bar.allowsUserCustomization = false
@@ -656,7 +658,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    /// 0 = General, 1 = Shortcuts, 2 = Subtitles, 3 = Add-ons, 4 = Appearance.
+    /// 0 = General, 1 = Shortcuts, 2 = Subtitles, 3 = Add-ons, 4 = Audio/Visual.
     /// ← and → (owner 2026-12-13): the page before or after, stopping at the ends. Reached only when nothing in the page used the
     /// key: a text field, a slider, a menu or a key box being recorded keeps its arrows.
     func step(page by: Int) {
@@ -717,7 +719,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         let heading = NSTextField(labelWithString: L("Shortcuts"))
         heading.font = .systemFont(ofSize: 15, weight: .semibold)
         let hint = NSTextField(wrappingLabelWithString: L("Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself."))
-        hint.font = .systemFont(ofSize: 11); hint.preferredMaxLayoutWidth = 520         // without it the label is measured too tall (an empty band)
+        hint.font = .systemFont(ofSize: 11); hint.preferredMaxLayoutWidth = 530         // without it the label is measured too tall (an empty band)
         hint.setContentHuggingPriority(.required, for: .vertical); heading.setContentHuggingPriority(.required, for: .vertical)
         hint.textColor = .secondaryLabelColor
 
@@ -741,7 +743,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         NSLayoutConstraint.activate([
             list.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
             list.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
-            scroll.widthAnchor.constraint(equalToConstant: 520), scrollHeight,
+            scroll.widthAnchor.constraint(equalToConstant: 530), scrollHeight,
         ])
 
         let restore = NSButton(title: L("Restore Defaults"), target: self, action: #selector(restoreDefaults))
@@ -749,7 +751,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         buttons.spacing = 8
 
         search.placeholderString = L("Search shortcuts"); search.target = self; search.action = #selector(filterChanged)
-        search.sendsSearchStringImmediately = true; search.widthAnchor.constraint(equalToConstant: 520).isActive = true
+        search.sendsSearchStringImmediately = true; search.widthAnchor.constraint(equalToConstant: 530).isActive = true
         let stack = NSStackView(views: [heading, hint, search, scroll, buttons])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -764,7 +766,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             stack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             stack.topAnchor.constraint(equalTo: root.topAnchor),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor),
-            hint.widthAnchor.constraint(equalToConstant: 520),
+            hint.widthAnchor.constraint(equalToConstant: 530),
         ])
         return root
     }

@@ -125,6 +125,7 @@ final class AVPlayerPlayback: Playback {
         }
         playerLayer.player = player
         playerLayer.videoGravity = .resizeAspect
+        watchEQ()
         if wants, asset.url.isFileURL {
             Task { @MainActor [weak self, asset] in
                 guard let c = await Retone.composition(for: asset), let self else { return }
@@ -168,14 +169,29 @@ final class AVPlayerPlayback: Playback {
             level = max(0, min(streamed ? 1 : Boost.maxVolume, newValue))      // AVFoundation doesn't run a tap on HLS audio, so a stream stays at 100%
             player.volume = min(1, level)
             boostTap.storage.gain = level > 1 ? level : 1
-            if level > 1, !boostAsked {
-                boostAsked = true
-                Task { @MainActor in
-                    boostMix = await boostTap.mix(for: asset)
-                    player.currentItem?.audioMix = boostMix
-                }
-            }
+            if level > 1 { askTap() }
         }
+    }
+    /// The tap goes in once, for a volume past 100% or the equalizer, and stays (taking it out would drop the sound a moment).
+    private func askTap() {
+        guard !boostAsked else { return }
+        boostAsked = true
+        Task { @MainActor in
+            boostMix = await boostTap.mix(for: asset)
+            player.currentItem?.audioMix = boostMix
+        }
+    }
+    private var eqObserver: NSObjectProtocol?
+    /// Called from init: follows Settings › Audio/Visual › Equalizer.
+    private func watchEQ() {
+        let apply = { [weak self] in
+            guard let self else { return }
+            let g = AudioEQ.active
+            self.boostTap.storage.eq.set(g)
+            if g != nil, !self.streamed { self.askTap() }
+        }
+        apply()
+        eqObserver = NotificationCenter.default.addObserver(forName: AudioEQ.changed, object: nil, queue: .main) { _ in apply() }
     }
     var isMuted: Bool { get { player.isMuted } set { player.isMuted = newValue } }
 
@@ -247,7 +263,7 @@ final class AVPlayerPlayback: Playback {
         rateWatch = nil; externalWatch = nil; onExternalChange = nil
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
     }
-    deinit { if let o = endObserver { NotificationCenter.default.removeObserver(o) }; if let o = outputObserver { NotificationCenter.default.removeObserver(o) } }
+    deinit { [endObserver, outputObserver, eqObserver].compactMap { $0 }.forEach { NotificationCenter.default.removeObserver($0) } }
 }
 
 // MARK: - Native (Matroska)

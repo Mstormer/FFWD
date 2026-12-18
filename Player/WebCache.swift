@@ -108,7 +108,7 @@ enum WebCache {
         }
         // half-finished downloads from a run that ended (no info.json, not downloading now)
         let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        let busy = running { Set($0.keys.compactMap { URL(string: $0.hasPrefix("yt:") ? "https://youtu.be/" + $0.dropFirst(3) : $0).map(folder) }) }
+        let busy = running { d in Set((Array(d.keys) + directTasks.keys).compactMap { URL(string: $0.hasPrefix("yt:") ? "https://youtu.be/" + $0.dropFirst(3) : $0).map(folder) }) }
         for d in dirs where entry(d) == nil && !busy.contains(d) { try? FileManager.default.removeItem(at: d) }
     }
     /// A window that played this page closed: with "While the window is open", its file goes.
@@ -168,8 +168,12 @@ enum WebCache {
             ws.forEach { $0(nil) }
         }
         stop(running { $0.removeValue(forKey: k) })
+        lock.withLock { directTasks.removeValue(forKey: k) }?.cancel()
     }
-    static func cancelAll() { running { d in let ps = Array(d.values); d.removeAll(); return ps }.forEach(stop) }
+    static func cancelAll() {
+        running { d in let ps = Array(d.values); d.removeAll(); return ps }.forEach(stop)
+        lock.withLock { let ts = Array(directTasks.values); directTasks.removeAll(); return ts }.forEach { $0.cancel() }
+    }
 
     /// Starts downloading a page that is playing as a stream (once per page, however many windows ask); `done` gets the file, or nil.
     @MainActor static func fetch(_ page: URL, title: String, done: @escaping (URL?) -> Void) {
@@ -216,6 +220,109 @@ enum WebCache {
                 ws.forEach { $0(result) }
                 NotificationCenter.default.post(name: changed, object: nil)
             }
+        }
+    }
+
+    // MARK: servers that ignore Range (2026-12-18)
+
+    /// AVFoundation streams an MP4 only from a server that answers byte ranges. One that sends the whole file instead (Cloudflare's
+    /// static assets, python's http.server) fails after about 19 s (-11850, "byte range length mismatch"), so FFWD asks first,
+    /// with a two-byte ranged GET: `.ranged` streams as before, `.whole` (200 and no Content-Range) is downloaded if it is a file.
+    enum Probe: Equatable { case ranged, whole(type: String, length: Int64), other }
+    /// URLSession may fetch it: https, or plain http to this Mac. The app's ATS exception covers media loads only (AVFoundation),
+    /// so a plain-http host elsewhere keeps the old way (streamed, or "Can't open").
+    static func canFetch(_ u: URL) -> Bool {
+        u.scheme?.lowercased() == "https" || (u.scheme?.lowercased() == "http" && ["127.0.0.1", "localhost", "::1"].contains(u.host?.lowercased() ?? ""))
+    }
+    static func probe(_ u: URL) async -> Probe {
+        guard canFetch(u) else { return .other }
+        var r = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        r.setValue("bytes=0-1", forHTTPHeaderField: "Range")
+        r.setValue("identity", forHTTPHeaderField: "Accept-Encoding")     // some servers drop ranges only when they compress
+        guard let (bytes, resp) = try? await URLSession.shared.bytes(for: r) else { return .other }
+        bytes.task.cancel()                                                 // the headers only: a 200 would bring the whole file
+        guard let h = resp as? HTTPURLResponse else { return .other }
+        if h.statusCode == 206 || h.value(forHTTPHeaderField: "Content-Range") != nil { return .ranged }
+        return h.statusCode == 200 ? .whole(type: (h.mimeType ?? "").lowercased(), length: h.expectedContentLength) : .other
+    }
+    /// A whole-file answer FFWD can keep and play from disk: an MP4 or QuickTime file (the cache keeps `video.mp4`). Never a
+    /// page (yt-dlp reads those) or an HLS playlist (always fetched whole; AVFoundation streams it as before).
+    static func keepable(_ p: Probe, _ u: URL) -> Bool {
+        guard case .whole(let t, _) = p else { return false }
+        let ext = u.pathExtension.lowercased()
+        if t.contains("mpegurl") || ext == "m3u8" || t.hasPrefix("text/") || t.contains("html") { return false }
+        if ["video/mp4", "video/quicktime", "video/x-m4v", "video/3gpp", "audio/mp4", "audio/x-m4a", "application/mp4"].contains(t) { return true }
+        return ["mp4", "m4v", "mov", "m4a", "3gp"].contains(ext) && (t.isEmpty || t.contains("octet-stream") || t.hasPrefix("video/") || t.hasPrefix("audio/"))
+    }
+
+    private static var directTasks = [String: URLSessionTask]()     // under `lock`
+    /// Why the last direct download of a page gave no file (main thread), for the window that asked.
+    private(set) static var failure = [String: String]()
+    /// Downloads a file whose server ignores Range into the page's folder as `video.mp4`, without yt-dlp and whatever the
+    /// Settings switch says (it is the only way to play it). `progress` gets bytes so far and the total (-1 unknown) on the main
+    /// thread; `done` the file, or nil with `failure[key]` saying why. Same caps as `fetch`: the size limit (4 GB at most) and 3 GB free.
+    @MainActor static func download(_ src: URL, page: URL, title: String, expected: Int64, progress: @escaping (Int64, Int64) -> Void, done: @escaping (URL?) -> Void) {
+        let k = key(page)
+        if waiters[k] != nil { waiters[k]!.append(done); return }         // another window is fetching it already
+        failure[k] = nil
+        let maxBytes = limitGB == 0 ? 4_000_000_000 : min(4_000_000_000, Int64(limitGB) * 1_000_000_000)
+        let free = (try? root.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 0
+        func fail(_ why: String) { Trace.log("webcache: direct \(why)"); failure[k] = why; done(nil) }
+        if expected > maxBytes { fail(String(format: L("This video is too big to download (%@; the limit is %@)"), size(expected), size(maxBytes))); return }
+        if free != 0, free < 3_000_000_000 + max(0, expected) { fail(L("Not enough free space to download this video")); return }
+        Trace.log("webcache: direct \(k)")
+        waiters[k] = [done]
+        let dir = folder(page), out = dir.appendingPathComponent("video.mp4")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let d = Direct(dest: out, max: maxBytes, progress: progress) { file, err, tooBig in
+            Task.detached(priority: .utility) {
+                let stillWanted = lock.withLock { directTasks.removeValue(forKey: k) } != nil
+                // a file AVFoundation sees nothing in (an error page sent as 200) is not kept
+                let tracks = file != nil && stillWanted ? ((try? await AVURLAsset(url: out).load(.tracks)) ?? []) : []
+                let made = !tracks.isEmpty
+                if made, let size = (try? out.resourceValues(forKeys: [.fileSizeKey]).fileSize) {
+                    write(Entry(page: page.absoluteString, title: title, bytes: Int64(size), added: Date(), used: Date()), dir)
+                    prune(keeping: dir)
+                } else { try? FileManager.default.removeItem(at: dir) }
+                Trace.log("webcache: direct made \(made) wanted \(stillWanted) error \(err.map { "\($0)" } ?? "none")")
+                await MainActor.run {
+                    if !made, stillWanted {
+                        failure[k] = tooBig ? String(format: L("This video is too big to download (the limit is %@)"), size(maxBytes))
+                            : file == nil ? L("Couldn't download this video") : L("Can't open this address")
+                    }
+                    if made, !enabled { movedOut.insert(k) }                // caching is off: the file goes when its window closes
+                    let ws = waiters.removeValue(forKey: k) ?? []
+                    ws.forEach { $0(made ? out : nil) }
+                    NotificationCenter.default.post(name: changed, object: nil)
+                }
+            }
+        }
+        let s = URLSession(configuration: .ephemeral, delegate: d, delegateQueue: nil)
+        let t = s.downloadTask(with: URLRequest(url: src, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
+        lock.withLock { directTasks[k] = t }
+        t.resume()
+    }
+    private static func size(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+    private final class Direct: NSObject, URLSessionDownloadDelegate {
+        let dest: URL, max: Int64, progress: (Int64, Int64) -> Void, finish: (URL?, Error?, Bool) -> Void
+        private var last = 0.0, tooBig = false, moved: URL?
+        init(dest: URL, max: Int64, progress: @escaping (Int64, Int64) -> Void, finish: @escaping (URL?, Error?, Bool) -> Void) {
+            self.dest = dest; self.max = max; self.progress = progress; self.finish = finish
+        }
+        func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData _: Int64, totalBytesWritten n: Int64, totalBytesExpectedToWrite e: Int64) {
+            if n > max || e > max { tooBig = true; t.cancel(); return }       // also a server that gave no length up front
+            let now = CACurrentMediaTime(); guard now - last > 0.25 else { return }; last = now
+            DispatchQueue.main.async { [progress] in progress(n, e) }
+        }
+        func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo loc: URL) {
+            guard let h = t.response as? HTTPURLResponse, (200..<300).contains(h.statusCode) else { return }
+            try? FileManager.default.removeItem(at: dest)                   // `loc` is removed when this returns: move it now
+            if (try? FileManager.default.moveItem(at: loc, to: dest)) != nil { moved = dest }
+        }
+        func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) {
+            s.finishTasksAndInvalidate()                                    // the session held this delegate until now
+            finish(moved, e, tooBig)
         }
     }
 

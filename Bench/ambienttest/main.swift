@@ -54,7 +54,7 @@ func sides(_ g: AmbientGlow, _ v: PlayerView) -> [String] {
 for url in clips {
     var web: PlayerWindowController?
     if url.isFileURL { d.open(url) } else { let w = PlayerWindowController(url: url); observers += adopt(w.window!); web = w }
-    spin(url.isFileURL ? 2 : 4)
+    spin(url.isFileURL ? 2 : 4); var waited = 0; while !url.isFileURL, (web?.view.backend == nil || web!.view.videoSize.width == 0), waited < 40 { spin(1); waited += 1 }
     guard let p = web ?? d.windows.first(where: { !$0.isEmpty }) else { print("FAIL no window"); exit(1) }
     let n = url.isFileURL ? url.lastPathComponent : "web " + url.lastPathComponent
     print("  \(n): \(p.view.backend.map { String(describing: type(of: $0)) } ?? "none")")

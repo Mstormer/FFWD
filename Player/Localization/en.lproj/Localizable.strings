@@ -60,7 +60,6 @@
 "Ambient: %d a second" = "Ambient: %d a second";
 "An Ogg page came out too large." = "An Ogg page came out too large.";
 "Any language" = "Any language";
-"Appearance" = "Appearance";
 "Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen." = "Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen.";
 "Applying the volume change…" = "Applying the volume change…";
 "Arabic" = "Arabic";
@@ -78,6 +77,7 @@
 "Audio delay isn't available for this file" = "Audio delay isn't available for this file";
 "Audio recorder" = "Audio recorder";
 "Audio track %d" = "Audio track %d";
+"Audio/Visual" = "Audio/Visual";
 "Auto" = "Auto";
 "Auto (now %@)" = "Auto (now %@)";
 "Autoplay next video in folder" = "Autoplay next video in folder";
@@ -140,6 +140,7 @@
 "Copy" = "Copy";
 "Couldn't Convert" = "Couldn't Convert";
 "Couldn't convert the video" = "Couldn't convert the video";
+"Couldn't download this video" = "Couldn't download this video";
 "Couldn't download this video to save it" = "Couldn't download this video to save it";
 "Couldn't download yt-dlp." = "Couldn't download yt-dlp.";
 "Couldn't install yt-dlp" = "Couldn't install yt-dlp";
@@ -151,6 +152,7 @@
 "Couldn't set up the install step" = "Couldn't set up the install step";
 "Couldn't start writing the file." = "Couldn't start writing the file.";
 "Couldn't switch: %@" = "Couldn't switch: %@";
+"Custom" = "Custom";
 "Custom Aspect Ratio" = "Custom Aspect Ratio";
 "Custom Aspect Ratio…" = "Custom Aspect Ratio…";
 "Cut" = "Cut";
@@ -193,6 +195,10 @@
 "Enter Full Screen" = "Enter Full Screen";
 "Enter Picture in Picture" = "Enter Picture in Picture";
 "Enter the width and height of the picture, such as 16:9 or 2.2:1." = "Enter the width and height of the picture, such as 16:9 or 2.2:1.";
+"Equalizer" = "Equalizer";
+"Equalizer Off" = "Equalizer Off";
+"Equalizer On" = "Equalizer On";
+"Equalizer: %@" = "Equalizer: %@";
 "Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself." = "Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself.";
 "Every key and number you changed goes back to how FFWD came." = "Every key and number you changed goes back to how FFWD came.";
 "Every key can be changed in Settings (⌘,) under Shortcuts. Press ? at any time to see the whole list." = "Every key can be changed in Settings (⌘,) under Shortcuts. Press ? at any time to see the whole list.";
@@ -355,6 +361,7 @@
 "Normal Speed" = "Normal Speed";
 "Not Now" = "Not Now";
 "Not available" = "Not available";
+"Not enough free space to download this video" = "Not enough free space to download this video";
 "Not enough room on the disk: editing this file needs a working copy of about %@, and %@ is free." = "Not enough room on the disk: editing this file needs a working copy of about %@, and %@ is free.";
 "Not opened: the page needs yt-dlp" = "Not opened: the page needs yt-dlp";
 "Not saved: choose another name. FFWD doesn't write over the file being edited." = "Not saved: choose another name. FFWD doesn't write over the file being edited.";
@@ -456,6 +463,7 @@
 "Previous Chapter" = "Previous Chapter";
 "Previous Frame" = "Previous Frame";
 "Previous Video" = "Previous Video";
+"Puts the sound around you on AirPods and other headphones, and with head tracking it stays put as you turn your head. Stereo and surround both work. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center instead." = "Puts the sound around you on AirPods and other headphones, and with head tracking it stays put as you turn your head. Stereo and surround both work. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center instead.";
 "Quality (0–51, lower is better):" = "Quality (0–51, lower is better):";
 "Quality (1–100, higher is better):" = "Quality (1–100, higher is better):";
 "Quality:" = "Quality:";
@@ -507,6 +515,9 @@
 "Same as original (.%@, no conversion)" = "Same as original (.%@, no conversion)";
 "Same size" = "Same size";
 "Sample rate" = "Sample rate";
+"Save" = "Save";
+"Save Equalizer Preset" = "Save Equalizer Preset";
+"Save Preset…" = "Save Preset…";
 "Save Screenshot" = "Save Screenshot";
 "Save Video As…" = "Save Video As…";
 "Save each clip as its own file" = "Save each clip as its own file";
@@ -578,6 +589,9 @@
 "Source for FFmpeg, LAME and dav1d:" = "Source for FFmpeg, LAME and dav1d:";
 "Space to record" = "Space to record";
 "Spanish" = "Spanish";
+"Spatial Audio Off" = "Spatial Audio Off";
+"Spatial Audio On" = "Spatial Audio On";
+"Spatial audio with head tracking" = "Spatial audio with head tracking";
 "Speed" = "Speed";
 "Speed:" = "Speed:";
 "Split" = "Split";
@@ -620,6 +634,7 @@
 "System Audio Level" = "System Audio Level";
 "System colour" = "System colour";
 "Taking %@ out of the microphone track too…" = "Taking %@ out of the microphone track too…";
+"Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it.";
 "Text colour" = "Text colour";
 "Text:" = "Text:";
 "That is not an aspect ratio" = "That is not an aspect ratio";
@@ -662,7 +677,10 @@
 "This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links." = "This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links.";
 "This needs a file macOS can play itself (MP4, MOV, M4V…)" = "This needs a file macOS can play itself (MP4, MOV, M4V…)";
 "This recording hasn't been saved. Starting over moves it to the Trash." = "This recording hasn't been saved. Starting over moves it to the Trash.";
+"This site doesn't allow streaming; downloading…" = "This site doesn't allow streaming; downloading…";
 "This video can't be saved: it plays straight from its address" = "This video can't be saved: it plays straight from its address";
+"This video is too big to download (%@; the limit is %@)" = "This video is too big to download (%@; the limit is %@)";
+"This video is too big to download (the limit is %@)" = "This video is too big to download (the limit is %@)";
 "Tick two or more to play on all of them" = "Tick two or more to play on all of them";
 "Time left" = "Time left";
 "Time left at this speed (click for total length)" = "Time left at this speed (click for total length)";

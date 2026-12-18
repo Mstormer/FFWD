@@ -34,12 +34,14 @@ enum Boost {
     }
 }
 
-/// An audio tap that multiplies AVPlayer's sound by `gain` (past 100%). Installed on the first volume past 100%.
+/// An audio tap that runs the equalizer and multiplies AVPlayer's sound by `gain` (past 100%). Installed on the first volume
+/// past 100% or when the equalizer is on.
 final class BoostTap {
     final class Storage {
         var gain: Float = 1
         var peakIn: Float = 0, peakOut: Float = 0            // for the harness
         var isFloat = false
+        let eq = EQFilters()                                 // the equalizer, when on (AudioEQ)
     }
     let storage = Storage()
     private var tap: MTAudioProcessingTap?
@@ -55,12 +57,14 @@ final class BoostTap {
                 prepare: { t, _, fmt in
                     let s = Unmanaged<Storage>.fromOpaque(MTAudioProcessingTapGetStorage(t)).takeUnretainedValue()
                     s.isFloat = fmt.pointee.mFormatFlags & kAudioFormatFlagIsFloat != 0 && fmt.pointee.mBitsPerChannel == 32
+                    s.eq.prepare(rate: fmt.pointee.mSampleRate)
                 },
                 unprepare: { _ in },
                 process: { t, frames, _, list, outFrames, flags in
                     guard MTAudioProcessingTapGetSourceAudio(t, frames, list, flags, nil, outFrames) == noErr else { return }
                     let s = Unmanaged<Storage>.fromOpaque(MTAudioProcessingTapGetStorage(t)).takeUnretainedValue()
                     guard s.isFloat else { return }
+                    s.eq.process(UnsafeMutableAudioBufferListPointer(list), frames: Int(outFrames.pointee))
                     let g = s.gain
                     var pin: Float = 0, pout: Float = 0                  // peaks are kept per buffer and stored once
                     for b in UnsafeMutableAudioBufferListPointer(list) {

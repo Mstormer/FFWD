@@ -25,6 +25,7 @@ Bench/uitest/uitest
 Vendor/
 Bench/opentest/opentest
 Bench/featuretest/featuretest
+Bench/rangetest/rangetest
 Bench/colortest/colortest
 Bench/ratetest/ratetest
 Bench/shortcuttest/shortcuttest

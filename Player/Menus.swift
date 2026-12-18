@@ -368,25 +368,25 @@ extension AppDelegate: NSMenuDelegate {
     /// since each open reorders it.
     private static var recentWalk: (list: [URL], i: Int, wc: PlayerWindowController)?
     @objc func openMostRecent(_ s: Any?) {
-        func path(_ u: URL) -> String { u.standardizedFileURL.path }
+        func path(_ u: URL) -> String { RecentOpens.key(u) }
         let key = NSApp.keyWindow
         let front = windows.first { $0.window === key } ?? (Library.made && key != nil && Library.shared.owns(key!) ? Library.shared.keyTarget() : nil)
         if let wc = front, !wc.isEmpty, let cur = wc.url {
             let list: [URL], i: Int
             if let w = Self.recentWalk, w.wc === wc, w.list.indices.contains(w.i), path(w.list[w.i]) == path(cur) { list = w.list; i = w.i }
             else {
-                list = NSDocumentController.shared.recentDocumentURLs
+                list = RecentOpens.list()
                 i = list.firstIndex { path($0) == path(cur) } ?? -1
             }
             let others = Set(windows.filter { $0 !== wc }.compactMap { $0.url.map(path) })
-            guard let n = list.indices.first(where: { $0 > i && path(list[$0]) != path(cur) && !others.contains(path(list[$0])) && FileManager.default.fileExists(atPath: list[$0].path) })
+            guard let n = list.indices.first(where: { $0 > i && path(list[$0]) != path(cur) && !others.contains(path(list[$0])) && RecentOpens.there(list[$0]) })
             else { NSSound.beep(); return }
             Self.recentWalk = (list, n, wc)
-            NSDocumentController.shared.noteNewRecentDocumentURL(list[n])
+            RecentOpens.note(list[n])
             wc.show([list[n]])
             return
         }
-        let urls = NSDocumentController.shared.recentDocumentURLs.filter { FileManager.default.fileExists(atPath: $0.path) }
+        let urls = RecentOpens.list().filter(RecentOpens.there)
         let openPaths = Set(windows.compactMap { $0.url.map(path) })
         guard let i = urls.firstIndex(where: { !openPaths.contains(path($0)) }) ?? urls.indices.first else { NSSound.beep(); return }
         open(urls[i])
@@ -658,7 +658,7 @@ final class HelpWindow: NSWindowController {
             + "It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
 
         heading("HDR Video")
-        paragraph(NSAttributedString(string: "Settings › Appearance › Picture sets how video looks, HDR10, HLG and HDR10+ included; View › Next Picture Mode (\(shortcutLabel(.toggleHDRMode))) steps through Default, Vivid and the presets made in Settings › Appearance (sliders for brightness, contrast, saturation, gamma and hue), and View › Picture lists them. Either changes the picture while a video plays. "
+        paragraph(NSAttributedString(string: "Settings › Audio/Visual › Picture sets how video looks, HDR10, HLG and HDR10+ included; View › Next Picture Mode (\(shortcutLabel(.toggleHDRMode))) steps through Default, Vivid and the presets made in Settings › Audio/Visual (sliders for brightness, contrast, saturation, gamma and hue), and View › Picture lists them. Either changes the picture while a video plays. "
             + "Default: macOS shows it with your screen's extra brightness. Vivid: FFWD maps it itself. On a normal screen mid-tones come out brighter and colours fuller; "
             + "on an HDR screen bright highlights are fitted to what the screen can show. Vivid also shows standard video with the 2.4 curve films are graded for: deeper shadows and richer colour. Rotated files and files with built-in captions get the 2.4 curve too; web addresses and AirPlay look the same either way.", attributes: b))
 
@@ -733,4 +733,26 @@ final class HelpWindow: NSWindowController {
         let key = i.keyEquivalent
         return s + (names[key] ?? (key == key.uppercased() && key != key.lowercased() ? "⇧" + key : key.uppercased()))
     }
+}
+
+/// What ⌥R (Open Most Recent) walks back through: files and web videos in the order they were opened (owner 2026-12-18: web
+/// videos played through yt-dlp were never in it). File › Open Recent stays files only (NSDocumentController takes file URLs);
+/// web addresses are kept here, 50 at most, key `recentOpens`. Files opened before this list existed follow it from Open Recent.
+enum RecentOpens {
+    private static let k = "recentOpens"
+    static func key(_ u: URL) -> String { u.isFileURL ? u.standardizedFileURL.path : u.absoluteString }
+    static func note(_ u: URL) {
+        if u.isFileURL { NSDocumentController.shared.noteNewRecentDocumentURL(u) }
+        else if u.scheme?.lowercased().hasPrefix("http") != true { return }
+        var l = UserDefaults.standard.stringArray(forKey: k) ?? []
+        let s = u.absoluteString, me = key(u)
+        l.removeAll { URL(string: $0).map(key) == me }
+        l.insert(s, at: 0); UserDefaults.standard.set(Array(l.prefix(50)), forKey: k)
+    }
+    static func list() -> [URL] {
+        var seen = Set<String>(), out: [URL] = []
+        for u in (UserDefaults.standard.stringArray(forKey: k) ?? []).compactMap(URL.init(string:)) + NSDocumentController.shared.recentDocumentURLs where seen.insert(key(u)).inserted { out.append(u) }
+        return out
+    }
+    static func there(_ u: URL) -> Bool { !u.isFileURL || FileManager.default.fileExists(atPath: u.path) }
 }

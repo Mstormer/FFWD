@@ -122,6 +122,11 @@ final class AudioOut {
     private let node = AVAudioPlayerNode()
     private let pitch = AVAudioUnitTimePitch()
     private let limiter = Boost.makeLimiter()                 // volume past 100%: gain behind a peak limiter (bypassed below)
+    private let eq = AudioEQ.makeUnit()                       // Settings › Audio/Visual › Equalizer (bypassed when off or flat)
+    private var eqObserver: NSObjectProtocol?
+    private let spatial = SpatialAudio.makeNode()           // Settings › Audio/Visual › Spatial audio (wired in only while on)
+    private let bed = AVAudioMixerNode()                    // carries the spatial settings for its bus into `spatial` (an effect can't)
+    private var spatialObserver: NSObjectProtocol?
     private let decoder: AudioDecoder
     private let q: DispatchQueue
     private var gen = 0
@@ -148,9 +153,12 @@ final class AudioOut {
         engine.attach(node)
         engine.attach(pitch)
         engine.attach(limiter)
+        engine.attach(eq)
         engine.connect(node, to: pitch, format: d.output)
-        engine.connect(pitch, to: limiter, format: d.output)
-        engine.connect(limiter, to: engine.mainMixerNode, format: d.output)
+        engine.connect(pitch, to: eq, format: d.output)
+        engine.connect(eq, to: limiter, format: d.output)
+        engine.attach(spatial); engine.attach(bed)
+        wireOut()
         if let probe = Self.probe { limiter.installTap(onBus: 0, bufferSize: 1024, format: d.output) { b, _ in probe(b) } }
         if let dev = SoundOutput.deviceID { try? engine.outputNode.auAudioUnit.setDeviceID(dev) }   // Playback › Sound Output
         engine.prepare()
@@ -167,6 +175,37 @@ final class AudioOut {
             }
         }
         watchOutput()
+        spatialObserver = NotificationCenter.default.addObserver(forName: SpatialAudio.changed, object: nil, queue: nil) { [weak self] _ in
+            self?.q.async {
+                guard let self else { return }
+                let was = self.state.value.playing
+                self.engine.stop()
+                self.wireOut()
+                self.engine.prepare()
+                if (try? self.engine.start()) != nil { self.engine.pause() }
+                self.reset(at: self.resumeTime?() ?? self.start)
+                if was { self.play() }
+            }
+        }
+        eqObserver = NotificationCenter.default.addObserver(forName: AudioEQ.changed, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            AudioEQ.apply(to: self.eq)
+        }
+    }
+
+    /// The limiter's output: straight to the main mixer, or through the spatial mixer while Spatial audio is on. A layout the
+    /// spatial mixer can't take (no channel layout for more than two channels) goes straight out.
+    private func wireOut() {
+        engine.disconnectNodeOutput(limiter); engine.disconnectNodeOutput(bed); engine.disconnectNodeOutput(spatial)
+        let f = decoder.output
+        if SpatialAudio.on, f.channelCount <= 2 || f.channelLayout != nil {
+            engine.connect(limiter, to: bed, format: f)
+            engine.connect(bed, to: spatial, format: f)
+            if let bus = bed.destination(forMixer: spatial, bus: 0) { SpatialAudio.prepare(input: bus) }
+            engine.connect(spatial, to: engine.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: f.sampleRate, channels: 2))
+        } else {
+            engine.connect(limiter, to: engine.mainMixerNode, format: f)
+        }
     }
 
     private var outputObserver: NSObjectProtocol?
@@ -194,6 +233,8 @@ final class AudioOut {
 
     deinit {
         if let o = outputObserver { NotificationCenter.default.removeObserver(o) }
+        if let o = eqObserver { NotificationCenter.default.removeObserver(o) }
+        if let o = spatialObserver { NotificationCenter.default.removeObserver(o) }
         if let o = observer { NotificationCenter.default.removeObserver(o) }
         node.stop()
         engine.stop()
@@ -205,7 +246,13 @@ final class AudioOut {
     static func now() -> Double { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
 
     /// From when audio is pulled to when it's heard: the time-pitch unit's buffer plus the output's.
-    var latency: Double { engine.outputNode.presentationLatency + pitch.auAudioUnit.latency }
+    /// Every unit in the chain counts (owner 2026-12-18: sound half a second behind the picture after resuming): the equalizer,
+    /// the limiter and, when on, the spatial renderer add their own delay, which only the time-pitch's was counted before.
+    var latency: Double {
+        var l = engine.outputNode.presentationLatency + pitch.auAudioUnit.latency + eq.auAudioUnit.latency + limiter.auAudioUnit.latency
+        if SpatialAudio.on { l += spatial.auAudioUnit.latency + bed.auAudioUnit.latency }
+        return l
+    }
 
     /// From any thread.
     var rate: Float {
@@ -239,7 +286,7 @@ final class AudioOut {
         gen &+= 1
         paused = false
         node.stop()
-        pitch.reset(); limiter.reset()              // or what the time-pitch unit still held from before (85 ms) comes out first: a stutter of the old place (issue 11)
+        pitch.reset(); eq.reset(); limiter.reset()              // or what the time-pitch unit still held from before (85 ms) comes out first: a stutter of the old place (issue 11)
         decoder.reset(at: max(0, seconds))
         start = seconds
         scheduled = 0
@@ -259,6 +306,7 @@ final class AudioOut {
     }
 
     func play() {
+        idleGen &+= 1
         if paused { reset(at: resumeTime?() ?? start) }
         if !engine.isRunning { try? engine.start() }
         node.play()
@@ -269,11 +317,18 @@ final class AudioOut {
         }
     }
 
+    /// The output keeps running (silent) for a while after a pause: stopping it lets Bluetooth headphones drop their link, and
+    /// waking it again took about half a second on AirPods, so the sound came that late after the picture (owner 2026-12-18).
+    private var idleGen = 0
     func pause() {
         change { $0.playing = false }
         paused = true
         node.pause()
-        engine.pause()
+        idleGen &+= 1; let g = idleGen
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.idleGen == g, self.paused else { return }
+            self.engine.pause()
+        }
     }
 
     func stop() {

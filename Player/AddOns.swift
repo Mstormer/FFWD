@@ -54,19 +54,19 @@ final class AddOnsPane: NSViewController {
         card.contentView = rows
         for v in [card, rows, title, sub, note] as [NSView] { v.setContentHuggingPriority(.required, for: .vertical) }
         stack.addArrangedSubview(card)
-        card.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -48).isActive = true
+        card.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40).isActive = true
         stack.setCustomSpacing(16, after: card)
         note.font = .systemFont(ofSize: 11); note.textColor = .secondaryLabelColor
         note.stringValue = L("The browser extension is based on Video Speed Controller (MIT License, © 2014 Ilya Grigorik) and its Firefox port. It sends only the video's address and time to FFWD on this Mac; nothing leaves your computer. Full licence texts: FFWD › About, and the extension's own settings.")
         stack.addArrangedSubview(note)
-        note.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -48).isActive = true
+        note.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40).isActive = true
         view = stack
         refresh()
     }
 
-    /// The page is `Self.width` wide inside its 24 pt margins; wrapping labels are told their width, or the page is measured far
+    /// The page is `Self.width` wide inside its 20 pt margins; wrapping labels are told their width, or the page is measured far
     /// too tall and scrolls into an empty box (owner's recording, 2026-12-13).
-    private static let inner: CGFloat = 620 - 48, buttonWidth: CGFloat = 116
+    private static let inner: CGFloat = 570 - 40, buttonWidth: CGFloat = 104
     private func row(_ it: Item, _ i: Int) -> NSView {
         let icon = NSImageView()
         if it.appID.isEmpty {
@@ -77,6 +77,7 @@ final class AddOnsPane: NSViewController {
         let name = NSTextField(labelWithString: it.name); name.font = .systemFont(ofSize: 13, weight: .medium)
         let detail = NSTextField(wrappingLabelWithString: it.detail); detail.font = .systemFont(ofSize: 11); detail.textColor = .secondaryLabelColor
         detail.preferredMaxLayoutWidth = Self.inner - 16 - 32 - 12 - 16 - Self.buttonWidth - 16
+        detail.widthAnchor.constraint(equalToConstant: detail.preferredMaxLayoutWidth).isActive = true     // measured and drawn at one width (a last line was cut)
         let dot = NSView(); dot.wantsLayer = true; dot.layer?.cornerRadius = 4
         dot.translatesAutoresizingMaskIntoConstraints = false
         dot.widthAnchor.constraint(equalToConstant: 8).isActive = true; dot.heightAnchor.constraint(equalToConstant: 8).isActive = true
@@ -92,7 +93,7 @@ final class AddOnsPane: NSViewController {
             icon.widthAnchor.constraint(equalToConstant: 32), icon.heightAnchor.constraint(equalToConstant: 32),
             icon.leadingAnchor.constraint(equalTo: h.leadingAnchor, constant: 16), icon.centerYAnchor.constraint(equalTo: h.centerYAnchor),
             text.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 12),
-            text.topAnchor.constraint(equalTo: h.topAnchor, constant: 12), text.bottomAnchor.constraint(equalTo: h.bottomAnchor, constant: -12),
+            text.topAnchor.constraint(equalTo: h.topAnchor, constant: 10), text.bottomAnchor.constraint(equalTo: h.bottomAnchor, constant: -10),
             text.trailingAnchor.constraint(lessThanOrEqualTo: b.leadingAnchor, constant: -16),
             b.widthAnchor.constraint(equalToConstant: Self.buttonWidth),
             b.trailingAnchor.constraint(equalTo: h.trailingAnchor, constant: -16), b.centerYAnchor.constraint(equalTo: h.centerYAnchor)])

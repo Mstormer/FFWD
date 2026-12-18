@@ -78,7 +78,7 @@ final class SubtitlesPane: NSViewController {
         prefer.addItems(withTitles: [L("Subtitle files beside the video"), L("The video's own subtitles")])
         let hint = NSTextField(wrappingLabelWithString: L("A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. ⇧C goes to the next subtitles, in this order."))
         hint.font = .systemFont(ofSize: 11); hint.textColor = .secondaryLabelColor
-        hint.widthAnchor.constraint(equalToConstant: 432).isActive = true; hint.preferredMaxLayoutWidth = 432
+        hint.widthAnchor.constraint(equalToConstant: 442).isActive = true; hint.preferredMaxLayoutWidth = 442
         // right under the menu it explains, in the control column (owner, 2026-12-17: a hint sits under its own option)
         let preferHint = NSStackView(views: [hint]); preferHint.edgeInsets = NSEdgeInsets(top: 0, left: 88, bottom: 0, right: 0)
 
@@ -112,7 +112,7 @@ final class SubtitlesPane: NSViewController {
         previewBack.alignment = .center; previewBack.translatesAutoresizingMaskIntoConstraints = false
         previewBox.addSubview(previewBack); previewBox.addSubview(preview)
         previewBox.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([previewBox.widthAnchor.constraint(equalToConstant: 520), previewBox.heightAnchor.constraint(equalToConstant: 196),
+        NSLayoutConstraint.activate([previewBox.widthAnchor.constraint(equalToConstant: 530), previewBox.heightAnchor.constraint(equalToConstant: 196),
                                      preview.centerXAnchor.constraint(equalTo: previewBox.centerXAnchor), { let c = preview.bottomAnchor.constraint(equalTo: previewBox.bottomAnchor, constant: -previewLift); previewBottom = c; return c }(),
                                      preview.widthAnchor.constraint(lessThanOrEqualTo: previewBox.widthAnchor, constant: -16),
                                      previewBack.leadingAnchor.constraint(equalTo: preview.leadingAnchor), previewBack.trailingAnchor.constraint(equalTo: preview.trailingAnchor), previewBack.topAnchor.constraint(equalTo: preview.topAnchor), previewBack.bottomAnchor.constraint(equalTo: preview.bottomAnchor)])
@@ -120,7 +120,7 @@ final class SubtitlesPane: NSViewController {
         // the three controls, then the preview across the page's width
         // Size with Restore Defaults across from it; Text and Outline share the next line, split by a thin rule
         let push = NSView(); push.setContentHuggingPriority(.init(1), for: .horizontal)
-        let sizeRow = NSStackView(views: [row(L("Size:"), [size]), push, resetButton]); sizeRow.widthAnchor.constraint(equalToConstant: 520).isActive = true
+        let sizeRow = NSStackView(views: [row(L("Size:"), [size]), push, resetButton]); sizeRow.widthAnchor.constraint(equalToConstant: 530).isActive = true
         let bar = NSBox(); bar.boxType = .separator; bar.translatesAutoresizingMaskIntoConstraints = false
         bar.widthAnchor.constraint(equalToConstant: 1).isActive = true; bar.heightAnchor.constraint(equalToConstant: 18).isActive = true
         let outlineLabel = NSTextField(labelWithString: L("Outline:"))
@@ -199,7 +199,7 @@ final class SubtitlesPane: NSViewController {
         }
         let hint = NSTextField(wrappingLabelWithString: L("File › Search Online Subtitles looks on OpenSubtitles.com. Nothing is sent until you open it: then the words, the language and a fingerprint of the video's size and ends, never the video. You get 5 downloads a day, with no account needed."))
         hint.font = .systemFont(ofSize: 11); hint.textColor = .secondaryLabelColor
-        hint.widthAnchor.constraint(equalToConstant: 520).isActive = true; hint.preferredMaxLayoutWidth = 520
+        hint.widthAnchor.constraint(equalToConstant: 530).isActive = true; hint.preferredMaxLayoutWidth = 530
         for l in OpenSubtitles.languages { osLang.addItem(withTitle: l.name) }
         osLang.selectItem(at: OpenSubtitles.languages.firstIndex { $0.code == OpenSubtitles.language } ?? 0)
         osLang.target = self; osLang.action = #selector(osLangChanged)

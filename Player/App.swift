@@ -42,12 +42,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if urls.contains(where: { schemes.contains($0.scheme?.lowercased() ?? "") && $0.host?.lowercased() == "record" }) { newRecording(start: true) }
         // `ffwd://open?url=<http(s) address>&t=<seconds>`: the browser extension hands over the video it paused
         for u in urls where schemes.contains(u.scheme?.lowercased() ?? "") && u.host?.lowercased() == "open" {
-            let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            guard let w = q.first(where: { $0.name == "url" })?.value.flatMap(AppDelegate.webURL) else { continue }
-            if let t = q.first(where: { $0.name == "t" })?.value.flatMap(Double.init), t.isFinite, t > 1 { PlayerView.handoffStart[w] = t }
+            guard let w = Self.handoff(u) else { continue }
             NSApp.activate(); open(w)
         }
         if !files.isEmpty { open(files) }
+    }
+
+    /// The address in `ffwd://open?url=…&t=…` (Chrome, Edge and Firefox through the native host's `open -b`, Safari through
+    /// NSWorkspace: the same two forms), noting its time in `PlayerView.handoffStart` for the view that loads it (after a download too).
+    static func handoff(_ u: URL) -> URL? {
+        let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard let w = q.first(where: { $0.name == "url" })?.value.flatMap(AppDelegate.webURL) else { return nil }
+        if let t = q.first(where: { $0.name == "t" })?.value.flatMap(Double.init), t.isFinite, t > 1 { PlayerView.handoffStart[w] = t }
+        return w
     }
 
     /// File › New Audio Recording. A window that is waiting to record is reused; `start` begins recording at once.
@@ -83,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let items = Playlist.expand(urls)
         guard !items.isEmpty else { return }
         openedAny = true
-        urls.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+        urls.forEach { RecentOpens.note($0) }
         if fillBlank(items) { return }
         if openBeside(items) { return }
         present(PlayerWindowController(urls: items))
@@ -109,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Several videos at once, a window each, tiled across the screen (in rows past four) and all playing.
     private func openSideBySide(_ urls: [URL]) {
         openedAny = true
-        urls.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+        urls.forEach { RecentOpens.note($0) }
         let vis = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let cols = urls.count <= 4 ? urls.count : Int(Double(urls.count).squareRoot().rounded(.up))
         let rows = (urls.count + cols - 1) / cols
@@ -125,15 +132,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A playlist row dragged out of its window: that video in a new window where it was let go, from where it was if it was up.
     private func tornOff(_ u: URL, _ st: (at: Double, playing: Bool)?, at p: NSPoint) {
         let wc = st.map { PlayerWindowController(urls: [u], at: $0.at, playing: $0.playing) } ?? PlayerWindowController(url: u)
-        if let win = wc.window {
-            var f = win.frame
-            f.origin = NSPoint(x: p.x - f.width / 2, y: p.y - f.height + 14)       // the pointer near the top middle, as if dragged by the title bar
-            if let vis = (NSScreen.screens.first { $0.frame.contains(p) } ?? NSScreen.main)?.visibleFrame {
-                f.origin.x = max(vis.minX, min(f.origin.x, vis.maxX - f.width)); f.origin.y = max(vis.minY, min(f.origin.y, vis.maxY - f.height))
-            }
-            win.setFrame(f, display: false)
-        }
+        put(wc, at: p)
         present(wc)
+    }
+    /// The pointer near the new window's top middle, as if dragged by the title bar, kept on the screen it is on.
+    private func put(_ wc: PlayerWindowController, at p: NSPoint) {
+        guard let win = wc.window else { return }
+        var f = win.frame
+        f.origin = NSPoint(x: p.x - f.width / 2, y: p.y - f.height + 14)
+        if let vis = (NSScreen.screens.first { $0.frame.contains(p) } ?? NSScreen.main)?.visibleFrame {
+            f.origin.x = max(vis.minX, min(f.origin.x, vis.maxX - f.width)); f.origin.y = max(vis.minY, min(f.origin.y, vis.maxY - f.height))
+        }
+        win.setFrame(f, display: false)
+    }
+
+    /// Library rows dragged out of FFWD, or Open in New Window (owner, 2026-12-18, as a playlist row): a window of their own
+    /// where they were let go (`p` nil: cascaded from the front player, or centred with none), several as its playlist. As
+    /// when opening another: the playing videos pause, unless Open side by side, all playing is chosen.
+    @discardableResult func openOut(_ urls: [URL], at p: NSPoint?) -> PlayerWindowController {
+        let players = windows.filter { !$0.isEmpty }
+        if OpenAnother.choice != .together { players.forEach { $0.view.pauseForAnother() } }
+        urls.forEach { RecentOpens.note($0) }
+        openedAny = true
+        let wc = PlayerWindowController(urls: urls)
+        let front = NSApp.orderedWindows.lazy.compactMap { $0.windowController as? PlayerWindowController }.first { w in players.contains { $0 === w } }
+        if let p { put(wc, at: p) } else if let f = front?.window?.frame { put(wc, at: NSPoint(x: f.midX + 30, y: f.maxY - 44)) }
+        present(wc)
+        return wc
     }
 
     /// Undo of a close: the window again, where it was, with what it had.
@@ -255,7 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func open(_ url: URL) {
         if isFolder(url) { open([url]); return }
         openedAny = true
-        if url.isFileURL { NSDocumentController.shared.noteNewRecentDocumentURL(url) }   // File › Open Recent and the Dock menu
+        RecentOpens.note(url)   // File › Open Recent and the Dock menu for files; ⌥R's list for both
         if let existing = windows.first(where: { w in w.url.map { $0.isFileURL ? $0.standardizedFileURL.path == url.standardizedFileURL.path : $0 == url } == true }) {
             existing.window?.makeKeyAndOrderFront(nil)
             return
@@ -494,7 +519,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             // a single video, with Settings › General › Autoplay next video in folder on: the next one beside it
             guard self.items.count == 1, OpenPrefs.nextInFolder, let next = Playlist.nextInFolder(after: self.items[0]) else { return }
             self.items[0] = next
-            NSDocumentController.shared.noteNewRecentDocumentURL(next)
+            RecentOpens.note(next)
             self.play(0, autoplay: true)
         }
         v.onInfoToggled = { [weak self] on in self?.infoShown = on }
@@ -611,7 +636,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     private func replace(with urls: [URL]) {
         let found = Playlist.expand(urls)
         guard !found.isEmpty else { if !isEmpty { view.flashMessage(L("Nothing to play in what was dropped")) }; return }   // a folder with no videos: say so
-        urls.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+        urls.forEach { RecentOpens.note($0) }
         show(found)
     }
 
@@ -1171,6 +1196,30 @@ final class PlayerView: NSView {
             else if self.rate > 2 { self.flash(self.status, L("Couldn't keep this video on disk: it plays at up to 2×"), width: 440) }
         }
     }
+    /// A file just downloaded for this view (`playDownloaded`): the next `load` of its page plays it whatever the cache settings.
+    private var directFile: (file: URL, title: String)?
+    /// The server sends only whole files (it ignores Range, WebCache.probe): AVFoundation can't stream from it, so the file
+    /// comes to disk first, with its progress in the status line, and plays from there through FFWD's own player.
+    private func playDownloaded(_ src: URL, page: URL, title: String?, expected: Int64) {
+        let was = loadedURL, name = title ?? src.deletingPathExtension().shownName
+        webPage = page                                          // a window closed meanwhile stops the download (WebCache.windowClosed)
+        if let title { resolvedTitle = title; window?.title = title }
+        let msg = L("This site doesn't allow streaming; downloading…")
+        flash(status, msg, hold: true, width: 480)              // flashed once (VoiceOver hears it once); the numbers only change the text
+        WebCache.download(src, page: page, title: name, expected: expected, progress: { [weak self] n, total in
+            guard let self, !self.tornDown, self.loadedURL == was, self.backend == nil, !self.openFailed else { return }
+            self.status.stringValue = msg + " " + (total > 0 ? "\(min(100, Int(Double(n) * 100 / Double(total)))) %" : ByteCountFormatter.string(fromByteCount: n, countStyle: .file))
+        }) { [weak self] file in
+            guard let self, !self.tornDown, self.loadedURL == was, self.backend == nil else { return }
+            guard let file else {
+                openFailed = true; flash(status, WebCache.failure[WebCache.key(page)] ?? L("Can't open this address"), hold: true, width: 480); return
+            }
+            Trace.log("web: downloaded whole file, playing \(file.path)")
+            status.alphaValue = 0
+            directFile = (file, name)
+            load(page)
+        }
+    }
     /// Reopen through AVPlayer (AirPlay needs it), then show the AirPlay menu.
     var onReopenAV: ((_ then: AVThen) -> Void)?
     enum AVThen { case airPlay }
@@ -1219,7 +1268,7 @@ final class PlayerView: NSView {
     var ambientQuarter: Int { quarter }
     /// Why Ambient Mode can't start now (nil: it can): the menu item's dimming and the key's note say the same.
     private var ambientBlocked: String? {
-        if window?.styleMask.contains(.fullScreen) != false { return L("Leave full screen to use Ambient Mode") }
+        if window?.styleMask.contains(.fullScreen) != false { return L("In full screen, ⇧` puts Ambient Mode on the other screens") }
         if inPiP { return L("Leave Picture in Picture to use Ambient Mode") }
         return videoSize.width == 0 ? L("Ambient Mode needs a video") : nil
     }
@@ -1432,6 +1481,10 @@ final class PlayerView: NSView {
                             guard let self else { return }
                             self.flash(self.hud, String(format: L("Ambient: %d a second"), AmbientRate.fps))
                         },
+                        NotificationCenter.default.addObserver(forName: AudioEQ.announced, object: nil, queue: .main) { [weak self] n in
+                            guard let self, let t = n.object as? String else { return }
+                            self.flash(self.hud, t)
+                        },
                         NotificationCenter.default.addObserver(forName: PlayerStyle.changed, object: nil, queue: .main) { [weak self] _ in
                             guard let self else { return }
                             self.styleBadges()
@@ -1482,7 +1535,7 @@ final class PlayerView: NSView {
         else { flash(hud, isHDRVideo ? HDRMode.current.title : HDRMode.current.plainTitle) }
         redrawForHDRMode()
     }
-    /// A preset's slider moved (Settings › Appearance): no badge; a paused picture is decoded again at most 30 times a second,
+    /// A preset's slider moved (Settings › Audio/Visual): no badge; a paused picture is decoded again at most 30 times a second,
     /// with the newest figures (each redraw is a decode; a drag sends hundreds of changes).
     private var adjustWork: DispatchWorkItem?
     private func pictureAdjusted() {
@@ -1544,7 +1597,8 @@ final class PlayerView: NSView {
         loadedURL = url
         // a web page FFWD has on disk plays from the file, through FFWD's own player (WebCache); `page` stays its key
         let page = url
-        let cached = url.isFileURL ? nil : WebCache.hit(page)
+        let direct = url.isFileURL ? nil : directFile; directFile = nil
+        let cached = url.isFileURL ? nil : direct ?? WebCache.hit(page)
         let url = cached?.file ?? page
         if let cached { resolvedTitle = cached.title; webPage = page; window?.title = cached.title }
         // a slow open (a file on a network drive, a big index to read) says so after a moment instead of a silent black window
@@ -1566,6 +1620,11 @@ final class PlayerView: NSView {
             // look washed out, see DisplayTone): with video they go to FFmpeg; sound alone stays here
             let remote = !url.isFileURL                        // http(s) and HLS: AVFoundation only
             let t0 = CACurrentMediaTime()
+            // a server that ignores Range: AVFoundation would stall ~19 s and fail, so a file there is downloaded at once (no yt-dlp needed)
+            var probe = remote ? await WebCache.probe(url) : .other
+            if remote { Trace.log(String(format: "web: range probe %@ in %.2f s", "\(probe)", CACurrentMediaTime() - t0)) }
+            if tornDown || loadedURL != page { return }
+            if WebCache.keepable(probe, url), case .whole(_, let n) = probe { playDownloaded(url, page: page, title: nil, expected: n); return }
             if remote, (try? await asset.load(.isPlayable)) != true {
                 Trace.log(String(format: "web: isPlayable no after %.1f s", CACurrentMediaTime() - t0))
                 // a web page (YouTube…): the user's own yt-dlp finds the stream behind it, if they have one
@@ -1582,7 +1641,19 @@ final class PlayerView: NSView {
                 }
                 flash(status, L("Finding the video…"), hold: true)
                 let t1 = CACurrentMediaTime(); defer { Trace.log(String(format: "web: yt-dlp %.1f s", CACurrentMediaTime() - t1)) }
-                if let found = await YTDLP.resolve(url) { asset = AVURLAsset(url: found.url); resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0; webPage = page; cacheTitle = found.title }
+                if let found = await YTDLP.resolve(url) {
+                    if tornDown { return }
+                    // the address itself is the file and AVFoundation already said no: download it instead of asking again
+                    // (with ranges answered there is nothing a download would change: say so now rather than after a second wait)
+                    if found.url.absoluteString == url.absoluteString {
+                        if probe == .ranged || !WebCache.canFetch(url) { openFailed = true; flash(status, L("Can't open this address"), hold: true); return }
+                        playDownloaded(url, page: page, title: found.title, expected: -1); return
+                    }
+                    probe = await WebCache.probe(found.url)
+                    if tornDown { return }
+                    if WebCache.keepable(probe, found.url), case .whole(_, let n) = probe { playDownloaded(found.url, page: page, title: found.title, expected: n); return }
+                    asset = AVURLAsset(url: found.url); resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0; webPage = page; cacheTitle = found.title
+                }
                 else if !tornDown { openFailed = true; flash(status, L("yt-dlp couldn't find a video at this address"), hold: true, width: 420); return }
             }
             let hasVideo = (try? await asset.loadTracks(withMediaType: .video))?.isEmpty == false
@@ -1631,6 +1702,10 @@ final class PlayerView: NSView {
                 }
                 size = (try? await asset.loadTracks(withMediaType: .video).first?.load(.naturalSize)) ?? .zero
             } else if remote {
+                // the probe got no answer, and the address is an MP4 or QuickTime file: it may still play from disk
+                if probe == .other, WebCache.canFetch(asset.url), ["mp4", "m4v", "mov", "m4a", "3gp"].contains(asset.url.pathExtension.lowercased()) {
+                    playDownloaded(asset.url, page: page, title: resolvedTitle, expected: -1); return
+                }
                 openFailed = true; flash(status, L("Can't open this address"), hold: true); return
             } else if let (mkv, idx, lazy) = await Task.detached(operation: { () -> (MKVFile, MediaIndex?, MKVLazy?)? in
                           // Matroska natively: parse, index, and play without a demuxer library. The header first:
@@ -3040,7 +3115,7 @@ final class PlayerView: NSView {
             case .windowScale: return backend != nil && videoSize.width > 0 && !inPiP && window?.styleMask.contains(.fullScreen) == false   // dimmed in full screen; the key says to leave it
             case .toggleAmbient, .toggleAmbientAll:
                 item.state = ambientOn() && (c.action == .toggleAmbientAll) == ambientEverywhere() ? .on : .off
-                return ambientOn() || ambientBlocked == nil
+                return ambientOn() || ambientBlocked == nil || (c.action == .toggleAmbientAll && window?.styleMask.contains(.fullScreen) == true && !inPiP && videoSize.width > 0)
             case .videoFit: item.title = videoFit.menuTitle; return backend != nil
             case .toggleHDRMode: item.title = L("Next Picture Mode"); item.state = .off; return true   // a verb, as the HIG asks of toggled items ("Default" alone read as a state)
             case .cycleAspect, .customAspect: if c.action == .customAspect { item.state = aspect.map { !AspectRatio.isPreset($0) } == true ? .on : .off }; return backend != nil && videoSize.width > 0
@@ -3127,7 +3202,8 @@ final class PlayerView: NSView {
         case .rotateRight: rotate(by: 1)
         case .windowScale: setWindowScale(CGFloat(v), name: Shortcuts.title(.windowScale, Double(v)))
         case .toggleAmbient, .toggleAmbientAll:
-            if !ambientOn(), let why = ambientBlocked { flash(hud, why); return }
+            let fullAll = sc.action == .toggleAmbientAll && window?.styleMask.contains(.fullScreen) == true && !inPiP && videoSize.width > 0
+            if !ambientOn(), !fullAll, let why = ambientBlocked { flash(hud, why); return }
             onToggleAmbient?(sc.action == .toggleAmbientAll)
         case .rotateLeft: rotate(by: -1)
         case .setAspect: setAspect(Double(v))

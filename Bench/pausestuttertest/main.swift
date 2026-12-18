@@ -51,7 +51,7 @@ for path in CommandLine.arguments.dropFirst() {
     if worst > 0.06 { failed = true; print("  FAIL: the clock jumped") }
     let c = chunks.value.filter { $0.1 > 0.01 }        // sound only
     let first = c.prefix(20).map { String(format: "%.0f", $0.0) }
-    let stale = c.prefix(40).filter { $0.0 > 300 && $0.0 < 600 }.count     // 440 Hz: the old place (the first 5 ms may read low: the onset)
+    let stale = c.dropFirst().prefix(40).filter { $0.0 > 300 && $0.0 < 600 }.count     // 440 Hz: the old place (the first 5 ms may read low: the onset)
     print("\(path.split(separator: "/").last!) [\(type(of: b))]: first 100 ms Hz: \(first.joined(separator: " "))")
     print(stale > 0 ? "  FAIL: \(stale * 5) ms of the old place's sound after Play" : "  ok: only the new place's sound")
     if stale > 0 { failed = true }

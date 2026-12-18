@@ -1,0 +1,4 @@
+#!/bin/sh
+# stand-in for yt-dlp: answers with the address it was given (as yt-dlp does for a direct file)
+for a; do last=$a; done
+echo "$last"; echo "Stand-in title"

@@ -94,6 +94,19 @@ let mw = players().first!
 mw.tearOff(1, at: nil); spin(1.5)
 check(mw.items == [c[0], c[2]] && players().count == 2 && players().last?.url == c[1], "Open in New Window: the row opens in a window of its own")
 closeAll()
+// Library rows dragged out of FFWD, or Open in New Window there: a window of their own, the playing one paused
+let lib = Library.shared
+lib.add([c[0], c[1], c[2]]); spin(2); lib.refresh(); spin(0.5)
+d.open(c[0]); spin(2)
+let lw = players().first!
+check(lw.view.isPlayingNow, "Library out: the first window plays")
+lib.openOut(IndexSet(integer: 1), at: NSPoint(x: 400, y: 400)); spin(2)
+let one = players().last!
+check(players().count == 2 && one !== lw && one.items.count == 1 && c.map(\.lastPathComponent).contains(one.url!.lastPathComponent) && !lw.view.isPlayingNow, "Library row out: a window of its own, the other paused")
+lib.openOut(IndexSet([0, 2]), at: nil); spin(2)
+check(players().count == 3 && players().last!.items.count == 2, "Library rows out: one window with them as its playlist")
+closeAll()
+closeAll()
 UserDefaults.standard.removeObject(forKey: "whenOpeningAnother")
 print(fails == 0 ? "ALL PASS" : "\(fails) FAILED")
 exit(fails == 0 ? 0 : 1)

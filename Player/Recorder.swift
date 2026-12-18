@@ -1824,7 +1824,7 @@ final class RecorderWindowController: NSWindowController, NSWindowDelegate, NSMe
                         if self.recording === recording, recording.changes == changes { recording.saved = true }   // edits made meanwhile stay unsaved
                         self.refresh()
                         self.status.stringValue = files.count == 1 ? String(format: L("Saved %@."), files[0].lastPathComponent) : String(format: L("Saved %d files."), files.count)
-                        files.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+                        files.forEach { RecentOpens.note($0) }
                         if close, self.recording.saved { self.window?.close() }
                     case .failure(let e):
                         self.refresh()

@@ -6,7 +6,7 @@ import VideoToolbox
 /// screen around the player goes dark and glows with the colours of the picture's edges, spread outwards from the picture's
 /// middle like rays (every point takes the colour of the edge point between it and the middle: no blurred copy of the whole
 /// frame, no strips stretched from each edge, which crossed at the corners). Soft, no hard borders, out to the screen's edges.
-/// It follows the video as often as Settings › Appearance says while it plays (10 a second unless changed, 1 to 60) and not
+/// It follows the video as often as Settings › Audio/Visual says while it plays (10 a second unless changed, 1 to 60) and not
 /// while paused. The same key turns it off.
 enum AmbientRate {
     static let changed = Notification.Name("FFWDAmbientRateChanged")
@@ -147,6 +147,7 @@ final class AmbientGlow: NSObject {
         }
         observers.append(nc.addObserver(forName: NSWindow.willMiniaturizeNotification, object: w, queue: .main) { [weak self] _ in self?.hide() })
         observers.append(nc.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: w, queue: .main) { [weak self] _ in self?.hide() })
+        observers.append(nc.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: w, queue: .main) { [weak self] _ in self?.refresh(order: true) })
         observers.append(nc.addObserver(forName: NSWindow.didExitFullScreenNotification, object: w, queue: .main) { [weak self] _ in self?.refresh(order: true) })
         observers.append(nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.refresh(order: true) })
         for n in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
@@ -186,7 +187,8 @@ final class AmbientGlow: NSObject {
 
     /// Should the glow be up now: a window on a screen, not full screen, Picture in Picture or minimised, with a picture to read.
     private var wanted: Bool {
-        guard let wc, let w = wc.window, w.isVisible, !w.isMiniaturized, !w.styleMask.contains(.fullScreen), !wc.inPiP, w.screen != nil else { return false }
+        // full screen: only the other screens glow (⇧`, owner 2026-12-18)
+        guard let wc, let w = wc.window, w.isVisible, !w.isMiniaturized, !w.styleMask.contains(.fullScreen) || allScreens, !wc.inPiP, w.screen != nil else { return false }
         return true
     }
 
@@ -234,7 +236,8 @@ final class AmbientGlow: NSObject {
         if let pic, let a = Self.areaForTest?(pic) { areas = (allScreens ? [a, a.offsetBy(dx: a.width, dy: 0)] : [a]).map { ($0, false) } }
         else {
             let others = allScreens ? NSScreen.screens.filter { $0 != screen } : []
-            areas = ([screen] + others).map { ($0.frame, false) }
+            let full = pw.styleMask.contains(.fullScreen)
+            areas = ((full ? [] : [screen]) + others).map { ($0.frame, false) }
             if NSApp.isActive {
                 areas += others.compactMap { s in
                     let h = s.frame.maxY - s.visibleFrame.maxY
@@ -252,7 +255,11 @@ final class AmbientGlow: NSObject {
         }
         if Self.invisibleForTest { shown = true; pollIfNeeded(); return }
         let high = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        let full = pw.styleMask.contains(.fullScreen)
         for (p, area) in zip(panes, areas) {
+            // in full screen the player has a Space of its own: the glow joins whatever Space the other screens show
+            let cb: NSWindow.CollectionBehavior = full ? [.ignoresCycle, .fullScreenNone, .canJoinAllSpaces] : [.ignoresCycle, .fullScreenNone]
+            if p.win.collectionBehavior != cb { p.win.collectionBehavior = cb }
             let lvl: NSWindow.Level = area.bar ? high : .normal
             let changed = p.win.level != lvl
             if changed { p.win.level = lvl }

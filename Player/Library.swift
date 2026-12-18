@@ -677,7 +677,6 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         table.onDelete = { [weak self] in self?.byKey = true; self?.removeSelected(nil); self?.byKey = false }
         table.onReturn = { [weak self] in self?.byKey = true; self?.playSelected(nil); self?.byKey = false }
         table.registerForDraggedTypes([.fileURL])
-        table.setDraggingSourceOperationMask(.copy, forLocal: false)
         table.setAccessibilityLabel(L("Library"))
         let header = NSMenu(); header.delegate = self          // right-click a column title: which columns show, like Finder's list view
         table.headerView?.menu = header
@@ -1043,6 +1042,24 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
         shown.indices.contains(row) ? items[shown[row]].url as NSURL : nil
     }
+    /// Rows dragged out of FFWD and let go where nothing takes them become a player of their own there, as a playlist row
+    /// does (owner, 2026-12-18). Other apps take them only with ⌥ held as the drag starts (`LibraryTable`); a player
+    /// window still takes them as a drop.
+    private var draggedRows = IndexSet()
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint, forRowIndexes rowIndexes: IndexSet) {
+        draggedRows = rowIndexes
+    }
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) {
+        let rows = draggedRows; draggedRows = []
+        guard !rows.isEmpty, operation == [] else { return }
+        // let go over the Library or a player that refused it: nothing (the glow's windows and the rest of FFWD's don't count)
+        if NSApp.windows.contains(where: { $0.isVisible && $0.frame.contains(p) && ($0 === table.window || $0.windowController is PlayerWindowController) }) { return }
+        openOut(rows, at: p)
+    }
+    /// The rows in a window of their own: one plays as a Library pick does (asking where to start), several as its playlist.
+    func openOut(_ rows: IndexSet, at p: NSPoint?) {
+        if rows.count > 1 { playAll(rows, out: .some(p)) } else if let r = rows.first { play(row: r, out: .some(p)) }
+    }
 
     // MARK: - Menus (column titles, rows, and the options: the ⋯ button and View › Library Options)
 
@@ -1058,6 +1075,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         }
         guard !clickedRows().isEmpty else { fill(menu); return }
         menu.addItem(withTitle: L("Play"), action: #selector(playSelected(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("Open in New Window"), action: #selector(openInNewWindow(_:)), keyEquivalent: "").target = self
         menu.addItem(withTitle: L("Show in Finder"), action: #selector(reveal(_:)), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: L("Remove from Library"), action: #selector(removeSelected(_:)), keyEquivalent: "").target = self
@@ -1072,6 +1090,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         item(L("Add Files…"), #selector(addFiles(_:)))
         item(L("Add the Current Video"), #selector(addCurrent(_:)))
         item(L("Play"), #selector(playSelected(_:)))
+        item(L("Open in New Window"), #selector(openInNewWindow(_:)))
         item(L("Show in Finder"), #selector(reveal(_:)))
         item(L("Remove from Library"), #selector(removeSelected(_:)))
         menu.addItem(.separator())
@@ -1086,7 +1105,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
 
     func validateMenuItem(_ m: NSMenuItem) -> Bool {
         switch m.action {
-        case #selector(playSelected(_:)), #selector(reveal(_:)), #selector(removeSelected(_:)): return isOpen && !clickedRows().isEmpty
+        case #selector(playSelected(_:)), #selector(openInNewWindow(_:)), #selector(reveal(_:)), #selector(removeSelected(_:)): return isOpen && !clickedRows().isEmpty
         case #selector(addCurrent(_:)): return playerWindow()?.url?.isFileURL == true
         case #selector(clearAll(_:)): return !items.isEmpty
         case #selector(toggleOnTop(_:)): return place == .window
@@ -1173,9 +1192,12 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         let rows = clickedRows()
         if rows.count > 1 { playAll(rows) } else if let r = rows.first { play(row: r) }
     }
+    /// The drag-out for the keyboard, VoiceOver and anyone who can't drag.
+    @objc private func openInNewWindow(_ s: Any?) { openOut(clickedRows(), at: nil) }
     /// Return or Play with several rows selected (owner, 2026-12-13): they become the player's playlist, in the order
     /// shown, each from where File › Open would start it. Missing files are left out.
-    private func playAll(_ rows: IndexSet) {
+    /// `out`: in a new window instead, where the rows were let go (nil inside: cascaded).
+    private func playAll(_ rows: IndexSet, out: NSPoint?? = nil) {
         guard let app = NSApp.delegate as? AppDelegate else { return }
         var urls: [URL] = []
         for r in rows where shown.indices.contains(r) {
@@ -1184,9 +1206,9 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         }
         if urls.count < rows.count { table.reloadData() }
         guard !urls.isEmpty else { NSSound.beep(); return }
-        if let target = playerWindow() {
+        if let out { app.openOut(urls, at: out) } else if let target = playerWindow() {
             target.view.savePosition()
-            urls.forEach { NSDocumentController.shared.noteNewRecentDocumentURL($0) }
+            urls.forEach { RecentOpens.note($0) }
             target.onLastFinished = nil               // the playlist decides what comes next
             let over = inside && dockedIn === target
             target.show(urls)
@@ -1200,12 +1222,14 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
 
     /// `url` as the only video of `target` (a window in PiP stays in PiP), or of a new window when no player is open; `t` is
     /// where it starts (nil: as File › Open would). When it ends, the Library says what comes next.
-    private func start(_ url: URL, in target: PlayerWindowController?, at t: Double?) {
+    private func start(_ url: URL, in target: PlayerWindowController?, at t: Double?, out: NSPoint?? = nil) {
         guard let app = NSApp.delegate as? AppDelegate else { return }
         if let t { PlayerView.handoffStart[url] = t }
         let wc: PlayerWindowController
-        if let target {
-            NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        if let out {
+            wc = app.openOut([url], at: out)
+        } else if let target {
+            RecentOpens.note(url)
             target.show([url])                         // its playlist, if it had one, goes: one video
             target.window?.orderFront(nil)
             wc = target
@@ -1235,13 +1259,13 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
     /// Plays the row's file in the front player window (or the one in Picture in Picture), in place of what it showed; with
     /// Play All the rows after it follow, one at a time. Only the file chosen starts as `Start` says (asking by default);
     /// the rest follow Settings › Resume.
-    private func play(row: Int) {
+    private func play(row: Int, out: NSPoint?? = nil) {
         guard shown.indices.contains(row), let app = NSApp.delegate as? AppDelegate else { return }
         let it = items[shown[row]], url = it.url
         guard FileManager.default.fileExists(atPath: it.path) else { missing.insert(it.path); table.reloadData(); NSSound.beep(); return }
         app.windows.filter { shows($0, it.path) }.forEach { $0.view.savePosition() }  // its place as of now, not the last 30 s save
         let target = playerWindow()
-        func go(at t: Double?) { start(url, in: target, at: t) }
+        func go(at t: Double?) { start(url, in: target, at: t, out: out) }
         guard let t = PlaybackMemory.position(for: url, duration: it.duration ?? 0) else { go(at: nil); return }
         switch start {
         case .beginning: go(at: 0); return
@@ -1360,6 +1384,11 @@ final class LibraryDrawer: NSPanel {
 /// Delete removes the selected rows and Return plays the first, as in Finder; Escape hands the keys back to the player.
 /// The three are a focused list's own keys (like a text field's), not player commands, so they are not table rows.
 final class LibraryTable: NSTableView {
+    /// Out of FFWD a row opens where it is let go, so no other app takes it, unless ⌥ is held as the drag starts: then
+    /// Finder, Mail and the rest get the file as before.
+    override func draggingSession(_ s: NSDraggingSession, sourceOperationMaskFor c: NSDraggingContext) -> NSDragOperation {
+        c == .outsideApplication && !NSEvent.modifierFlags.contains(.option) ? [] : .copy
+    }
     var onDelete: (() -> Void)?
     var onReturn: (() -> Void)?
     override func keyDown(with e: NSEvent) {

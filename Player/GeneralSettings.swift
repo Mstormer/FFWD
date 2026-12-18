@@ -164,7 +164,7 @@ final class GeneralPane: NSObject {
         for b in [checkAll, uncheckAll] { b.controlSize = .small; b.font = .systemFont(ofSize: NSFont.smallSystemFontSize) }
         let gap = NSView(); gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let top = NSStackView(views: [makeAll, restoreAll, gap, checkAll, uncheckAll]); top.spacing = 8
-        top.widthAnchor.constraint(equalToConstant: 520).isActive = true
+        top.widthAnchor.constraint(equalToConstant: 530).isActive = true
         let off = Set(UserDefaults.standard.stringArray(forKey: Self.uncheckedKey) ?? [])
 
         rows.orientation = .vertical
@@ -185,8 +185,8 @@ final class GeneralPane: NSObject {
             c.setAccessibilityLabel(g.title)
             let row = NSStackView(views: [c, names, current, b]); row.spacing = 8
             checks.append(c)
-            names.widthAnchor.constraint(equalToConstant: 224).isActive = true
-            current.widthAnchor.constraint(equalToConstant: 120).isActive = true
+            names.widthAnchor.constraint(equalToConstant: 242).isActive = true
+            current.widthAnchor.constraint(equalToConstant: 136).isActive = true
             b.widthAnchor.constraint(equalToConstant: 110).isActive = true
             rows.addArrangedSubview(row)
             buttons.append((g, current, b))
@@ -212,7 +212,7 @@ final class GeneralPane: NSObject {
         // Each hint sits right under the one option it explains (owner, 2026-12-17); a checkbox's hint lines up with the checkbox's title.
         func note(_ t: String, under check: Bool = true) -> NSView {
             let h = NSTextField(wrappingLabelWithString: t); h.font = .systemFont(ofSize: 11); h.textColor = .secondaryLabelColor
-            let w: CGFloat = check ? 498 : 520
+            let w: CGFloat = check ? 508 : 530
             h.preferredMaxLayoutWidth = w; h.widthAnchor.constraint(equalToConstant: w).isActive = true
             guard check else { return h }
             let box = NSStackView(views: [h]); box.edgeInsets = NSEdgeInsets(top: 0, left: 22, bottom: 0, right: 0); return box
@@ -237,7 +237,7 @@ final class GeneralPane: NSObject {
         let anotherHint = note(L("Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen."), under: false)
         do {   // under the menu, not the label
             let inset = ceil(anotherLabel.fittingSize.width) + 8, h = anotherHint as! NSTextField
-            h.constraints.filter { $0.firstAttribute == .width }.forEach { $0.constant = 520 - inset }; h.preferredMaxLayoutWidth = 520 - inset
+            h.constraints.filter { $0.firstAttribute == .width }.forEach { $0.constant = 530 - inset }; h.preferredMaxLayoutWidth = 530 - inset
         }
         let anotherNote = NSStackView(views: [anotherHint]); anotherNote.edgeInsets = NSEdgeInsets(top: 0, left: ceil(anotherLabel.fittingSize.width) + 8, bottom: 0, right: 0)
         syncVideoPrefs()
@@ -273,13 +273,13 @@ final class GeneralPane: NSObject {
         for v in [playHint, resumeHint, nextHint, webHint] { stack.setCustomSpacing(12, after: v) }
         stack.setCustomSpacing(12, after: hint); stack.setCustomSpacing(12, after: top)
         for v in [openHint, anotherNote, cacheRow, typeList] { stack.setCustomSpacing(28, after: v) }
-        hint.preferredMaxLayoutWidth = 520
+        hint.preferredMaxLayoutWidth = 530
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             stack.topAnchor.constraint(equalTo: view.topAnchor), stack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor),
-            hint.widthAnchor.constraint(equalToConstant: 520), view.widthAnchor.constraint(equalToConstant: 560),
+            hint.widthAnchor.constraint(equalToConstant: 530), view.widthAnchor.constraint(equalToConstant: 570),
         ])
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.refresh() }
     }
