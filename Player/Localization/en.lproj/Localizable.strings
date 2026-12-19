@@ -115,6 +115,7 @@
 "Clear All…" = "Clear All…";
 "Clear Menu" = "Clear Menu";
 "Clear Playback Cache" = "Clear Playback Cache";
+"Clear recent videos?" = "Clear recent videos?";
 "Click a line to show only that line; click it again to show everything." = "Click a line to show only that line; click it again to show everything.";
 "Click for a menu, or drag sideways to change the speed" = "Click for a menu, or drag sideways to change the speed";
 "Click for a menu. Drag sideways to move subtitles lower or higher, or up and down to change their size" = "Click for a menu. Drag sideways to move subtitles lower or higher, or up and down to change their size";
@@ -372,6 +373,7 @@
 "Nothing was saved" = "Nothing was saved";
 "Off" = "Off";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.";
+"Off: Open Recent and ⌥R stay empty. FFWD still remembers where you stopped." = "Off: Open Recent and ⌥R stay empty. FFWD still remembers where you stopped.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Off: a video opens paused on its first picture. A playlist still plays on to its next video.";
 "Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Off: a video starts from the beginning. FFWD still remembers where you stopped.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg can hold one or two channels here; this recording has %d.";
@@ -463,6 +465,7 @@
 "Previous Chapter" = "Previous Chapter";
 "Previous Frame" = "Previous Frame";
 "Previous Video" = "Previous Video";
+"Privacy" = "Privacy";
 "Puts the sound around you on AirPods and other headphones, and with head tracking it stays put as you turn your head. Stereo and surround both work. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center instead." = "Puts the sound around you on AirPods and other headphones, and with head tracking it stays put as you turn your head. Stereo and surround both work. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center instead.";
 "Quality (0–51, lower is better):" = "Quality (0–51, lower is better):";
 "Quality (1–100, higher is better):" = "Quality (1–100, higher is better):";
@@ -485,6 +488,7 @@
 "Reduce system audio bleed from mic track" = "Reduce system audio bleed from mic track";
 "Reinstall…" = "Reinstall…";
 "Release" = "Release";
+"Remember recently opened videos" = "Remember recently opened videos";
 "Remove all files from the Library?" = "Remove all files from the Library?";
 "Remove from Library" = "Remove from Library";
 "Remove the selection, or the clip under the playhead (⌫)" = "Remove the selection, or the clip under the playhead (⌫)";
@@ -650,6 +654,7 @@
 "The files themselves are not deleted." = "The files themselves are not deleted.";
 "The helper is in place. Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F." = "The helper is in place. Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F.";
 "The helper is in place. Until FFWD is in the Chrome Web Store, Chrome adds it as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts." = "The helper is in place. Until FFWD is in the Chrome Web Store, Chrome adds it as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.";
+"The list of recently opened videos is deleted now. This can't be undone." = "The list of recently opened videos is deleted now. This can't be undone.";
 "The quick brown fox jumps over the lazy dog" = "The quick brown fox jumps over the lazy dog";
 "The recording stopped early: %@" = "The recording stopped early: %@";
 "The recording stopped: %@" = "The recording stopped: %@";
@@ -698,6 +703,7 @@
 "Turkish" = "Turkish";
 "Turn Gestures and Controls Off" = "Turn Gestures and Controls Off";
 "Turn Gestures and Controls On" = "Turn Gestures and Controls On";
+"Turn Off" = "Turn Off";
 "Turn on downloading web videos in Settings › General to save this one" = "Turn on downloading web videos in Settings › General to save this one";
 "Turn on subtitles when a video has them" = "Turn on subtitles when a video has them";
 "Turn subtitles on first" = "Turn subtitles on first";

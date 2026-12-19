@@ -83,6 +83,7 @@
 "Clear A-B Loop" = "Effacer la boucle A-B";
 "Clear Menu" = "Effacer le menu";
 "Clear Playback Cache" = "Effacer le cache de lecture";
+"Clear recent videos?" = "Effacer les vidéos récentes ?";
 "Click a line to show only that line; click it again to show everything." = "Cliquez sur une ligne pour n’afficher qu’elle ; cliquez à nouveau pour tout afficher.";
 "Click or drag on the bar; a small picture shows where you'll land. ← and → skip 5 seconds, comma and full stop step one frame." = "Cliquez ou faites glisser sur la barre ; une petite image montre où vous arriverez. ← et → avancent ou reculent de 5 secondes, la virgule et le point avancent ou reculent d’une image.";
 "Click the speed, or press [ and ]. Nothing pauses and voices keep their pitch. 1 to 4 jump to 1× to 4×." = "Cliquez sur la vitesse ou appuyez sur [ et ]. La lecture ne s’interrompt pas et les voix gardent leur hauteur. Les touches 1 à 4 règlent 1× à 4×.";
@@ -256,6 +257,7 @@
 "Nothing left. Undo with ⌘Z." = "Il n’en reste plus. Annulez avec ⌘Z.";
 "Off" = "Désactivés";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Désactivé : FFWD ouvre un lecteur vide où déposer une vidéo, ou sur lequel cliquer pour en choisir une. Activé : la fenêtre Ouvrir apparaît aussi.";
+"Off: Open Recent and ⌥R stay empty. FFWD still remembers where you stopped." = "Désactivé : Ouvrir récent et ⌥R restent vides. FFWD retient toujours où vous vous êtes arrêté.";
 "Ogg can hold one or two channels here; this recording has %d." = "L’Ogg peut contenir ici un ou deux canaux ; cet enregistrement en compte %d.";
 "Onboarding" = "Présentation";
 "Online subtitles" = "Sous-titres en ligne";
@@ -327,6 +329,7 @@
 "Previous Chapter" = "Chapitre précédent";
 "Previous Frame" = "Image précédente";
 "Previous Video" = "Vidéo précédente";
+"Privacy" = "Confidentialité";
 "Quality:" = "Qualité :";
 "QuickTime movie" = "Film QuickTime";
 "Quit FFWD" = "Quitter FFWD";
@@ -341,6 +344,7 @@
 "Reduce System Audio Bleed from Mic Track" = "Réduire la repisse de l’audio système dans la piste du micro";
 "Reduce system audio bleed from mic track" = "Réduire la repisse de l’audio système dans la piste du micro";
 "Release" = "Version";
+"Remember recently opened videos" = "Mémoriser les vidéos ouvertes récemment";
 "Remove the selection, or the clip under the playhead (⌫)" = "Supprimer la sélection ou le clip sous la tête de lecture (⌫)";
 "Reset Audio Delay" = "Réinitialiser le décalage audio";
 "Reset Speed" = "Réinitialiser la vitesse";
@@ -440,6 +444,7 @@
 "The MP3 encoder couldn't be set up." = "L’encodeur MP3 n’a pas pu être configuré.";
 "The MP3 encoder doesn't take this recording's format." = "L’encodeur MP3 n’accepte pas le format de cet enregistrement.";
 "The MP3 encoder stopped (error %d)." = "L’encodeur MP3 s’est arrêté (erreur %d).";
+"The list of recently opened videos is deleted now. This can't be undone." = "La liste des vidéos ouvertes récemment est supprimée maintenant. Cette action est irréversible.";
 "The quick brown fox jumps over the lazy dog" = "Portez ce vieux whisky au juge blond qui fume";
 "The recording stopped early: %@" = "L’enregistrement s’est arrêté prématurément : %@";
 "The recording stopped: %@" = "L’enregistrement s’est arrêté : %@";
@@ -469,6 +474,7 @@
 "Turkish" = "Turc";
 "Turn Gestures and Controls Off" = "Désactiver les gestes et les commandes";
 "Turn Gestures and Controls On" = "Activer les gestes et les commandes";
+"Turn Off" = "Désactiver";
 "Turn on subtitles when a video has them" = "Activer les sous-titres quand une vidéo en a";
 "Turn subtitles on first" = "Activez d’abord les sous-titres";
 "Uncheck All" = "Tout décocher";

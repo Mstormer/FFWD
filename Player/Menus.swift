@@ -294,7 +294,7 @@ extension AppDelegate: NSMenuDelegate {
         menu.removeAllItems()
         if menu.title == "Library Options" { Library.shared.fill(menu); return }
         if menu.title == "Open Recent" {
-            let urls = NSDocumentController.shared.recentDocumentURLs
+            let urls = RecentOpens.remembers ? NSDocumentController.shared.recentDocumentURLs : []
             if urls.isEmpty {
                 let none = menu.addItem(withTitle: L("No Recent Videos"), action: nil, keyEquivalent: "")
                 none.isEnabled = false
@@ -368,6 +368,7 @@ extension AppDelegate: NSMenuDelegate {
     /// since each open reorders it.
     private static var recentWalk: (list: [URL], i: Int, wc: PlayerWindowController)?
     @objc func openMostRecent(_ s: Any?) {
+        guard RecentOpens.remembers else { return }
         func path(_ u: URL) -> String { RecentOpens.key(u) }
         let key = NSApp.keyWindow
         let front = windows.first { $0.window === key } ?? (Library.made && key != nil && Library.shared.owns(key!) ? Library.shared.keyTarget() : nil)
@@ -432,7 +433,7 @@ extension AppDelegate: NSMenuDelegate {
         // keys without ⌘ only count in a player window (or with no window at all), never while typing in Settings
         if !item.keyEquivalent.isEmpty, !item.keyEquivalentModifierMask.contains(.command),
            let w = NSApp.keyWindow, Library.typingNow || !(w.windowController is PlayerWindowController || Library.holdsNow(w)) { return false }
-        if let c = item.representedObject as? Command, c.action == .openMostRecent { return !NSDocumentController.shared.recentDocumentURLs.isEmpty }
+        if let c = item.representedObject as? Command, c.action == .openMostRecent { return RecentOpens.remembers && !NSDocumentController.shared.recentDocumentURLs.isEmpty }
         if item.action == #selector(undoEdit(_:)) || item.action == #selector(redoEdit(_:)) {
             let undo = item.action == #selector(undoEdit(_:))
             if let t = NSApp.keyWindow?.firstResponder as? NSTextView, let u = t.undoManager, undo ? u.canUndo : u.canRedo { item.title = undo ? L("Undo") : L("Redo"); return true }
@@ -739,9 +740,21 @@ final class HelpWindow: NSWindowController {
 /// videos played through yt-dlp were never in it). File › Open Recent stays files only (NSDocumentController takes file URLs);
 /// web addresses are kept here, 50 at most, key `recentOpens`. Files opened before this list existed follow it from Open Recent.
 enum RecentOpens {
-    private static let k = "recentOpens"
+    private static let k = "recentOpens", rememberKey = "rememberRecentOpens"
+    static var remembers: Bool {
+        get { UserDefaults.standard.object(forKey: rememberKey) as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: rememberKey)
+            if !newValue { clear() }
+        }
+    }
+    static func clear() {
+        NSDocumentController.shared.clearRecentDocuments(nil)
+        UserDefaults.standard.removeObject(forKey: k)
+    }
     static func key(_ u: URL) -> String { u.isFileURL ? u.standardizedFileURL.path : u.absoluteString }
     static func note(_ u: URL) {
+        guard remembers else { return }
         if u.isFileURL { NSDocumentController.shared.noteNewRecentDocumentURL(u) }
         else if u.scheme?.lowercased().hasPrefix("http") != true { return }
         var l = UserDefaults.standard.stringArray(forKey: k) ?? []
@@ -750,6 +763,7 @@ enum RecentOpens {
         l.insert(s, at: 0); UserDefaults.standard.set(Array(l.prefix(50)), forKey: k)
     }
     static func list() -> [URL] {
+        guard remembers else { return [] }
         var seen = Set<String>(), out: [URL] = []
         for u in (UserDefaults.standard.stringArray(forKey: k) ?? []).compactMap(URL.init(string:)) + NSDocumentController.shared.recentDocumentURLs where seen.insert(key(u)).inserted { out.append(u) }
         return out

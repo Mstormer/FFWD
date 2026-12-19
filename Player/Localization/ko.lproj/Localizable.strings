@@ -83,6 +83,7 @@
 "Clear A-B Loop" = "A-B 반복 지우기";
 "Clear Menu" = "메뉴 지우기";
 "Clear Playback Cache" = "재생 캐시 지우기";
+"Clear recent videos?" = "최근 비디오를 지우시겠습니까?";
 "Click a line to show only that line; click it again to show everything." = "줄을 클릭하면 그 줄만 표시하고, 다시 클릭하면 모두 표시합니다.";
 "Click or drag on the bar; a small picture shows where you'll land. ← and → skip 5 seconds, comma and full stop step one frame." = "막대를 클릭하거나 드래그하면 이동할 위치가 작은 이미지로 표시됩니다. ←와 →는 5초씩 건너뛰고, 쉼표와 마침표는 한 프레임씩 이동합니다.";
 "Click the speed, or press [ and ]. Nothing pauses and voices keep their pitch. 1 to 4 jump to 1× to 4×." = "속도를 클릭하거나 [ 와 ]를 누르세요. 일시정지되지 않으며 목소리 음높이도 유지됩니다. 1~4는 1×~4×로 바로 이동합니다.";
@@ -256,6 +257,7 @@
 "Nothing left. Undo with ⌘Z." = "남은 것이 없습니다. ⌘Z로 실행 취소하세요.";
 "Off" = "끔";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "끔: FFWD이 빈 플레이어를 엽니다. 비디오를 놓거나 클릭하여 고르세요. 켬: 열기 대화상자도 표시합니다.";
+"Off: Open Recent and ⌥R stay empty. FFWD still remembers where you stopped." = "끔: 최근 항목 열기와 ⌥R이 비어 있습니다. 멈춘 위치는 계속 기억합니다.";
 "Ogg can hold one or two channels here; this recording has %d." = "여기서 Ogg는 1채널 또는 2채널을 담을 수 있습니다. 이 녹음은 %d채널입니다.";
 "Onboarding" = "시작하기";
 "Online subtitles" = "온라인 자막";
@@ -327,6 +329,7 @@
 "Previous Chapter" = "이전 챕터";
 "Previous Frame" = "이전 프레임";
 "Previous Video" = "이전 비디오";
+"Privacy" = "개인정보 보호";
 "Quality:" = "품질:";
 "QuickTime movie" = "QuickTime 무비";
 "Quit FFWD" = "FFWD 종료";
@@ -341,6 +344,7 @@
 "Reduce System Audio Bleed from Mic Track" = "마이크 트랙에 섞인 시스템 오디오 줄이기";
 "Reduce system audio bleed from mic track" = "마이크 트랙에 섞인 시스템 오디오 줄이기";
 "Release" = "릴리스";
+"Remember recently opened videos" = "최근에 연 비디오 기억";
 "Remove the selection, or the clip under the playhead (⌫)" = "선택 항목 또는 재생 헤드 아래의 클립 제거 (⌫)";
 "Reset Audio Delay" = "오디오 지연 재설정";
 "Reset Speed" = "속도 재설정";
@@ -440,6 +444,7 @@
 "The MP3 encoder couldn't be set up." = "MP3 인코더를 설정할 수 없습니다.";
 "The MP3 encoder doesn't take this recording's format." = "MP3 인코더가 이 녹음의 형식을 지원하지 않습니다.";
 "The MP3 encoder stopped (error %d)." = "MP3 인코더가 중단되었습니다(오류 %d).";
+"The list of recently opened videos is deleted now. This can't be undone." = "최근에 연 비디오 목록이 지금 삭제됩니다. 이 작업은 되돌릴 수 없습니다.";
 "The quick brown fox jumps over the lazy dog" = "다람쥐 헌 쳇바퀴에 타고파";
 "The recording stopped early: %@" = "녹음이 일찍 중단되었습니다: %@";
 "The recording stopped: %@" = "녹음이 중단되었습니다: %@";
@@ -469,6 +474,7 @@
 "Turkish" = "터키어";
 "Turn Gestures and Controls Off" = "제스처 및 제어 끄기";
 "Turn Gestures and Controls On" = "제스처 및 제어 켜기";
+"Turn Off" = "끄기";
 "Turn on subtitles when a video has them" = "동영상에 자막이 있으면 켜기";
 "Turn subtitles on first" = "먼저 자막을 켜세요";
 "Uncheck All" = "모두 선택 해제";

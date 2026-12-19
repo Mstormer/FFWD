@@ -83,6 +83,7 @@
 "Clear A-B Loop" = "Limpar Repetição A-B";
 "Clear Menu" = "Limpar Menu";
 "Clear Playback Cache" = "Limpar Cache de Reprodução";
+"Clear recent videos?" = "Limpar vídeos recentes?";
 "Click a line to show only that line; click it again to show everything." = "Clique numa linha para mostrar só ela; clique de novo para mostrar tudo.";
 "Click or drag on the bar; a small picture shows where you'll land. ← and → skip 5 seconds, comma and full stop step one frame." = "Clique ou arraste na barra; uma pequena imagem mostra onde você vai parar. ← e → pulam 5 segundos, vírgula e ponto avançam um quadro.";
 "Click the speed, or press [ and ]. Nothing pauses and voices keep their pitch. 1 to 4 jump to 1× to 4×." = "Clique na velocidade ou pressione [ e ]. Nada é pausado e as vozes mantêm o tom. As teclas 1 a 4 definem de 1× a 4×.";
@@ -256,6 +257,7 @@
 "Nothing left. Undo with ⌘Z." = "Não sobrou nada. Desfaça com ⌘Z.";
 "Off" = "Desativadas";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Desativada: o FFWD abre um player vazio para soltar um vídeo, ou clicar para escolher um. Ativada: a janela Abrir também aparece.";
+"Off: Open Recent and ⌥R stay empty. FFWD still remembers where you stopped." = "Desativado: Abrir Recente e ⌥R ficam vazios. O FFWD ainda lembra onde você parou.";
 "Ogg can hold one or two channels here; this recording has %d." = "O Ogg pode ter aqui um ou dois canais; esta gravação tem %d.";
 "Onboarding" = "Introdução";
 "Online subtitles" = "Legendas online";
@@ -327,6 +329,7 @@
 "Previous Chapter" = "Capítulo Anterior";
 "Previous Frame" = "Quadro Anterior";
 "Previous Video" = "Vídeo Anterior";
+"Privacy" = "Privacidade";
 "Quality:" = "Qualidade:";
 "QuickTime movie" = "Filme do QuickTime";
 "Quit FFWD" = "Encerrar FFWD";
@@ -341,6 +344,7 @@
 "Reduce System Audio Bleed from Mic Track" = "Reduzir o Vazamento do Áudio do Sistema na Faixa do Microfone";
 "Reduce system audio bleed from mic track" = "Reduzir o vazamento do áudio do sistema na faixa do microfone";
 "Release" = "Versão";
+"Remember recently opened videos" = "Lembrar vídeos abertos recentemente";
 "Remove the selection, or the clip under the playhead (⌫)" = "Remover a seleção ou o clipe sob o cursor de reprodução (⌫)";
 "Reset Audio Delay" = "Redefinir Atraso do Áudio";
 "Reset Speed" = "Redefinir Velocidade";
@@ -440,6 +444,7 @@
 "The MP3 encoder couldn't be set up." = "Não foi possível configurar o codificador MP3.";
 "The MP3 encoder doesn't take this recording's format." = "O codificador MP3 não aceita o formato desta gravação.";
 "The MP3 encoder stopped (error %d)." = "O codificador MP3 parou (erro %d).";
+"The list of recently opened videos is deleted now. This can't be undone." = "A lista de vídeos abertos recentemente é apagada agora. Não é possível desfazer.";
 "The quick brown fox jumps over the lazy dog" = "Um pequeno jabuti xereta viu dez cegonhas felizes";
 "The recording stopped early: %@" = "A gravação parou antes do tempo: %@";
 "The recording stopped: %@" = "A gravação parou: %@";
@@ -469,6 +474,7 @@
 "Turkish" = "Turco";
 "Turn Gestures and Controls Off" = "Desativar Gestos e Controles";
 "Turn Gestures and Controls On" = "Ativar Gestos e Controles";
+"Turn Off" = "Desativar";
 "Turn on subtitles when a video has them" = "Ativar legendas quando o vídeo tiver";
 "Turn subtitles on first" = "Ative as legendas primeiro";
 "Uncheck All" = "Desmarcar Tudo";

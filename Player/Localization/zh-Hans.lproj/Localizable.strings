@@ -83,6 +83,7 @@
 "Clear A-B Loop" = "清除 A-B 循环";
 "Clear Menu" = "清除菜单";
 "Clear Playback Cache" = "清除播放缓存";
+"Clear recent videos?" = "清除最近的视频？";
 "Click a line to show only that line; click it again to show everything." = "点按一行仅显示该行；再次点按显示全部。";
 "Click or drag on the bar; a small picture shows where you'll land. ← and → skip 5 seconds, comma and full stop step one frame." = "在进度条上点按或拖移，小图会显示将要到达的位置。← 和 → 跳过 5 秒，逗号和句号逐帧移动。";
 "Click the speed, or press [ and ]. Nothing pauses and voices keep their pitch. 1 to 4 jump to 1× to 4×." = "点按速度，或按 [ 和 ]。不会暂停，人声音调也保持不变。按 1 到 4 可直接切换到 1× 到 4×。";
@@ -256,6 +257,7 @@
 "Nothing left. Undo with ⌘Z." = "什么都没有了。按 ⌘Z 可撤销。";
 "Off" = "关";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "关：FFWD 打开一个空白播放器，可将视频拖入，或点按来选取。开：同时显示“打开”对话框。";
+"Off: Open Recent and ⌥R stay empty. FFWD still remembers where you stopped." = "关闭：“打开最近使用的项目”和 ⌥R 保持为空。FFWD 仍会记住你停下的位置。";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg 在此只能包含一个或两个声道；此录音有 %d 个声道。";
 "Onboarding" = "新手引导";
 "Online subtitles" = "在线字幕";
@@ -327,6 +329,7 @@
 "Previous Chapter" = "上一章";
 "Previous Frame" = "上一帧";
 "Previous Video" = "上一个视频";
+"Privacy" = "隐私";
 "Quality:" = "品质：";
 "QuickTime movie" = "QuickTime 影片";
 "Quit FFWD" = "退出 FFWD";
@@ -341,6 +344,7 @@
 "Reduce System Audio Bleed from Mic Track" = "减少麦克风轨道中串入的系统音频";
 "Reduce system audio bleed from mic track" = "减少麦克风轨道中串入的系统音频";
 "Release" = "版本";
+"Remember recently opened videos" = "记住最近打开的视频";
 "Remove the selection, or the clip under the playhead (⌫)" = "删除所选内容或播放头所在的片段 (⌫)";
 "Reset Audio Delay" = "重置音频延迟";
 "Reset Speed" = "重置速度";
@@ -440,6 +444,7 @@
 "The MP3 encoder couldn't be set up." = "无法设置 MP3 编码器。";
 "The MP3 encoder doesn't take this recording's format." = "MP3 编码器不支持此录音的格式。";
 "The MP3 encoder stopped (error %d)." = "MP3 编码器已停止（错误 %d）。";
+"The list of recently opened videos is deleted now. This can't be undone." = "最近打开的视频列表将立即删除。此操作无法撤销。";
 "The quick brown fox jumps over the lazy dog" = "敏捷的棕色狐狸跳过了懒狗";
 "The recording stopped early: %@" = "录音提前停止：%@";
 "The recording stopped: %@" = "录音已停止：%@";
@@ -469,6 +474,7 @@
 "Turkish" = "土耳其语";
 "Turn Gestures and Controls Off" = "关闭手势和控制";
 "Turn Gestures and Controls On" = "打开手势和控制";
+"Turn Off" = "关闭";
 "Turn on subtitles when a video has them" = "视频有字幕时自动打开";
 "Turn subtitles on first" = "请先开启字幕";
 "Uncheck All" = "全部取消勾选";

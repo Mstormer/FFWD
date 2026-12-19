@@ -83,6 +83,7 @@
 "Clear A-B Loop" = "A-Bリピートを解除";
 "Clear Menu" = "メニューを消去";
 "Clear Playback Cache" = "再生キャッシュを消去";
+"Clear recent videos?" = "最近のビデオを消去しますか？";
 "Click a line to show only that line; click it again to show everything." = "行をクリックするとその行だけを表示し、もう一度クリックするとすべて表示します。";
 "Click or drag on the bar; a small picture shows where you'll land. ← and → skip 5 seconds, comma and full stop step one frame." = "バーをクリックまたはドラッグすると、移動先が小さな画像で表示されます。← と → で5秒スキップ、カンマとピリオドで1フレームずつ移動します。";
 "Click the speed, or press [ and ]. Nothing pauses and voices keep their pitch. 1 to 4 jump to 1× to 4×." = "速度をクリックするか、[ と ] を押します。一時停止されず、声の高さも保たれます。1〜4で1×〜4×にジャンプします。";
@@ -256,6 +257,7 @@
 "Nothing left. Undo with ⌘Z." = "何も残っていません。⌘Zで取り消せます。";
 "Off" = "オフ";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "オフ: FFWD は空のプレーヤーを開きます。ビデオをドロップするか、クリックして選びます。オン: 「開く」ダイアログも表示します。";
+"Off: Open Recent and ⌥R stay empty. FFWD still remembers where you stopped." = "オフ：「最近使った項目を開く」と⌥Rは空のままです。停止した位置はこれまでどおり記憶されます。";
 "Ogg can hold one or two channels here; this recording has %d." = "ここでOggは1または2チャンネルに対応しています。この録音は%dチャンネルです。";
 "Onboarding" = "はじめに";
 "Online subtitles" = "オンライン字幕";
@@ -327,6 +329,7 @@
 "Previous Chapter" = "前のチャプター";
 "Previous Frame" = "前のフレーム";
 "Previous Video" = "前のビデオ";
+"Privacy" = "プライバシー";
 "Quality:" = "品質:";
 "QuickTime movie" = "QuickTimeムービー";
 "Quit FFWD" = "FFWDを終了";
@@ -341,6 +344,7 @@
 "Reduce System Audio Bleed from Mic Track" = "マイクのトラックへのシステムオーディオのかぶりを減らす";
 "Reduce system audio bleed from mic track" = "マイクのトラックへのシステムオーディオのかぶりを減らす";
 "Release" = "リリース";
+"Remember recently opened videos" = "最近開いたビデオを記憶";
 "Remove the selection, or the clip under the playhead (⌫)" = "選択範囲または再生ヘッド位置のクリップを削除 (⌫)";
 "Reset Audio Delay" = "オーディオの遅延をリセット";
 "Reset Speed" = "速度をリセット";
@@ -440,6 +444,7 @@
 "The MP3 encoder couldn't be set up." = "MP3エンコーダを設定できませんでした。";
 "The MP3 encoder doesn't take this recording's format." = "MP3エンコーダはこの録音の形式に対応していません。";
 "The MP3 encoder stopped (error %d)." = "MP3エンコーダが停止しました(エラー%d)。";
+"The list of recently opened videos is deleted now. This can't be undone." = "最近開いたビデオのリストを今すぐ削除します。この操作は取り消せません。";
 "The quick brown fox jumps over the lazy dog" = "いろはにほへと ちりぬるを";
 "The recording stopped early: %@" = "録音が途中で停止しました: %@";
 "The recording stopped: %@" = "録音が停止しました: %@";
@@ -469,6 +474,7 @@
 "Turkish" = "トルコ語";
 "Turn Gestures and Controls Off" = "ジェスチャとコントロールをオフにする";
 "Turn Gestures and Controls On" = "ジェスチャとコントロールをオンにする";
+"Turn Off" = "オフにする";
 "Turn on subtitles when a video has them" = "ビデオに字幕があればオンにする";
 "Turn subtitles on first" = "先に字幕をオンにしてください";
 "Uncheck All" = "すべてのチェックを外す";

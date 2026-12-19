@@ -139,7 +139,7 @@ final class GeneralPane: NSObject {
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
     private var checks: [NSButton] = []                      // one per row: which kinds the two top buttons act on
-    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton(), autoplayCheck = NSButton(), resumeCheck = NSButton(), nextCheck = NSButton(), anotherPopup = NSPopUpButton()
+    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton(), autoplayCheck = NSButton(), resumeCheck = NSButton(), nextCheck = NSButton(), anotherPopup = NSPopUpButton(), recentCheck = NSButton()
     private let checkAll = NSButton(), uncheckAll = NSButton()
     private static let uncheckedKey = "defaultAppsUnchecked"  // first extension of each unchecked row; every row starts checked
     private var checkedTypes: [UTType] { zip(buttons, checks).filter { $1.state == .on }.flatMap { $0.0.group.types } }
@@ -258,21 +258,28 @@ final class GeneralPane: NSObject {
         syncWeb()
         webObserver = NotificationCenter.default.addObserver(forName: WebCache.changed, object: nil, queue: .main) { [weak self] _ in self?.syncWeb() }
 
+        let privacyHeading = NSTextField(labelWithString: L("Privacy"))
+        privacyHeading.font = .systemFont(ofSize: 15, weight: .semibold)
+        recentCheck.setButtonType(.switch); recentCheck.title = L("Remember recently opened videos")
+        recentCheck.state = RecentOpens.remembers ? .on : .off
+        recentCheck.target = self; recentCheck.action = #selector(recentChanged)
+        let recentHint = note(L("Off: Open Recent and ⌥R stay empty. FFWD still remembers where you stopped."))
+
         // the file-type list and its status line as one block, so an empty status line leaves no gap before Updates
         status.isHidden = true
         let typeList = NSStackView(views: [rows, status]); typeList.orientation = .vertical; typeList.alignment = .leading; typeList.spacing = 8
         let upNote = note(upHint.stringValue)
 
         let stack = NSStackView(views: [openHeading, openPanel, openHint, videoHeading, autoplayCheck, playHint, resumeCheck, resumeHint, nextCheck, nextHint, anotherRow, anotherNote,
-                                        webHeading, webCheck, webHint, keepRow, cacheRow, heading, hint, top, typeList, upHeading, autoCheck, upNote])
+                                        webHeading, webCheck, webHint, keepRow, cacheRow, privacyHeading, recentCheck, recentHint, heading, hint, top, typeList, upHeading, autoCheck, upNote])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 24, right: 20)
         // a hint sits 2 pt under its option and 12 pt above the next one; a heading 8 pt above its section; sections 28 pt apart
-        for v in [openPanel, autoplayCheck, resumeCheck, nextCheck, webCheck, autoCheck] { stack.setCustomSpacing(2, after: v) }
+        for v in [openPanel, autoplayCheck, resumeCheck, nextCheck, webCheck, recentCheck, autoCheck] { stack.setCustomSpacing(2, after: v) }
         stack.setCustomSpacing(4, after: anotherRow)
         for v in [playHint, resumeHint, nextHint, webHint] { stack.setCustomSpacing(12, after: v) }
         stack.setCustomSpacing(12, after: hint); stack.setCustomSpacing(12, after: top)
-        for v in [openHint, anotherNote, cacheRow, typeList] { stack.setCustomSpacing(28, after: v) }
+        for v in [openHint, anotherNote, cacheRow, recentHint, typeList] { stack.setCustomSpacing(28, after: v) }
         hint.preferredMaxLayoutWidth = 530
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
@@ -294,6 +301,7 @@ final class GeneralPane: NSObject {
     func refresh() {
         guard view.window?.isVisible == true else { return }
         openPanel.state = Launch.opensPanel ? .on : .off
+        recentCheck.state = RecentOpens.remembers ? .on : .off
         syncVideoPrefs()
         refreshID += 1
         let mine = refreshID
@@ -353,6 +361,19 @@ final class GeneralPane: NSObject {
         run(g.types, make: !DefaultApps.status(g).allFFWD)
     }
     @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
+    @objc private func recentChanged() {
+        guard recentCheck.state == .off else { RecentOpens.remembers = true; return }
+        guard let w = view.window else { RecentOpens.remembers = false; return }
+        let a = NSAlert(); a.alertStyle = .warning
+        a.messageText = L("Clear recent videos?")
+        a.informativeText = L("The list of recently opened videos is deleted now. This can't be undone.")
+        a.addButton(withTitle: L("Turn Off")).hasDestructiveAction = true
+        a.addButton(withTitle: L("Cancel"))
+        a.beginSheetModal(for: w) { [weak self] r in
+            if r == .alertFirstButtonReturn { RecentOpens.remembers = false }
+            self?.recentCheck.state = RecentOpens.remembers ? .on : .off
+        }
+    }
     private func syncVideoPrefs() { autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off; nextCheck.state = OpenPrefs.nextInFolder ? .on : .off; anotherPopup.selectItem(at: OpenAnother.choice.rawValue) }
     private var webObserver: NSObjectProtocol?
     private let webCheck = NSButton(), keepPopup = NSPopUpButton(), limitPopup = NSPopUpButton(), videosButton = NSPopUpButton(), cacheUse = NSTextField(labelWithString: "")
