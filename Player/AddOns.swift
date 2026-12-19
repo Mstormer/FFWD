@@ -123,10 +123,25 @@ final class AddOnsPane: NSViewController {
             a.messageText = L("Couldn't set up the helper"); a.informativeText = error.localizedDescription
             a.beginSheetModal(for: view.window!); return
         }
+        guard let store = browser.storeURL else { localSteps(browser, a); return }
+        // Chrome and Firefox: the store's copy (updated by the browser) or the one inside FFWD
+        a.messageText = String(format: L("Add the extension to %@"), browser.name)
+        a.informativeText = browser == .chrome
+            ? L("The helper is in place. Get the extension from the Chrome Web Store, where Chrome keeps it up to date, or install the copy inside FFWD.")
+            : L("The helper is in place. Get the extension from Firefox Add-ons, where Firefox keeps it up to date, or install the copy inside FFWD.")
+        a.addButton(withTitle: browser == .chrome ? L("Open Chrome Web Store") : L("Open Firefox Add-ons"))
+        a.addButton(withTitle: L("Install Copy in FFWD…")); a.addButton(withTitle: L("Cancel"))
+        a.beginSheetModal(for: view.window!) { [weak self] r in
+            if r == .alertFirstButtonReturn { browser.openStore(store) }
+            else if r == .alertSecondButtonReturn { DispatchQueue.main.async { self?.localSteps(browser, NSAlert()) } }
+        }
+    }
+    private func localSteps(_ browser: BrowserBridge.Browser, _ a: NSAlert) {
+        guard let w = view.window else { return }
         a.messageText = String(format: L("Add the extension to %@"), browser.name)
         a.informativeText = browser.steps
         a.addButton(withTitle: browser.openTitle); a.addButton(withTitle: L("Done"))
-        a.beginSheetModal(for: view.window!) { r in if r == .alertFirstButtonReturn { browser.open() } }
+        a.beginSheetModal(for: w) { r in if r == .alertFirstButtonReturn { browser.open() } }
     }
 
     /// HandBrake's command-line tool is the user's own (never bundled: its x265 encoder is GPL). Homebrew installs or updates it
@@ -212,10 +227,25 @@ enum BrowserBridge {
         /// What the user does in the browser itself (FFWD may not drive it).
         var steps: String {
             switch self {
-            case .firefox: return L("The helper is in place. Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F.")
-            case .chrome: return L("The helper is in place. Until FFWD is in the Chrome Web Store, Chrome adds it as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.")
+            case .firefox: return L("Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F.")
+            case .chrome: return L("The copy inside FFWD goes into Chrome as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.")
             case .safari: return L("FFWD Extension is now in Applications. In Safari, open Settings › Extensions, tick FFWD – Video Speed Control, then allow it on all websites.")
             }
+        }
+        /// The public store pages (Safari has none: its extension comes only with FFWD).
+        var storeURL: URL? {
+            switch self {
+            case .chrome: return URL(string: "https://chromewebstore.google.com/detail/aimdbccjlhmhfogokiggnffkddighghm")
+            case .firefox: return URL(string: "https://addons.mozilla.org/firefox/addon/ffwd/")
+            case .safari: return nil
+            }
+        }
+        /// Opens the store page in that browser (the user installs there; FFWD never drives it).
+        func openStore(_ u: URL) {
+            let id = self == .chrome ? "com.google.Chrome" : "org.mozilla.firefox"
+            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                NSWorkspace.shared.open([u], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            } else { NSWorkspace.shared.open(u) }
         }
         var openTitle: String { self == .safari ? L("Open Safari Settings") : self == .firefox ? L("Add to Firefox") : L("Show Extension") }
         func open() {

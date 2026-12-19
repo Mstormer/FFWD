@@ -107,6 +107,7 @@
 "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before." = "Check the kinds of file FFWD should open when you double-click them in Finder, then press Use FFWD for Checked. macOS asks you to confirm each file type. Restore puts back the app each type had before.";
 "Chinese (Simplified)" = "Chinese (Simplified)";
 "Chinese (Traditional)" = "Chinese (Traditional)";
+"Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F." = "Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F.";
 "Choose System Audio or one app" = "Choose System Audio or one app";
 "Choose a microphone" = "Choose a microphone";
 "Choose another name: that is the video itself" = "Choose another name: that is the video itself";
@@ -269,11 +270,13 @@
 "How loud this track is when played and saved. Double-click to return to 0 dB." = "How loud this track is when played and saved. Double-click to return to 0 dB.";
 "How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on.";
 "In GB, from 1 to 1000. When saved videos pass this, the ones played longest ago are removed." = "In GB, from 1 to 1000. When saved videos pass this, the ones played longest ago are removed.";
+"In full screen, ⇧` puts Ambient Mode on the other screens" = "In full screen, ⇧` puts Ambient Mode on the other screens";
 "Increase Speed by %g×" = "Increase Speed by %g×";
 "Info Off" = "Info Off";
 "Info On" = "Info On";
 "Info Pinned" = "Info Pinned";
 "Info Unpinned" = "Info Unpinned";
+"Install Copy in FFWD…" = "Install Copy in FFWD…";
 "Install with Homebrew" = "Install with Homebrew";
 "Install…" = "Install…";
 "Interlaced" = "Interlaced";
@@ -293,7 +296,6 @@
 "Last chapter" = "Last chapter";
 "Leave Picture in Picture to use Ambient Mode" = "Leave Picture in Picture to use Ambient Mode";
 "Leave full screen to change the window size" = "Leave full screen to change the window size";
-"Leave full screen to use Ambient Mode" = "Leave full screen to use Ambient Mode";
 "Leave full screen to use Picture in Picture" = "Leave full screen to use Picture in Picture";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases.";
 "Library" = "Library";
@@ -383,6 +385,8 @@
 "Only One Audio Track" = "Only One Audio Track";
 "Only for Streamed Videos" = "Only for Streamed Videos";
 "Open" = "Open";
+"Open Chrome Web Store" = "Open Chrome Web Store";
+"Open Firefox Add-ons" = "Open Firefox Add-ons";
 "Open HandBrake’s Downloads" = "Open HandBrake’s Downloads";
 "Open Most Recent" = "Open Most Recent";
 "Open Safari Settings" = "Open Safari Settings";
@@ -644,12 +648,13 @@
 "The MP3 encoder stopped (error %d)." = "The MP3 encoder stopped (error %d).";
 "The browser extension is based on Video Speed Controller (MIT License, © 2014 Ilya Grigorik) and its Firefox port. It sends only the video's address and time to FFWD on this Mac; nothing leaves your computer. Full licence texts: FFWD › About, and the extension's own settings." = "The browser extension is based on Video Speed Controller (MIT License, © 2014 Ilya Grigorik) and its Firefox port. It sends only the video's address and time to FFWD on this Mac; nothing leaves your computer. Full licence texts: FFWD › About, and the extension's own settings.";
 "The conversion stopped part way." = "The conversion stopped part way.";
+"The copy inside FFWD goes into Chrome as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts." = "The copy inside FFWD goes into Chrome as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.";
 "The downloaded yt-dlp didn't match its published checksum, so it wasn't installed." = "The downloaded yt-dlp didn't match its published checksum, so it wasn't installed.";
 "The file as it is: nothing is converted" = "The file as it is: nothing is converted";
 "The file couldn't be finished." = "The file couldn't be finished.";
 "The files themselves are not deleted." = "The files themselves are not deleted.";
-"The helper is in place. Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F." = "The helper is in place. Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F.";
-"The helper is in place. Until FFWD is in the Chrome Web Store, Chrome adds it as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts." = "The helper is in place. Until FFWD is in the Chrome Web Store, Chrome adds it as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.";
+"The helper is in place. Get the extension from Firefox Add-ons, where Firefox keeps it up to date, or install the copy inside FFWD." = "The helper is in place. Get the extension from Firefox Add-ons, where Firefox keeps it up to date, or install the copy inside FFWD.";
+"The helper is in place. Get the extension from the Chrome Web Store, where Chrome keeps it up to date, or install the copy inside FFWD." = "The helper is in place. Get the extension from the Chrome Web Store, where Chrome keeps it up to date, or install the copy inside FFWD.";
 "The quick brown fox jumps over the lazy dog" = "The quick brown fox jumps over the lazy dog";
 "The recording stopped early: %@" = "The recording stopped early: %@";
 "The recording stopped: %@" = "The recording stopped: %@";

@@ -358,7 +358,7 @@ extension AppDelegate: NSMenuDelegate {
         if let u = s.representedObject as? URL { open(u) }
     }
 
-    @objc func clearRecents(_ s: Any?) { NSDocumentController.shared.clearRecentDocuments(s) }
+    @objc func clearRecents(_ s: Any?) { NSDocumentController.shared.clearRecentDocuments(s); RecentOpens.clear() }   // ⌥R forgets them too
 
     /// Open Most Recent (⌥R). With a video in front (or the Library's player, the Library in front) it replaces that
     /// video with the one opened before it, and each press goes one further back through Open Recent, in that same
@@ -432,7 +432,7 @@ extension AppDelegate: NSMenuDelegate {
         // keys without ⌘ only count in a player window (or with no window at all), never while typing in Settings
         if !item.keyEquivalent.isEmpty, !item.keyEquivalentModifierMask.contains(.command),
            let w = NSApp.keyWindow, Library.typingNow || !(w.windowController is PlayerWindowController || Library.holdsNow(w)) { return false }
-        if let c = item.representedObject as? Command, c.action == .openMostRecent { return !NSDocumentController.shared.recentDocumentURLs.isEmpty }
+        if let c = item.representedObject as? Command, c.action == .openMostRecent { return !RecentOpens.list().isEmpty }
         if item.action == #selector(undoEdit(_:)) || item.action == #selector(redoEdit(_:)) {
             let undo = item.action == #selector(undoEdit(_:))
             if let t = NSApp.keyWindow?.firstResponder as? NSTextView, let u = t.undoManager, undo ? u.canUndo : u.canRedo { item.title = undo ? L("Undo") : L("Redo"); return true }
@@ -754,5 +754,6 @@ enum RecentOpens {
         for u in (UserDefaults.standard.stringArray(forKey: k) ?? []).compactMap(URL.init(string:)) + NSDocumentController.shared.recentDocumentURLs where seen.insert(key(u)).inserted { out.append(u) }
         return out
     }
+    static func clear() { UserDefaults.standard.removeObject(forKey: k) }
     static func there(_ u: URL) -> Bool { !u.isFileURL || FileManager.default.fileExists(atPath: u.path) }
 }
