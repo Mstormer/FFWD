@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<!-- Quick Look extensions must be sandboxed; Quick Look grants read access to the file being previewed. -->
+<key>com.apple.security.app-sandbox</key><true/>
+<!-- Subtitle files beside the video (sidecars) are outside that grant: read-only access to them is not asked for. -->
+<!-- The FFmpeg and LAME dylibs may be replaced by users (LGPL), as in the app. -->
+<key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict></plist>

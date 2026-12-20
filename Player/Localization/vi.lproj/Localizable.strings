@@ -38,6 +38,7 @@
 "Add" = "Thêm";
 "Add Files…" = "Thêm tệp…";
 "Add Subtitle File…" = "Thêm tệp phụ đề…";
+"Add Videos…" = "Thêm video…";
 "Add the Current Video" = "Thêm video hiện tại";
 "Add the extension to %@" = "Thêm tiện ích mở rộng vào %@";
 "Add to Firefox" = "Thêm vào Firefox";
@@ -99,6 +100,8 @@
 "Bottom right" = "Dưới cùng bên phải";
 "Bring All to Front" = "Đưa tất cả ra phía trước";
 "Built-in captions can't be delayed" = "Chú thích tích hợp không thể bị trễ";
+"By File Name" = "Theo tên tệp";
+"By Path" = "Theo đường dẫn";
 "Can't open this address" = "Không thể mở địa chỉ này";
 "Can't open this file" = "Không thể mở tệp này";
 "Can't read %@" = "Không thể đọc %@";
@@ -335,8 +338,10 @@
 "Last chapter" = "Chương cuối cùng";
 "Le renard brun rapide saute par-dessus le chien" = "Con cáo nâu nhanh nhẹn nhảy qua con chó";
 "Leave Picture in Picture to use Ambient Mode" = "Hãy thoát Hình trong hình để dùng Chế độ môi trường";
+"Leave full screen or Picture in Picture to maximize" = "Thoát toàn màn hình hoặc PiP để phóng to tối đa";
 "Leave full screen to change the window size" = "Hãy thoát toàn màn hình để đổi kích thước cửa sổ";
 "Leave full screen to use Picture in Picture" = "Hãy thoát toàn màn hình để dùng Hình trong hình";
+"Length of the whole playlist" = "Độ dài cả danh sách phát";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "Cho phép FFWD phát YouTube và các trang video khác theo địa chỉ của chúng. Được cài bằng Homebrew, hoặc tải từ các bản phát hành của chính yt-dlp.";
 "Library" = "Thư viện";
 "Library Options" = "Tùy chọn thư viện";
@@ -361,6 +366,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "Làm bản ghi to hơn hoặc nhỏ hơn. Nhấp đúp vào con số để trở về 0 dB.";
 "Mapped by FFWD (Vivid)" = "Do FFWD ánh xạ (Sống động)";
 "Matroska and WebM" = "Matroska và WebM";
+"Maximize" = "Phóng to tối đa";
 "Medium" = "Trung bình";
 "Messages appear:" = "Thông báo xuất hiện:";
 "Microphone" = "Micrô";
@@ -373,6 +379,8 @@
 "More Options" = "Thêm tùy chọn";
 "Most space for saved web videos" = "Dung lượng tối đa cho video web đã lưu";
 "Move Back into the Player" = "Đưa trở lại trình phát";
+"Move Playlist to the Left" = "Chuyển danh sách phát sang trái";
+"Move Playlist to the Right" = "Chuyển danh sách phát sang phải";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "Di chuyển một thanh trượt và video đang phát thay đổi theo. Ở Mặc định hoặc Sống động, việc đó tạo một giá trị đặt sẵn mới; giá trị tạo từ Sống động bắt đầu từ các con số riêng của Sống động (Gamma −8 và Độ bão hòa +3 cho video chuẩn), và Sống động giữ nguyên. Video › Hình ảnh liệt kê các giá trị đặt sẵn, và Chế độ hình ảnh kế tiếp duyệt qua chúng. Video web, AirPlay, tệp xoay, tệp có chú thích tích hợp và ảnh chụp màn hình không được điều chỉnh.";
 "Move to New Window" = "Chuyển sang cửa sổ mới";
 "Move to a Separate Window" = "Chuyển sang cửa sổ riêng";
@@ -491,6 +499,7 @@
 "Picture: Stretch" = "Hình ảnh: Kéo giãn";
 "Pin Controls" = "Ghim điều khiển";
 "Pin Info" = "Ghim thông tin";
+"Pin Playlist" = "Ghim danh sách phát";
 "Pinch in or spread out" = "Chụm vào hoặc mở rộng ra";
 "Place:" = "Vị trí:";
 "Play" = "Phát";
@@ -506,8 +515,12 @@
 "Playing" = "Đang phát";
 "Playlist" = "Danh sách phát";
 "Playlist Hidden" = "Đã ẩn danh sách phát";
+"Playlist Pinned" = "Đã ghim danh sách phát";
 "Playlist Shown" = "Đã hiện danh sách phát";
+"Playlist Unpinned" = "Đã bỏ ghim danh sách phát";
 "Playlist and info" = "Danh sách phát và thông tin";
+"Playlist on the Left" = "Danh sách phát bên trái";
+"Playlist on the Right" = "Danh sách phát bên phải";
 "Playlists" = "Danh sách phát";
 "Plays at 2× until the video is downloaded for faster speeds…" = "Phát ở 2× cho đến khi video được tải xuống để có tốc độ nhanh hơn…";
 "Polish" = "Tiếng Ba Lan";
@@ -549,10 +562,15 @@
 "Release" = "Phát hành";
 "Remove all files from the Library?" = "Xóa tất cả tệp khỏi Thư viện?";
 "Remove from Library" = "Xóa khỏi Thư viện";
+"Remove from Playlist" = "Xóa khỏi danh sách phát";
 "Remove the selection, or the clip under the playhead (⌫)" = "Xóa vùng chọn, hoặc đoạn dưới đầu phát (⌫)";
 "Rename" = "Đổi tên";
 "Rename Preset" = "Đổi tên giá trị đặt sẵn";
 "Rename…" = "Đổi tên…";
+"Repeat" = "Lặp lại";
+"Repeat: All" = "Lặp lại: tất cả";
+"Repeat: Off" = "Lặp lại: tắt";
+"Repeat: One" = "Lặp lại: một";
 "Replace the open video" = "Thay thế video đang mở";
 "Reset Audio Delay" = "Đặt lại độ trễ âm thanh";
 "Reset Sliders" = "Đặt lại các thanh trượt";
@@ -645,6 +663,9 @@
 "Show on the Left" = "Hiện ở bên trái";
 "Show on the Right" = "Hiện ở bên phải";
 "Show/Hide Subtitles" = "Hiện/Ẩn phụ đề";
+"Shuffle" = "Phát ngẫu nhiên";
+"Shuffle Off" = "Phát ngẫu nhiên: tắt";
+"Shuffle On" = "Phát ngẫu nhiên: bật";
 "Size" = "Kích thước";
 "Size %@×" = "Kích thước %@×";
 "Size:" = "Kích thước:";
@@ -655,6 +676,11 @@
 "Smaller" = "Nhỏ hơn";
 "Smaller Subtitles" = "Phụ đề nhỏ hơn";
 "Smallest size" = "Kích thước nhỏ nhất";
+"Sort" = "Sắp xếp";
+"Sort (right-click: by file name or path)" = "Sắp xếp (nhấp phải: theo tên tệp hoặc đường dẫn)";
+"Sort Playlist" = "Sắp xếp danh sách phát";
+"Sorted A to Z" = "Sắp xếp A đến Z";
+"Sorted Z to A" = "Sắp xếp Z đến A";
 "Sound" = "Âm thanh";
 "Sound from One App" = "Âm thanh từ một app";
 "Sound: %@" = "Âm thanh: %@";
@@ -767,6 +793,7 @@
 "Tick two or more to play on all of them" = "Đánh dấu hai mục trở lên để phát trên tất cả";
 "Time left" = "Thời gian còn lại";
 "Time left at this speed (click for total length)" = "Thời gian còn lại ở tốc độ này (nhấp để xem tổng thời lượng)";
+"Time left in the playlist at this speed" = "Thời gian còn lại của danh sách ở tốc độ này";
 "Times the video's size" = "Lần kích thước của video";
 "Title" = "Tiêu đề";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "Lượt tải phụ đề miễn phí hôm nay đã hết. Ngày mai sẽ có thêm.";
@@ -775,6 +802,7 @@
 "Top right" = "Trên cùng bên phải";
 "Total length" = "Tổng thời lượng";
 "Total length (click for time left)" = "Tổng thời lượng (nhấp để xem thời gian còn lại)";
+"Total time %@" = "Tổng thời gian %@";
 "Track %d" = "Rãnh %d";
 "Tracks" = "Rãnh";
 "Transport streams" = "Luồng truyền tải";
@@ -795,6 +823,7 @@
 "Unmute" = "Bật tiếng";
 "Unpin Controls" = "Bỏ ghim điều khiển";
 "Unpin Info" = "Bỏ ghim thông tin";
+"Unpin Playlist" = "Bỏ ghim danh sách phát";
 "Until cleared" = "Cho đến khi xóa";
 "Up to %dp" = "Tối đa %dp";
 "Up to:" = "Tối đa:";
@@ -830,7 +859,6 @@
 "When a video opens" = "Khi video mở";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "Khi một video không nằm trong danh sách phát kết thúc, video kế tiếp trong thư mục của nó sẽ phát.";
 "While the window is open" = "Khi cửa sổ đang mở";
-"Whole Picture" = "Toàn bộ hình";
 "Whole picture" = "Toàn bộ hình";
 "Wider" = "Rộng hơn";
 "Width:" = "Chiều rộng:";

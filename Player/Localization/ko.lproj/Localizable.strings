@@ -38,6 +38,7 @@
 "Add" = "추가";
 "Add Files…" = "파일 추가…";
 "Add Subtitle File…" = "자막 파일 추가…";
+"Add Videos…" = "비디오 추가…";
 "Add the Current Video" = "현재 영상 추가";
 "Add the extension to %@" = "%@에 확장 프로그램 추가";
 "Add to Firefox" = "Firefox에 추가";
@@ -99,6 +100,8 @@
 "Bottom right" = "오른쪽 아래";
 "Bring All to Front" = "모두 앞으로 가져오기";
 "Built-in captions can't be delayed" = "내장 자막은 지연할 수 없습니다";
+"By File Name" = "파일 이름순";
+"By Path" = "경로순";
 "Can't open this address" = "이 주소를 열 수 없습니다";
 "Can't open this file" = "이 파일을 열 수 없습니다";
 "Can't read %@" = "%@을(를) 읽을 수 없습니다";
@@ -335,8 +338,10 @@
 "Last chapter" = "마지막 챕터";
 "Le renard brun rapide saute par-dessus le chien" = "다람쥐 헌 쳇바퀴에 타고파";
 "Leave Picture in Picture to use Ambient Mode" = "앰비언트 모드를 사용하려면 PIP를 종료하십시오";
+"Leave full screen or Picture in Picture to maximize" = "최대화하려면 전체 화면 또는 PIP를 종료하세요";
 "Leave full screen to change the window size" = "윈도우 크기를 바꾸려면 전체 화면을 끝내세요";
 "Leave full screen to use Picture in Picture" = "화면 속 화면을 사용하려면 전체 화면을 종료하세요";
+"Length of the whole playlist" = "전체 재생 목록 길이";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "FFWD가 주소만으로 YouTube 및 기타 영상 페이지를 재생하게 합니다. Homebrew로 설치하거나 yt-dlp의 공식 릴리스에서 다운로드합니다.";
 "Library" = "라이브러리";
 "Library Options" = "라이브러리 옵션";
@@ -361,6 +366,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "녹음 음량을 키우거나 줄입니다. 숫자를 더블클릭하면 0dB로 돌아갑니다.";
 "Mapped by FFWD (Vivid)" = "FFWD가 매핑(생생하게)";
 "Matroska and WebM" = "Matroska 및 WebM";
+"Maximize" = "최대화";
 "Medium" = "보통";
 "Messages appear:" = "메시지 표시 위치:";
 "Microphone" = "마이크";
@@ -373,6 +379,8 @@
 "More Options" = "옵션 더 보기";
 "Most space for saved web videos" = "웹 영상 저장에 가장 많은 공간";
 "Move Back into the Player" = "플레이어로 되돌리기";
+"Move Playlist to the Left" = "재생 목록을 왼쪽으로 이동";
+"Move Playlist to the Right" = "재생 목록을 오른쪽으로 이동";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "슬라이더를 움직이면 재생 중인 영상이 함께 바뀝니다. 기본값 또는 생생하게에서 슬라이더를 움직이면 새 프리셋이 만들어지며, 생생하게에서 만든 프리셋은 생생하게 자체의 값(표준 영상에서 감마 −8, 채도 +3)에서 시작하고 생생하게는 그대로 유지됩니다. 비디오 › 화면에 프리셋 목록이 있고 다음 화면 모드로 차례대로 넘길 수 있습니다. 웹 영상, AirPlay, 회전된 파일, 내장 자막이 있는 파일 및 스크린샷은 조정되지 않습니다.";
 "Move to New Window" = "새로운 윈도우로 이동";
 "Move to a Separate Window" = "별도 윈도우로 이동";
@@ -491,6 +499,7 @@
 "Picture: Stretch" = "화면: 늘이기";
 "Pin Controls" = "컨트롤 고정";
 "Pin Info" = "정보 고정";
+"Pin Playlist" = "재생 목록 고정";
 "Pinch in or spread out" = "핀치하여 확대/축소";
 "Place:" = "위치:";
 "Play" = "재생";
@@ -506,8 +515,12 @@
 "Playing" = "재생 중";
 "Playlist" = "재생 목록";
 "Playlist Hidden" = "재생 목록 가림";
+"Playlist Pinned" = "재생 목록 고정됨";
 "Playlist Shown" = "재생 목록 표시";
+"Playlist Unpinned" = "재생 목록 고정 해제됨";
 "Playlist and info" = "재생 목록과 정보";
+"Playlist on the Left" = "재생 목록 왼쪽";
+"Playlist on the Right" = "재생 목록 오른쪽";
 "Playlists" = "재생 목록";
 "Plays at 2× until the video is downloaded for faster speeds…" = "영상을 다운로드할 때까지 2배속으로 재생됩니다. 더 빠른 속도를 쓰려면…";
 "Polish" = "폴란드어";
@@ -549,10 +562,15 @@
 "Release" = "릴리스";
 "Remove all files from the Library?" = "라이브러리에서 모든 파일을 제거하시겠습니까?";
 "Remove from Library" = "라이브러리에서 제거";
+"Remove from Playlist" = "재생 목록에서 제거";
 "Remove the selection, or the clip under the playhead (⌫)" = "선택 항목 또는 재생 헤드 아래의 클립 제거 (⌫)";
 "Rename" = "이름 변경";
 "Rename Preset" = "프리셋 이름 변경";
 "Rename…" = "이름 변경…";
+"Repeat" = "반복";
+"Repeat: All" = "반복: 전체";
+"Repeat: Off" = "반복: 끔";
+"Repeat: One" = "반복: 하나";
 "Replace the open video" = "열려 있는 영상 교체";
 "Reset Audio Delay" = "오디오 지연 재설정";
 "Reset Sliders" = "슬라이더 재설정";
@@ -645,6 +663,9 @@
 "Show on the Left" = "왼쪽에 표시";
 "Show on the Right" = "오른쪽에 표시";
 "Show/Hide Subtitles" = "자막 보기/가리기";
+"Shuffle" = "셔플";
+"Shuffle Off" = "셔플 끔";
+"Shuffle On" = "셔플 켬";
 "Size" = "크기";
 "Size %@×" = "크기 %@×";
 "Size:" = "크기:";
@@ -655,6 +676,11 @@
 "Smaller" = "작게";
 "Smaller Subtitles" = "자막 작게";
 "Smallest size" = "최소 크기";
+"Sort" = "정렬";
+"Sort (right-click: by file name or path)" = "정렬(오른쪽 클릭: 파일 이름 또는 경로)";
+"Sort Playlist" = "재생 목록 정렬";
+"Sorted A to Z" = "A→Z 정렬";
+"Sorted Z to A" = "Z→A 정렬";
 "Sound" = "사운드";
 "Sound from One App" = "한 앱의 소리";
 "Sound: %@" = "사운드: %@";
@@ -767,6 +793,7 @@
 "Tick two or more to play on all of them" = "둘 이상을 선택하면 모두에서 재생됩니다";
 "Time left" = "남은 시간";
 "Time left at this speed (click for total length)" = "이 속도에서의 남은 시간(클릭하면 전체 길이 표시)";
+"Time left in the playlist at this speed" = "이 속도에서 재생 목록 남은 시간";
 "Times the video's size" = "비디오 크기의 배수";
 "Title" = "제목";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "오늘의 무료 자막 다운로드를 모두 사용했습니다. 내일 다시 받을 수 있습니다.";
@@ -775,6 +802,7 @@
 "Top right" = "오른쪽 위";
 "Total length" = "전체 길이";
 "Total length (click for time left)" = "전체 길이(클릭하면 남은 시간 표시)";
+"Total time %@" = "전체 시간 %@";
 "Track %d" = "트랙 %d";
 "Tracks" = "트랙";
 "Transport streams" = "트랜스포트 스트림";
@@ -795,6 +823,7 @@
 "Unmute" = "음소거 해제";
 "Unpin Controls" = "컨트롤 고정 해제";
 "Unpin Info" = "정보 고정 해제";
+"Unpin Playlist" = "재생 목록 고정 해제";
 "Until cleared" = "지울 때까지";
 "Up to %dp" = "최대 %dp";
 "Up to:" = "최대:";
@@ -830,7 +859,6 @@
 "When a video opens" = "동영상을 열 때";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "재생 목록에 없는 영상이 끝나면 같은 폴더의 다음 영상이 재생됩니다.";
 "While the window is open" = "윈도우가 열려 있는 동안";
-"Whole Picture" = "화면 전체";
 "Whole picture" = "화면 전체";
 "Wider" = "넓게";
 "Width:" = "너비:";

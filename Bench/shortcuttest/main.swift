@@ -73,7 +73,7 @@ for (a, k, m) in [(ShortcutAction.cycleAudioTrack, "b", UInt(0)), (.audioDelayEa
                   (.nextChapter, MainMenu.key(NSRightArrowFunctionKey), NSEvent.ModifierFlags.command.rawValue),
                   (.previousChapter, MainMenu.key(NSLeftArrowFunctionKey), NSEvent.ModifierFlags.command.rawValue),
                   (.screenshot, "p", 0), (.openURL, "u", NSEvent.ModifierFlags.command.rawValue),
-                  (.toggleLoop, "l", NSEvent.ModifierFlags.shift.rawValue), (.toggleABLoop, "a", NSEvent.ModifierFlags.shift.rawValue),
+                  (.toggleLoop, "l", NSEvent.ModifierFlags.option.rawValue), (.toggleABLoop, "a", NSEvent.ModifierFlags.shift.rawValue),
                   (.pictureInPicture, "p", NSEvent.ModifierFlags.option.rawValue), (.airPlay, "a", NSEvent.ModifierFlags.option.rawValue),
                   (.pinInfo, "i", NSEvent.ModifierFlags.shift.rawValue), (.pinControlBar, "v", NSEvent.ModifierFlags.shift.rawValue)] {
     check(Shortcuts.defaults.contains { $0.action == a && $0.key == k && $0.modifiers == m }, "\(a.rawValue) is a default row (\(k))")
@@ -203,7 +203,7 @@ do {   // the Edit menu has the standard text commands, so ⌘V pastes into the 
 if (ud.object(forKey: "old-table-marker") as? Int) == nil {
     check(menuItems("File").contains { $0.title == "Open URL…" && $0.keyEquivalent == "u" && $0.keyEquivalentModifierMask == .command }, "Open URL… is in the File menu on ⌘U")
     check(!menuItems("Subtitles").contains { $0.title == "Search Online Subtitles…" }, "Search Online Subtitles… is gone from the File menu")
-    check(menuItems("Playback").contains { $0.title == "Loop" && $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .shift }, "Loop is in the Playback menu on ⇧L")
+    check(menuItems("Playback").contains { $0.title == "Loop" && $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .option }, "Loop is in the Playback menu on ⌥L")
     check(menuItems("Playback").contains { $0.title == "Set Loop Start (A)" && $0.keyEquivalent == "a" }, "the A-B loop item is in the Playback menu on ⇧A")
     check(menuItems("View").contains { $0.title == "Enter Picture in Picture" }, "Picture in Picture is in the View menu")
     check(menuItems("View").contains { $0.title == "AirPlay…" }, "AirPlay… is in the View menu")

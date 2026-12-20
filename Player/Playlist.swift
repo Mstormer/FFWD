@@ -91,12 +91,79 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
     /// A row dragged out of the window and let go there (row, screen point).
     /// A row out to a window of its own: where it was let go, or nil for Open in New Window (cascaded from this one).
     var onTearOff: ((Int, NSPoint?) -> Void)? { didSet { table.onTearOff = onTearOff } }
+    /// The row of buttons along the bottom (owner 2026-12-20): repeat, shuffle, sort, add, remove, and the total time.
+    var onRepeat: (() -> Void)?, onShuffle: (() -> Void)?, onAdd: (() -> Void)?, onRemove: (() -> Void)?
+    /// A new order for the list (the playing video keeps playing).
+    var onSort: (([URL]) -> Void)?
+    private let repeatB = PlaylistPanel.button("repeat", L("Repeat")), shuffleB = PlaylistPanel.button("shuffle", L("Shuffle")),
+                sortB = SortButton(image: NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: L("Sort"))!, target: nil, action: nil), addB = PlaylistPanel.button("plus", L("Add Videos…")),
+                removeB = PlaylistPanel.button("minus", L("Remove from Playlist"))
+    private let total = NSTextField(labelWithString: "")
+    private static func button(_ symbol: String, _ tip: String) -> NSButton {
+        let b = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: tip)!, target: nil, action: nil)
+        b.isBordered = false; b.toolTip = tip; b.contentTintColor = .secondaryLabelColor
+        b.symbolConfiguration = .init(pointSize: 11, weight: .medium)
+        return b
+    }
+    /// Repeat: 0 off, 1 the whole list, 2 one video; Shuffle on or off. Lit in the accent when on.
+    func setModes(repeat r: Int, shuffle: Bool) {
+        repeatB.image = NSImage(systemSymbolName: r == 2 ? "repeat.1" : "repeat", accessibilityDescription: L("Repeat"))
+        repeatB.contentTintColor = r == 0 ? .secondaryLabelColor : .controlAccentColor
+        repeatB.toolTip = [L("Repeat: Off"), L("Repeat: All"), L("Repeat: One")][min(max(r, 0), 2)]
+        shuffleB.contentTintColor = shuffle ? .controlAccentColor : .secondaryLabelColor
+        shuffleB.toolTip = shuffle ? L("Shuffle On") : L("Shuffle Off")
+    }
+    @objc private func tapRepeat() { onRepeat?() }
+    @objc private func tapShuffle() { onShuffle?() }
+    @objc private func tapAdd() { onAdd?() }
+    @objc private func tapRemove() { onRemove?() }
+    /// Sort (owner 2026-12-20): a click sorts ascending, the next descending, and so on; a right-click chooses what by:
+    /// the file name or the whole path (kept, key `playlistSortByPath`).
+    private var ascending = true
+    @objc private func tapSort(_ b: NSButton) {
+        let byPath = UserDefaults.standard.bool(forKey: "playlistSortByPath")
+        let key: (URL) -> String = { byPath ? $0.path : $0.deletingPathExtension().lastPathComponent }
+        let up = items.sorted { key($0).localizedStandardCompare(key($1)) == .orderedAscending }
+        onSort?(ascending ? up : up.reversed())
+        sortB.image = NSImage(systemSymbolName: ascending ? "arrow.up" : "arrow.down", accessibilityDescription: L("Sort"))
+        sortB.toolTip = (ascending ? L("Sorted A to Z") : L("Sorted Z to A")) + " · " + (byPath ? L("By Path") : L("By File Name"))
+        ascending.toggle()
+    }
+    private func sortMenu() -> NSMenu {
+        let m = NSMenu(), byPath = UserDefaults.standard.bool(forKey: "playlistSortByPath")
+        for (t, tag) in [(L("By File Name"), 0), (L("By Path"), 1)] {
+            let i = m.addItem(withTitle: t, action: #selector(sortKey(_:)), keyEquivalent: ""); i.target = self; i.tag = tag
+            i.state = (tag == 1) == byPath ? .on : .off
+        }
+        return m
+    }
+    @objc private func sortKey(_ i: NSMenuItem) {
+        UserDefaults.standard.set(i.tag == 1, forKey: "playlistSortByPath")
+        ascending = true; tapSort(sortB)
+    }
+    /// Playing: what is left of this video and the ones after it in the list, at the speed playing (21:11 at 2.1×); paused:
+    /// the whole list's length (owner 2026-12-20).
+    private var at = 0.0, rate: Float = 1, playing = false
+    func clock(at t: Double, rate r: Float, playing on: Bool) { at = t; rate = r; playing = on; updateTotal() }
+    private func updateTotal() {
+        let known = items.compactMap { durations[$0] }
+        let more = known.count < items.count ? "+" : ""
+        var text = known.isEmpty ? "" : ControlBar.fmt(known.reduce(0, +)) + more
+        if playing, items.indices.contains(current), let d = durations[items[current]] {
+            let rest = max(0, d - at) + items[(current + 1)...].compactMap { durations[$0] }.reduce(0, +)
+            text = ControlBar.fmt(rest / Double(max(rate, 0.1))) + more + (rate != 1 ? String(format: " @ %g×", (rate * 100).rounded() / 100) : "")
+            total.toolTip = L("Time left in the playlist at this speed")
+        } else { total.toolTip = L("Length of the whole playlist") }
+        guard text != total.stringValue else { return }
+        total.stringValue = text
+        total.setAccessibilityLabel(String(format: L("Total time %@"), total.stringValue))
+    }
 
     static let width: CGFloat = 300
 
     /// Tall enough for every row, up to the space available.
     func fittingHeight(_ available: CGFloat) -> CGFloat {
-        min(available, 36 + CGFloat(items.count) * (table.rowHeight + table.intercellSpacing.height) + 8)
+        min(available, 36 + 28 + CGFloat(items.count) * (table.rowHeight + table.intercellSpacing.height) + 8)
     }
 
     override init(frame: NSRect) {
@@ -129,6 +196,16 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         addSubview(scroll)
+        for (b, s) in [(repeatB, #selector(tapRepeat)), (shuffleB, #selector(tapShuffle)), (sortB, #selector(tapSort(_:))), (addB, #selector(tapAdd)), (removeB, #selector(tapRemove))] {
+            b.target = self; b.action = s; addSubview(b)
+        }
+        total.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        total.textColor = .secondaryLabelColor
+        total.alignment = .right
+        addSubview(total)
+        sortB.isBordered = false; sortB.contentTintColor = .secondaryLabelColor; sortB.symbolConfiguration = .init(pointSize: 11, weight: .medium)
+        sortB.toolTip = L("Sort (right-click: by file name or path)")
+        sortB.menuFor = { [weak self] in self?.sortMenu() }
         isHidden = true
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -140,6 +217,7 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
             items = urls
             table.reloadData()
             loadDurations()
+            updateTotal()
         }
         select(i)
     }
@@ -163,6 +241,7 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
                 guard let self else { return }
                 self.durations[u] = d
                 if let r = self.items.firstIndex(of: u) { self.table.reloadData(forRowIndexes: [r], columnIndexes: [0]) }
+                self.updateTotal()
             }
         }
     }
@@ -184,11 +263,55 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
         return cell
     }
 
+    /// Dragged by its header (owner 2026-12-20): it follows the pointer and, let go, snaps to the side of the player it is
+    /// nearer (Move Playlist to the Left/Right does the same).
+    var onSide: ((Bool) -> Void)?
+    private(set) var dragging = false
+    // the frosted backing under the header moved the whole window on a press (owner 2026-12-20): the header is the panel's own
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func hitTest(_ p: NSPoint) -> NSView? {
+        let q = convert(p, from: superview)
+        if bounds.contains(q), q.y > bounds.height - 32 { return self }
+        return super.hitTest(p)
+    }
+    override func mouseDown(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        guard p.y > bounds.height - 32, let w = window, let sv = superview else { super.mouseDown(with: e); return }
+        let start = e.locationInWindow, f0 = frame
+        var moved = false
+        // a line in FFWD's colour 8 pt inside the edge it would snap to, as the Library's (owner 2026-12-20)
+        let guide = NSView(); guide.wantsLayer = true; guide.layer?.backgroundColor = PlayerStyle.coral.cgColor; guide.layer?.cornerRadius = 2
+        func showGuide() {
+            let right = frame.midX > sv.bounds.midX
+            guide.frame = NSRect(x: right ? sv.bounds.maxX - 10 : 8, y: frame.minY, width: 4, height: frame.height)
+            if guide.superview == nil { sv.addSubview(guide, positioned: .below, relativeTo: self) }
+        }
+        dragging = true
+        defer { dragging = false; guide.removeFromSuperview() }
+        while let n = w.nextEvent(matching: [.leftMouseUp, .leftMouseDragged]) {
+            let dx = n.locationInWindow.x - start.x, dy = n.locationInWindow.y - start.y
+            if !moved, hypot(dx, dy) < 4 { if n.type == .leftMouseUp { return }; continue }
+            moved = true
+            if n.type == .leftMouseUp { break }
+            setFrameOrigin(NSPoint(x: min(max(f0.minX + dx, 0), sv.bounds.width - f0.width), y: f0.minY))
+            showGuide(); sv.displayIfNeeded()
+        }
+        let right = frame.midX > sv.bounds.midX
+        dragging = false
+        NSAnimationContext.runAnimationGroup { c in
+            c.duration = Motion.d(0.2); c.allowsImplicitAnimation = true
+            onSide?(right); sv.layoutSubtreeIfNeeded()
+        }
+    }
+
     override func layout() {
         super.layout()
         effect.frame = bounds
         header.frame = NSRect(x: 14, y: bounds.height - 26, width: bounds.width - 28, height: 16)
-        scroll.frame = NSRect(x: 6, y: 6, width: bounds.width - 12, height: bounds.height - 36)
+        scroll.frame = NSRect(x: 6, y: 34, width: bounds.width - 12, height: bounds.height - 64)
+        var x: CGFloat = 10
+        for b in [repeatB, shuffleB, sortB, addB, removeB] { b.frame = NSRect(x: x, y: 6, width: 26, height: 22); x += b === sortB ? 34 : 28 }
+        total.frame = NSRect(x: x + 4, y: 9, width: bounds.width - x - 18, height: 16)
         table.tableColumns.first?.width = scroll.contentSize.width
     }
 }
@@ -364,4 +487,10 @@ enum PlaybackMemory {
         memo![id(url)] = nil; dirty = true; flush()
     }
     static func clear() { memo = nil; dirty = false; writer.sync {}; UserDefaults.standard.removeObject(forKey: key); UserDefaults.standard.removeObject(forKey: "delays") }
+}
+
+/// The playlist's Sort button: its right-click menu chooses what to sort by.
+final class SortButton: NSButton {
+    var menuFor: (() -> NSMenu?)?
+    override func menu(for e: NSEvent) -> NSMenu? { menuFor?() }
 }

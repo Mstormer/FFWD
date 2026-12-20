@@ -471,7 +471,7 @@ final class InfoPanel: NSView {
     /// The frame on screen, as a row above the file's own (owner, 2026-12-14: for stepping with , and .); nil: no row.
     private var frameLine: String?
     /// What a click left showing: a section (key nil) or one row of it. Matched by names, so a pinned Frame row keeps updating.
-    private var pin: (section: String, key: String?)?
+    var pin: (section: String, key: String?)?
     /// Character ranges of the text as drawn, each with the section and row (nil: the heading) it shows.
     private var spans: [(range: NSRange, section: String, key: String?)] = []
 
@@ -488,6 +488,7 @@ final class InfoPanel: NSView {
         guard let s = spans.first(where: { NSLocationInRange(i, $0.range) }) ?? spans.min(by: {
             min(abs(i - $0.range.location), abs(i - NSMaxRange($0.range))) < min(abs(i - $1.range.location), abs(i - NSMaxRange($1.range))) }) else { return }
         pin = pin.map { $0.section == s.section && $0.key == s.key } == true ? nil : (s.section, s.key)
+        superview?.superview?.needsLayout = true          // the playlist on the right keeps clear of a pinned row
         let from = frame
         if let info { show(info) }
         guard let sv = superview, Motion.d(0.24) > 0 else { superview?.needsLayout = true; return }
@@ -575,6 +576,9 @@ final class InfoPanel: NSView {
         para.tabStops = [NSTextTab(textAlignment: .left, location: col)]
         para.headIndent = col                             // a long value wraps under itself
         para.paragraphSpacing = 2
+        // one pinned row never wraps: narrower than its text (a PiP window resized small) it was pushed onto a second line the
+        // 24 pt pill doesn't show, and the pill went blank (owner 2026-12-20); it loses its middle instead
+        if one { para.lineBreakMode = .byTruncatingMiddle }
         s.addAttribute(.paragraphStyle, value: para, range: NSRange(location: 0, length: s.length))
         text.textStorage?.setAttributedString(s)
         setAccessibilityValue(s.string)

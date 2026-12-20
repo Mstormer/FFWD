@@ -73,7 +73,7 @@ final class NowPlaying {
     }
 
     func update(_ v: PlayerView) {
-        guard Bundle.main.bundleIdentifier != nil else { return }
+        guard Bundle.main.bundleIdentifier != nil, !PlayerView.noSystemUI else { return }   // not harnesses, not Quick Look
         current = v
         wire()
         let c = MPRemoteCommandCenter.shared()

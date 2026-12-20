@@ -303,6 +303,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// panel wait about 4 s, with the app frozen, when an earlier panel was used and then released; with the used
     /// one kept, a new panel takes a quarter of a second (measured 2026-12-01, see CLAUDE.md).
     private lazy var mediaPanel = NSOpenPanel()
+    private lazy var addPanel: NSOpenPanel = {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.audiovisualContent] + Playlist.extraExtensions.sorted().compactMap { UTType(filenameExtension: $0) }
+        p.allowsOtherFileTypes = true; p.allowsMultipleSelection = true; p.canChooseDirectories = true
+        p.prompt = L("Add")
+        return p
+    }()
+    /// Made while nothing is happening, once a playlist shows, so the first + opens at once.
+    func warmAddPanel() { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in _ = self?.addPanel } }
+    /// The kept Open panel without the recorder button, for adding to a playlist; nil when cancelled.
+    func chooseMedia() -> [URL]? {
+        let p = addPanel                                  // its own kept panel, set up once: swapping the Open panel's accessory
+        guard p.runModal() == .OK else { return nil }     // row each time made + take seconds (owner 2026-12-20)
+        let found = Playlist.droppable(p.urls)
+        return found.isEmpty ? nil : found
+    }
     @objc func openDocument(_ sender: Any?) {
         let p = mediaPanel
         p.allowedContentTypes = [.audiovisualContent] + Playlist.extraExtensions.sorted().compactMap { UTType(filenameExtension: $0) }
@@ -449,6 +465,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         win.contentView = host
         view = PlayerView(frame: host.bounds)
         super.init(window: win)
+        sideObs = NotificationCenter.default.addObserver(forName: PlayerView.playlistSideChanged, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }; self.host.needsLayout = true; self.view.needsLayout = true
+        }
         win.delegate = self
         host.list = list
         host.addSubview(list)
@@ -456,6 +475,25 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         host.hasVideo = { [weak self] in self?.isEmpty == false }
         list.onPick = { [weak self] i in self?.undoable(L("Change Video")) { self?.play(i) } }
         list.onTearOff = { [weak self] i, p in self?.tearOff(i, at: p) }
+        list.onRepeat = { [weak self] in self?.cycleRepeat() }
+        list.onSide = { [weak self] right in
+            guard let self else { return }
+            if PlaylistSide.right != right { self.view.run(.togglePlaylistSide) }; self.host.needsLayout = true
+            self.list.alphaValue = 1; self.view.keepControlsUp()
+        }
+        list.onShuffle = { [weak self] in self?.toggleShuffle() }
+        list.onAdd = { [weak self] in if let u = (NSApp.delegate as? AppDelegate)?.chooseMedia() { self?.append(u) } }
+        list.onRemove = { [weak self] in
+            guard let self else { return }
+            guard self.items.count > 1 else { NSSound.beep(); return }
+            self.undoable(L("Remove from Playlist")) { self.dropCurrent() }
+        }
+        list.onSort = { [weak self] order in
+            guard let self, order != self.items, let now = order.firstIndex(of: self.items[self.current]) else { return }
+            self.undoable(L("Sort Playlist")) { self.items = order; self.current = now; self.list.set(order, current: now) }
+        }
+        refreshModes()
+        if items.count > 1 { (NSApp.delegate as? AppDelegate)?.warmAddPanel() }
         list.set(items, current: current)
         list.isHidden = items.count < 2
         install(view)
@@ -507,6 +545,12 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.autoresizingMask = [.width, .height]
         host.addSubview(v, positioned: .below, relativeTo: list)
         v.onSwitch = { [weak self] by in self?.step(by) }
+        v.onMaximize = { [weak self] in self?.maximize() }
+        v.onPinPlaylist = { [weak self] in self?.togglePinPlaylist() }
+        v.playlistPinned = { [weak self] in self?.listPinned ?? false }
+        v.onClock = { [weak self] t, r, on in guard let self, !self.list.isHidden else { return }; self.list.clock(at: t, rate: r, playing: on) }
+        v.onToggleShuffle = { [weak self] in self?.toggleShuffle() }
+        v.shuffleOn = { Shuffle.on }
         v.onReopen = { [weak self] i in self?.reopen(audio: i) }
         v.onReopenAV = { [weak self] then in self?.reopenAV(then) }
         v.playlistCount = { [weak self] in self?.items.count ?? 1 }
@@ -514,7 +558,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.onTogglePlaylist = { [weak self] in self?.togglePlaylist() }
         v.onFinished = { [weak self] in
             guard let self else { return }
-            if self.current + 1 < self.items.count { self.play(self.current + 1, autoplay: true); return }
+            if let i = self.index(by: 1) { self.play(i, autoplay: true); return }
+            if RepeatAll.on, self.items.count > 1 {           // Repeat All: round again (shuffled anew)
+                self.shuffled = []
+                self.play(Shuffle.on ? Int.random(in: 0..<self.items.count) : 0, autoplay: true); return
+            }
             if self.onLastFinished?() == true { return }   // a video from the Library: it decides what comes next
             // a single video, with Settings › General › Autoplay next video in folder on: the next one beside it
             guard self.items.count == 1, OpenPrefs.nextInFolder, let next = Playlist.nextInFolder(after: self.items[0]) else { return }
@@ -522,7 +570,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             RecentOpens.note(next)
             self.play(0, autoplay: true)
         }
-        v.onInfoToggled = { [weak self] on in self?.infoShown = on }
+        v.onInfoToggled = { [weak self] on in self?.infoShown = on; self?.host.needsLayout = true }
         v.onWebCached = { [weak self, weak v] in guard let self, self.view === v else { return }; self.reopen(audio: nil) }
         v.pipOn = { [weak self] in self?.inPiP ?? false }
         v.onTogglePiP = { [weak self] in self?.togglePiP() }
@@ -533,13 +581,15 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.gesturesLocked = pipLocked
         v.onChrome = { [weak self] on, d in
             guard let self else { return }
-            for p in [self.list, self.host.library].compactMap({ $0 }) where p.alphaValue != (on ? 1 : 0) {
-                NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(d); p.animator().alphaValue = on ? 1 : 0 }
+            for p in [self.list, self.host.library].compactMap({ $0 }) where p.alphaValue != (on || (p === self.list && self.listPinned) ? 1 : 0) {
+                let show = on || (p === self.list && self.listPinned)
+                NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(d); p.animator().alphaValue = show ? 1 : 0 }
             }
         }
         v.pointerOverOverlay = { [weak self] in
             guard let self, let w = self.window else { return false }
             if Library.made, Library.shared.ownsKeys(in: w) { return true }           // typing in the Library's search: it stays up
+            if self.list.dragging { return true }                                     // dragged by its header
             let at = self.host.convert(w.mouseLocationOutsideOfEventStream, from: nil)
             return [self.list, self.host.library].compactMap({ $0 }).contains { !$0.isHidden && $0.alphaValue > 0 && $0.frame.contains(at) }
         }
@@ -608,16 +658,72 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         if let i { v.announce(String(format: L("Audio track %d"), i + 1)) }
     }
 
+    private var sideObs: NSObjectProtocol?
+    /// ⇧L: the playlist stays up while playing (owner 2026-12-20); hiding the playlist unpins it.
+    private(set) var listPinned = false
+    func togglePinPlaylist() {
+        guard items.count > 1 else { view.note(L("No playlist: only one video is open")); return }
+        listPinned.toggle()
+        if listPinned { if list.isHidden { togglePlaylist() }; list.alphaValue = 1 }
+        view.note(listPinned ? L("Playlist Pinned") : L("Playlist Unpinned"))
+    }
     private func step(_ by: Int) {
-        let i = current + by
-        guard items.indices.contains(i) else { NSSound.beep(); return }
+        guard let i = index(by: by) else { NSSound.beep(); return }
         undoable(L("Change Video")) { play(i) }
     }
+
+    /// The video `by` steps on: in list order, or with Shuffle in a shuffled order made once per list (the current one first,
+    /// so Previous goes back through what played) and made again when the list changes.
+    private func index(by: Int) -> Int? {
+        guard Shuffle.on, items.count > 2 else { let i = current + by; return items.indices.contains(i) ? i : nil }
+        if shuffled.count != items.count || shuffledFor != items || !shuffled.contains(current) {
+            shuffled = [current] + items.indices.filter { $0 != current }.shuffled(); shuffledFor = items
+        }
+        guard let p = shuffled.firstIndex(of: current), shuffled.indices.contains(p + by) else { return nil }
+        return shuffled[p + by]
+    }
+    private var shuffled: [Int] = [], shuffledFor: [URL] = []
+    /// Repeat in the playlist's button row: off → the whole list → one video → off (one video is Playback › Loop).
+    func cycleRepeat() {
+        if view.loopOne { view.toggleLoop(); RepeatAll.on = false; view.note(L("Repeat: Off")) }
+        else if RepeatAll.on { RepeatAll.on = false; view.toggleLoop(); view.note(L("Repeat: One")) }
+        else { RepeatAll.on = true; view.note(L("Repeat: All")) }
+        refreshModes()
+    }
+    func refreshModes() { list.setModes(repeat: view == nil ? (RepeatAll.on ? 1 : 0) : (view.loopOne ? 2 : RepeatAll.on ? 1 : 0), shuffle: Shuffle.on) }
+    func toggleShuffle() {
+        defer { refreshModes() }
+        Shuffle.on.toggle(); shuffled = []
+        view.note(Shuffle.on ? L("Shuffle On") : L("Shuffle Off"))
+    }
+
+    /// View › Maximize (⌘0, owner 2026-12-20): the largest window in the video's shape that fits the screen, not full
+    /// screen; again from there, back to the size it had.
+    func maximize() {
+        guard let w = window, !inPiP, !w.styleMask.contains(.fullScreen) else { view.note(L("Leave full screen or Picture in Picture to maximize")); return }
+        let vf = (w.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let content = w.contentRect(forFrameRect: w.frame).size
+        let ar = w.contentAspectRatio.width > 0 ? w.contentAspectRatio : content
+        let chrome = NSSize(width: w.frame.width - content.width, height: w.frame.height - content.height)
+        let room = NSSize(width: vf.width - chrome.width, height: vf.height - chrome.height)
+        let k = min(room.width / ar.width, room.height / ar.height)
+        let size = NSSize(width: (ar.width * k).rounded(.down) + chrome.width, height: (ar.height * k).rounded(.down) + chrome.height)
+        let target = NSRect(x: (vf.midX - size.width / 2).rounded(), y: (vf.midY - size.height / 2).rounded(), width: size.width, height: size.height)
+        let animate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && Self.pipPlace == nil
+        if abs(w.frame.width - target.width) < 2, abs(w.frame.height - target.height) < 2, let back = unmaximized {
+            unmaximized = nil; w.setFrame(back, display: true, animate: animate); return
+        }
+        unmaximized = w.frame
+        w.setFrame(target, display: true, animate: animate)
+    }
+    private var unmaximized: NSRect?
 
     func togglePlaylist() {
         guard items.count > 1 else { view.announce(L("No playlist: only one video is open")); return }
         list.isHidden.toggle()
+        if list.isHidden { listPinned = false }
         host.needsLayout = true
+        if !list.isHidden { (NSApp.delegate as? AppDelegate)?.warmAddPanel() }
         updateMenuKeys()
         if !list.isHidden { view.reveal() }
     }
@@ -683,6 +789,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         let animate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && Self.pipPlace == nil
         let ar = w.contentAspectRatio.width > 0 ? w.contentAspectRatio : w.frame.size
         if let s = pipSaved {
+            PiPFrame.save(w.frame)                              // where and how big the user left it, for any later video
             pipSaved = nil
             pipChrome?.removeFromSuperview(); pipChrome = nil
             pipLocked = false; view.gesturesLocked = false
@@ -702,6 +809,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         let screen = (w.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let width = min(480, (screen.width * 0.3).rounded()), height = (width * ar.height / ar.width).rounded()
         var r = NSRect(x: screen.maxX - width - 24, y: screen.minY + 24, width: width, height: height)
+        if let last = PiPFrame.saved {                          // the last place and width, in this video's shape (owner 2026-12-20)
+            let lw = min(max(last.width, 200), screen.width), lh = (lw * ar.height / ar.width).rounded()
+            r = NSRect(x: min(max(last.minX, screen.minX), screen.maxX - lw), y: min(max(last.maxY - lh, screen.minY), screen.maxY - lh), width: lw, height: lh)
+        }
         if let place = Self.pipPlace { r = place(w, r) }
         pipSaved = (w.frame, w.level, w.collectionBehavior, w.minSize, list.isHidden)
         w.level = .floating
@@ -720,6 +831,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         updateMenuKeys()
         view.note(L("Picture in Picture"))
         if Library.made { Library.shared.pipChanged() }
+    }
+    /// Remembers Picture in Picture's frame when it ends or its window closes.
+    enum PiPFrame {
+        static var saved: NSRect? { (UserDefaults.standard.string(forKey: "pipFrame")).map(NSRectFromString).flatMap { $0.width > 0 ? $0 : nil } }
+        static func save(_ r: NSRect) { if pipPlace == nil { UserDefaults.standard.set(NSStringFromRect(r), forKey: "pipFrame") } }
     }
     func togglePiPLock() {
         guard inPiP else { return }
@@ -782,7 +898,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     func windowDidExitFullScreen(_ n: Notification) { view.fitWindow() }
     func windowDidFailToEnterFullScreen(_ w: NSWindow) { view.fitWindow() }
     func windowWillClose(_ n: Notification) {
-        if let w = window { ref.frame = w.frame }
+        if let w = window { ref.frame = w.frame; if pipSaved != nil { PiPFrame.save(w.frame) } }
         VideoHistory.shared.record(ref, L("Close Video"), before: snap, after: nil)
         if ref.wc === self { ref.wc = nil }                // Undo opens a new window: AppKit may keep this controller a while
         ambient?.stop(); ambient = nil
@@ -1088,9 +1204,18 @@ final class PlayerHost: NSView {
         super.layout()
         // top left, clear of the title bar above and the control bar below (file info goes top right)
         if let library { library.frame = slid(libraryEdge) }
-        guard let list else { return }
+        guard let list, !list.dragging else { return }      // held under the pointer while dragged by its header
         let w = min(PlaylistPanel.width, bounds.width * 0.4)
         let h = max(60, list.fittingHeight(bounds.height - 76 - 40))
+        if PlaylistSide.right {                           // owner 2026-12-20: either side; left of a Library lying inside on the right
+            let maxX = library != nil && libraryEdge == .right ? libraryFrame(.right).minX - 8 : bounds.width - 12
+            let width = min(w, max(120, maxX - 12))
+            // below the info pill (one pinned row stays top right) with the same 8 pt gap, never over it (owner 2026-12-20)
+            let pill = subviews.lazy.compactMap { $0 as? PlayerView }.first.flatMap { v -> CGFloat? in
+                let i = v.infoPanelForTest; return !i.isHidden && i.isPinnedRow ? 12 + i.fittingHeight + 8 : nil }   // its place once slid (12 pt from the top)
+            let top = max(40, pill ?? 0), hh = max(60, min(h, list.fittingHeight(bounds.height - 76 - top)))
+            list.frame = NSRect(x: maxX - width, y: bounds.height - top - hh, width: width, height: hh); return
+        }
         let x = library != nil && libraryEdge == .left ? libraryFrame(.left).maxX + 8 : 12        // right of a Library lying inside on the left
         list.frame = NSRect(x: x, y: bounds.height - 40 - h, width: min(w, max(120, bounds.width - x - 12)), height: h)
     }
@@ -1341,6 +1466,14 @@ final class PlayerView: NSView {
 
     // the window's playlist (PlayerWindowController owns it)
     var onSwitch: ((Int) -> Void)?
+    var onMaximize: (() -> Void)?
+    var onPinPlaylist: (() -> Void)?
+    var playlistPinned: () -> Bool = { false }
+    /// Each clock tick: time, speed, playing (the playlist's total counts down from it).
+    var onClock: ((Double, Float, Bool) -> Void)?
+    static let playlistSideChanged = Notification.Name("FFWDPlaylistSideChanged")
+    var onToggleShuffle: (() -> Void)?
+    var shuffleOn: (() -> Bool)?
     var playlistCount: () -> Int = { 1 }
     var playlistVisible: () -> Bool = { false }
     var onTogglePlaylist: (() -> Void)?
@@ -1657,10 +1790,18 @@ final class PlayerView: NSView {
         // PiP has its buttons in the top corners (24 pt, 8 pt in, `PiPChrome`): one pinned row sits in their row, left of the
         // touch button with the same 8 pt gap (owner 2026-12-16); anything longer goes below them, its edge in line with theirs
         let pip = pipOn(), row = pip && infoPanel.isPinnedRow
-        let top: CGFloat = !pip ? 12 : row ? 8 : 40, right: CGFloat = !pip ? 12 : row ? 40 : 8
+        // the pill takes the top-right corner and the touch button moves left of it (owner 2026-12-20)
+        let top: CGFloat = !pip ? 12 : row ? 8 : 40, right: CGFloat = !pip ? 12 : 8
+        let chrome = superview?.subviews.lazy.compactMap { $0 as? PiPChrome }.first
+        chrome?.lockInset = row && !infoPanel.isHidden ? 8 + iw + 8 : 8
         // a long list (a Blu-ray remux with dozens of tracks) is cut to the window and scrolls inside (user report 2026-12-12)
         let ihFit = min(ih, max(60, bounds.height - top - 76))
-        infoPanel.place(NSRect(x: bounds.width - iw - right, y: max(76, bounds.height - top - ihFit), width: iw, height: ihFit))     // slides there after a pin
+        // with the playlist showing on the right the info goes left; a single pinned row stays where it is (owner 2026-12-20)
+        // (PiP too); on the left it goes below the window's buttons (traffic lights, or PiP's ✕), 40 pt down (owner 2026-12-20)
+        let left = PlaylistSide.right && playlistVisible() && !infoPanel.isPinnedRow
+        let ltop: CGFloat = 40, lh = min(ih, max(60, bounds.height - ltop - 76))
+        infoPanel.place(left ? NSRect(x: pip ? 8 : 12, y: max(76, bounds.height - ltop - lh), width: iw, height: lh)
+                             : NSRect(x: bounds.width - iw - right, y: max(76, bounds.height - top - ihFit), width: iw, height: ihFit))     // slides there after a pin
     }
 
     // MARK: loading
@@ -2059,6 +2200,7 @@ final class PlayerView: NSView {
         if target == nil || trimmed, let b = backend {
             let t = trimmed ? shownSeconds : b.currentSeconds
             if controls.alphaValue > 0 { controls.setTime(t, playing: b.isPlaying || ffDrag?.resume == true) } else { controls.noteTime(t) }
+            onClock?(t, rate, b.isPlaying)
             updateCaptions(t)
             if let a = abA, let e = abB, b.isPlaying {                                                       // A-B loop: back to A
                 if t < e { abSeekPending = false }
@@ -2876,6 +3018,7 @@ final class PlayerView: NSView {
     /// loop stays when it is the same file again (an audio-track change), not for another video.
     func carry(from old: PlayerView, loop: Bool) {
         controlsPinned = old.controlsPinned; infoPinned = old.infoPinned
+        infoPanel.pin = old.infoPanel.pin                   // a pinned section or row stays as it was on the next video (owner 2026-12-20)
         if loop { abA = old.abA; abB = old.abB; aspect = old.aspect; quarter = old.quarter; turnBase = old.turnBase; flipH = old.flipH; flipV = old.flipV }      // reopened: the same video, so the same picture shape
     }
 
@@ -3249,6 +3392,7 @@ final class PlayerView: NSView {
                 item.title = infoPanel.isHidden ? L("Show Info") : L("Hide Info")
                 return loadedURL != nil
             case .pinInfo: item.title = infoPinned ? L("Unpin Info") : L("Pin Info"); return loadedURL != nil
+            case .pinPlaylist: item.title = playlistPinned() ? L("Unpin Playlist") : L("Pin Playlist"); return playlistCount() > 1
             case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
             case .toggleSeekWave: item.state = SeekWave.on ? .on : .off; return canWave
             case .rotateRight, .rotateLeft: return backend != nil && videoSize.width > 0      // nothing to turn in a sound file
@@ -3278,6 +3422,8 @@ final class PlayerView: NSView {
             case .openURL: return true
             case .searchSubtitles: return OpenSubtitles.enabled && backend != nil && loadedURL != nil
             case .toggleLoop: item.state = loopOne ? .on : .off; return true
+            case .togglePlaylistSide: item.title = Shortcuts.title(.togglePlaylistSide, 0); return true
+            case .toggleShuffle: item.state = shuffleOn?() == true ? .on : .off; return playlistCount() > 2
             case .toggleABLoop: item.title = abLoopTitle; item.state = abB != nil ? .on : .off; return backend != nil
             case .pictureInPicture:
                 item.title = inPiP ? L("Exit Picture in Picture") : L("Enter Picture in Picture")
@@ -3332,6 +3478,7 @@ final class PlayerView: NSView {
             onTogglePlaylist?()
             if playlistCount() > 1 { flash(hud, L(playlistVisible() ? "Playlist Shown" : "Playlist Hidden")) }
         case .pinInfo: togglePinInfo()
+        case .pinPlaylist: onPinPlaylist?()
         case .pinControlBar: togglePinControls()
         case .toggleSeekWave: toggleSeekWave()
         case .videoFit: cycleVideoFit()
@@ -3342,7 +3489,8 @@ final class PlayerView: NSView {
         case .exportAudio: editAudio(export: true)
         case .zoomIn: zoomStep(in: true)
         case .zoomOut: zoomStep(in: false)
-        case .zoomReset: if pictureZoom > 1.001 { setPictureZoom(1, pan: .zero) } else { flash(hud, L("Whole picture")) }
+        case .zoomReset:                                   // Maximize (owner 2026-12-20; raw name kept): a zoomed picture back to whole, else the window to the screen
+            if pictureZoom > 1.001 { zoomOutSmoothly(); flash(hud, L("Whole picture")) } else { onMaximize?() }
         case .cycleAspect: cycleAspect()
         case .rotateRight: rotate(by: 1)
         case .flipHorizontal: flip(horizontal: true)
@@ -3383,6 +3531,11 @@ final class PlayerView: NSView {
         case .openURL: (NSApp.delegate as? AppDelegate)?.performApp(.openURL)
         case .searchSubtitles: searchOnline()
         case .toggleLoop: toggleLoop()
+        case .toggleShuffle: onToggleShuffle?()
+        case .togglePlaylistSide:
+            PlaylistSide.right.toggle()
+            NotificationCenter.default.post(name: PlayerView.playlistSideChanged, object: nil)
+            flash(hud, PlaylistSide.right ? L("Playlist on the Right") : L("Playlist on the Left"))
         case .toggleABLoop: toggleABLoop()
         case .pictureInPicture: togglePiP()
         case .airPlay: showAirPlay()
@@ -3525,6 +3678,21 @@ final class PlayerView: NSView {
     private var pinchZoomsPicture = false
     private var pinchBeganZoomed = false
     private(set) var pictureZoom: CGFloat = 1
+    /// ⌘0 on a zoomed picture eases back to whole over 0.3 s, as Maximize grows the window (owner 2026-12-20).
+    private var zoomOutTimer: Timer?
+    private func zoomOutSmoothly() {
+        zoomOutTimer?.invalidate()
+        let s0 = pictureZoom, p0 = picturePan, start = CACurrentMediaTime(), d = Motion.d(0.3)
+        guard d > 0 else { setPictureZoom(1, pan: .zero); return }
+        let t = Timer(timeInterval: 1 / 120, repeats: true) { [weak self] t in
+            guard let self else { t.invalidate(); return }
+            let x = min(1, (CACurrentMediaTime() - start) / d), e = CGFloat(1 - pow(1 - x, 3))      // ease out
+            self.setPictureZoom(s0 + (1 - s0) * e, pan: CGPoint(x: p0.x * (1 - e), y: p0.y * (1 - e)))
+            if x >= 1 { t.invalidate(); self.zoomOutTimer = nil; self.setPictureZoom(1, pan: .zero) }
+        }
+        zoomOutTimer = t
+        RunLoop.main.add(t, forMode: .common)
+    }
     private var picturePan = CGPoint.zero
     /// The window can't grow any further: full screen, or as wide or as tall as the screen allows.
     private var windowAtMax: Bool {
@@ -3647,6 +3815,8 @@ final class PlayerView: NSView {
         NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(duration); infoPanel.animator().alphaValue = infoOn ? 1 : 0 }
     }
 
+    /// The playlist was dragged to a side: shown again, the fade timer started afresh (owner 2026-12-20: it faded on landing).
+    func keepControlsUp() { showControls() }
     private func showControls() {
         wakeClock()
         if gesturesLocked { return }                    // Picture in Picture with the touch button off: nothing comes up
@@ -3837,6 +4007,8 @@ final class PlayerView: NSView {
     }
     private(set) var controlsPinned = false
     private(set) var infoPinned = false
+    /// Quick Look: the control bar stays up from the start, no badge (there is no pointer to bring it back).
+    func pinControlsQuietly() { controlsPinned = true; controlsHiddenByUser = false; showControls() }
     func togglePinControls() {
         controlsPinned.toggle()
         if controlsPinned { controlsHiddenByUser = false; showControls() } else { scheduleHide() }
@@ -4675,6 +4847,9 @@ final class PiPChrome: NSView {
     /// 24×27 and the touch button 24×32 (a pill, lower down: owner's screenshot, 2026-12-16).
     final class Disc: NSButton { override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero } }
     let closeButton = Disc(), lockButton = Disc()
+    private var lockTrail: NSLayoutConstraint!
+    /// How far the touch button sits from the right: 8, or left of a pinned info pill (owner 2026-12-20).
+    var lockInset: CGFloat = 8 { didSet { if lockInset != oldValue { lockTrail.constant = -lockInset } } }
     private var hideWork: DispatchWorkItem?
 
     override init(frame: NSRect) {
@@ -4687,7 +4862,7 @@ final class PiPChrome: NSView {
             NSLayoutConstraint.activate([b.widthAnchor.constraint(equalToConstant: 24), b.heightAnchor.constraint(equalToConstant: 24), b.topAnchor.constraint(equalTo: topAnchor, constant: 8)])
         }
         closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8).isActive = true
-        lockButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8).isActive = true
+        lockTrail = lockButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8); lockTrail.isActive = true
         style(closeButton, "xmark", lit: false)
         closeButton.setAccessibilityLabel(L("Exit Picture in Picture")); closeButton.toolTip = L("Exit Picture in Picture")
         setLocked(false)

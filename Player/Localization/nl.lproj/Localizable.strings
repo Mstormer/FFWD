@@ -38,6 +38,7 @@
 "Add" = "Voeg toe";
 "Add Files…" = "Bestanden toevoegen…";
 "Add Subtitle File…" = "Ondertitelbestand toevoegen…";
+"Add Videos…" = "Video’s toevoegen…";
 "Add the Current Video" = "Huidige video toevoegen";
 "Add the extension to %@" = "Voeg de extensie toe aan %@";
 "Add to Firefox" = "Voeg toe aan Firefox";
@@ -99,6 +100,8 @@
 "Bottom right" = "Rechtsonder";
 "Bring All to Front" = "Alles naar voren halen";
 "Built-in captions can't be delayed" = "Ingebouwde ondertitels kunnen niet worden vertraagd";
+"By File Name" = "Op bestandsnaam";
+"By Path" = "Op pad";
 "Can't open this address" = "Kan dit adres niet openen";
 "Can't open this file" = "Kan dit bestand niet openen";
 "Can't read %@" = "Kan %@ niet lezen";
@@ -335,8 +338,10 @@
 "Last chapter" = "Laatste hoofdstuk";
 "Le renard brun rapide saute par-dessus le chien" = "Le renard brun rapide saute par-dessus le chien";
 "Leave Picture in Picture to use Ambient Mode" = "Verlaat beeld-in-beeld om de omgevingsmodus te gebruiken";
+"Leave full screen or Picture in Picture to maximize" = "Verlaat schermvullend of beeld-in-beeld om te maximaliseren";
 "Leave full screen to change the window size" = "Verlaat volledig scherm om de venstergrootte te wijzigen";
 "Leave full screen to use Picture in Picture" = "Verlaat volledig scherm om beeld-in-beeld te gebruiken";
+"Length of the whole playlist" = "Lengte van de hele afspeellijst";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "Laat FFWD YouTube en andere videopagina's afspelen via hun adres. Geïnstalleerd met Homebrew, of gedownload van de eigen releases van yt-dlp.";
 "Library" = "Bibliotheek";
 "Library Options" = "Bibliotheekopties";
@@ -361,6 +366,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "Maakt de opname luider of zachter. Dubbelklik op het getal om terug te gaan naar 0 dB.";
 "Mapped by FFWD (Vivid)" = "Omgezet door FFWD (levendig)";
 "Matroska and WebM" = "Matroska en WebM";
+"Maximize" = "Maximaliseren";
 "Medium" = "Gemiddeld";
 "Messages appear:" = "Berichten verschijnen:";
 "Microphone" = "Microfoon";
@@ -373,6 +379,8 @@
 "More Options" = "Meer opties";
 "Most space for saved web videos" = "Meeste ruimte voor bewaarde webvideo's";
 "Move Back into the Player" = "Zet terug in de speler";
+"Move Playlist to the Left" = "Afspeellijst naar links";
+"Move Playlist to the Right" = "Afspeellijst naar rechts";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "Verschuif een regelaar en de video die wordt afgespeeld verandert mee. In Standaard of Levendig maakt dat een nieuwe voorinstelling; een voorinstelling die in Levendig is gemaakt, start met de eigen waarden van Levendig (Gamma −8 en Verzadiging +3 op standaardvideo), en Levendig blijft zoals het is. Video › Beeld toont de voorinstellingen en Volgende beeldmodus loopt ze langs. Webvideo's, AirPlay, gedraaide bestanden, bestanden met ingebouwde ondertitels en schermafbeeldingen blijven ongewijzigd.";
 "Move to New Window" = "Verplaats naar nieuw venster";
 "Move to a Separate Window" = "Verplaats naar een apart venster";
@@ -491,6 +499,7 @@
 "Picture: Stretch" = "Beeld: uitrekken";
 "Pin Controls" = "Zet bediening vast";
 "Pin Info" = "Zet info vast";
+"Pin Playlist" = "Zet afspeellijst vast";
 "Pinch in or spread out" = "Knijp in of spreid uit";
 "Place:" = "Plaats:";
 "Play" = "Speel af";
@@ -506,8 +515,12 @@
 "Playing" = "Wordt afgespeeld";
 "Playlist" = "Afspeellijst";
 "Playlist Hidden" = "Afspeellijst verborgen";
+"Playlist Pinned" = "Afspeellijst vastgezet";
 "Playlist Shown" = "Afspeellijst getoond";
+"Playlist Unpinned" = "Afspeellijst losgemaakt";
 "Playlist and info" = "Afspeellijst en info";
+"Playlist on the Left" = "Afspeellijst links";
+"Playlist on the Right" = "Afspeellijst rechts";
 "Playlists" = "Afspeellijsten";
 "Plays at 2× until the video is downloaded for faster speeds…" = "Speelt af met 2× totdat de video is gedownload voor hogere snelheden…";
 "Polish" = "Pools";
@@ -549,10 +562,15 @@
 "Release" = "Laat los";
 "Remove all files from the Library?" = "Alle bestanden uit de bibliotheek verwijderen?";
 "Remove from Library" = "Verwijder uit bibliotheek";
+"Remove from Playlist" = "Verwijder uit afspeellijst";
 "Remove the selection, or the clip under the playhead (⌫)" = "Verwijder de selectie, of de clip onder de afspeelkop (⌫)";
 "Rename" = "Wijzig naam";
 "Rename Preset" = "Voorinstelling hernoemen";
 "Rename…" = "Wijzig naam…";
+"Repeat" = "Herhaal";
+"Repeat: All" = "Herhaal: alles";
+"Repeat: Off" = "Herhaal: uit";
+"Repeat: One" = "Herhaal: één";
 "Replace the open video" = "Vervang de geopende video";
 "Reset Audio Delay" = "Audiovertraging herstellen";
 "Reset Sliders" = "Regelaars herstellen";
@@ -645,6 +663,9 @@
 "Show on the Left" = "Toon links";
 "Show on the Right" = "Toon rechts";
 "Show/Hide Subtitles" = "Ondertitels tonen/verbergen";
+"Shuffle" = "Shuffle";
+"Shuffle Off" = "Shuffle uit";
+"Shuffle On" = "Shuffle aan";
 "Size" = "Grootte";
 "Size %@×" = "Grootte %@×";
 "Size:" = "Grootte:";
@@ -655,6 +676,11 @@
 "Smaller" = "Kleiner";
 "Smaller Subtitles" = "Kleinere ondertitels";
 "Smallest size" = "Kleinste omvang";
+"Sort" = "Sorteer";
+"Sort (right-click: by file name or path)" = "Sorteer (rechtsklik: op naam of pad)";
+"Sort Playlist" = "Sorteer afspeellijst";
+"Sorted A to Z" = "Gesorteerd A tot Z";
+"Sorted Z to A" = "Gesorteerd Z tot A";
 "Sound" = "Geluid";
 "Sound from One App" = "Geluid van één app";
 "Sound: %@" = "Geluid: %@";
@@ -767,6 +793,7 @@
 "Tick two or more to play on all of them" = "Vink er twee of meer aan om op alle tegelijk af te spelen";
 "Time left" = "Resterende tijd";
 "Time left at this speed (click for total length)" = "Resterende tijd bij deze snelheid (klik voor totale lengte)";
+"Time left in the playlist at this speed" = "Resterende tijd van de afspeellijst bij deze snelheid";
 "Times the video's size" = "Maal de grootte van de video";
 "Title" = "Titel";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "De gratis ondertiteldownloads van vandaag zijn op. Morgen zijn er weer meer beschikbaar.";
@@ -775,6 +802,7 @@
 "Top right" = "Rechtsboven";
 "Total length" = "Totale lengte";
 "Total length (click for time left)" = "Totale lengte (klik voor resterende tijd)";
+"Total time %@" = "Totale duur %@";
 "Track %d" = "Spoor %d";
 "Tracks" = "Sporen";
 "Transport streams" = "Transportstreams";
@@ -795,6 +823,7 @@
 "Unmute" = "Dempen opheffen";
 "Unpin Controls" = "Maak bediening los";
 "Unpin Info" = "Maak info los";
+"Unpin Playlist" = "Maak afspeellijst los";
 "Until cleared" = "Tot het wordt gewist";
 "Up to %dp" = "Tot %dp";
 "Up to:" = "Tot:";
@@ -830,7 +859,6 @@
 "When a video opens" = "Wanneer een video opent";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "Wanneer een video die niet in een afspeellijst staat eindigt, wordt de volgende in zijn map afgespeeld.";
 "While the window is open" = "Terwijl het venster open is";
-"Whole Picture" = "Heel beeld";
 "Whole picture" = "Heel beeld";
 "Wider" = "Breder";
 "Width:" = "Breedte:";

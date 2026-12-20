@@ -38,6 +38,7 @@
 "Add" = "追加";
 "Add Files…" = "ファイルを追加…";
 "Add Subtitle File…" = "字幕ファイルを追加…";
+"Add Videos…" = "ビデオを追加…";
 "Add the Current Video" = "現在のビデオを追加";
 "Add the extension to %@" = "機能拡張を%@に追加";
 "Add to Firefox" = "Firefoxに追加";
@@ -99,6 +100,8 @@
 "Bottom right" = "右下";
 "Bring All to Front" = "すべてを手前に移動";
 "Built-in captions can't be delayed" = "内蔵の字幕は遅延できません";
+"By File Name" = "ファイル名順";
+"By Path" = "パス順";
 "Can't open this address" = "このアドレスを開けません";
 "Can't open this file" = "このファイルを開けません";
 "Can't read %@" = "%@を読み込めません";
@@ -335,8 +338,10 @@
 "Last chapter" = "最後のチャプター";
 "Le renard brun rapide saute par-dessus le chien" = "素早い茶色のキツネが犬を飛び越える";
 "Leave Picture in Picture to use Ambient Mode" = "アンビエントモードを使うにはピクチャ・イン・ピクチャを終了してください";
+"Leave full screen or Picture in Picture to maximize" = "最大化するにはフルスクリーンまたはピクチャ・イン・ピクチャを終了してください";
 "Leave full screen to change the window size" = "ウインドウのサイズを変えるにはフルスクリーンを終了してください";
 "Leave full screen to use Picture in Picture" = "ピクチャインピクチャを使うにはフルスクリーンを解除してください";
+"Length of the whole playlist" = "プレイリスト全体の長さ";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "FFWDがYouTubeなどのビデオページをアドレスで再生できるようにします。Homebrewでインストールするか、yt-dlp自身のリリースからダウンロードします。";
 "Library" = "ライブラリ";
 "Library Options" = "ライブラリのオプション";
@@ -361,6 +366,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "録音の音量を上げたり下げたりします。数値をダブルクリックすると0 dBに戻ります。";
 "Mapped by FFWD (Vivid)" = "FFWDによるマッピング(ビビッド)";
 "Matroska and WebM" = "MatroskaとWebM";
+"Maximize" = "最大化";
 "Medium" = "中";
 "Messages appear:" = "メッセージの表示位置:";
 "Microphone" = "マイク";
@@ -373,6 +379,8 @@
 "More Options" = "その他のオプション";
 "Most space for saved web videos" = "保存するWebビデオの最大容量";
 "Move Back into the Player" = "プレイヤーに戻す";
+"Move Playlist to the Left" = "プレイリストを左へ移動";
+"Move Playlist to the Right" = "プレイリストを右へ移動";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "スライダを動かすと、再生中のビデオがそれに合わせて変化します。初期設定またはビビッドでは、これで新しいプリセットが作成されます。ビビッドから作成したプリセットは、ビビッド自身の値(標準ビデオでガンマ −8、彩度 ビデオ › 映像にプリセットが一覧表示され、次の映像モードで順に切り替わります。Webビデオ、AirPlay、回転されたファイル、内蔵字幕付きのファイル、スクリーンショットは調整されません。";
 "Move to New Window" = "新規ウインドウに移動";
 "Move to a Separate Window" = "別ウインドウに移動";
@@ -491,6 +499,7 @@
 "Picture: Stretch" = "映像：引き伸ばし";
 "Pin Controls" = "コントロールを固定";
 "Pin Info" = "情報を固定";
+"Pin Playlist" = "プレイリストを固定";
 "Pinch in or spread out" = "ピンチイン/ピンチアウト";
 "Place:" = "位置:";
 "Play" = "再生";
@@ -506,8 +515,12 @@
 "Playing" = "再生中";
 "Playlist" = "プレイリスト";
 "Playlist Hidden" = "プレイリストを非表示";
+"Playlist Pinned" = "プレイリストを固定しました";
 "Playlist Shown" = "プレイリストを表示";
+"Playlist Unpinned" = "プレイリストの固定を解除しました";
 "Playlist and info" = "プレイリストと情報";
+"Playlist on the Left" = "プレイリスト：左";
+"Playlist on the Right" = "プレイリスト：右";
 "Playlists" = "プレイリスト";
 "Plays at 2× until the video is downloaded for faster speeds…" = "ビデオがダウンロードされて高速で再生できるようになるまで、2×で再生されます…";
 "Polish" = "ポーランド語";
@@ -549,10 +562,15 @@
 "Release" = "リリース";
 "Remove all files from the Library?" = "ライブラリからすべてのファイルを削除しますか?";
 "Remove from Library" = "ライブラリから削除";
+"Remove from Playlist" = "プレイリストから削除";
 "Remove the selection, or the clip under the playhead (⌫)" = "選択範囲または再生ヘッド位置のクリップを削除 (⌫)";
 "Rename" = "名称変更";
 "Rename Preset" = "プリセットの名称変更";
 "Rename…" = "名称変更…";
+"Repeat" = "リピート";
+"Repeat: All" = "リピート：すべて";
+"Repeat: Off" = "リピート：オフ";
+"Repeat: One" = "リピート：1曲";
 "Replace the open video" = "開いているビデオを置き換え";
 "Reset Audio Delay" = "オーディオの遅延をリセット";
 "Reset Sliders" = "スライダをリセット";
@@ -645,6 +663,9 @@
 "Show on the Left" = "左側に表示";
 "Show on the Right" = "右側に表示";
 "Show/Hide Subtitles" = "字幕を表示/非表示";
+"Shuffle" = "シャッフル";
+"Shuffle Off" = "シャッフル：オフ";
+"Shuffle On" = "シャッフル：オン";
 "Size" = "サイズ";
 "Size %@×" = "サイズ %@×";
 "Size:" = "サイズ：";
@@ -655,6 +676,11 @@
 "Smaller" = "小さく";
 "Smaller Subtitles" = "字幕を小さく";
 "Smallest size" = "最小サイズ";
+"Sort" = "並べ替え";
+"Sort (right-click: by file name or path)" = "並べ替え（右クリック：ファイル名またはパス）";
+"Sort Playlist" = "プレイリストを並べ替え";
+"Sorted A to Z" = "A→Zで並べ替え";
+"Sorted Z to A" = "Z→Aで並べ替え";
 "Sound" = "サウンド";
 "Sound from One App" = "1 つの App の音";
 "Sound: %@" = "サウンド: %@";
@@ -767,6 +793,7 @@
 "Tick two or more to play on all of them" = "2つ以上にチェックを入れると、そのすべてで再生します";
 "Time left" = "残り時間";
 "Time left at this speed (click for total length)" = "この速度での残り時間(クリックで全体の長さを表示)";
+"Time left in the playlist at this speed" = "この速度でのプレイリスト残り時間";
 "Times the video's size" = "ビデオのサイズの倍率";
 "Title" = "タイトル";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "今日の無料字幕ダウンロードは使い切りました。明日また利用できます。";
@@ -775,6 +802,7 @@
 "Top right" = "右上";
 "Total length" = "全体の長さ";
 "Total length (click for time left)" = "全体の長さ(クリックで残り時間を表示)";
+"Total time %@" = "合計時間 %@";
 "Track %d" = "トラック%d";
 "Tracks" = "トラック";
 "Transport streams" = "トランスポートストリーム";
@@ -795,6 +823,7 @@
 "Unmute" = "ミュート解除";
 "Unpin Controls" = "コントロールの固定を解除";
 "Unpin Info" = "情報の固定を解除";
+"Unpin Playlist" = "プレイリストの固定を解除";
 "Until cleared" = "消去するまで";
 "Up to %dp" = "最大%dp";
 "Up to:" = "上限:";
@@ -830,7 +859,6 @@
 "When a video opens" = "ビデオを開いたとき";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "プレイリストにないビデオが終了すると、同じフォルダ内の次のビデオが再生されます。";
 "While the window is open" = "ウインドウを開いている間";
-"Whole Picture" = "映像全体";
 "Whole picture" = "映像全体";
 "Wider" = "広く";
 "Width:" = "幅:";

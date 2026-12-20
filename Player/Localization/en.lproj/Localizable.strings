@@ -37,6 +37,7 @@
 "Add" = "Add";
 "Add Files…" = "Add Files…";
 "Add Subtitle File…" = "Add Subtitle File…";
+"Add Videos…" = "Add Videos…";
 "Add the Current Video" = "Add the Current Video";
 "Add the extension to %@" = "Add the extension to %@";
 "Add to Firefox" = "Add to Firefox";
@@ -98,6 +99,8 @@
 "Bottom right" = "Bottom right";
 "Bring All to Front" = "Bring All to Front";
 "Built-in captions can't be delayed" = "Built-in captions can't be delayed";
+"By File Name" = "By File Name";
+"By Path" = "By Path";
 "Can't open this address" = "Can't open this address";
 "Can't open this file" = "Can't open this file";
 "Can't read %@" = "Can't read %@";
@@ -334,8 +337,10 @@
 "Last chapter" = "Last chapter";
 "Le renard brun rapide saute par-dessus le chien" = "Le renard brun rapide saute par-dessus le chien";
 "Leave Picture in Picture to use Ambient Mode" = "Leave Picture in Picture to use Ambient Mode";
+"Leave full screen or Picture in Picture to maximize" = "Leave full screen or Picture in Picture to maximize";
 "Leave full screen to change the window size" = "Leave full screen to change the window size";
 "Leave full screen to use Picture in Picture" = "Leave full screen to use Picture in Picture";
+"Length of the whole playlist" = "Length of the whole playlist";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases.";
 "Library" = "Library";
 "Library Options" = "Library Options";
@@ -360,6 +365,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "Makes the recording louder or quieter. Double-click the number to return to 0 dB.";
 "Mapped by FFWD (Vivid)" = "Mapped by FFWD (Vivid)";
 "Matroska and WebM" = "Matroska and WebM";
+"Maximize" = "Maximize";
 "Medium" = "Medium";
 "Messages appear:" = "Messages appear:";
 "Microphone" = "Microphone";
@@ -372,6 +378,8 @@
 "More Options" = "More Options";
 "Most space for saved web videos" = "Most space for saved web videos";
 "Move Back into the Player" = "Move Back into the Player";
+"Move Playlist to the Left" = "Move Playlist to the Left";
+"Move Playlist to the Right" = "Move Playlist to the Right";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted.";
 "Move to New Window" = "Move to New Window";
 "Move to a Separate Window" = "Move to a Separate Window";
@@ -490,6 +498,7 @@
 "Picture: Stretch" = "Picture: Stretch";
 "Pin Controls" = "Pin Controls";
 "Pin Info" = "Pin Info";
+"Pin Playlist" = "Pin Playlist";
 "Pinch in or spread out" = "Pinch in or spread out";
 "Place:" = "Place:";
 "Play" = "Play";
@@ -505,8 +514,12 @@
 "Playing" = "Playing";
 "Playlist" = "Playlist";
 "Playlist Hidden" = "Playlist Hidden";
+"Playlist Pinned" = "Playlist Pinned";
 "Playlist Shown" = "Playlist Shown";
+"Playlist Unpinned" = "Playlist Unpinned";
 "Playlist and info" = "Playlist and info";
+"Playlist on the Left" = "Playlist on the Left";
+"Playlist on the Right" = "Playlist on the Right";
 "Playlists" = "Playlists";
 "Plays at 2× until the video is downloaded for faster speeds…" = "Plays at 2× until the video is downloaded for faster speeds…";
 "Polish" = "Polish";
@@ -548,10 +561,15 @@
 "Release" = "Release";
 "Remove all files from the Library?" = "Remove all files from the Library?";
 "Remove from Library" = "Remove from Library";
+"Remove from Playlist" = "Remove from Playlist";
 "Remove the selection, or the clip under the playhead (⌫)" = "Remove the selection, or the clip under the playhead (⌫)";
 "Rename" = "Rename";
 "Rename Preset" = "Rename Preset";
 "Rename…" = "Rename…";
+"Repeat" = "Repeat";
+"Repeat: All" = "Repeat: All";
+"Repeat: Off" = "Repeat: Off";
+"Repeat: One" = "Repeat: One";
 "Replace the open video" = "Replace the open video";
 "Reset Audio Delay" = "Reset Audio Delay";
 "Reset Sliders" = "Reset Sliders";
@@ -644,6 +662,9 @@
 "Show on the Left" = "Show on the Left";
 "Show on the Right" = "Show on the Right";
 "Show/Hide Subtitles" = "Show/Hide Subtitles";
+"Shuffle" = "Shuffle";
+"Shuffle Off" = "Shuffle Off";
+"Shuffle On" = "Shuffle On";
 "Size" = "Size";
 "Size %@×" = "Size %@×";
 "Size:" = "Size:";
@@ -654,6 +675,11 @@
 "Smaller" = "Smaller";
 "Smaller Subtitles" = "Smaller Subtitles";
 "Smallest size" = "Smallest size";
+"Sort" = "Sort";
+"Sort (right-click: by file name or path)" = "Sort (right-click: by file name or path)";
+"Sort Playlist" = "Sort Playlist";
+"Sorted A to Z" = "Sorted A to Z";
+"Sorted Z to A" = "Sorted Z to A";
 "Sound" = "Sound";
 "Sound from One App" = "Sound from One App";
 "Sound: %@" = "Sound: %@";
@@ -766,6 +792,7 @@
 "Tick two or more to play on all of them" = "Tick two or more to play on all of them";
 "Time left" = "Time left";
 "Time left at this speed (click for total length)" = "Time left at this speed (click for total length)";
+"Time left in the playlist at this speed" = "Time left in the playlist at this speed";
 "Times the video's size" = "Times the video's size";
 "Title" = "Title";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "Today's free subtitle downloads are used up. More are available tomorrow.";
@@ -774,6 +801,7 @@
 "Top right" = "Top right";
 "Total length" = "Total length";
 "Total length (click for time left)" = "Total length (click for time left)";
+"Total time %@" = "Total time %@";
 "Track %d" = "Track %d";
 "Tracks" = "Tracks";
 "Transport streams" = "Transport streams";
@@ -794,6 +822,7 @@
 "Unmute" = "Unmute";
 "Unpin Controls" = "Unpin Controls";
 "Unpin Info" = "Unpin Info";
+"Unpin Playlist" = "Unpin Playlist";
 "Until cleared" = "Until cleared";
 "Up to %dp" = "Up to %dp";
 "Up to:" = "Up to:";
@@ -829,7 +858,6 @@
 "When a video opens" = "When a video opens";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "When a video that isn't in a playlist ends, the next one in its folder plays.";
 "While the window is open" = "While the window is open";
-"Whole Picture" = "Whole Picture";
 "Whole picture" = "Whole picture";
 "Wider" = "Wider";
 "Width:" = "Width:";

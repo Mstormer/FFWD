@@ -16,7 +16,13 @@ SU_FEED_URL=https://raw.githubusercontent.com/Mstormer/FFWD/main/appcast.xml
 # FFWD_SIGN_IDENTITY="Developer ID Application: …" (or the old FLICK_SIGN_IDENTITY) signs for distribution (hardened runtime, secure timestamp, Tools/FFWD.entitlements);
 # without it the build is ad-hoc signed for this Mac only. Tools/notarize.sh then notarizes it (see SECURITY.md).
 FFWD_SIGN_IDENTITY=${FFWD_SIGN_IDENTITY:-${FLICK_SIGN_IDENTITY:-}}
-if [[ -n $FFWD_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime --timestamp -s "$FFWD_SIGN_IDENTITY"); else SIGN=(codesign --force -s -); fi
+# A test build is signed with the same Developer ID when it is in the keychain (no timestamp, not notarized): macOS keeps
+# folder permissions and the like against the signature, and an ad-hoc one is new every build, so it asked again each
+# time (owner 2026-12-20). FFWD_TEST_IDENTITY=- forces ad-hoc. Only FFWD_SIGN_IDENTITY makes a release build.
+TEST_ID=${FFWD_TEST_IDENTITY:-"Developer ID Application: Amplify Interactions LLC (778HVWJ6G4)"}
+[[ $TEST_ID == - ]] || security find-identity -v -p codesigning | grep -qF "$TEST_ID" || TEST_ID=-
+if [[ -n $FFWD_SIGN_IDENTITY ]]; then SIGN=(codesign --force --options runtime --timestamp -s "$FFWD_SIGN_IDENTITY")
+elif [[ $TEST_ID != - ]]; then SIGN=(codesign --force --options runtime --timestamp=none -s "$TEST_ID"); else SIGN=(codesign --force -s -); fi
 # FFWD's own OpenSubtitles API key (one per app, made by the owner on opensubtitles.com/consumers). It is never in git (the repo is
 # public): FFWD_OPENSUBTITLES_KEY, else the login keychain item `security add-generic-password -a ffwd -s ffwd-opensubtitles-key -w`.
 # Without one, File › Search Online Subtitles… and its Settings section are left out; a signed (release) build stops instead,
@@ -32,8 +38,23 @@ fi
 [[ -f $LAME/lib/libmp3lame.0.dylib ]] || Tools/build-lame.sh
 [[ -d $SPARKLE/Sparkle.framework ]] || Tools/fetch-sparkle.sh
 rm -rf $APP; mkdir -p $APP/Contents/{MacOS,Resources,Frameworks}
-swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -o $APP/Contents/MacOS/FFWD Player/*.swift \
-  -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include -L $FF/lib -L $LAME/lib -Xlinker -rpath -Xlinker @executable_path/../Frameworks
+# The player code is FFWDKit.framework, shared by the app and its Quick Look extension (owner 2026-12-20: Quick Look only if
+# it adds almost nothing). -enable-testing lets the two small executables reach its internal types (@testable import)
+# without making the whole player public. The app's own executable is Player/main.swift alone.
+KIT=$APP/Contents/Frameworks/FFWDKit.framework; KITTMP=build/kit-module; rm -rf $KITTMP; mkdir -p $KIT/Versions/A/Resources $KITTMP
+swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -emit-library -enable-testing -module-name FFWDKit \
+  -emit-module -emit-module-path $KITTMP/FFWDKit.swiftmodule -o $KIT/Versions/A/FFWDKit \
+  -Xlinker -install_name -Xlinker @rpath/FFWDKit.framework/Versions/A/FFWDKit $(print -l Player/*.swift | grep -v /main.swift) \
+  -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include -L $FF/lib -L $LAME/lib -Xlinker -rpath -Xlinker @loader_path/../../..
+ln -s A $KIT/Versions/Current; ln -s Versions/Current/FFWDKit $KIT/FFWDKit; ln -s Versions/Current/Resources $KIT/Resources
+{ echo 'import AppKit'; echo '@testable import FFWDKit'; grep -v '^import AppKit$' Player/main.swift; } > $KITTMP/main.swift
+swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -o $APP/Contents/MacOS/FFWD $KITTMP/main.swift -I $KITTMP -F $APP/Contents/Frameworks -framework FFWDKit \
+  -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include -Xlinker -rpath -Xlinker @executable_path/../Frameworks
+# Quick Look preview extension: QuickLook/Preview.swift on the same framework
+QLX=$APP/Contents/PlugIns/FFWDPreview.appex; mkdir -p $QLX/Contents/MacOS
+swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -parse-as-library -module-name FFWDPreview -o $QLX/Contents/MacOS/FFWDPreview QuickLook/Preview.swift \
+  -I $KITTMP -F $APP/Contents/Frameworks -framework FFWDKit -framework Quartz -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include \
+  -Xlinker -e -Xlinker _NSExtensionMain -Xlinker -rpath -Xlinker @executable_path/../../../../Frameworks
 # the LGPL FFmpeg libraries, as separate dylibs (users may replace them with their own build)
 for l in libavformat.63 libavcodec.63 libavutil.61 libswscale.10 libswresample.7; do
   cp -L $FF/lib/$l.dylib $APP/Contents/Frameworks/
@@ -121,8 +142,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd</string>
 <key>CFBundleExecutable</key><string>FFWD</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.5.15</string>
-<key>CFBundleVersion</key><string>44</string>
+<key>CFBundleShortVersionString</key><string>0.5.16</string>
+<key>CFBundleVersion</key><string>45</string>
 <key>NSHumanReadableCopyright</key><string>© AmplifyInteractions.com</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.2</string>
@@ -267,6 +288,46 @@ cat > $APP/Contents/Info.plist <<PLIST
 </array>
 </dict></plist>
 PLIST
+VER=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' $APP/Contents/Info.plist)
+BUILD=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' $APP/Contents/Info.plist)
+cat > $KIT/Versions/A/Resources/Info.plist <<KPLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd.kit</string><key>CFBundleName</key><string>FFWDKit</string>
+<key>CFBundleExecutable</key><string>FFWDKit</string><key>CFBundlePackageType</key><string>FMWK</string>
+<key>CFBundleShortVersionString</key><string>$VER</string><key>CFBundleVersion</key><string>$BUILD</string>
+</dict></plist>
+KPLIST
+# the Quick Look types: every type the app opens (the two LSItemContentTypes arrays above)
+QLTYPES=$(grep -o '<key>LSItemContentTypes</key><array>.*</array>' $APP/Contents/Info.plist | sed 's/<key>LSItemContentTypes<\/key><array>//; s/<\/array>//' | tr -d '\n')
+# Quick Look matches the file's exact type, not what it conforms to: AVI (public.avi) and the rest are named one by one
+# (owner 2026-12-20: AVI showed nothing). MP4/MOV/M4V stay with macOS's own previewer, which wins for its types.
+QLTYPES="$QLTYPES<string>public.avi</string><string>public.mpeg</string><string>public.mpeg-2-video</string><string>public.mpeg-2-transport-stream</string><string>public.mpeg-4</string><string>com.apple.quicktime-movie</string><string>com.apple.m4v-video</string><string>public.3gpp</string><string>public.3gpp2</string><string>public.dv-movie</string><string>org.videolan.vob</string><string>org.videolan.avi</string><string>org.videolan.flv</string><string>org.videolan.ts</string><string>org.videolan.m2ts</string><string>org.videolan.mkv</string><string>org.videolan.webm</string><string>org.videolan.wmv</string><string>org.videolan.rm</string><string>org.videolan.ogg</string><string>public.mp3</string><string>public.mpeg-4-audio</string><string>com.apple.m4a-audio</string><string>public.aiff-audio</string><string>public.aifc-audio</string><string>com.microsoft.waveform-audio</string><string>public.ac3-audio</string><string>public.enhanced-ac3-audio</string>"
+# ...and what other players declare for the same extensions (IINA, VLC: a file takes their type when they are installed), and
+# every type this Mac declares for each extension FFWD plays (Playlist.extraExtensions and the common ones)
+QLTYPES="$QLTYPES$(for t in com.real.realaudio io.iina.3gpp io.iina.3gpp2 io.iina.aac io.iina.ac3 io.iina.aiff io.iina.ape io.iina.asf io.iina.avi io.iina.divx io.iina.dsf io.iina.dv io.iina.flac io.iina.flash io.iina.mka io.iina.mkv io.iina.mpeg-audio io.iina.mpeg-stream io.iina.mpeg-video io.iina.mpeg3-audio io.iina.mpeg4-audio io.iina.mpeg4-video io.iina.ogg-audio io.iina.ogg-video io.iina.opus io.iina.quicktime io.iina.realmedia io.iina.vob io.iina.wav io.iina.webm io.iina.wma io.iina.wmv io.iina.wtv io.iina.wv org.videolan.amr org.videolan.ape org.videolan.divx org.videolan.dts org.videolan.mlp org.videolan.mpc org.videolan.mpeg-stream org.videolan.mxf org.videolan.ogg-audio org.videolan.spx org.videolan.tta org.videolan.voc org.videolan.webm org.videolan.wtv org.videolan.wv org.xiph.ogg-video; do printf '<string>%s</string>' $t; done)"
+QLEXTS="$(sed -n '/static let extraExtensions/,/]/p' Player/Playlist.swift | grep -oE '"[a-z0-9]+"' | tr -d '"') mp4 m4v mov 3gp mp3 m4a wav aiff aif caf"
+QLTYPES="$QLTYPES$(swift -e 'import UniformTypeIdentifiers; for e in CommandLine.arguments.dropFirst() { for t in UTType.types(tag: e, tagClass: .filenameExtension, conformingTo: nil) where !t.identifier.hasPrefix("dyn.") { print("<string>\(t.identifier)</string>", terminator: "") } }' $QLEXTS 2>/dev/null)"
+QLTYPES=$(echo "$QLTYPES" | grep -oE '<string>[^<]*</string>' | sort -u | tr -d '\n')
+cat > $QLX/Contents/Info.plist <<QPLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd.preview</string><key>CFBundleName</key><string>FFWD Preview</string>
+<key>CFBundleDisplayName</key><string>FFWD</string><key>CFBundleExecutable</key><string>FFWDPreview</string>
+<key>CFBundlePackageType</key><string>XPC!</string><key>CFBundleShortVersionString</key><string>$VER</string><key>CFBundleVersion</key><string>$BUILD</string>
+<key>LSMinimumSystemVersion</key><string>14.2</string>
+<key>NSExtension</key><dict>
+  <key>NSExtensionPointIdentifier</key><string>com.apple.quicklook.preview</string>
+  <key>NSExtensionPrincipalClass</key><string>FFWDPreview.PreviewController</string>
+  <key>NSExtensionAttributes</key><dict><key>QLIsDataBasedPreview</key><false/><key>QLSupportsSearchableItems</key><false/>
+    <key>QLSupportedContentTypes</key><array>$QLTYPES</array></dict>
+</dict>
+</dict></plist>
+QPLIST
+"${SIGN[@]}" $KIT
+"${SIGN[@]}" --entitlements Tools/FFWDPreview.entitlements $QLX
 "${SIGN[@]}" --entitlements Tools/FFWD.entitlements $APP
 codesign --verify --strict $APP
 echo built $APP

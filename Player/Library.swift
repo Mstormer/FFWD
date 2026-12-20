@@ -204,7 +204,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         waiting = false
         let p = place
         setColumns(for: p)
-        let wc = p == .window ? nil : (target.flatMap { $0.inPiP ? nil : $0 } ?? playerWindow(dockable: true))   // the small PiP window has no room for it
+        let wc = p == .window ? nil : (target ?? playerWindow(dockable: true))   // Picture in Picture too (owner 2026-12-20: it stays a drawer to drag files from and snap)
         if let wc, let w = wc.window {
             floatingMade?.orderOut(nil)
             // open already beside another player: it changes windows at once. The slide is for opening and closing, not for
@@ -313,6 +313,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         }
         drawerTurn += 1
         let shown = drawerFrame(p, beside: w)
+        d.level = w.level                                // a floating Picture in Picture window takes its drawer up with it
         if d.parent === w, drawerEdge == p, d.isVisible { put(d, at: shown); return }    // the window was resized
         d.parent?.removeChildWindow(d)
         drawerEdge = p
@@ -354,7 +355,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
     /// The player window changed size or place, or went into or out of full screen: the drawer keeps to its edge, or
     /// gives way to the panel inside the window where there is no room for it.
     @objc private func playerMoved(_ n: Notification) {
-        guard isOpen, let w = n.object as? NSWindow, w === dockedIn?.window, dockedIn?.inPiP != true else { return }   // `pipChanged` moves it off a PiP window
+        guard isOpen, let w = n.object as? NSWindow, w === dockedIn?.window else { return }
         if n.name == NSWindow.willEnterFullScreenNotification { hideDrawer(animated: false); return }
         if n.name == NSWindow.didResizeNotification, !inside, fits(place, beside: w), let d = drawerMade, d.parent === w {
             put(d, at: drawerFrame(place, beside: w)); return
@@ -362,7 +363,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(resettle), object: nil)
         perform(#selector(resettle), with: nil, afterDelay: n.name == NSWindow.didMoveNotification ? 0.3 : 0)
     }
-    @objc private func resettle() { if let wc = dockedIn, !wc.inPiP { settle(in: wc) } }
+    @objc private func resettle() { if let wc = dockedIn { settle(in: wc) } }
 
     // MARK: - Pulling it off and snapping it back (owner, 2026-12-13)
 
@@ -411,7 +412,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         let m = NSEvent.mouseLocation, reach: CGFloat = 56, g = floatingMade?.frame ?? .zero
         var best: (PlayerWindowController, Place, CGFloat)?
         for wc in (NSApp.delegate as? AppDelegate)?.windows ?? [] {
-            guard !wc.inPiP, let w = wc.window, w.isVisible else { continue }
+            guard let w = wc.window, w.isVisible else { continue }
             let f = w.frame
             let alongY = min(g.maxY, f.maxY) - max(g.minY, f.minY) > 40 || (m.y > f.minY - reach && m.y < f.maxY + reach)
             let alongX = min(g.maxX, f.maxX) - max(g.minX, f.minX) > 40 || (m.x > f.minX - reach && m.x < f.maxX + reach)
@@ -465,7 +466,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
 
     /// The docked panel goes with the user to the player window they bring forward.
     @objc private func mainChanged(_ n: Notification) {
-        guard isOpen, place != .window, let wc = (n.object as? NSWindow)?.windowController as? PlayerWindowController, wc !== dockedIn, !wc.inPiP else { return }
+        guard isOpen, place != .window, let wc = (n.object as? NSWindow)?.windowController as? PlayerWindowController, wc !== dockedIn else { return }
         settle(in: wc)
     }
     @objc private func windowClosing(_ n: Notification) {
@@ -517,8 +518,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
     /// A player window went into or out of Picture in Picture: the small window has no room for the panel.
     func pipChanged() {
         guard isOpen else { return }
-        if dockedIn?.inPiP == true { detach() }             // the small window has no room: off it, and on to another player if there is one
-        settleOrWait()
+        if let wc = dockedIn { settle(in: wc) } else { settleOrWait() }   // stays with the player as it shrinks or grows (owner 2026-12-20)
     }
     /// Open, but with no player window to sit beside (its only one closed or went into Picture in Picture): nothing is
     /// shown, no window of its own appears unasked, and it comes back with the next player window. ⌘L then shows it.
@@ -534,8 +534,8 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         let all = (NSApp.delegate as? AppDelegate)?.windows ?? []
         if !dockable, let pip = all.first(where: \.inPiP) { return pip }
         // only windows on show: a closing one is still listed for a moment, and the panel docked back into it (2026-12-14)
-        let front = NSApp.orderedWindows.lazy.filter(\.isVisible).compactMap { $0.windowController as? PlayerWindowController }.first { !dockable || !$0.inPiP }
-        return front ?? all.last { !dockable || !$0.inPiP }
+        let front = NSApp.orderedWindows.lazy.filter(\.isVisible).compactMap { $0.windowController as? PlayerWindowController }.first
+        return front ?? all.last
     }
 
     /// The list or the search field has the keyboard: the player's keys without ⌘ stay out of the way (`validateMenuItem`).

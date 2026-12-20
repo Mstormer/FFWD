@@ -38,6 +38,7 @@
 "Add" = "Dodaj";
 "Add Files…" = "Dodaj pliki…";
 "Add Subtitle File…" = "Dodaj plik napisów…";
+"Add Videos…" = "Dodaj wideo…";
 "Add the Current Video" = "Dodaj bieżący film";
 "Add the extension to %@" = "Dodaj rozszerzenie do: %@";
 "Add to Firefox" = "Dodaj do Firefoksa";
@@ -99,6 +100,8 @@
 "Bottom right" = "Prawy dolny róg";
 "Bring All to Front" = "Przenieś wszystko na wierzch";
 "Built-in captions can't be delayed" = "Wbudowanych napisów nie można opóźnić";
+"By File Name" = "Według nazwy pliku";
+"By Path" = "Według ścieżki";
 "Can't open this address" = "Nie można otworzyć tego adresu";
 "Can't open this file" = "Nie można otworzyć tego pliku";
 "Can't read %@" = "Nie można odczytać: %@";
@@ -335,8 +338,10 @@
 "Last chapter" = "Ostatni rozdział";
 "Le renard brun rapide saute par-dessus le chien" = "Zażółć gęślą jaźń";
 "Leave Picture in Picture to use Ambient Mode" = "Wyjdź z obrazu w obrazie, aby użyć trybu Ambient";
+"Leave full screen or Picture in Picture to maximize" = "Wyjdź z pełnego ekranu lub obrazu w obrazie, aby zmaksymalizować";
 "Leave full screen to change the window size" = "Wyjdź z pełnego ekranu, aby zmienić rozmiar okna";
 "Leave full screen to use Picture in Picture" = "Wyjdź z pełnego ekranu, aby użyć obrazu w obrazie";
+"Length of the whole playlist" = "Długość całej playlisty";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "Pozwala FFWD odtwarzać YouTube i inne strony z filmami według adresu. Instalowany przez Homebrew lub pobierany z własnych wydań yt-dlp.";
 "Library" = "Biblioteka";
 "Library Options" = "Opcje biblioteki";
@@ -361,6 +366,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "Sprawia, że nagranie jest głośniejsze lub cichsze. Kliknij dwukrotnie liczbę, aby wrócić do 0 dB.";
 "Mapped by FFWD (Vivid)" = "Mapowane przez FFWD (intensywne)";
 "Matroska and WebM" = "Matroska i WebM";
+"Maximize" = "Maksymalizuj";
 "Medium" = "Średnia";
 "Messages appear:" = "Komunikaty pojawiają się:";
 "Microphone" = "Mikrofon";
@@ -373,6 +379,8 @@
 "More Options" = "Więcej opcji";
 "Most space for saved web videos" = "Najwięcej miejsca na zachowane filmy z internetu";
 "Move Back into the Player" = "Przenieś z powrotem do odtwarzacza";
+"Move Playlist to the Left" = "Przenieś playlistę w lewo";
+"Move Playlist to the Right" = "Przenieś playlistę w prawo";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "Przesuń suwak, a odtwarzany film zmieni się razem z nim. W trybie Domyślne lub Intensywne powstaje wtedy nowe ustawienie wstępne; to utworzone w trybie Intensywne zaczyna od jego własnych wartości (Gamma −8 i Nasycenie +3 dla standardowego wideo), a Intensywne pozostaje bez zmian. Wideo › Obraz wyświetla ustawienia wstępne, a Następny tryb obrazu przechodzi przez nie po kolei. Filmy z internetu, AirPlay, obrócone pliki, pliki z wbudowanymi napisami i zrzuty ekranu pozostają bez korekt.";
 "Move to New Window" = "Przenieś do nowego okna";
 "Move to a Separate Window" = "Przenieś do osobnego okna";
@@ -491,6 +499,7 @@
 "Picture: Stretch" = "Obraz: Rozciągnij";
 "Pin Controls" = "Przypnij elementy sterujące";
 "Pin Info" = "Przypnij informacje";
+"Pin Playlist" = "Przypnij playlistę";
 "Pinch in or spread out" = "Zsuń lub rozsuń palce";
 "Place:" = "Miejsce:";
 "Play" = "Odtwórz";
@@ -506,8 +515,12 @@
 "Playing" = "Odtwarzanie";
 "Playlist" = "Playlista";
 "Playlist Hidden" = "Playlista ukryta";
+"Playlist Pinned" = "Playlista przypięta";
 "Playlist Shown" = "Playlista widoczna";
+"Playlist Unpinned" = "Playlista odpięta";
 "Playlist and info" = "Playlista i informacje";
+"Playlist on the Left" = "Playlista po lewej";
+"Playlist on the Right" = "Playlista po prawej";
 "Playlists" = "Playlisty";
 "Plays at 2× until the video is downloaded for faster speeds…" = "Odtwarzane z prędkością 2×, dopóki film nie zostanie pobrany dla większych prędkości…";
 "Polish" = "polski";
@@ -549,10 +562,15 @@
 "Release" = "Wydanie";
 "Remove all files from the Library?" = "Usunąć wszystkie pliki z Biblioteki?";
 "Remove from Library" = "Usuń z Biblioteki";
+"Remove from Playlist" = "Usuń z playlisty";
 "Remove the selection, or the clip under the playhead (⌫)" = "Usuń zaznaczenie lub klip pod głowicą odtwarzania (⌫)";
 "Rename" = "Zmień nazwę";
 "Rename Preset" = "Zmień nazwę ustawienia wstępnego";
 "Rename…" = "Zmień nazwę…";
+"Repeat" = "Powtarzaj";
+"Repeat: All" = "Powtarzaj: wszystkie";
+"Repeat: Off" = "Powtarzaj: wył.";
+"Repeat: One" = "Powtarzaj: jedno";
 "Replace the open video" = "Zastąp otwarty film";
 "Reset Audio Delay" = "Zresetuj opóźnienie dźwięku";
 "Reset Sliders" = "Zresetuj suwaki";
@@ -645,6 +663,9 @@
 "Show on the Left" = "Pokaż po lewej";
 "Show on the Right" = "Pokaż po prawej";
 "Show/Hide Subtitles" = "Pokaż/ukryj napisy";
+"Shuffle" = "Losowo";
+"Shuffle Off" = "Losowo: wył.";
+"Shuffle On" = "Losowo: wł.";
 "Size" = "Rozmiar";
 "Size %@×" = "Rozmiar %@×";
 "Size:" = "Rozmiar:";
@@ -655,6 +676,11 @@
 "Smaller" = "Mniejsze";
 "Smaller Subtitles" = "Mniejsze napisy";
 "Smallest size" = "Najmniejszy rozmiar";
+"Sort" = "Sortuj";
+"Sort (right-click: by file name or path)" = "Sortuj (prawy klik: według nazwy lub ścieżki)";
+"Sort Playlist" = "Sortuj playlistę";
+"Sorted A to Z" = "Od A do Z";
+"Sorted Z to A" = "Od Z do A";
 "Sound" = "Dźwięk";
 "Sound from One App" = "Dźwięk z jednej aplikacji";
 "Sound: %@" = "Dźwięk: %@";
@@ -767,6 +793,7 @@
 "Tick two or more to play on all of them" = "Zaznacz dwa lub więcej, aby odtwarzać na wszystkich";
 "Time left" = "Pozostały czas";
 "Time left at this speed (click for total length)" = "Pozostały czas przy tej prędkości (kliknij, aby zobaczyć całkowitą długość)";
+"Time left in the playlist at this speed" = "Pozostały czas playlisty przy tej prędkości";
 "Times the video's size" = "Krotność rozmiaru filmu";
 "Title" = "Tytuł";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "Dzisiejsze bezpłatne pobrania napisów zostały wykorzystane. Więcej będzie dostępnych jutro.";
@@ -775,6 +802,7 @@
 "Top right" = "Prawy górny róg";
 "Total length" = "Całkowita długość";
 "Total length (click for time left)" = "Całkowita długość (kliknij, aby zobaczyć pozostały czas)";
+"Total time %@" = "Łączny czas %@";
 "Track %d" = "Ścieżka %d";
 "Tracks" = "Ścieżki";
 "Transport streams" = "Strumienie transportowe";
@@ -795,6 +823,7 @@
 "Unmute" = "Wyłącz wyciszenie";
 "Unpin Controls" = "Odepnij elementy sterujące";
 "Unpin Info" = "Odepnij informacje";
+"Unpin Playlist" = "Odepnij playlistę";
 "Until cleared" = "Do wyczyszczenia";
 "Up to %dp" = "Do %dp";
 "Up to:" = "Do:";
@@ -830,7 +859,6 @@
 "When a video opens" = "Gdy film się otwiera";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "Gdy film spoza playlisty się skończy, odtwarzany jest następny z jego folderu.";
 "While the window is open" = "Gdy okno jest otwarte";
-"Whole Picture" = "Cały obraz";
 "Whole picture" = "Cały obraz";
 "Wider" = "Szerzej";
 "Width:" = "Szerokość:";

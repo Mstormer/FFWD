@@ -38,6 +38,7 @@
 "Add" = "Додати";
 "Add Files…" = "Додати файли…";
 "Add Subtitle File…" = "Додати файл субтитрів…";
+"Add Videos…" = "Додати відео…";
 "Add the Current Video" = "Додати поточне відео";
 "Add the extension to %@" = "Додати розширення до %@";
 "Add to Firefox" = "Додати до Firefox";
@@ -99,6 +100,8 @@
 "Bottom right" = "Внизу праворуч";
 "Bring All to Front" = "Показати все";
 "Built-in captions can't be delayed" = "Вбудовані субтитри не можна затримувати";
+"By File Name" = "За назвою файлу";
+"By Path" = "За шляхом";
 "Can't open this address" = "Не вдається відкрити цю адресу";
 "Can't open this file" = "Не вдається відкрити цей файл";
 "Can't read %@" = "Не вдається прочитати %@";
@@ -335,8 +338,10 @@
 "Last chapter" = "Останній розділ";
 "Le renard brun rapide saute par-dessus le chien" = "Швидка руда лисиця стрибає через собаку";
 "Leave Picture in Picture to use Ambient Mode" = "Вийдіть із «Картинка в картинці», щоб використовувати режим Ambient";
+"Leave full screen or Picture in Picture to maximize" = "Вийдіть із повноекранного режиму або «картинки в картинці», щоб розгорнути";
 "Leave full screen to change the window size" = "Вийдіть із повноекранного режиму, щоб змінити розмір вікна";
 "Leave full screen to use Picture in Picture" = "Вийдіть із повноекранного режиму, щоб використовувати «Картинка в картинці»";
+"Length of the whole playlist" = "Тривалість усього плейлиста";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "Дозволяє FFWD відтворювати YouTube та інші сторінки з відео за їхньою адресою. Встановлюється через Homebrew або завантажується з власних випусків yt-dlp.";
 "Library" = "Бібліотека";
 "Library Options" = "Параметри бібліотеки";
@@ -361,6 +366,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "Робить запис гучнішим або тихішим. Двічі клацніть число, щоб повернутися до 0 дБ.";
 "Mapped by FFWD (Vivid)" = "Відображено FFWD (яскраво)";
 "Matroska and WebM" = "Matroska і WebM";
+"Maximize" = "Розгорнути";
 "Medium" = "Середня";
 "Messages appear:" = "Повідомлення з’являються:";
 "Microphone" = "Мікрофон";
@@ -373,6 +379,8 @@
 "More Options" = "Більше параметрів";
 "Most space for saved web videos" = "Найбільше місця для збережених веб-відео";
 "Move Back into the Player" = "Повернути до програвача";
+"Move Playlist to the Left" = "Плейлист ліворуч";
+"Move Playlist to the Right" = "Плейлист праворуч";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "Пересуньте повзунок — і відео, що відтворюється, змінюється разом із ним. У режимі «За замовчуванням» або «Яскраво» це створює новий пресет; створений на основі «Яскраво» починається з власних значень «Яскраво» (гамма −8 і насиченість +3 для стандартного відео), а «Яскраво» залишається без змін. Відео › Зображення показує пресети, а «Наступний режим зображення» перебирає їх. Веб-відео, AirPlay, повернуті файли, файли з вбудованими субтитрами та знімки екрана залишаються без коригування.";
 "Move to New Window" = "Перемістити в нове вікно";
 "Move to a Separate Window" = "Перемістити в окреме вікно";
@@ -491,6 +499,7 @@
 "Picture: Stretch" = "Зображення: розтягнути";
 "Pin Controls" = "Закріпити елементи керування";
 "Pin Info" = "Закріпити інформацію";
+"Pin Playlist" = "Закріпити плейлист";
 "Pinch in or spread out" = "Зведіть або розведіть пальці";
 "Place:" = "Розташування:";
 "Play" = "Відтворити";
@@ -506,8 +515,12 @@
 "Playing" = "Відтворюється";
 "Playlist" = "Список відтворення";
 "Playlist Hidden" = "Список відтворення приховано";
+"Playlist Pinned" = "Плейлист закріплено";
 "Playlist Shown" = "Список відтворення показано";
+"Playlist Unpinned" = "Плейлист відкріплено";
 "Playlist and info" = "Список відтворення й інформація";
+"Playlist on the Left" = "Плейлист ліворуч";
+"Playlist on the Right" = "Плейлист праворуч";
 "Playlists" = "Списки відтворення";
 "Plays at 2× until the video is downloaded for faster speeds…" = "Відтворюється зі швидкістю 2×, доки відео не буде завантажено для вищих швидкостей…";
 "Polish" = "польська";
@@ -549,10 +562,15 @@
 "Release" = "Випуск";
 "Remove all files from the Library?" = "Вилучити всі файли з бібліотеки?";
 "Remove from Library" = "Вилучити з бібліотеки";
+"Remove from Playlist" = "Вилучити з плейлиста";
 "Remove the selection, or the clip under the playhead (⌫)" = "Вилучити виділене або кліп під позначкою відтворення (⌫)";
 "Rename" = "Перейменувати";
 "Rename Preset" = "Перейменувати пресет";
 "Rename…" = "Перейменувати…";
+"Repeat" = "Повтор";
+"Repeat: All" = "Повтор: усі";
+"Repeat: Off" = "Повтор: вимк.";
+"Repeat: One" = "Повтор: одне";
 "Replace the open video" = "Замінити відкрите відео";
 "Reset Audio Delay" = "Скинути затримку звуку";
 "Reset Sliders" = "Скинути повзунки";
@@ -645,6 +663,9 @@
 "Show on the Left" = "Показувати ліворуч";
 "Show on the Right" = "Показувати праворуч";
 "Show/Hide Subtitles" = "Показати/сховати субтитри";
+"Shuffle" = "Перемішати";
+"Shuffle Off" = "Перемішування: вимк.";
+"Shuffle On" = "Перемішування: увімк.";
 "Size" = "Розмір";
 "Size %@×" = "Розмір %@×";
 "Size:" = "Розмір:";
@@ -655,6 +676,11 @@
 "Smaller" = "Менше";
 "Smaller Subtitles" = "Менші субтитри";
 "Smallest size" = "Найменший розмір";
+"Sort" = "Сортування";
+"Sort (right-click: by file name or path)" = "Сортування (правий клік: за назвою або шляхом)";
+"Sort Playlist" = "Сортувати плейлист";
+"Sorted A to Z" = "Від А до Я";
+"Sorted Z to A" = "Від Я до А";
 "Sound" = "Звук";
 "Sound from One App" = "Звук з однієї програми";
 "Sound: %@" = "Звук: %@";
@@ -767,6 +793,7 @@
 "Tick two or more to play on all of them" = "Позначте два або більше, щоб відтворювати на всіх";
 "Time left" = "Залишилося часу";
 "Time left at this speed (click for total length)" = "Залишилося часу за цієї швидкості (клацніть, щоб побачити загальну тривалість)";
+"Time left in the playlist at this speed" = "Залишилось у плейлисті за цієї швидкості";
 "Times the video's size" = "Разів від розміру відео";
 "Title" = "Назва";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "Безкоштовні завантаження субтитрів на сьогодні вичерпано. Завтра буде доступно більше.";
@@ -775,6 +802,7 @@
 "Top right" = "Угорі праворуч";
 "Total length" = "Загальна тривалість";
 "Total length (click for time left)" = "Загальна тривалість (клацніть, щоб побачити залишок часу)";
+"Total time %@" = "Загальний час %@";
 "Track %d" = "Доріжка %d";
 "Tracks" = "Доріжки";
 "Transport streams" = "Транспортні потоки";
@@ -795,6 +823,7 @@
 "Unmute" = "Увімкнути звук";
 "Unpin Controls" = "Відкріпити елементи керування";
 "Unpin Info" = "Відкріпити інформацію";
+"Unpin Playlist" = "Відкріпити плейлист";
 "Until cleared" = "Доки не очищено";
 "Up to %dp" = "До %dp";
 "Up to:" = "До:";
@@ -830,7 +859,6 @@
 "When a video opens" = "Під час відкриття відео";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "Коли закінчується відео, якого немає в списку відтворення, відтворюється наступне з його папки.";
 "While the window is open" = "Поки вікно відкрите";
-"Whole Picture" = "Усе зображення";
 "Whole picture" = "Усе зображення";
 "Wider" = "Ширше";
 "Width:" = "Ширина:";

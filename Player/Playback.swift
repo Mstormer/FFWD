@@ -578,7 +578,9 @@ final class NativePlayback: Playback {
         guard let lz = lazy else { return }
         let tp = origin &+ Int64((seconds * Double(timescale)).rounded(.down))
         guard tp < reach.from || (reach.to != .max && tp > reach.to &- Int64(timescale) * 3) else { return }
-        if let s = lz.stretch(at: seconds) { install(s.index, s.mkv.packets, reach: Self.bounds(s)) }
+        // only 8 s around the target: over SMB a 60 s stretch is often 100+ MB and the jump waited seconds for it (user report
+        // 2026-12-20: "mp4 is almost immediate"); extendIfNeeded then reads the next 60 s in the background as it plays
+        if let s = lz.stretch(at: seconds, span: 8) { install(s.index, s.mkv.packets, reach: Self.bounds(s)) }
     }
 
     /// On q, from pump: when what's next is within 20 s of the stretch's end, read the next stretch in the background.
@@ -920,5 +922,7 @@ final class NativePlayback: Playback {
 extension AVMediaSelectionGroup {
     /// The caption tracks stored in the file. macOS adds an automatic "Transcribed" option (no media subtype) to every
     /// asset; counting it sent every file to AVPlayer, whose speed change stalls sound and picture for ~130 ms.
-    var embeddedCaptions: [AVMediaSelectionOption] { options.filter { !$0.mediaSubTypes.isEmpty } }
+    /// AVFoundation adds a forced-only copy of each MP4 text track ("… Forced"): it shows only the lines marked forced,
+    /// usually none, and AVPlayer picks it by itself, so built-in MP4 subtitles looked missing (a user, 2026-12-20). Left out.
+    var embeddedCaptions: [AVMediaSelectionOption] { options.filter { !$0.mediaSubTypes.isEmpty && !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) } }
 }

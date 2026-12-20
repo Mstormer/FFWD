@@ -30,7 +30,10 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case toggleAmbientAll                       // ⇧` (typed as ~): the same over every screen (owner 2026-12-17)
     case togglePictureControls                  // ⌥H: the picture sliders over the video (a user, 2026-12-20)
     case toggleSecondSubtitles                  // ⇧C: the second subtitle track on and off, as C the first (owner 2026-12-19)
-    case flipHorizontal, flipVertical           // Video › Flip: the picture mirrored (owner 2026-12-20)
+    case flipHorizontal, flipVertical
+    case toggleShuffle                          // Playback › Shuffle: the playlist in a shuffled order (owner 2026-12-20)
+    case togglePlaylistSide                     // View › Move Playlist to the Right/Left (owner 2026-12-20)
+    case pinPlaylist                            // ⇧L: the playlist stays up while playing, as ⇧I the info (owner 2026-12-20; Loop gave up ⇧L)           // Video › Flip: the picture mirrored (owner 2026-12-20)
 
     var title: String {
         switch self {
@@ -96,6 +99,9 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .openURL: return "Open URL…"
         case .searchSubtitles: return "Search online subtitles…"
         case .toggleLoop: return "Loop"
+        case .toggleShuffle: return "Shuffle"
+        case .togglePlaylistSide: return "Move playlist to the other side"
+        case .pinPlaylist: return "Pin playlist"
         case .toggleABLoop: return "A-B loop"
         case .pictureInPicture: return "Picture in Picture"
         case .airPlay: return "AirPlay"
@@ -109,7 +115,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .toggleHDRMode: return "Next picture mode"
         case .zoomIn: return "Bigger (window, then zoom)"
         case .zoomOut: return "Smaller (zoom, then window)"
-        case .zoomReset: return "Whole picture"
+        case .zoomReset: return "Maximize"
         }
     }
 
@@ -170,6 +176,8 @@ enum ShortcutAction: String, CaseIterable, Codable {
     var addedInLibrary: Bool { self == .showLibrary }
     /// Video › Rotate Clockwise / Counterclockwise (the migration to version 17 adds them).
     var addedInRotate: Bool { self == .rotateRight || self == .rotateLeft }
+    var addedInPinPlaylist: Bool { self == .pinPlaylist }
+    var addedInShuffle: Bool { self == .toggleShuffle || self == .togglePlaylistSide }
     var addedInFlip: Bool { self == .flipHorizontal || self == .flipVertical }
     /// Subtitles › Search Online Subtitles… again (the migration to version 18 adds it; 0.4.10 to 0.5.5 dropped its rows).
     var addedInOnlineSubs: Bool { self == .searchSubtitles }
@@ -184,14 +192,14 @@ enum ShortcutAction: String, CaseIterable, Codable {
     /// The Shortcuts page's headings and the commands under each, in order (owner 2026-12-17: every command listed once, by category,
     /// no adding or removing). A command missing here would show under File.
     static let groups: [(String, [ShortcutAction])] = [
-        ("Playback", [.playPause, .rewind, .advance, .nextFrame, .previousFrame, .previousChapter, .nextChapter, .previousVideo, .nextVideo, .toggleLoop, .toggleABLoop]),
+        ("Playback", [.playPause, .rewind, .advance, .nextFrame, .previousFrame, .previousChapter, .nextChapter, .previousVideo, .nextVideo, .toggleShuffle, .toggleLoop, .toggleABLoop]),
         ("Speed", [.faster, .slower, .stepFaster, .stepSlower, .resetSpeed, .preferredSpeed, .setSpeed]),
         ("Sound", [.volumeUp, .volumeDown, .mute, .cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay]),
         ("Subtitles", [.toggleSubtitles, .toggleSecondSubtitles, .cycleSubtitles, .addSubtitleFile, .searchSubtitles, .subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize,
                        .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay]),
         ("Picture and window", [.toggleFullScreen, .toggleAmbient, .toggleAmbientAll, .windowScale, .zoomIn, .zoomOut, .zoomReset, .videoFit, .cycleAspect, .setAspect, .customAspect, .resetAspect,
                                 .rotateRight, .rotateLeft, .flipHorizontal, .flipVertical, .toggleHDRMode, .togglePictureControls, .pictureInPicture, .airPlay]),
-        ("Panels", [.toggleController, .pinControlBar, .toggleInfo, .pinInfo, .togglePlaylist, .showLibrary, .toggleSeekWave]),
+        ("Panels", [.toggleController, .pinControlBar, .toggleInfo, .pinInfo, .togglePlaylist, .pinPlaylist, .togglePlaylistSide, .showLibrary, .toggleSeekWave]),
         ("File", [.openFile, .openMostRecent, .openURL, .closeWindow, .screenshot, .saveWebVideo, .editAudio, .exportAudio, .newRecording, .checkForUpdates, .showHelp]),
         ("Audio recorder", [.trimRecording, .splitRecording]),
     ]
@@ -303,7 +311,7 @@ final class Shortcuts {
             row(.subtitleDelayEarlier, "g"), row(.subtitleDelayLater, "h"), row(.resetSubtitleDelay, "g", shift),
             row(.nextChapter, f(NSRightArrowFunctionKey), cmd), row(.previousChapter, f(NSLeftArrowFunctionKey), cmd),
             row(.screenshot, "p"), row(.openURL, "u", cmd), row(.searchSubtitles, "d", cmd | shift),
-            row(.toggleLoop, "l", shift), row(.toggleABLoop, "a", shift), row(.pictureInPicture, "p", opt), row(.airPlay, "a", opt), row(.pinInfo, "i", shift), row(.pinControlBar, "v", shift),
+            row(.toggleLoop, "l", opt), row(.pinPlaylist, "l", shift), row(.toggleABLoop, "a", shift), row(.pictureInPicture, "p", opt), row(.airPlay, "a", opt), row(.pinInfo, "i", shift), row(.pinControlBar, "v", shift),
             row(.videoFit, "f", shift),
             row(.cycleAspect, "e"), row(.resetAspect, ""), row(.customAspect, "")] + AspectRatio.presets.map { row(.setAspect, "", 0, $0.ratio) } + [
             row(.toggleHDRMode, "h", shift), row(.togglePictureControls, "h", opt),
@@ -311,7 +319,7 @@ final class Shortcuts {
             row(.toggleSecondSubtitles, "c", shift), row(.cycleSubtitles, ""), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
             row(.showLibrary, "l", cmd),
-            row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift), row(.flipHorizontal, ""), row(.flipVertical, ""),       // QuickTime Player's keys
+            row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift), row(.flipHorizontal, ""), row(.flipVertical, ""), row(.toggleShuffle, ""), row(.togglePlaylistSide, ""),       // QuickTime Player's keys
             row(.windowScale, "1", cmd, 1), row(.windowScale, "2", cmd, 2), row(.windowScale, "3", cmd, 0.5),    // owner 2026-12-17
             row(.toggleAmbient, "`"), row(.toggleAmbientAll, "~"),                                                                         // owner 2026-12-17, as in the browser extension
         ]
@@ -336,7 +344,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 23
+    private static let currentVersion = 25
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -422,7 +430,7 @@ final class Shortcuts {
             // Version 21 (owner 2026-12-19): ⇧C turns the second subtitle track on and off; Next Subtitles keeps its item, keyless
             step(21) { merged in
                 let shift = NSEvent.ModifierFlags.shift.rawValue
-                for i in merged.indices where merged[i].action == .cycleSubtitles && merged[i].key == "c" && merged[i].modifiers == shift { merged[i].key = ""; merged[i].modifiers = 0 }
+                for i in merged.indices where merged[i].action == .cycleSubtitles && merged[i].key == "c" && merged[i].modifiers == shift { merged[i].key = "l"; merged[i].modifiers = NSEvent.ModifierFlags.option.rawValue }
                 Shortcuts.addNewCommands(to: &merged) { $0.addedInDualSubs }
             }
             step(22) { merged in       // a separate step: test builds already at 21 never got it
@@ -431,6 +439,14 @@ final class Shortcuts {
             }
             // Version 23 (owner 2026-12-20): Flip Horizontally and Vertically, added once with no key
             step(23) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInFlip } }
+            // Version 24 (owner 2026-12-20): Shuffle, added once with no key
+            step(24) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInShuffle } }
+            // Version 25 (owner 2026-12-20): ⇧L pins the playlist; Loop keeps its item, keyless, where it still had ⇧L
+            step(25) { merged in
+                let shift = NSEvent.ModifierFlags.shift.rawValue
+                for i in merged.indices where merged[i].action == .toggleLoop && merged[i].key == "l" && merged[i].modifiers == shift { merged[i].key = "l"; merged[i].modifiers = NSEvent.ModifierFlags.option.rawValue }
+                Shortcuts.addNewCommands(to: &merged) { $0.addedInPinPlaylist }
+            }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
@@ -541,6 +557,9 @@ final class Shortcuts {
         case .openURL: return L("Open URL…")
         case .searchSubtitles: return L("Search Online Subtitles…")
         case .toggleLoop: return L("Loop")
+        case .toggleShuffle: return L("Shuffle")
+        case .pinPlaylist: return L("Pin Playlist")
+        case .togglePlaylistSide: return PlaylistSide.right ? L("Move Playlist to the Left") : L("Move Playlist to the Right")
         case .toggleABLoop: return L("Set Loop Start (A)")
         case .pictureInPicture: return L("Enter Picture in Picture")
         case .airPlay: return L("AirPlay…")
@@ -550,7 +569,7 @@ final class Shortcuts {
         case .toggleHDRMode: return L("Next Picture Mode")
         case .zoomIn: return L("Bigger")
         case .zoomOut: return L("Smaller")
-        case .zoomReset: return L("Whole Picture")
+        case .zoomReset: return L("Maximize")
         case .cycleAspect: return L("Next Aspect Ratio")
         case .setAspect: return AspectRatio.name(v)
         case .windowScale: return v == 1 ? L("Actual Size") : v == 2 ? L("Double Size") : v == 0.5 ? L("Half Size") : String(format: L("Size %@×"), String(format: "%g", v))
@@ -1071,3 +1090,10 @@ extension SettingsWindowController {
     func toolbarDefaultItemIdentifiers(_ t: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.pagesItem] }
     func toolbarAllowedItemIdentifiers(_ t: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.pagesItem] }
 }
+
+/// Playback › Shuffle (owner 2026-12-20): remembered for every playlist.
+/// Which side of the player the playlist sits on (owner 2026-12-20); the info panel takes the other side.
+enum PlaylistSide { static var right: Bool { get { UserDefaults.standard.bool(forKey: "playlistRight") } set { UserDefaults.standard.set(newValue, forKey: "playlistRight") } } }
+/// The playlist's Repeat button at "All": the list starts again after its last video (owner 2026-12-20).
+enum RepeatAll { static var on: Bool { get { UserDefaults.standard.bool(forKey: "repeatAll") } set { UserDefaults.standard.set(newValue, forKey: "repeatAll") } } }
+enum Shuffle { static var on: Bool { get { UserDefaults.standard.bool(forKey: "shuffle") } set { UserDefaults.standard.set(newValue, forKey: "shuffle") } } }

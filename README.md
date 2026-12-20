@@ -72,14 +72,15 @@ To build it yourself:
 - **Screenshots:** P saves the exact frame at full size as a PNG in Pictures/FFWD.
 - **Web videos:** File › Open URL… (⌘U) plays web addresses and HLS; with yt-dlp, YouTube and other pages too. Copies are cached for speeds above 2×.
 - **Save Video As… (⇧⌘S):** keep a copy as is, or convert to H.265 MP4 with the Mac's hardware encoder or with HandBrake.
-- **Loop and A-B loop:** Loop (⇧L) repeats the video; A-B Loop (⇧A) sets A, sets B, then clears.
-- **Picture in Picture:** ⌥P shrinks the player above every app and Space.
+- **Loop and A-B loop:** Loop (⌥L) repeats the video; A-B Loop (⇧A) sets A, sets B, then clears.
+- **Quick Look:** press Space on a video or sound file in Finder to play it in FFWD’s own player, in every format FFWD opens.
+- **Picture in Picture:** ⌥P shrinks the player above every app and Space, where and as big as you last left it.
 - **AirPlay:** ⌥A sends files macOS plays itself, and a playlist stays on the screen.
 - **Media keys:** play/pause, skip and Now Playing control the video, with the file's cover or a frame as artwork.
 - **Screen stays on:** the display doesn't sleep while a visible video plays.
 - **Languages:** German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Indonesian, Vietnamese, Japanese, Korean, and Simplified and Traditional Chinese (machine translations, not yet reviewed).
 - **Window size:** a new video opens at the width you last chose, in its own shape.
-- **Playlists:** open or drop several files or a folder to play them in one window.
+- **Playlists:** open or drop several files or a folder to play them in one window; shuffle them, and keep the list on either side.
 - **Settings pages:** ← and → move between Settings pages.
 - **Library:** ⌘L keeps a saved list of videos in a drawer beside the player or a window of its own. Search, sort, resume, play in order.
 - **Default app:** Settings › General makes FFWD the app for each group of file types, and Restore puts the old app back.
@@ -131,7 +132,7 @@ Settings › Shortcuts (⌘,) lists every command by kind (Playback, Speed, Soun
 | ↑ / ↓ | Volume, up to 200%; M mutes |
 | F or ⌘F | Full screen (or double-click the video) |
 | ⌘= / ⌘− | Bigger / smaller: the window grows until it fills the screen, then the picture zooms in (and back) |
-| ⌘0 | Whole picture (zoom back to 1×) |
+| ⌘0 | Maximize: a zoomed picture back to whole, else the window to the largest size on the screen (again: back) |
 | ⌘1 / ⌘2 / ⌘3 | Actual / double / half size (one video pixel per screen pixel) |
 | `` ` ``, ⇧`` ` `` | Ambient mode; across every screen |
 
@@ -153,7 +154,8 @@ Sound Output, bug reports, web-video copies and the control style: see Help › 
 | P | Save a screenshot |
 | ⇧⌘S | Save the video as… (a copy, or converted to H.265) |
 | ⌘E, ⇧⌘E | Edit an audio file; export it as M4A, MP3, Ogg or WAV |
-| ⇧L, ⇧A | Loop; A-B loop (set A, set B, clear; A and B show as red lines on the seek bar) |
+| ⇧L | Pin the playlist (stays up while playing) |
+| ⇧A | A-B loop (set A, set B, clear; A and B show as red lines on the seek bar) |
 | ⌥P, ⌥A | Picture in Picture; AirPlay |
 | ⌘U, ⇧⌘D | Open a web address; search online subtitles |
 | ⌘L | The Library |

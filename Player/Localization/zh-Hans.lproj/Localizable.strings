@@ -38,6 +38,7 @@
 "Add" = "添加";
 "Add Files…" = "添加文件…";
 "Add Subtitle File…" = "添加字幕文件…";
+"Add Videos…" = "添加视频…";
 "Add the Current Video" = "添加当前视频";
 "Add the extension to %@" = "将扩展添加到 %@";
 "Add to Firefox" = "添加到 Firefox";
@@ -99,6 +100,8 @@
 "Bottom right" = "右下角";
 "Bring All to Front" = "全部置于顶层";
 "Built-in captions can't be delayed" = "内嵌字幕无法延迟";
+"By File Name" = "按文件名";
+"By Path" = "按路径";
 "Can't open this address" = "无法打开此地址";
 "Can't open this file" = "无法打开此文件";
 "Can't read %@" = "无法读取 %@";
@@ -335,8 +338,10 @@
 "Last chapter" = "最后一章";
 "Le renard brun rapide saute par-dessus le chien" = "Le renard brun rapide saute par-dessus le chien";
 "Leave Picture in Picture to use Ambient Mode" = "退出画中画以使用氛围模式";
+"Leave full screen or Picture in Picture to maximize" = "请先退出全屏或画中画再最大化";
 "Leave full screen to change the window size" = "退出全屏以更改窗口大小";
 "Leave full screen to use Picture in Picture" = "退出全屏幕以使用画中画";
+"Length of the whole playlist" = "整个播放列表的时长";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "让 FFWD 通过地址播放 YouTube 和其他视频页面。可用 Homebrew 安装，或从 yt-dlp 自己的发布页面下载。";
 "Library" = "资料库";
 "Library Options" = "资料库选项";
@@ -361,6 +366,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "调高或调低录音音量。双击数字可恢复为 0 dB。";
 "Mapped by FFWD (Vivid)" = "由 FFWD 映射（鲜艳）";
 "Matroska and WebM" = "Matroska 和 WebM";
+"Maximize" = "最大化";
 "Medium" = "中";
 "Messages appear:" = "消息显示位置：";
 "Microphone" = "麦克风";
@@ -373,6 +379,8 @@
 "More Options" = "更多选项";
 "Most space for saved web videos" = "网络视频存储的最大空间";
 "Move Back into the Player" = "移回播放器";
+"Move Playlist to the Left" = "将播放列表移到左侧";
+"Move Playlist to the Right" = "将播放列表移到右侧";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "移动滑块，正在播放的视频会随之改变。在“默认”或“鲜艳”下，这会创建新预设；基于“鲜艳”创建的预设以“鲜艳”自己的数值为起点（标准视频的伽马 −8 和饱和度 视频 › 画面”会列出这些预设，“下一个画面模式”可依次切换。网络视频、AirPlay、旋转的文件、带内置字幕的文件和截屏不会被调整。";
 "Move to New Window" = "移到新窗口";
 "Move to a Separate Window" = "移到独立窗口";
@@ -491,6 +499,7 @@
 "Picture: Stretch" = "画面：拉伸";
 "Pin Controls" = "固定控件";
 "Pin Info" = "固定信息";
+"Pin Playlist" = "固定播放列表";
 "Pinch in or spread out" = "双指张合";
 "Place:" = "位置：";
 "Play" = "播放";
@@ -506,8 +515,12 @@
 "Playing" = "正在播放";
 "Playlist" = "播放列表";
 "Playlist Hidden" = "播放列表已隐藏";
+"Playlist Pinned" = "播放列表已固定";
 "Playlist Shown" = "播放列表已显示";
+"Playlist Unpinned" = "播放列表已取消固定";
 "Playlist and info" = "播放列表与信息";
+"Playlist on the Left" = "播放列表在左侧";
+"Playlist on the Right" = "播放列表在右侧";
 "Playlists" = "播放列表";
 "Plays at 2× until the video is downloaded for faster speeds…" = "在视频下载完成前以 2× 播放，以便使用更快的速度…";
 "Polish" = "波兰语";
@@ -549,10 +562,15 @@
 "Release" = "版本";
 "Remove all files from the Library?" = "要从资料库中移除所有文件吗？";
 "Remove from Library" = "从资料库中移除";
+"Remove from Playlist" = "从播放列表中移除";
 "Remove the selection, or the clip under the playhead (⌫)" = "删除所选内容或播放头所在的片段 (⌫)";
 "Rename" = "重命名";
 "Rename Preset" = "重命名预设";
 "Rename…" = "重命名…";
+"Repeat" = "重复";
+"Repeat: All" = "重复：全部";
+"Repeat: Off" = "重复：关";
+"Repeat: One" = "重复：单个";
 "Replace the open video" = "替换打开的视频";
 "Reset Audio Delay" = "重置音频延迟";
 "Reset Sliders" = "重置滑块";
@@ -645,6 +663,9 @@
 "Show on the Left" = "显示在左侧";
 "Show on the Right" = "显示在右侧";
 "Show/Hide Subtitles" = "显示/隐藏字幕";
+"Shuffle" = "随机播放";
+"Shuffle Off" = "随机播放：关";
+"Shuffle On" = "随机播放：开";
 "Size" = "大小";
 "Size %@×" = "大小 %@×";
 "Size:" = "大小：";
@@ -655,6 +676,11 @@
 "Smaller" = "更小";
 "Smaller Subtitles" = "缩小字幕";
 "Smallest size" = "最小尺寸";
+"Sort" = "排序";
+"Sort (right-click: by file name or path)" = "排序（右键：按文件名或路径）";
+"Sort Playlist" = "排序播放列表";
+"Sorted A to Z" = "按 A 到 Z 排序";
+"Sorted Z to A" = "按 Z 到 A 排序";
 "Sound" = "声音";
 "Sound from One App" = "单个 App 的声音";
 "Sound: %@" = "声音：%@";
@@ -767,6 +793,7 @@
 "Tick two or more to play on all of them" = "勾选两个或更多以同时在所有项上播放";
 "Time left" = "剩余时间";
 "Time left at this speed (click for total length)" = "按此速度的剩余时间（点按可查看总时长）";
+"Time left in the playlist at this speed" = "按此速度播放列表的剩余时间";
 "Times the video's size" = "视频大小的倍数";
 "Title" = "标题";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "今天的免费字幕下载次数已用完。明天可以继续下载。";
@@ -775,6 +802,7 @@
 "Top right" = "右上角";
 "Total length" = "总时长";
 "Total length (click for time left)" = "总时长（点按可查看剩余时间）";
+"Total time %@" = "总时长 %@";
 "Track %d" = "轨道 %d";
 "Tracks" = "轨道";
 "Transport streams" = "传输流";
@@ -795,6 +823,7 @@
 "Unmute" = "取消静音";
 "Unpin Controls" = "取消固定控件";
 "Unpin Info" = "取消固定信息";
+"Unpin Playlist" = "取消固定播放列表";
 "Until cleared" = "直到清除";
 "Up to %dp" = "最高 %dp";
 "Up to:" = "最高：";
@@ -830,7 +859,6 @@
 "When a video opens" = "打开视频时";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "不在播放列表中的视频结束后，会播放其所在文件夹中的下一个。";
 "While the window is open" = "窗口打开期间";
-"Whole Picture" = "整个画面";
 "Whole picture" = "整个画面";
 "Wider" = "更宽";
 "Width:" = "宽度：";

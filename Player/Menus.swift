@@ -130,7 +130,7 @@ enum MainMenu {
         group(view, [
             { add(view, rows(.toggleFullScreen, .pictureInPicture, .airPlay)) },
             { add(view, rows(.windowScale) + rows(.zoomIn) + rows(.zoomOut) + rows(.zoomReset)) },
-            { add(view, rows(.toggleController) + rows(.pinControlBar) + rows(.toggleInfo) + rows(.pinInfo) + rows(.togglePlaylist) + rows(.toggleSeekWave)) },
+            { add(view, rows(.toggleController) + rows(.pinControlBar) + rows(.toggleInfo) + rows(.pinInfo) + rows(.togglePlaylist) + rows(.pinPlaylist) + rows(.togglePlaylistSide) + rows(.toggleSeekWave)) },
             { add(view, rows(.toggleAmbient, .toggleAmbientAll)) },
             { add(view, rows(.showLibrary))
               dynamic(view, "Library Options") },
@@ -162,7 +162,7 @@ enum MainMenu {
               } },
             { add(pb, rows(.nextFrame, .previousFrame)) },
             { if !speed.items.isEmpty { pb.addItem(speedItem) } },
-            { add(pb, rows(.toggleLoop, .toggleABLoop)) },
+            { add(pb, rows(.toggleShuffle, .toggleLoop, .toggleABLoop)) },
             { dynamic(pb, "Chapters")
               add(pb, rows(.nextChapter, .previousChapter)) },
         ])

@@ -38,6 +38,7 @@
 "Add" = "加入";
 "Add Files…" = "加入檔案…";
 "Add Subtitle File…" = "加入字幕檔…";
+"Add Videos…" = "加入影片…";
 "Add the Current Video" = "加入目前的影片";
 "Add the extension to %@" = "將擴充功能加入 %@";
 "Add to Firefox" = "加入 Firefox";
@@ -99,6 +100,8 @@
 "Bottom right" = "右下";
 "Bring All to Front" = "將全部移至最前";
 "Built-in captions can't be delayed" = "內建字幕無法延遲";
+"By File Name" = "依檔名";
+"By Path" = "依路徑";
 "Can't open this address" = "無法打開此網址";
 "Can't open this file" = "無法打開此檔案";
 "Can't read %@" = "無法讀取 %@";
@@ -335,8 +338,10 @@
 "Last chapter" = "最後一個章節";
 "Le renard brun rapide saute par-dessus le chien" = "Le renard brun rapide saute par-dessus le chien";
 "Leave Picture in Picture to use Ambient Mode" = "離開子母畫面以使用環境光模式";
+"Leave full screen or Picture in Picture to maximize" = "請先結束全螢幕或子母畫面再最大化";
 "Leave full screen to change the window size" = "離開全螢幕以更改視窗大小";
 "Leave full screen to use Picture in Picture" = "離開全螢幕以使用子母畫面";
+"Length of the whole playlist" = "整個播放列表的長度";
 "Lets FFWD play YouTube and other video pages by their address. Installed with Homebrew, or downloaded from yt-dlp’s own releases." = "讓 FFWD 透過網址播放 YouTube 及其他影片頁面。可用 Homebrew 安裝，或從 yt-dlp 自己的發行頁面下載。";
 "Library" = "資料庫";
 "Library Options" = "資料庫選項";
@@ -361,6 +366,7 @@
 "Makes the recording louder or quieter. Double-click the number to return to 0 dB." = "讓錄音更大聲或更小聲。連按兩下數字可恢復為 0 dB。";
 "Mapped by FFWD (Vivid)" = "由 FFWD 對應（鮮豔）";
 "Matroska and WebM" = "Matroska 與 WebM";
+"Maximize" = "最大化";
 "Medium" = "中";
 "Messages appear:" = "訊息顯示位置：";
 "Microphone" = "麥克風";
@@ -373,6 +379,8 @@
 "More Options" = "更多選項";
 "Most space for saved web videos" = "已儲存網頁影片的最大空間";
 "Move Back into the Player" = "移回播放器";
+"Move Playlist to the Left" = "將播放列表移到左側";
+"Move Playlist to the Right" = "將播放列表移到右側";
 "Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted." = "移動滑桿，播放中的影片會隨之改變。在「預設」或「鮮豔」下這會建立新的預設組合；在「鮮豔」中建立的組合會從鮮豔本身的數值開始（標準影片為 Gamma −8 與飽和度 影片 › 畫面」會列出這些預設組合，「下一個畫面模式」可依序切換。網頁影片、AirPlay、旋轉過的檔案、含內建字幕的檔案與螢幕截圖不會被調整。";
 "Move to New Window" = "移到新視窗";
 "Move to a Separate Window" = "移到獨立視窗";
@@ -491,6 +499,7 @@
 "Picture: Stretch" = "畫面：延展";
 "Pin Controls" = "固定控制項";
 "Pin Info" = "固定資訊";
+"Pin Playlist" = "釘選播放列表";
 "Pinch in or spread out" = "兩指向內捏合或向外撥開";
 "Place:" = "位置：";
 "Play" = "播放";
@@ -506,8 +515,12 @@
 "Playing" = "播放中";
 "Playlist" = "播放清單";
 "Playlist Hidden" = "播放清單已隱藏";
+"Playlist Pinned" = "播放列表已釘選";
 "Playlist Shown" = "播放清單已顯示";
+"Playlist Unpinned" = "播放列表已取消釘選";
 "Playlist and info" = "播放清單與資訊";
+"Playlist on the Left" = "播放列表在左側";
+"Playlist on the Right" = "播放列表在右側";
 "Playlists" = "播放清單";
 "Plays at 2× until the video is downloaded for faster speeds…" = "在影片下載完成前以 2× 播放，下載後即可使用更快的速度…";
 "Polish" = "波蘭語";
@@ -549,10 +562,15 @@
 "Release" = "發行版本";
 "Remove all files from the Library?" = "要從資料庫中移除所有檔案嗎？";
 "Remove from Library" = "從資料庫移除";
+"Remove from Playlist" = "從播放列表中移除";
 "Remove the selection, or the clip under the playhead (⌫)" = "移除選取範圍，或播放磁頭所在的片段（⌫）";
 "Rename" = "重新命名";
 "Rename Preset" = "重新命名預設組合";
 "Rename…" = "重新命名…";
+"Repeat" = "重複";
+"Repeat: All" = "重複：全部";
+"Repeat: Off" = "重複：關";
+"Repeat: One" = "重複：單一";
 "Replace the open video" = "取代打開的影片";
 "Reset Audio Delay" = "重設音訊延遲";
 "Reset Sliders" = "重設滑桿";
@@ -645,6 +663,9 @@
 "Show on the Left" = "顯示在左側";
 "Show on the Right" = "顯示在右側";
 "Show/Hide Subtitles" = "顯示／隱藏字幕";
+"Shuffle" = "隨機播放";
+"Shuffle Off" = "隨機播放：關";
+"Shuffle On" = "隨機播放：開";
 "Size" = "大小";
 "Size %@×" = "大小 %@×";
 "Size:" = "大小：";
@@ -655,6 +676,11 @@
 "Smaller" = "更小";
 "Smaller Subtitles" = "縮小字幕";
 "Smallest size" = "最小尺寸";
+"Sort" = "排序";
+"Sort (right-click: by file name or path)" = "排序（按右鍵：依檔名或路徑）";
+"Sort Playlist" = "排序播放列表";
+"Sorted A to Z" = "依 A 到 Z 排序";
+"Sorted Z to A" = "依 Z 到 A 排序";
 "Sound" = "聲音";
 "Sound from One App" = "單一 App 的聲音";
 "Sound: %@" = "聲音：%@";
@@ -767,6 +793,7 @@
 "Tick two or more to play on all of them" = "勾選兩個以上即可同時在這些裝置上播放";
 "Time left" = "剩餘時間";
 "Time left at this speed (click for total length)" = "以此速度計算的剩餘時間（點按可顯示總長度）";
+"Time left in the playlist at this speed" = "依此速度播放列表的剩餘時間";
 "Times the video's size" = "影片大小的倍數";
 "Title" = "標題";
 "Today's free subtitle downloads are used up. More are available tomorrow." = "今天的免費字幕下載次數已用完。明天可再下載。";
@@ -775,6 +802,7 @@
 "Top right" = "右上";
 "Total length" = "總長度";
 "Total length (click for time left)" = "總長度（點按可顯示剩餘時間）";
+"Total time %@" = "總時長 %@";
 "Track %d" = "軌道 %d";
 "Tracks" = "軌道";
 "Transport streams" = "傳輸串流";
@@ -795,6 +823,7 @@
 "Unmute" = "取消靜音";
 "Unpin Controls" = "取消固定控制項";
 "Unpin Info" = "取消固定資訊";
+"Unpin Playlist" = "取消釘選播放列表";
 "Until cleared" = "直到清除為止";
 "Up to %dp" = "最高 %dp";
 "Up to:" = "最高：";
@@ -830,7 +859,6 @@
 "When a video opens" = "影片打開時";
 "When a video that isn't in a playlist ends, the next one in its folder plays." = "不在播放清單中的影片播放結束後，會播放其資料夾中的下一部。";
 "While the window is open" = "視窗打開期間";
-"Whole Picture" = "完整畫面";
 "Whole picture" = "完整畫面";
 "Wider" = "更寬";
 "Width:" = "寬度：";
