@@ -1628,7 +1628,7 @@ final class PlayerView: NSView {
         videoHost.bounds = turned; videoHost.position = mid
         backend?.layer.frame = videoHost.bounds
         scrubLayer.bounds = turned; scrubLayer.position = mid
-        if pictureZoom > 1 { setPictureZoom(pictureZoom, pan: picturePan) } else if quarter != 0 { applyPictureZoom() }
+        if pictureZoom > 1 { setPictureZoom(pictureZoom, pan: picturePan) } else if quarter != 0 || flipH || flipV { applyPictureZoom() }
         applyVideoFit()
         soundArt.frame = bounds
         CATransaction.commit()
@@ -2876,7 +2876,7 @@ final class PlayerView: NSView {
     /// loop stays when it is the same file again (an audio-track change), not for another video.
     func carry(from old: PlayerView, loop: Bool) {
         controlsPinned = old.controlsPinned; infoPinned = old.infoPinned
-        if loop { abA = old.abA; abB = old.abB; aspect = old.aspect; quarter = old.quarter; turnBase = old.turnBase }      // reopened: the same video, so the same picture shape
+        if loop { abA = old.abA; abB = old.abB; aspect = old.aspect; quarter = old.quarter; turnBase = old.turnBase; flipH = old.flipH; flipV = old.flipV }      // reopened: the same video, so the same picture shape
     }
 
     private func applyChapterMarks() {
@@ -3252,6 +3252,9 @@ final class PlayerView: NSView {
             case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
             case .toggleSeekWave: item.state = SeekWave.on ? .on : .off; return canWave
             case .rotateRight, .rotateLeft: return backend != nil && videoSize.width > 0      // nothing to turn in a sound file
+            case .flipHorizontal, .flipVertical:
+                item.state = (c.action == .flipHorizontal ? flipH : flipV) ? .on : .off
+                return backend != nil && videoSize.width > 0
             case .windowScale: return backend != nil && videoSize.width > 0 && !inPiP && window?.styleMask.contains(.fullScreen) == false   // dimmed in full screen; the key says to leave it
             case .toggleAmbient, .toggleAmbientAll:
                 item.state = ambientOn() && (c.action == .toggleAmbientAll) == ambientEverywhere() ? .on : .off
@@ -3342,6 +3345,8 @@ final class PlayerView: NSView {
         case .zoomReset: if pictureZoom > 1.001 { setPictureZoom(1, pan: .zero) } else { flash(hud, L("Whole picture")) }
         case .cycleAspect: cycleAspect()
         case .rotateRight: rotate(by: 1)
+        case .flipHorizontal: flip(horizontal: true)
+        case .flipVertical: flip(horizontal: false)
         case .windowScale: setWindowScale(CGFloat(v), name: Shortcuts.title(.windowScale, Double(v)))
         case .toggleAmbient, .toggleAmbientAll:
             let fullAll = sc.action == .toggleAmbientAll && window?.styleMask.contains(.fullScreen) == true && !inPiP && videoSize.width > 0
@@ -3547,6 +3552,7 @@ final class PlayerView: NSView {
     private func applyPictureZoom() {
         var t = pictureZoom == 1 ? CATransform3DIdentity
             : CATransform3DConcat(CATransform3DMakeScale(pictureZoom, pictureZoom, 1), CATransform3DMakeTranslation(picturePan.x, picturePan.y, 0))
+        if flipH || flipV { t = CATransform3DConcat(CATransform3DMakeScale(flipH ? -1 : 1, flipV ? -1 : 1, 1), t) }   // a mirror of what is seen, before the zoom
         if quarter != 0 { t = CATransform3DConcat(CATransform3DMakeRotation(-CGFloat(quarter) * .pi / 2, 0, 0, 1), t) }   // the turn first, then the zoom on what is seen
         CATransaction.begin(); CATransaction.setDisableActions(true)
         videoHost.transform = t; scrubLayer.transform = t
@@ -3683,6 +3689,15 @@ final class PlayerView: NSView {
     /// `aspect`. `videoHost` and the scrub layer are turned whole (`layout`, `applyPictureZoom`), so everything inside them (the
     /// backend's layer, Fit/Fill/Stretch, a chosen ratio) works in the turned picture's own space; subtitles and controls stay upright.
     private(set) var quarter = 0
+    /// Video › Flip: mirrored left to right / top to bottom, as seen (after a turn); per playback like the turn.
+    private(set) var flipH = false, flipV = false
+    func flip(horizontal: Bool) {
+        if onAirPlayScreen { flash(hud, L("Rotation doesn't apply on AirPlay")); return }
+        guard backend != nil, videoSize.width > 0, videoSize.height > 0 else { return }
+        if horizontal { flipH.toggle() } else { flipV.toggle() }
+        CATransaction.begin(); CATransaction.setDisableActions(true); applyPictureZoom(); CATransaction.commit()
+        flash(hud, horizontal ? (flipH ? L("Flipped Horizontally") : L("Flip Horizontally: Off")) : (flipV ? L("Flipped Vertically") : L("Flip Vertically: Off")))
+    }
     /// The window turns about its middle and comes back to the same size and place after a full turn (owner, 2026-12-13:
     /// `fitWindow` kept the bottom edge and the width, so each turn moved it and a tall one shrank it for good). The size and
     /// middle are noted at the first turn and again whenever the window is not where the last turn left it (moved or resized).
@@ -3757,7 +3772,7 @@ final class PlayerView: NSView {
             else if let d = l as? AVSampleBufferDisplayLayer { if d.videoGravity != g { d.videoGravity = g } }
             else { l.sublayers?.forEach(set); return }
             // turned or zoomed, the scrub layer carries a transform: its size and position, never its frame
-            if (quarter != 0 || pictureZoom != 1), l === scrubLayer {
+            if (quarter != 0 || flipH || flipV || pictureZoom != 1), l === scrubLayer {
                 let bb = CGRect(origin: .zero, size: want.size), pos = CGPoint(x: self.bounds.midX, y: self.bounds.midY)     // as layout() puts it: the zoom and turn are in the transform
                 if l.bounds != bb { l.bounds = bb }; if l.position != pos { l.position = pos }
             }

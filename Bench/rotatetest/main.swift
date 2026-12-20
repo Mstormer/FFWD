@@ -36,6 +36,32 @@ for (n, path) in CommandLine.arguments.dropFirst(2).enumerated() {
     var mids: [String] = []
     for _ in 0..<8 { v.rotate(by: 1); spin(0.2); mids.append("\(Int(w.frame.midX - home.midX)),\(Int(w.frame.midY - home.midY)) \(Int(w.frame.width))×\(Int(w.frame.height))") }
     check(w.frame == home, "two full turns: the same frame again (\(mids.joined(separator: " | ")))")
+    // Video › Flip (owner 2026-12-20): left/right and top/bottom brightness swap, paused and playing
+    func halves(_ w: NSWindow) -> (l: Double, r: Double, t: Double, b: Double)? {
+        let cfg = SCStreamConfiguration(); cfg.width = Int(w.frame.width); cfg.height = Int(w.frame.height)
+        guard let img = capture(w, cfg), let d = img.dataProvider?.data, let p = CFDataGetBytePtr(d) else { return nil }
+        let bpr = img.bytesPerRow, W = img.width, H = img.height
+        func mean(_ xs: Range<Int>, _ ys: Range<Int>) -> Double {
+            var s = 0.0, n = 0.0
+            for y in stride(from: ys.lowerBound, to: ys.upperBound, by: 4) { for x in stride(from: xs.lowerBound, to: xs.upperBound, by: 4) { s += Double(p[y * bpr + x * 4 + 1]); n += 1 } }
+            return s / max(n, 1)
+        }
+        let m = H / 5   // leave out the control bar's strip
+        return (mean(W / 10..<W * 4 / 10, m..<H - m), mean(W * 6 / 10..<W * 9 / 10, m..<H - m), mean(W / 10..<W * 9 / 10, m..<H / 2 - 10), mean(W / 10..<W * 9 / 10, H / 2 + 10..<H - m))
+    }
+    for paused in [false, true] {
+        if paused { v.togglePlay(); spin(4.0) }
+        if let a = halves(w) {
+            v.flip(horizontal: true); spin(0.4)
+            if let b = halves(w) { check(abs(a.l - b.r) < 12 && abs(a.r - b.l) < 12, "clip \(n) flip horizontally\(paused ? " paused" : ""): left \(Int(a.l))/right \(Int(a.r)) → \(Int(b.l))/\(Int(b.r))") }
+            shot(w, "flip-\(n)-h\(paused ? "-paused" : "")")
+            v.flip(horizontal: true); v.flip(horizontal: false); spin(0.4)
+            if let c = halves(w) { check(abs(a.t - c.b) < 12 && abs(a.b - c.t) < 12, "clip \(n) flip vertically\(paused ? " paused" : ""): top \(Int(a.t))/bottom \(Int(a.b)) → \(Int(c.t))/\(Int(c.b))") }
+            v.flip(horizontal: false); spin(0.4)
+            check(!v.flipH && !v.flipV, "flips off again")
+        }
+        if paused { v.togglePlay(); spin(0.5) }
+    }
     obs.forEach { NotificationCenter.default.removeObserver($0) }
     v.teardown(); wc.close()
 }

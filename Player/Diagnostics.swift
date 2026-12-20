@@ -93,9 +93,13 @@ enum Diagnostics {
         let fm = FileManager.default
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         var text = header()
-        func add(_ title: String, _ url: URL, limit: Int = 200_000) {
+        // a hang or crash record holds the threads first and a long list of loaded libraries last: keep the start and drop
+        // the list (issue 19's report kept only the end, the library list, and lost every stack); a trace keeps its newest end
+        func add(_ title: String, _ url: URL, limit: Int = 200_000, newest: Bool = false) {
             guard let d = try? Data(contentsOf: url) else { return }
-            text += "\n===== \(title): \(url.lastPathComponent) =====\n" + String(decoding: d.suffix(limit), as: UTF8.self) + "\n"
+            var s = String(decoding: newest ? d.suffix(limit) : d.prefix(limit), as: UTF8.self)
+            if !newest, let r = s.range(of: "\nBinary Images") { s = String(s[..<r.lowerBound]) + "\n(loaded libraries left out)" }
+            text += "\n===== \(title): \(url.lastPathComponent) =====\n" + s + "\n"
         }
         let own = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !$0.hasPrefix("report-") }.sorted(by: >)
         text += video + AudioReport.text()
@@ -107,7 +111,7 @@ enum Diagnostics {
             .filter { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) > since }
             .sorted { $0.lastPathComponent > $1.lastPathComponent }.prefix(5)
         theirs.forEach { add("macOS report", $0) }
-        if let t = UserDefaults.standard.string(forKey: "trace") { add("Trace log", URL(fileURLWithPath: t), limit: 500_000) }
+        if let t = UserDefaults.standard.string(forKey: "trace") { add("Trace log", URL(fileURLWithPath: t), limit: 500_000, newest: true) }
         if own.isEmpty && theirs.isEmpty { text += "\nNo hangs, quit problems or crashes recorded.\n" }
         let out = folder.appendingPathComponent("report-\(stamp()).txt")
         guard (try? text.write(to: out, atomically: true, encoding: .utf8)) != nil else { return nil }

@@ -518,7 +518,9 @@ final class NativePlayback: Playback {
             if let r = rates.first(where: { abs(measured - $0) / $0 < 0.0002 }) { step = Double(index.timescale) / r }
         }
         grid = cfr ? (first, step) : nil
-        fps = cfr ? Double(index.timescale) / step : 1 / max(index.frameDuration, 0.001)
+        // an uneven file: the average spacing, not the longest gap (issue 19: one 133 ms gap made a 30 fps MP4 count as 7.5 fps,
+        // so only 4 pictures were kept ready and refilled every 0.27 s, and about half reached the screen late)
+        fps = step > 0 ? Double(index.timescale) / step : 1 / max(index.frameDuration, 0.001)
         display.videoGravity = .resizeAspect; display.allowHDR()
         sync.addRenderer(display.sampleBufferRenderer)
         sound = source.flatMap { SyncedAudio(source: $0, sync: sync) }

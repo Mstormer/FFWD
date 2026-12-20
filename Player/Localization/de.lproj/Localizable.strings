@@ -259,6 +259,13 @@
 "Fit, Fill or Stretch" = "Einpassen, Füllen oder Strecken";
 "Flash and RealMedia" = "Flash und RealMedia";
 "Flick is now FFWD" = "Flick heißt jetzt FFWD";
+"Flip" = "Spiegeln";
+"Flip Horizontally" = "Horizontal spiegeln";
+"Flip Horizontally: Off" = "Horizontal spiegeln: Aus";
+"Flip Vertically" = "Vertikal spiegeln";
+"Flip Vertically: Off" = "Vertikal spiegeln: Aus";
+"Flipped Horizontally" = "Horizontal gespiegelt";
+"Flipped Vertically" = "Vertikal gespiegelt";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "Für Aufnahmen über die Lautsprecher: Wo du einen Teil der Mac-Spur löschst, wird dieser Ton so weit wie möglich auch aus der Mikrofonspur entfernt. Eine Stimme, die darüber spricht, kann dünner klingen. Mit Kopfhörern nicht nötig.";
 "Format" = "Format";
 "Format:" = "Format:";

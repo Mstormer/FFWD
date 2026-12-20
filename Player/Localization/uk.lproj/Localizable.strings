@@ -259,6 +259,13 @@
 "Fit, Fill or Stretch" = "Вписати, заповнити або розтягнути";
 "Flash and RealMedia" = "Flash і RealMedia";
 "Flick is now FFWD" = "Flick тепер FFWD";
+"Flip" = "Віддзеркалити";
+"Flip Horizontally" = "Віддзеркалити горизонтально";
+"Flip Horizontally: Off" = "Горизонтальне віддзеркалення: вимк.";
+"Flip Vertically" = "Віддзеркалити вертикально";
+"Flip Vertically: Off" = "Вертикальне віддзеркалення: вимк.";
+"Flipped Horizontally" = "Віддзеркалено горизонтально";
+"Flipped Vertically" = "Віддзеркалено вертикально";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "Для записів, зроблених через динаміки: коли ви видаляєте частину доріжки Mac, цей звук також, наскільки можливо, видаляється з доріжки мікрофона. Це може послабити голос, що лунає поверх нього. З навушниками не потрібно.";
 "Format" = "Формат";
 "Format:" = "Формат:";

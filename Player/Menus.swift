@@ -181,7 +181,10 @@ enum MainMenu {
                   { add(aspect, rows(.customAspect)) },
                   { add(aspect, rows(.cycleAspect)) },
               ]) },
-            { add(video, rows(.rotateRight, .rotateLeft)) },
+            { add(video, rows(.rotateRight, .rotateLeft))
+              // Flip › Horizontally / Vertically (owner 2026-12-20); the items keep their full titles for the shortcut table
+              let flipItem = NSMenuItem(title: L("Flip"), action: nil, keyEquivalent: ""), flip = NSMenu(title: "Flip")
+              flipItem.submenu = flip; add(flip, rows(.flipHorizontal, .flipVertical)); video.addItem(flipItem) },
             { dynamic(video, "Picture")                             // Default, Vivid and the presets, ticked; Next Picture Mode is the table's row
               add(video, rows(.toggleHDRMode, .togglePictureControls)) },
             { dynamic(video, "Stream Quality") },

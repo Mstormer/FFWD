@@ -30,6 +30,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case toggleAmbientAll                       // ⇧` (typed as ~): the same over every screen (owner 2026-12-17)
     case togglePictureControls                  // ⌥H: the picture sliders over the video (a user, 2026-12-20)
     case toggleSecondSubtitles                  // ⇧C: the second subtitle track on and off, as C the first (owner 2026-12-19)
+    case flipHorizontal, flipVertical           // Video › Flip: the picture mirrored (owner 2026-12-20)
 
     var title: String {
         switch self {
@@ -65,6 +66,8 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .splitRecording: return "Split recording"
         case .checkForUpdates: return "Check for updates"
         case .showLibrary: return "Library"
+        case .flipHorizontal: return "Flip horizontally"
+        case .flipVertical: return "Flip vertically"
         case .rotateRight: return "Rotate clockwise"
         case .rotateLeft: return "Rotate counterclockwise"
         case .windowScale: return "Window size (× the video)"
@@ -167,6 +170,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     var addedInLibrary: Bool { self == .showLibrary }
     /// Video › Rotate Clockwise / Counterclockwise (the migration to version 17 adds them).
     var addedInRotate: Bool { self == .rotateRight || self == .rotateLeft }
+    var addedInFlip: Bool { self == .flipHorizontal || self == .flipVertical }
     /// Subtitles › Search Online Subtitles… again (the migration to version 18 adds it; 0.4.10 to 0.5.5 dropped its rows).
     var addedInOnlineSubs: Bool { self == .searchSubtitles }
     /// View › Actual, Double and Half Size (the migration to version 19 adds them).
@@ -186,7 +190,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         ("Subtitles", [.toggleSubtitles, .toggleSecondSubtitles, .cycleSubtitles, .addSubtitleFile, .searchSubtitles, .subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize,
                        .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay]),
         ("Picture and window", [.toggleFullScreen, .toggleAmbient, .toggleAmbientAll, .windowScale, .zoomIn, .zoomOut, .zoomReset, .videoFit, .cycleAspect, .setAspect, .customAspect, .resetAspect,
-                                .rotateRight, .rotateLeft, .toggleHDRMode, .togglePictureControls, .pictureInPicture, .airPlay]),
+                                .rotateRight, .rotateLeft, .flipHorizontal, .flipVertical, .toggleHDRMode, .togglePictureControls, .pictureInPicture, .airPlay]),
         ("Panels", [.toggleController, .pinControlBar, .toggleInfo, .pinInfo, .togglePlaylist, .showLibrary, .toggleSeekWave]),
         ("File", [.openFile, .openMostRecent, .openURL, .closeWindow, .screenshot, .saveWebVideo, .editAudio, .exportAudio, .newRecording, .checkForUpdates, .showHelp]),
         ("Audio recorder", [.trimRecording, .splitRecording]),
@@ -307,7 +311,7 @@ final class Shortcuts {
             row(.toggleSecondSubtitles, "c", shift), row(.cycleSubtitles, ""), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
             row(.showLibrary, "l", cmd),
-            row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift),       // QuickTime Player's keys
+            row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift), row(.flipHorizontal, ""), row(.flipVertical, ""),       // QuickTime Player's keys
             row(.windowScale, "1", cmd, 1), row(.windowScale, "2", cmd, 2), row(.windowScale, "3", cmd, 0.5),    // owner 2026-12-17
             row(.toggleAmbient, "`"), row(.toggleAmbientAll, "~"),                                                                         // owner 2026-12-17, as in the browser extension
         ]
@@ -332,7 +336,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 22
+    private static let currentVersion = 23
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -425,6 +429,8 @@ final class Shortcuts {
                 merged.removeAll { $0.action == .togglePictureControls && $0.key.isEmpty }
                 Shortcuts.addNewCommands(to: &merged) { $0.addedInPictureControls }
             }
+            // Version 23 (owner 2026-12-20): Flip Horizontally and Vertically, added once with no key
+            step(23) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInFlip } }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
@@ -552,6 +558,8 @@ final class Shortcuts {
         case .resetAspect: return L("Default Aspect Ratio")
         case .checkForUpdates: return L("Check for Updates…")
         case .showLibrary: return L("Library")
+        case .flipHorizontal: return L("Flip Horizontally")
+        case .flipVertical: return L("Flip Vertically")
         case .rotateRight: return L("Rotate Clockwise")
         case .rotateLeft: return L("Rotate Counterclockwise")
         case .toggleAmbient: return L("Ambient Mode")

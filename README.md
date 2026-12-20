@@ -84,7 +84,7 @@ To build it yourself:
 - **Library:** ⌘L keeps a saved list of videos in a drawer beside the player or a window of its own. Search, sort, resume, play in order.
 - **Default app:** Settings › General makes FFWD the app for each group of file types, and Restore puts the old app back.
 - **Updates:** checked automatically, never during playback. Nothing installs without asking, and every update is signature-checked.
-- **Rotate:** ⇧⌘R and ⇧⌘L turn the picture a quarter at a time.
+- **Rotate and flip:** ⇧⌘R and ⇧⌘L turn the picture a quarter at a time; Video › Flip mirrors it horizontally or vertically.
 - **Audio files:** cover art, a waveform seek bar, and File › Edit Audio… (⌘E) to trim, split and set volume, always on a copy.
 - **Audio recording:** ⇧⌘N records the microphone, the Mac's sound, or both. Trim, split, save as M4A, MP3, Ogg or WAV.
 - **Onboarding:** a short tour the first time FFWD opens; Help › Onboarding shows it again.

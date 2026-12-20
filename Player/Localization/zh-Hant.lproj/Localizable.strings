@@ -259,6 +259,13 @@
 "Fit, Fill or Stretch" = "適合、填滿或延展";
 "Flash and RealMedia" = "Flash 與 RealMedia";
 "Flick is now FFWD" = "Flick 現已更名為 FFWD";
+"Flip" = "翻轉";
+"Flip Horizontally" = "水平翻轉";
+"Flip Horizontally: Off" = "水平翻轉：關";
+"Flip Vertically" = "垂直翻轉";
+"Flip Vertically: Off" = "垂直翻轉：關";
+"Flipped Horizontally" = "已水平翻轉";
+"Flipped Vertically" = "已垂直翻轉";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "適用於透過喇叭錄製的內容：刪除 Mac 音軌的某一部分時，該聲音也會盡可能從麥克風軌中移除。這可能會讓同時說話的人聲變得稀薄。使用耳機時不需要。";
 "Format" = "格式";
 "Format:" = "格式：";

@@ -259,6 +259,13 @@
 "Fit, Fill or Stretch" = "フィット、フィル、ストレッチ";
 "Flash and RealMedia" = "FlashとRealMedia";
 "Flick is now FFWD" = "Flick は FFWD になりました";
+"Flip" = "反転";
+"Flip Horizontally" = "左右反転";
+"Flip Horizontally: Off" = "左右反転：オフ";
+"Flip Vertically" = "上下反転";
+"Flip Vertically: Off" = "上下反転：オフ";
+"Flipped Horizontally" = "左右反転しました";
+"Flipped Vertically" = "上下反転しました";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "スピーカーで鳴らしながら録音した場合用: Mac のトラックの一部を削除すると、その音をマイクのトラックからもできる限り取り除きます。その上で話している声が薄くなることがあります。ヘッドフォン使用時は不要です。";
 "Format" = "フォーマット";
 "Format:" = "フォーマット:";
