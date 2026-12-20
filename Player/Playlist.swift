@@ -277,7 +277,7 @@ final class PlaylistRow: NSTableCellView {
 }
 
 /// Where each video was left, so it opens there again. Keyed by path and size (a replaced file starts
-/// over); the oldest entries go past 2,000. Playback › Clear Playback Cache forgets them all.
+/// over); the oldest entries go past 2,000. FFWD › Clear Playback Cache forgets them all.
 enum PlaybackMemory {
     private static let key = "positions"
     private static let limit = 2000

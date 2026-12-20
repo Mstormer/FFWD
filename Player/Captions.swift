@@ -244,6 +244,37 @@ enum SubtitlePosition {
     }
 }
 
+/// A second subtitle track at once (owner, 2026-12-19: for language learners, as IINA has). Where it sits: `place` 0 above
+/// the first (a `gap` in points from the first's top; with no first line up it keeps the place a one-line first would
+/// leave, so it doesn't jump), 1 at the top of the picture (mirroring the first's distance from the bottom, so the
+/// position drag moves both). `size` is a share of the first's size, 50…100 %. Changes post `SubtitleSize.changed`.
+enum SecondSubtitle {
+    static let placeKey = "secondSubtitlePlace", gapKey = "secondSubtitleGap", sizeKey = "secondSubtitleSize"
+    static let standardGap: CGFloat = 6, standardSize: CGFloat = 85
+    private static let ud = UserDefaults.standard
+    private static func post() { NotificationCenter.default.post(name: SubtitleSize.changed, object: nil) }
+    /// 0 stacked at the bottom, second above the first; 1 second at the top of the picture; 2 stacked, second below the first.
+    enum Place: Int { case above = 0, top = 1, below = 2 }
+    static var place: Place { get { Place(rawValue: ud.integer(forKey: placeKey)) ?? .above } set { ud.set(newValue.rawValue, forKey: placeKey); post() } }
+    static var onTop: Bool { place == .top }
+    static var gap: CGFloat {
+        get { ud.object(forKey: gapKey) == nil ? standardGap : min(60, max(0, CGFloat(ud.double(forKey: gapKey)))) }
+        set { guard abs(newValue - gap) > 0.001 else { return }; ud.set(Double(newValue), forKey: gapKey); post() }
+    }
+    static var size: CGFloat {
+        get { ud.object(forKey: sizeKey) == nil ? standardSize : min(100, max(50, CGFloat(ud.double(forKey: sizeKey)))) }
+        set { guard abs(newValue - size) > 0.001 else { return }; ud.set(Double(newValue), forKey: sizeKey); post() }
+    }
+    /// How much of the picture's width subtitles may take, both tracks (40…100 %, default 84; key `subtitleWidth`).
+    static let widthKey = "subtitleWidth", standardWidth: CGFloat = 84
+    static var width: CGFloat {
+        get { ud.object(forKey: widthKey) == nil ? standardWidth : min(100, max(40, CGFloat(ud.double(forKey: widthKey)))) }
+        set { guard abs(newValue - width) > 0.001 else { return }; ud.set(Double(newValue), forKey: widthKey); post() }
+    }
+    static var isDefault: Bool { place == .above && gap == standardGap && size == standardSize && width == standardWidth }
+    static func reset() { for k in [placeKey, gapKey, sizeKey, widthKey] { ud.removeObject(forKey: k) } }
+}
+
 /// Draws cue text over the video using the user's system caption style
 /// (System Settings › Accessibility › Captions).
 final class CaptionOverlay: NSView {
@@ -261,6 +292,22 @@ final class CaptionOverlay: NSView {
     /// What is on screen now (harnesses).
     var shownText: String { shown == "\u{0}" ? "" : shown }
     private var textBackground: NSColor?
+    /// The second track's overlay: drawn smaller and placed against `first` (see `SecondSubtitle`).
+    var secondary = false
+    weak var first: CaptionOverlay?
+    weak var follower: CaptionOverlay?
+    /// The first's text top in this view's space, or where a one-line first would end when none is up.
+    /// Its text's height at this width, or 0 with nothing up (the first stacks above it in `.below`).
+    fileprivate var stackHeight: CGFloat {
+        guard !shownText.isEmpty, !label.isHidden, !isHidden else { return 0 }
+        let maxW = bounds.width * SecondSubtitle.width / 100
+        label.preferredMaxLayoutWidth = maxW
+        return label.sizeThatFits(NSSize(width: maxW, height: .greatestFiniteMagnitude)).height
+    }
+    fileprivate var anchorTop: CGFloat {
+        let base = SubtitlePosition.lift(in: bounds.height)
+        return shownText.isEmpty || label.isHidden ? base + ceil(fontSize * 1.25) : label.frame.maxY
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -293,7 +340,8 @@ final class CaptionOverlay: NSView {
         cues = c
         var m = -Double.infinity
         reach = c.map { m = max(m, $0.end); return m }
-        shown = "\u{0}"; isHidden = c.isEmpty
+        shown = "\u{0}"; isHidden = c.isEmpty; if c.isEmpty { label.stringValue = ""; label.isHidden = true; outlineLabel.isHidden = true; backdrop.isHidden = true }
+        follower?.needsLayout = true
         picShown = nil; picInfo = nil; picLayer.contents = nil; picLayer.isHidden = true
     }
 
@@ -302,7 +350,7 @@ final class CaptionOverlay: NSView {
 
     var fontSizeForTest: CGFloat { fontSize }
     /// Never under 10 pt, macOS's smallest text size, whatever the size steps make of it (50 % in a small window gave 6.5 pt).
-    private var fontSize: CGFloat { max(10, max(13, bounds.height * 0.029) * MACaptionAppearanceGetRelativeCharacterSize(.user, nil) * SubtitleSize.scale) }
+    private var fontSize: CGFloat { max(10, max(13, bounds.height * 0.029) * MACaptionAppearanceGetRelativeCharacterSize(.user, nil) * SubtitleSize.scale * (secondary ? SecondSubtitle.size / 100 : 1)) }
 
     private func applyStyle() {
         let fg = MACaptionAppearanceCopyForegroundColor(.user, nil).takeRetainedValue()
@@ -358,6 +406,7 @@ final class CaptionOverlay: NSView {
         backdrop.isHidden = text.isEmpty
         if !text.isEmpty { NSAccessibility.post(element: label, notification: .valueChanged) }
         needsLayout = true
+        follower?.needsLayout = true; first?.needsLayout = true
     }
 
     private func showPicture(_ p: (PicSubDecoder, Int)?) {
@@ -400,19 +449,32 @@ final class CaptionOverlay: NSView {
         }
         label.shadow = outline.isEmpty ? label.shadow : nil
     }
+    var textFrameForTest: CGRect? { label.isHidden || shownText.isEmpty ? nil : label.frame }
     var attributedForTest: NSAttributedString { outlineLabel.isHidden ? label.attributedStringValue : outlineLabel.attributedStringValue }
+
+    /// The box behind the first's text reaches 6 pt above it; the gap counts from the box when one is drawn.
+    fileprivate var backdropPad: CGFloat { (backdrop.layer?.backgroundColor?.alpha ?? 0) > 0 ? 12 : 0 }
 
     override func layout() {
         super.layout()
         let old = label.font?.pointSize
         label.font = label.font.map { NSFont(descriptor: $0.fontDescriptor, size: fontSize) ?? $0 }
         if old != label.font?.pointSize, !shownText.isEmpty { render(shownText) }    // the outline is a share of the font size
-        let maxW = bounds.width * 0.84
+        let maxW = bounds.width * SecondSubtitle.width / 100
         label.preferredMaxLayoutWidth = maxW
         let size = label.sizeThatFits(NSSize(width: maxW, height: .greatestFiniteMagnitude))
         let w = min(maxW, size.width), h = size.height
         // Sit above the control bar; captions stay readable whether controls are up or not.
-        label.frame = NSRect(x: bounds.midX - w / 2, y: SubtitlePosition.lift(in: bounds.height), width: w, height: h)
+        var y = SubtitlePosition.lift(in: bounds.height)
+        if !secondary, SecondSubtitle.place == .below, let f = follower, f.stackHeight > 0 {
+            y += f.stackHeight + SecondSubtitle.gap + backdropPad              // the second sits where the first would; the first above it
+        }
+        if secondary && SecondSubtitle.place == .below {
+        } else if secondary {
+            if SecondSubtitle.onTop { y = bounds.height - y - h }     // the HUD badge moves to the top edge meanwhile (PlayerView.layout)
+            else { first?.layoutSubtreeIfNeeded(); y = (first?.anchorTop ?? y) + SecondSubtitle.gap + (first?.backdropPad ?? 0) }
+        }
+        label.frame = NSRect(x: bounds.midX - w / 2, y: y, width: w, height: h)
         backdrop.frame = label.frame.insetBy(dx: -12, dy: -6)
         outlineLabel.preferredMaxLayoutWidth = label.preferredMaxLayoutWidth; outlineLabel.frame = label.frame
         placePicture()

@@ -185,6 +185,7 @@ enum MKVCodecs {
 
     /// Audio the system decoders handle. `isPCM` tells the feeder to build sample buffers per frame.
     static func audioFormat(_ t: MKVFile.Track) -> (CMAudioFormatDescription, isPCM: Bool)? {
+        if t.encoded { return nil }                       // stored compressed: FFmpeg's audio path undoes it
         guard (1...64).contains(t.channels), (0...64).contains(t.bitDepth) else { return nil }   // untrusted counts would trap in UInt32()
         var asbd = AudioStreamBasicDescription()
         asbd.mSampleRate = t.sampleRate

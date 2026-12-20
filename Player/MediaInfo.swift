@@ -332,8 +332,8 @@ struct MediaInfo {
     private static func fromFFmpeg(_ url: URL) -> (MediaInfo, Double, String) {
         var info = MediaInfo()
         var c: UnsafeMutablePointer<AVFormatContext>?
-        guard avformat_open_input(&c, url.path, nil, nil) >= 0, let ctx = c else { return (info, 0, url.pathExtension.uppercased()) }
-        defer { avformat_close_input(&c) }
+        guard FFOpen.open(&c, url) >= 0, let ctx = c else { return (info, 0, url.pathExtension.uppercased()) }
+        defer { FFOpen.close(&c) }
         avformat_find_stream_info(ctx, nil)
         let container = ctx.pointee.iformat.map { String(cString: $0.pointee.long_name) } ?? url.pathExtension.uppercased()
         let duration = ctx.pointee.duration > 0 ? Double(ctx.pointee.duration) / Double(AV_TIME_BASE) : 0
@@ -376,8 +376,8 @@ struct MediaInfo {
         if (try? await a.load(.isPlayable)) == true, let d = try? await a.load(.duration).seconds, d > 0 { return d }
         return await Task.detached {
             var c: UnsafeMutablePointer<AVFormatContext>?
-            guard avformat_open_input(&c, url.path, nil, nil) >= 0, let ctx = c else { return nil }
-            defer { avformat_close_input(&c) }
+            guard FFOpen.open(&c, url) >= 0, let ctx = c else { return nil }
+            defer { FFOpen.close(&c) }
             if ctx.pointee.duration <= 0 { avformat_find_stream_info(ctx, nil) }
             return ctx.pointee.duration > 0 ? Double(ctx.pointee.duration) / Double(AV_TIME_BASE) : nil
         }.value

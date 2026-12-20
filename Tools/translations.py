@@ -247,6 +247,15 @@ from tr_b import MORE as _B
 for _k, _vals in {**_A, **_B}.items():
     for _code, _v in zip(["de","fr","es","it","pt-BR","ja","ko","zh-Hans"], _vals): T[_code][_k] = _v
 
+# 2026-12-20 pass (UI added since, and the Help window): Tools/tr_new/<code>.json, {English: translation}
+import json, glob
+for _f in glob.glob(os.path.join(os.path.dirname(__file__), "tr_new", "*.json")):
+    _c = os.path.basename(_f)[:-5]
+    if _c not in ("missing", "all"): T.setdefault(_c, {})
+for _code in list(T):
+    _f = os.path.join(os.path.dirname(__file__), "tr_new", _code + ".json")
+    if os.path.exists(_f): T[_code].update(json.load(open(_f)))
+
 for code, tab in T.items():
     d = os.path.join(root, code + ".lproj"); os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "Localizable.strings"), "w") as o:
@@ -254,12 +263,12 @@ for code, tab in T.items():
         for k in keys:
             v = tab.get(k)
             if v is None: continue
-            o.write('"%s" = "%s";\n' % (k.replace('"', '\\"'), v.replace('"', '\\"')))
+            o.write('"%s" = "%s";\n' % (k, re.sub(r'(?<!\\)"', '\\"', v)))
 print(len(keys), "keys;", ", ".join(sorted(T)))
 missing = [k for k in keys if any(k not in t for t in T.values())]
 print("keys not in tables:", missing)
 # format specifiers must match
 for code, tab in T.items():
     for k, v in tab.items():
-        a = sorted(re.findall(r"%[@gd]", k)); b = sorted(re.findall(r"%[@gd]", v))
+        a = sorted(re.findall(r"%(?:\d\$)?[@gd]|%%", k)); b = sorted(re.findall(r"%(?:\d\$)?[@gd]|%%", v))
         if a != b and not (k == "%g Minute%@" or k == "%g Second%@"): print("FORMAT MISMATCH", code, k, v)

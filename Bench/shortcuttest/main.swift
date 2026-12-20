@@ -151,13 +151,13 @@ func menuItems(_ title: String) -> [NSMenuItem] {
     guard let top = NSApp.mainMenu!.items.first(where: { $0.submenu?.title == title }), let sub = top.submenu else { return [] }
     return flat(sub)
 }
-for t in ["File", "View", "Playback", "Help"] {
+for t in ["File", "View", "Playback", "Video", "Audio", "Subtitles", "Help"] {
     print("--", t)
     for i in menuItems(t) where !i.isSeparatorItem { print("   ", i.title, i.keyEquivalent.isEmpty ? "" : "[\(i.keyEquivalentModifierMask.glyphs)\(i.keyEquivalent)]") }
 }
 // Search Online Subtitles… (table version 18): a row in the table, but no menu item and no Settings row in a build without FFWD's key
 check(Shortcuts.shared.items.contains { $0.action == .searchSubtitles }, "the table has a Search Online Subtitles row (version 18)")
-check(!OpenSubtitles.enabled && !menuItems("File").contains { $0.title == "Search Online Subtitles…" } && !ShortcutAction.listed.contains(.searchSubtitles),
+check(!OpenSubtitles.enabled && !menuItems("Subtitles").contains { $0.title == "Search Online Subtitles…" } && !ShortcutAction.listed.contains(.searchSubtitles),
       "with no OpenSubtitles key there is no Search Online Subtitles… item or Settings row")
 do {   // version 18 where ⇧⌘D is already the user's: the row comes with no key
     let sc = NSEvent.ModifierFlags([.shift, .command]).rawValue
@@ -166,7 +166,7 @@ do {   // version 18 where ⇧⌘D is already the user's: the row comes with no 
     check(t.count == 2 && t[1].action == .searchSubtitles && t[1].key.isEmpty && t[0].key == "d", "version 18 adds Search Online Subtitles with no key where ⇧⌘D is taken")
     OpenSubtitles.keyOverride = "shortcuttest"
     NSApp.mainMenu = MainMenu.build(app)
-    let it = menuItems("File").first { $0.title == "Search Online Subtitles…" }
+    let it = menuItems("Subtitles").first { $0.title == "Search Online Subtitles…" }
     let row = Shortcuts.shared.items.first { $0.action == .searchSubtitles }
     check(it != nil && it?.keyEquivalent == row?.key && (row?.key != "d" || it?.keyEquivalentModifierMask == [.shift, .command]),
           "with a key, File › Search Online Subtitles… is in the menu on its row's key (\(row?.key ?? "nil"))")
@@ -180,9 +180,9 @@ check(menuItems("File").contains { $0.title == "Open…" && $0.keyEquivalent == 
 check(["x", "c", "v", "a"].allSatisfy { Shortcuts.isReserved($0, NSEvent.ModifierFlags.command.rawValue) }, "the key recorder refuses ⌘X, ⌘C, ⌘V and ⌘A (the Edit menu owns them)")
 check(ShortcutAction.listed.filter { $0.addedIn040 }.allSatisfy { a in Shortcuts.shared.items.contains { $0.action == a } },
       "every 0.4.0 command has a row in the table, with its key or (where the user's own key was in the way) none")
-check(["Default Aspect Ratio", "Custom Aspect Ratio…", "Next Aspect Ratio"].allSatisfy { t in menuItems("View").contains { $0.title == t } } && AspectRatio.presets.allSatisfy { p in menuItems("View").contains { $0.title == p.name } },
+check(["Default Aspect Ratio", "Custom Aspect Ratio…", "Next Aspect Ratio"].allSatisfy { t in menuItems("Video").contains { $0.title == t } } && AspectRatio.presets.allSatisfy { p in menuItems("Video").contains { $0.title == p.name } },
       "View › Aspect Ratio lists Default, every preset, Custom… and Next")
-check(Shortcuts.shared.items.first { $0.action == .cycleAspect }.map { $0.key == "e" || $0.key.isEmpty } == true && menuItems("View").first { $0.title == "Next Aspect Ratio" }.map { $0.keyEquivalent == "e" || $0.keyEquivalent.isEmpty } == true, "Next Aspect Ratio is on E (or has no key where the owner's own row held it)")
+check(Shortcuts.shared.items.first { $0.action == .cycleAspect }.map { $0.key == "e" || $0.key.isEmpty } == true && menuItems("Video").first { $0.title == "Next Aspect Ratio" }.map { $0.keyEquivalent == "e" || $0.keyEquivalent.isEmpty } == true, "Next Aspect Ratio is on E (or has no key where the owner's own row held it)")
 do {   // the Edit menu has the standard text commands, so ⌘V pastes into the Open URL field, the subtitle search and the key fields
     for (t, k, sel) in [("Cut", "x", #selector(NSText.cut(_:))), ("Copy", "c", #selector(NSText.copy(_:))), ("Paste", "v", #selector(NSText.paste(_:))), ("Select All", "a", #selector(NSText.selectAll(_:)))] {
         check(menuItems("Edit").contains { $0.title == t && $0.keyEquivalent == k && $0.keyEquivalentModifierMask == .command && $0.action == sel && $0.target == nil }, "Edit › \(t) is on ⌘\(k.uppercased()), sent to whatever has focus")
@@ -202,22 +202,22 @@ do {   // the Edit menu has the standard text commands, so ⌘V pastes into the 
 }
 if (ud.object(forKey: "old-table-marker") as? Int) == nil {
     check(menuItems("File").contains { $0.title == "Open URL…" && $0.keyEquivalent == "u" && $0.keyEquivalentModifierMask == .command }, "Open URL… is in the File menu on ⌘U")
-    check(!menuItems("File").contains { $0.title == "Search Online Subtitles…" }, "Search Online Subtitles… is gone from the File menu")
+    check(!menuItems("Subtitles").contains { $0.title == "Search Online Subtitles…" }, "Search Online Subtitles… is gone from the File menu")
     check(menuItems("Playback").contains { $0.title == "Loop" && $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .shift }, "Loop is in the Playback menu on ⇧L")
     check(menuItems("Playback").contains { $0.title == "Set Loop Start (A)" && $0.keyEquivalent == "a" }, "the A-B loop item is in the Playback menu on ⇧A")
     check(menuItems("View").contains { $0.title == "Enter Picture in Picture" }, "Picture in Picture is in the View menu")
     check(menuItems("View").contains { $0.title == "AirPlay…" }, "AirPlay… is in the View menu")
     let fs = menuItems("View").filter { $0.title == "Enter Full Screen" }
     check(fs.count == 2 && fs.filter { !$0.isHidden }.count == 1 && fs.filter { $0.isHidden }.allSatisfy { $0.allowsKeyEquivalentWhenHidden && !$0.keyEquivalent.isEmpty }, "Full Screen is listed once; its second key is a hidden item that still works (\(fs.count) items)")
-    let titles = ["View", "Playback", "File"].flatMap { menuItems($0) }.filter { !$0.isHidden && !$0.isSeparatorItem && !$0.hasSubmenu }.map(\.title)
+    let titles = ["View", "Playback", "File", "Video", "Audio", "Subtitles"].flatMap { menuItems($0) }.filter { !$0.isHidden && !$0.isSeparatorItem && !$0.hasSubmenu }.map(\.title)
     check(Set(titles).count == titles.count, "no command is listed twice in a menu (\(titles.filter { t in titles.filter { $0 == t }.count > 1 }))")
-    check(menuItems("Playback").contains { $0.title == "Next Audio Track" && $0.keyEquivalent == "b" }, "Next Audio Track is in the Playback menu on B")
-    check(menuItems("Playback").contains { $0.title == "Audio Later by 0.1 Seconds" && $0.keyEquivalent == "k" }, "Audio Later is on K")
-    check(menuItems("Playback").contains { $0.title == "Audio Earlier by 0.1 Seconds" && $0.keyEquivalent == "j" }, "Audio Earlier is on J")
+    check(menuItems("Audio").contains { $0.title == "Next Audio Track" && $0.keyEquivalent == "b" }, "Next Audio Track is in the Playback menu on B")
+    check(menuItems("Audio").contains { $0.title == "Audio Later by 0.1 Seconds" && $0.keyEquivalent == "k" }, "Audio Later is on K")
+    check(menuItems("Audio").contains { $0.title == "Audio Earlier by 0.1 Seconds" && $0.keyEquivalent == "j" }, "Audio Earlier is on J")
     check(menuItems("Playback").contains { $0.title == "Next Chapter" && $0.keyEquivalent == MainMenu.key(NSRightArrowFunctionKey) }, "Next Chapter is on ⌘→")
-    check(menuItems("Playback").contains { $0.title == "Save Screenshot" && $0.keyEquivalent == "p" }, "Save Screenshot is on P")
-    check(menuItems("Playback").contains { $0.title == "Audio Track" && $0.submenu != nil } && menuItems("Playback").contains { $0.title == "Chapters" && $0.submenu != nil }, "the Audio Track and Chapters submenus exist")
-    check(menuItems("View").contains { $0.title == "Subtitles Later by 0.1 Seconds" && $0.keyEquivalent == "h" }, "Subtitles Later is in the View menu on H")
+    check(menuItems("Video").contains { $0.title == "Save Screenshot" && $0.keyEquivalent == "p" }, "Save Screenshot is on P")
+    check(menuItems("Audio").contains { $0.title == "Audio Track" && $0.submenu != nil } && menuItems("Playback").contains { $0.title == "Chapters" && $0.submenu != nil }, "the Audio Track and Chapters submenus exist")
+    check(menuItems("Subtitles").contains { $0.title == "Subtitles Later by 0.1 Seconds" && $0.keyEquivalent == "h" }, "Subtitles Later is in the Subtitles menu on H")
 }
 check(menuItems("FFWD").contains { $0.title == "Quit FFWD" && $0.keyEquivalent == "q" }, "Quit FFWD is the system's")
 

@@ -395,7 +395,7 @@ extension MKVCodecs {
 
     /// Video the native player can take (hardware or VideoToolbox decoders); anything else goes to FFmpeg.
     static func mayPlayNatively(_ t: MKVFile.Track) -> Bool {
-        ["V_MPEG4/ISO/AVC", "V_MPEGH/ISO/HEVC", "V_AV1", "V_VP9"].contains(t.codecID)
+        !t.encoded && ["V_MPEG4/ISO/AVC", "V_MPEGH/ISO/HEVC", "V_AV1", "V_VP9"].contains(t.codecID)
     }
 
     /// FFmpeg can read this file as it plays, with no packet table: every audio track has an FFmpeg decoder
@@ -459,9 +459,9 @@ final class FFDemux: PacketFeed {
     /// track (the waveform of the track AVPlayer is playing) gets no other one instead.
     init?(url: URL, type: CFFmpeg.AVMediaType, nth: Int? = nil, streamID: Int32? = nil) {
         var c: UnsafeMutablePointer<AVFormatContext>?
-        guard avformat_open_input(&c, url.path, nil, nil) >= 0, let c0 = c else { return nil }
+        guard FFOpen.open(&c, url) >= 0, let c0 = c else { return nil }
         // damaged files: the probe can fail on a broken stretch and still have found the streams
-        guard avformat_find_stream_info(c0, nil) >= 0 || c0.pointee.nb_streams > 0 else { avformat_close_input(&c); return nil }
+        guard avformat_find_stream_info(c0, nil) >= 0 || c0.pointee.nb_streams > 0 else { FFOpen.close(&c); return nil }
         // the best stream something here decodes (a file's first audio can be in a format with no decoder), and
         // never cover art: libavformat offers it as video, and an Ogg or APE file with a cover would play as one
         // picture that ends at once
@@ -472,14 +472,14 @@ final class FFDemux: PacketFeed {
         }.map { Int32($0) }
         var s = av_find_best_stream(c0, type, -1, -1, nil, 0)
         if let streamID {
-            guard let m = usable.first(where: { c0.pointee.streams[Int($0)]!.pointee.id == streamID }) else { avformat_close_input(&c); return nil }
+            guard let m = usable.first(where: { c0.pointee.streams[Int($0)]!.pointee.id == streamID }) else { FFOpen.close(&c); return nil }
             s = m
         } else if let nth, usable.indices.contains(nth) { s = usable[nth] }
         else if s >= 0, avcodec_find_decoder(c0.pointee.streams[Int(s)]!.pointee.codecpar.pointee.codec_id) == nil
             || c0.pointee.streams[Int(s)]!.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC != 0 {
             s = usable.first ?? -1
         }
-        guard s >= 0 else { avformat_close_input(&c); return nil }
+        guard s >= 0 else { FFOpen.close(&c); return nil }
         siblings = usable
         ordinal = usable.firstIndex(of: s) ?? 0
         for i in 0..<Int(c0.pointee.nb_streams) where i != Int(s) { c0.pointee.streams[i]!.pointee.discard = AVDISCARD_ALL }
@@ -488,7 +488,7 @@ final class FFDemux: PacketFeed {
         timeBase = c0.pointee.streams[Int(s)]!.pointee.time_base
     }
 
-    deinit { var c: UnsafeMutablePointer<AVFormatContext>? = ctx; avformat_close_input(&c) }
+    deinit { var c: UnsafeMutablePointer<AVFormatContext>? = ctx; FFOpen.close(&c) }
 
     /// Menu names of `siblings` ("Track 2 · English · AC-3 5.1"): language and title from the file's tags.
     var siblingNames: [String] {
@@ -506,8 +506,8 @@ final class FFDemux: PacketFeed {
     /// Chapters from the container header alone (no stream probing): MP4 and MOV keep them in the header.
     static func chapters(of url: URL) -> [Chapter] {
         var c: UnsafeMutablePointer<AVFormatContext>?
-        guard avformat_open_input(&c, url.path, nil, nil) >= 0, let c0 = c else { return [] }
-        defer { avformat_close_input(&c) }
+        guard FFOpen.open(&c, url) >= 0, let c0 = c else { return [] }
+        defer { FFOpen.close(&c) }
         return chapters(c0).map { Chapter(start: max(0, $0.start), title: $0.title) }
     }
 
@@ -1303,7 +1303,7 @@ final class FFPlayback: Playback {
             } else {
                 stretchKey = k
                 // two seconds or more from its keyframe: the spacing is long enough for the index to pay
-                if index == nil, a - k > 2 { index = FFKeyIndex(url: video.url) }
+                if index == nil, a - k > 2, !FFOpen.isRemote(video.url) { index = FFKeyIndex(url: video.url) }
             }
             scrubDone = n
             // the exact frame is further on: decode on from the keyframe, unless the pointer has already moved. Where
@@ -1619,7 +1619,9 @@ final class FFThumbnailer: PreviewSource {
         if video == nil { video = FFVideo(url: url, threads: false) }
         if let v = video {
             v.seek(to: v.demux.startSeconds + t)
-            if let (px, pts, _) = v.next(), let img = image(px, v) {
+            // streaming (cached-only): a seek into bytes not fetched fails and the demuxer goes on from where it was, so a
+            // picture far from the time is not the one asked for
+            if let (px, pts, _) = v.next(), url.fragment != FFOpen.offlineMark || abs(pts - v.demux.startSeconds - t) < 12, let img = image(px, v) {
                 let k = key(t) ?? Int(pts * 1000)
                 cache[k] = img
                 if let i = order.firstIndex(of: k) { order.remove(at: i) }

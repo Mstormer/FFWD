@@ -60,7 +60,13 @@ enum WebCache {
         return c?.string ?? page.absoluteString
     }
 
-    struct Entry: Codable { var page: String; var title: String; var bytes: Int64; var added: Date; var used: Date }
+    struct Entry: Codable {
+        var page: String; var title: String; var bytes: Int64; var added: Date; var used: Date
+        var file: String? = nil          // nil: video.mp4; a direct MKV/AVI streamed by FFmpeg keeps its own extension
+        var partial: Bool? = nil         // a stream only partly fetched (RemoteStore): pruned like the rest, never played from
+    }
+    static func video(_ d: URL, _ e: Entry) -> URL { d.appendingPathComponent(e.file ?? "video.mp4") }
+    static func save(_ e: Entry, _ dir: URL) { write(e, dir) }
     static func entry(_ dir: URL) -> Entry? {
         (try? Data(contentsOf: dir.appendingPathComponent("info.json"))).flatMap { try? JSONDecoder().decode(Entry.self, from: $0) }
     }
@@ -71,7 +77,7 @@ enum WebCache {
     /// Every finished video, newest use first.
     static func entries() -> [(dir: URL, entry: Entry)] {
         let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        return dirs.compactMap { d in entry(d).flatMap { e in FileManager.default.fileExists(atPath: d.appendingPathComponent("video.mp4").path) ? (d, e) : nil } }
+        return dirs.compactMap { d in entry(d).flatMap { e in FileManager.default.fileExists(atPath: video(d, e).path) ? (d, e) : nil } }
             .sorted { $0.entry.used > $1.entry.used }
     }
     static var totalBytes: Int64 { entries().reduce(0) { $0 + $1.entry.bytes } }
@@ -79,8 +85,8 @@ enum WebCache {
     /// The file for a page, if it is cached; notes it as just used.
     static func hit(_ page: URL) -> (file: URL, title: String)? {
         guard enabled || keepDays != 0 else { return nil }
-        let dir = folder(page), f = dir.appendingPathComponent("video.mp4")
-        guard var e = entry(dir), FileManager.default.fileExists(atPath: f.path) else { return nil }
+        let dir = folder(page)
+        guard var e = entry(dir), e.partial != true, case let f = video(dir, e), FileManager.default.fileExists(atPath: f.path) else { return nil }
         e.used = Date(); write(e, dir)
         return (f, e.title)
     }
@@ -102,14 +108,15 @@ enum WebCache {
         var total = all.reduce(0) { $0 + $1.entry.bytes }
         let limit = Int64(limitGB) * 1_000_000_000
         let now = Date()
-        for (dir, e) in all.reversed() where dir != keeping {
+        let streaming = RemoteStore.busyFolders()
+        for (dir, e) in all.reversed() where dir != keeping && !streaming.contains(dir) {
             let old = keepDays > 0 && now.timeIntervalSince(e.used) > Double(keepDays) * 86400
             if old || (limit > 0 && total > limit) { remove(dir); total -= e.bytes }
         }
         // half-finished downloads from a run that ended (no info.json, not downloading now)
         let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         let busy = running { d in Set((Array(d.keys) + directTasks.keys).compactMap { URL(string: $0.hasPrefix("yt:") ? "https://youtu.be/" + $0.dropFirst(3) : $0).map(folder) }) }
-        for d in dirs where entry(d) == nil && !busy.contains(d) { try? FileManager.default.removeItem(at: d) }
+        for d in dirs where entry(d) == nil && !busy.contains(d) && !streaming.contains(d) { try? FileManager.default.removeItem(at: d) }
     }
     /// A window that played this page closed: with "While the window is open", its file goes.
     static func windowClosed(_ page: URL) {
@@ -124,8 +131,8 @@ enum WebCache {
     private static var movedOut = Set<String>()                     // main thread only
     /// The saved file of a page and its title, without counting as a play.
     static func saved(_ page: URL) -> (file: URL, title: String)? {
-        let dir = folder(page), f = dir.appendingPathComponent("video.mp4")
-        guard let e = entry(dir), FileManager.default.fileExists(atPath: f.path) else { return nil }
+        let dir = folder(page)
+        guard let e = entry(dir), e.partial != true, case let f = video(dir, e), FileManager.default.fileExists(atPath: f.path) else { return nil }
         return (f, e.title)
     }
     /// A file name from a video's title: no slashes or colons, no leading dot, 120 characters at most.

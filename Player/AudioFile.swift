@@ -32,8 +32,8 @@ extension FFDemux {
     /// bytes of its image file. Header only: nothing is probed or decoded.
     static func attachedPicture(of url: URL) -> Data? {
         var c: UnsafeMutablePointer<AVFormatContext>?
-        guard avformat_open_input(&c, url.path, nil, nil) >= 0, let c0 = c else { return nil }
-        defer { avformat_close_input(&c) }
+        guard FFOpen.open(&c, url) >= 0, let c0 = c else { return nil }
+        defer { FFOpen.close(&c) }
         for i in 0..<Int(min(c0.pointee.nb_streams, 64)) {
             guard let st = c0.pointee.streams[i], st.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC != 0 else { continue }
             let pkt = st.pointee.attached_pic

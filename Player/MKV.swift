@@ -10,6 +10,9 @@ final class MKVFile {
         var type = 0                     // 1 video, 2 audio, 17 subtitle
         var codecID = ""
         var codecPrivate: Data?
+        /// The frames are stored compressed (zlib, header stripping) or encrypted (ContentEncodings): FFWD's own player
+        /// hands blocks to the decoder as stored, so such a track goes to FFmpeg, which undoes it (a user's artefacts, 2026-12-20).
+        var encoded = false
         var defaultDuration: Int64 = 0   // ns per frame, 0 if absent
         var width = 0, height = 0
         var displayWidth = 0, displayHeight = 0
@@ -84,6 +87,11 @@ final class MKVFile {
 
     /// `headerOnly`: stop at the first cluster, so only the tracks and info are read (a few KB instead of
     /// every block header, which on a network share means pulling most of the file across).
+    /// On a volume that isn't local (SMB, AFP, NFS shares). Read once per file path.
+    static func onNetwork(_ u: URL) -> Bool {
+        if let f = ProcessInfo.processInfo.environment["FFWD_MKV_NETWORK"] { return f == "1" }
+        return (try? u.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == false
+    }
     init?(url: URL, headerOnly: Bool = false) {
         guard let m = Mapping(url: url) else { return nil }
         self.url = url
@@ -338,6 +346,10 @@ final class MKVFile {
             case 0x83: t.type = Int(self.uint(o, n))
             case 0x86: t.codecID = self.string(o, n)
             case 0x63A2: t.codecPrivate = Data(bytes: self.base + o, count: n)
+            case 0x6D80:                                         // ContentEncodings › ContentEncoding › ContentCompression / ContentEncryption
+                self.children(o, o + n) { _, eo, en in
+                    self.children(eo, eo + en) { cid, _, _ in if cid == 0x5034 || cid == 0x5035 { t.encoded = true } }
+                }
             case 0x23E383: t.defaultDuration = self.uint(o, n)
             case 0x56AA: t.codecDelay = self.uint(o, n)
             case 0x88: t.isDefault = self.uint(o, n) != 0
@@ -402,7 +414,9 @@ final class MKVFile {
     /// block headers (one per frame of a remux), so the range is cut at cluster starts into parts read at once
     /// and joined in file order: the same table a read from the front gives.
     private func scan(_ from: Int, _ to: Int) {
-        let parts = min(48, max(1, (to - from) / (16 << 20)))
+        // on a network share (a user's NAS over SMB, 2026-12-20: MKV froze, MP4 fine) 48 reads at once thrash the share and
+        // starve the player's own reads: one part, front to back, which SMB reads ahead well
+        let parts = MKVFile.onNetwork(url) ? 1 : min(48, max(1, (to - from) / (16 << 20)))
         var cuts = [from]
         if parts > 1 {
             for k in 1..<parts {
@@ -602,7 +616,7 @@ final class MKVLazy {
     /// nil when the file can't be read this way (small, no Cues, no stated duration, a timestamp unit MediaIndex can't
     /// take, or a first stretch that doesn't make a table): the caller reads it whole.
     init?(header h: MKVFile) {
-        guard h.length >= Self.threshold, let v = h.video, h.firstCluster >= 0, 1_000_000_000 % h.timecodeScale == 0,
+        guard h.length >= (MKVFile.onNetwork(h.url) && Self.threshold == 256 << 20 ? 0 : Self.threshold), let v = h.video, h.firstCluster >= 0, 1_000_000_000 % h.timecodeScale == 0,
               h.statedDuration > 0, h.statedDuration < 1e7, h.loadCues(), let last = h.cues.last,
               h.seconds(last.time) <= h.statedDuration + 60 else { return nil }
         head = h

@@ -66,7 +66,7 @@ To build it yourself:
 - **Seeking:** exact frames, frame stepping, and a preview picture on the seek bar. The info panel (I) shows the frame number.
 - **Speed:** change it while playing with no pause or mute, pitch kept.
 - **Captions:** embedded tracks, Matroska text tracks, and `.srt`/`.vtt`/`.ass` files beside the video or in `Subs`. Search [OpenSubtitles.com](https://www.opensubtitles.com) from FFWD (⇧⌘D), no account needed.
-- **Audio tracks:** Playback › Audio Track lists every track; B goes to the next.
+- **Audio tracks:** Audio › Audio Track lists every track; B goes to the next.
 - **Chapters:** MP4/MOV, Matroska and anything FFmpeg reads, listed in Playback › Chapters and marked on the seek bar.
 - **Delays:** move the sound or the subtitles earlier or later, 0.1 s a press, remembered per file.
 - **Screenshots:** P saves the exact frame at full size as a PNG in Pictures/FFWD.
@@ -77,7 +77,7 @@ To build it yourself:
 - **AirPlay:** ⌥A sends files macOS plays itself, and a playlist stays on the screen.
 - **Media keys:** play/pause, skip and Now Playing control the video, with the file's cover or a frame as artwork.
 - **Screen stays on:** the display doesn't sleep while a visible video plays.
-- **Languages:** German, French, Spanish, Italian, Brazilian Portuguese, Japanese, Korean and Simplified Chinese (machine translations, not yet reviewed).
+- **Languages:** German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Indonesian, Vietnamese, Japanese, Korean, and Simplified and Traditional Chinese (machine translations, not yet reviewed).
 - **Window size:** a new video opens at the width you last chose, in its own shape.
 - **Playlists:** open or drop several files or a folder to play them in one window.
 - **Settings pages:** ← and → move between Settings pages.
@@ -91,6 +91,7 @@ To build it yourself:
 - **Opening FFWD by itself:** a blank player to drop a video on, or click to choose one.
 - **Closing a video:** ⌘W in a playlist plays the next video. Closing the last window keeps FFWD in the Dock.
 - **Undo and Redo for videos:** ⌘Z brings back a closed window or video at the same moment. ⌥R reopens the video before, web videos included.
+- **Two subtitles at once:** a second track for learning a language, stacked above or below the first or at the top; size, distance and width in Settings.
 - **Subtitle position:** a slider in Settings, or drag on the subtitles button, sets how high subtitles sit.
 - **Subtitles on by themselves:** videos open with subtitles on, in your language when one matches.
 - **Resume and autoplay:** videos reopen where you left off and play at once; Settings › General turns either off.
@@ -136,11 +137,11 @@ Settings › Shortcuts (⌘,) lists every command by kind (Playback, Speed, Soun
 
 Sound Output, bug reports, web-video copies and the control style: see Help › FFWD Help.
 | ⇧F | Fit, fill or stretch the picture (stretch fills the whole window or screen; not on an AirPlay screen) |
-| E | Next aspect ratio (View › Aspect Ratio lists them) |
+| E | Next aspect ratio (Video › Aspect Ratio lists them) |
 | I, ⇧I | File info; pin it so it stays up |
 | `\` or L | Show / hide the playlist (↑/↓ switch videos while it shows, ⌥↑/⌥↓ set the volume) |
 | C | Show / hide subtitles |
-| ⇧C | Next subtitles (files beside the video first, or the video's own: Settings › General) |
+| ⇧C | Show / hide the second subtitles |
 | V, ⇧V | Show / hide the controls; pin them so they stay up |
 | ⌘O, ⇧⌘O, ⌥R | Open, add a subtitle file, open the most recent video |
 | ⇧⌘N, ⌘T, ⌘Y | New audio recording; trim and split it |

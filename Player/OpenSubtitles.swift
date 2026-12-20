@@ -140,7 +140,7 @@ enum OpenSubtitles {
 
 // MARK: - The Subtitles page of the Library panel
 
-/// File › Search Online Subtitles… (⇧⌘D), and the subtitles button's menu: the Library panel turns to this page, titled Subtitles
+/// Subtitles › Search Online Subtitles… (⇧⌘D), and the subtitles button's menu: the Library panel turns to this page, titled Subtitles
 /// (owner 2026-12-15: "could subtitle search make use of the same library ui"). Its search field takes the Library field's place
 /// in the bar, filled from the file name, and searches at once; the list shows release, language and downloads, exact matches for
 /// this file first (★). Keys as in the Library: ↓ from the field to the list, ↑ ↓ through it, Return downloads the row and turns

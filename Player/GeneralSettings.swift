@@ -139,7 +139,7 @@ final class GeneralPane: NSObject {
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
     private var checks: [NSButton] = []                      // one per row: which kinds the two top buttons act on
-    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton(), autoplayCheck = NSButton(), resumeCheck = NSButton(), nextCheck = NSButton(), anotherPopup = NSPopUpButton()
+    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton(), autoplayCheck = NSButton(), resumeCheck = NSButton(), nextCheck = NSButton(), anotherPopup = NSPopUpButton(), panCheck = NSButton(), hudPopup = NSPopUpButton()
     private let checkAll = NSButton(), uncheckAll = NSButton()
     private static let uncheckedKey = "defaultAppsUnchecked"  // first extension of each unchecked row; every row starts checked
     private var checkedTypes: [UTType] { zip(buttons, checks).filter { $1.state == .on }.flatMap { $0.0.group.types } }
@@ -263,7 +263,13 @@ final class GeneralPane: NSObject {
         let typeList = NSStackView(views: [rows, status]); typeList.orientation = .vertical; typeList.alignment = .leading; typeList.spacing = 8
         let upNote = note(upHint.stringValue)
 
-        let stack = NSStackView(views: [openHeading, openPanel, openHint, videoHeading, autoplayCheck, playHint, resumeCheck, resumeHint, nextCheck, nextHint, anotherRow, anotherNote,
+        panCheck.setButtonType(.switch); panCheck.title = L("Two fingers move a zoomed picture")
+        panCheck.target = self; panCheck.action = #selector(videoPrefsChanged)
+        let panHint = note(L("Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way."))
+        hudPopup.addItems(withTitles: HUDPlace.allCases.map(\.title))
+        hudPopup.target = self; hudPopup.action = #selector(videoPrefsChanged)
+        let hudRow = NSStackView(views: [NSTextField(labelWithString: L("Messages appear:")), hudPopup]); hudRow.spacing = 8
+        let stack = NSStackView(views: [openHeading, openPanel, openHint, videoHeading, autoplayCheck, playHint, resumeCheck, resumeHint, nextCheck, nextHint, panCheck, panHint, hudRow, anotherRow, anotherNote,
                                         webHeading, webCheck, webHint, keepRow, cacheRow, heading, hint, top, typeList, upHeading, autoCheck, upNote])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 24, right: 20)
@@ -353,7 +359,7 @@ final class GeneralPane: NSObject {
         run(g.types, make: !DefaultApps.status(g).allFFWD)
     }
     @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
-    private func syncVideoPrefs() { autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off; nextCheck.state = OpenPrefs.nextInFolder ? .on : .off; anotherPopup.selectItem(at: OpenAnother.choice.rawValue) }
+    private func syncVideoPrefs() { autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off; nextCheck.state = OpenPrefs.nextInFolder ? .on : .off; anotherPopup.selectItem(at: OpenAnother.choice.rawValue); panCheck.state = ZoomPan.twoFingers ? .on : .off; hudPopup.selectItem(at: HUDPlace.allCases.firstIndex(of: HUDPlace.choice) ?? 0) }
     private var webObserver: NSObjectProtocol?
     private let webCheck = NSButton(), keepPopup = NSPopUpButton(), limitPopup = NSPopUpButton(), videosButton = NSPopUpButton(), cacheUse = NSTextField(labelWithString: "")
     private func syncWeb() {
@@ -372,7 +378,7 @@ final class GeneralPane: NSObject {
         videosButton.removeAllItems()
         videosButton.addItem(withTitle: String(format: L("Saved Videos (%d)"), all.count))
         for (_, e) in all {
-            videosButton.addItem(withTitle: e.title + "  " + ByteCountFormatter.string(fromByteCount: e.bytes, countStyle: .file))
+            videosButton.addItem(withTitle: e.title + "  " + ByteCountFormatter.string(fromByteCount: e.bytes, countStyle: .file) + (e.partial == true ? " ◐" : ""))   // ◐ part of a stream
             videosButton.lastItem?.representedObject = e.page
         }
         videosButton.isEnabled = !all.isEmpty
@@ -413,7 +419,7 @@ final class GeneralPane: NSObject {
     }
     @objc private func clearCache() { WebCache.clear() }
     /// Every open player shows the change on its HUD (`PlayerView.hdrModeChanged`).
-    @objc private func videoPrefsChanged() { OpenPrefs.autoplay = autoplayCheck.state == .on; OpenPrefs.resume = resumeCheck.state == .on; OpenPrefs.nextInFolder = nextCheck.state == .on; OpenAnother.choice = OpenAnother(rawValue: anotherPopup.indexOfSelectedItem) ?? .newWindow }
+    @objc private func videoPrefsChanged() { OpenPrefs.autoplay = autoplayCheck.state == .on; OpenPrefs.resume = resumeCheck.state == .on; OpenPrefs.nextInFolder = nextCheck.state == .on; OpenAnother.choice = OpenAnother(rawValue: anotherPopup.indexOfSelectedItem) ?? .newWindow; ZoomPan.twoFingers = panCheck.state == .on; let hp = HUDPlace.allCases[max(0, hudPopup.indexOfSelectedItem)]; if hp != HUDPlace.choice { HUDPlace.choice = hp; NotificationCenter.default.post(name: HUDPlace.changed, object: nil) } }
     func setVideoPrefsForTest(autoplay: Bool, resume: Bool) { autoplayCheck.state = autoplay ? .on : .off; resumeCheck.state = resume ? .on : .off; videoPrefsChanged() }
     @objc private func autoChanged() { let on = autoCheck.state == .on; MainActor.assumeIsolated { Updater.automatic = on } }
     @objc private func makeAllDefault() { run(checkedTypes, make: true) }

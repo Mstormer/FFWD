@@ -80,7 +80,7 @@ final class AppearancePane: NSObject {
         grid.column(at: 0).xPlacement = .trailing; grid.column(at: 0).width = labelW
         for r in 0..<grid.numberOfRows { grid.row(at: r).yPlacement = .center }
         let modeHint = hint(L("Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and gives standard video deeper shadows and richer colour."))
-        let pictureHint = hint(L("Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. View › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted."))
+        let pictureHint = hint(L("Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted."))
         eqSection = EqualizerSection(hint: { t in
             let h = NSTextField(wrappingLabelWithString: t); h.font = .systemFont(ofSize: 11); h.textColor = .secondaryLabelColor
             h.preferredMaxLayoutWidth = 530; h.widthAnchor.constraint(equalToConstant: 530).isActive = true; return h })

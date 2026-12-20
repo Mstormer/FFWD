@@ -160,7 +160,7 @@ final class AudioOut {
         engine.attach(spatial); engine.attach(bed)
         wireOut()
         if let probe = Self.probe { limiter.installTap(onBus: 0, bufferSize: 1024, format: d.output) { b, _ in probe(b) } }
-        if let dev = SoundOutput.deviceID { try? engine.outputNode.auAudioUnit.setDeviceID(dev) }   // Playback › Sound Output
+        if let dev = SoundOutput.deviceID { try? engine.outputNode.auAudioUnit.setDeviceID(dev) }   // Audio › Sound Output
         engine.prepare()
         guard (try? engine.start()) != nil else { return nil }
         engine.pause()                              // runs only while playing
@@ -209,7 +209,7 @@ final class AudioOut {
     }
 
     private var outputObserver: NSObjectProtocol?
-    /// Another output chosen in Playback › Sound Output: the engine moves there and picks up where the picture is.
+    /// Another output chosen in Audio › Sound Output: the engine moves there and picks up where the picture is.
     private func watchOutput() {
         outputObserver = NotificationCenter.default.addObserver(forName: SoundOutput.changed, object: nil, queue: nil) { [weak self] _ in
             let dev = SoundOutput.deviceID ?? Self.systemOutput()

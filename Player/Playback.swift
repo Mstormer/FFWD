@@ -35,7 +35,7 @@ extension Playback {
 
 // MARK: - AVPlayer
 
-/// The highest picture height to stream, chosen from the quality button on a streamed video or View › Stream Quality, and kept
+/// The highest picture height to stream, chosen from the quality button on a streamed video or Video › Stream Quality, and kept
 /// as the default for the next stream; 0 = Auto (AVPlayer picks by the connection).
 enum StreamQuality {
     static let key = "streamQuality"
@@ -118,7 +118,7 @@ final class AVPlayerPlayback: Playback {
             self.onEnd?()
         }
         player.actionAtItemEnd = .pause
-        if !wasExternal { player.audioOutputDeviceUniqueID = SoundOutput.deviceUID }      // Playback › Sound Output
+        if !wasExternal { player.audioOutputDeviceUniqueID = SoundOutput.deviceUID }      // Audio › Sound Output
         outputObserver = NotificationCenter.default.addObserver(forName: SoundOutput.changed, object: nil, queue: .main) { [weak self] _ in
             guard let self, !self.player.isExternalPlaybackActive else { return }
             self.player.audioOutputDeviceUniqueID = SoundOutput.deviceUID

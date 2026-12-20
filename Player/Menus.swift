@@ -77,12 +77,13 @@ enum MainMenu {
             }
         }
 
-        // FFWD
+        // FFWD: About alone in its group; app-wide items after Settings, in its group (HIG: the menu bar, App menu)
         let appMenu = submenu(main, "FFWD")
         appMenu.addItem(withTitle: L("About FFWD"), action: #selector(AppDelegate.showAbout(_:)), keyEquivalent: "").target = app
-        add(appMenu, rows(.checkForUpdates))
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: L("Settings…"), action: #selector(AppDelegate.showSettings), keyEquivalent: ",").target = app
+        add(appMenu, rows(.checkForUpdates))
+        appMenu.addItem(withTitle: L("Clear Playback Cache"), action: #selector(AppDelegate.clearPlaybackCache(_:)), keyEquivalent: "").target = app
         appMenu.addItem(.separator())
         let services = appMenu.addItem(withTitle: L("Services"), action: nil, keyEquivalent: "")
         services.submenu = NSMenu(title: "Services"); NSApp.servicesMenu = services.submenu
@@ -93,67 +94,49 @@ enum MainMenu {
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: L("Quit FFWD"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
-        // File
+        // File: HIG order New, Open, Open Recent, Close, Save, Export (menu audit 2026-12-20)
         let file = submenu(main, L("File"))
         group(file, [
             { add(file, rows(.newRecording)) },
             { add(file, rows(.openFile, .openURL))
               dynamic(file, "Open Recent")
               add(file, rows(.openMostRecent)) },
-            { add(file, rows(.addSubtitleFile) + (OpenSubtitles.enabled ? rows(.searchSubtitles) : [])) },
-            { add(file, rows(.closeWindow, .saveWebVideo, .editAudio, .exportAudio))
-              item(file, L("Save…"), #selector(RecorderWindowController.saveDocument(_:)), "s", [.command]) },
+            { add(file, rows(.closeWindow)) },
+            { item(file, L("Save…"), #selector(RecorderWindowController.saveDocument(_:)), "s", [.command])
+              add(file, rows(.saveWebVideo, .exportAudio)) },
+            { add(file, rows(.editAudio)) },
         ])
 
-        // Edit: the audio recorder's commands (they go to the key recorder window; greyed out elsewhere)
+        // Edit: the standard groups first (Undo/Redo, then the Clipboard with Delete), then the audio recorder's commands
+        // (they go to the key recorder window; greyed out elsewhere). The text commands go to whatever has focus (the Open URL
+        // field, the subtitle search), so ⌘V pastes there; a text field's own ⌘Z still works through its field editor.
         let edit = submenu(main, L("Edit"))
         item(edit, L("Undo"), #selector(RecorderWindowController.undoEdit(_:)), "z", [.command])
         item(edit, L("Redo"), #selector(RecorderWindowController.redoEdit(_:)), "z", [.command, .shift])
         edit.addItem(.separator())
-        add(edit, rows(.trimRecording, .splitRecording))
-        edit.addItem(withTitle: L("Delete"), action: #selector(RecorderWindowController.deleteSelection(_:)), keyEquivalent: "")
-        edit.addItem(withTitle: L("Start Over"), action: #selector(RecorderWindowController.startOver(_:)), keyEquivalent: "")
-        edit.addItem(withTitle: L("Reduce System Audio Bleed from Mic Track"), action: #selector(RecorderWindowController.toggleCleanMicrophone(_:)), keyEquivalent: "")
-        // The standard text commands, sent to whatever has focus (the Open URL field, the subtitle search, the API key and
-        // password fields), so ⌘V pastes there. A text field's own ⌘Z still works through its field editor.
-        edit.addItem(.separator())
         item(edit, L("Cut"), #selector(NSText.cut(_:)), "x", [.command])
         item(edit, L("Copy"), #selector(NSText.copy(_:)), "c", [.command])
         item(edit, L("Paste"), #selector(NSText.paste(_:)), "v", [.command])
+        edit.addItem(withTitle: L("Delete"), action: #selector(RecorderWindowController.deleteSelection(_:)), keyEquivalent: "")
         item(edit, L("Select All"), #selector(NSText.selectAll(_:)), "a", [.command])
+        edit.addItem(.separator())
+        add(edit, rows(.trimRecording, .splitRecording))
+        edit.addItem(withTitle: L("Start Over"), action: #selector(RecorderWindowController.startOver(_:)), keyEquivalent: "")
+        edit.addItem(withTitle: L("Reduce System Audio Bleed from Mic Track"), action: #selector(RecorderWindowController.toggleCleanMicrophone(_:)), keyEquivalent: "")
 
-        // View
+        // View: the window and what is shown in and around it. The picture, sound and subtitles have menus of their own
+        // after Playback (menu audit 2026-12-20: View had grown past 50 items), as IINA has them.
         let view = submenu(main, L("View"))
         group(view, [
-            { add(view, rows(.toggleFullScreen, .toggleAmbient, .toggleAmbientAll)) },
-            { add(view, rows(.windowScale)) },                      // window sizes apart from the picture zoom (HIG audit 2026-12-17)
-            { add(view, rows(.zoomIn, .zoomOut, .zoomReset, .videoFit))
-              dynamic(view, "Picture")                              // Default, Vivid and the presets, ticked; Next Picture Mode is the table's row
-              add(view, rows(.toggleHDRMode))
-              let aspectItem = NSMenuItem(title: L("Aspect Ratio"), action: nil, keyEquivalent: "")
-              let aspect = NSMenu(title: "Aspect Ratio")
-              aspectItem.submenu = aspect
-              view.addItem(aspectItem)
-              group(aspect, [
-                  { add(aspect, rows(.resetAspect)) },
-                  { add(aspect, rows(.setAspect)) },                  // table order: the presets as offered, then any the user added
-                  { add(aspect, rows(.customAspect)) },
-                  { add(aspect, rows(.cycleAspect)) },
-              ])
-              add(view, rows(.rotateRight, .rotateLeft))
-              add(view, rows(.pictureInPicture, .airPlay))
-              dynamic(view, "Stream Quality") },
-            { add(view, rows(.toggleController, .pinControlBar, .toggleSeekWave, .togglePlaylist, .toggleInfo, .pinInfo)) },
+            { add(view, rows(.toggleFullScreen, .pictureInPicture, .airPlay)) },
+            { add(view, rows(.windowScale) + rows(.zoomIn) + rows(.zoomOut) + rows(.zoomReset)) },
+            { add(view, rows(.toggleController) + rows(.pinControlBar) + rows(.toggleInfo) + rows(.pinInfo) + rows(.togglePlaylist) + rows(.toggleSeekWave)) },
+            { add(view, rows(.toggleAmbient, .toggleAmbientAll)) },
             { add(view, rows(.showLibrary))
               dynamic(view, "Library Options") },
-            {
-              dynamic(view, "Subtitles")
-              add(view, rows(.toggleSubtitles, .cycleSubtitles)) },
-            { add(view, rows(.subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay)) },
-            { add(view, rows(.subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize)) },
         ])
 
-        // Playback (app-specific: between View and Window)
+        // Playback (app-specific menus between View and Window, most general first)
         let pb = submenu(main, L("Playback"))
         let speedItem = NSMenuItem(title: L("Speed"), action: nil, keyEquivalent: "")
         let speed = NSMenu(title: "Speed")
@@ -165,6 +148,7 @@ enum MainMenu {
         ])
         group(pb, [
             { add(pb, rows(.playPause)) },
+            { add(pb, rows(.previousVideo, .nextVideo)) },
             // only the 10-second skips at the top level (owner 2026-12-12: ten skip items were too many); the others in a Skip
             // submenu, keys and all (HIG: disable, don't hide; a submenu when one term starts many items). With no 10-second
             // row, the shortest skips stay at the top.
@@ -177,17 +161,51 @@ enum MainMenu {
                   item.submenu = sub; add(sub, more); pb.addItem(item)
               } },
             { add(pb, rows(.nextFrame, .previousFrame)) },
-            { add(pb, rows(.toggleLoop, .toggleABLoop)) },
-            { add(pb, rows(.nextChapter, .previousChapter))
-              dynamic(pb, "Chapters") },
-            { dynamic(pb, "Audio Track")
-              add(pb, rows(.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay)) },
-            { add(pb, rows(.screenshot)) },
             { if !speed.items.isEmpty { pb.addItem(speedItem) } },
-            { add(pb, rows(.previousVideo, .nextVideo)) },
-            { add(pb, rows(.volumeUp, .volumeDown, .mute))
-              dynamic(pb, "Sound Output") },
-            { pb.addItem(withTitle: L("Clear Playback Cache"), action: #selector(AppDelegate.clearPlaybackCache(_:)), keyEquivalent: "").target = app },
+            { add(pb, rows(.toggleLoop, .toggleABLoop)) },
+            { dynamic(pb, "Chapters")
+              add(pb, rows(.nextChapter, .previousChapter)) },
+        ])
+
+        // Video: how the picture is shaped, turned and coloured
+        let video = submenu(main, L("Video"))
+        group(video, [
+            { add(video, rows(.videoFit))
+              let aspectItem = NSMenuItem(title: L("Aspect Ratio"), action: nil, keyEquivalent: "")
+              let aspect = NSMenu(title: "Aspect Ratio")
+              aspectItem.submenu = aspect
+              video.addItem(aspectItem)
+              group(aspect, [
+                  { add(aspect, rows(.resetAspect)) },
+                  { add(aspect, rows(.setAspect)) },                  // table order: the presets as offered, then any the user added
+                  { add(aspect, rows(.customAspect)) },
+                  { add(aspect, rows(.cycleAspect)) },
+              ]) },
+            { add(video, rows(.rotateRight, .rotateLeft)) },
+            { dynamic(video, "Picture")                             // Default, Vivid and the presets, ticked; Next Picture Mode is the table's row
+              add(video, rows(.toggleHDRMode, .togglePictureControls)) },
+            { dynamic(video, "Stream Quality") },
+            { add(video, rows(.screenshot)) },
+        ])
+
+        // Audio
+        let audio = submenu(main, L("Audio"))
+        group(audio, [
+            { dynamic(audio, "Audio Track")
+              add(audio, rows(.cycleAudioTrack)) },
+            { add(audio, rows(.audioDelayEarlier, .audioDelayLater, .resetAudioDelay)) },
+            { add(audio, rows(.volumeUp, .volumeDown, .mute))
+              dynamic(audio, "Sound Output") },
+        ])
+
+        // Subtitles: the track list is the "Subtitles" submenu the delegate fills (dispatch by that title), shown as Subtitle Track
+        let subs = submenu(main, L("Subtitles"))
+        group(subs, [
+            { dynamic(subs, "Subtitles"); subs.items.last?.title = L("Subtitle Track")
+              add(subs, rows(.toggleSubtitles, .toggleSecondSubtitles, .cycleSubtitles)) },
+            { add(subs, rows(.addSubtitleFile) + (OpenSubtitles.enabled ? rows(.searchSubtitles) : [])) },
+            { add(subs, rows(.subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay)) },
+            { add(subs, rows(.subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize)) },
         ])
 
         // Window
@@ -335,7 +353,7 @@ extension AppDelegate: NSMenuDelegate {
         }
     }
 
-    /// Playback › Sound Output: the Mac's own output, or any outputs ticked (two or more play together, e.g. two headphones).
+    /// Audio › Sound Output: the Mac's own output, or any outputs ticked (two or more play together, e.g. two headphones).
     func fillSoundOutputMenu(_ menu: NSMenu) {
         let chosen = SoundOutput.chosen, all = SoundOutput.outputs(), live = chosen.filter { u in all.contains { $0.uid == u } }
         let mac = menu.addItem(withTitle: L("This Mac’s Output"), action: #selector(chooseSoundOutput(_:)), keyEquivalent: "")
@@ -628,108 +646,86 @@ final class HelpWindow: NSWindowController {
                 stack.arrangedSubviews[before...].forEach { stack.removeArrangedSubview($0); $0.removeFromSuperview() }
             }
         }
-        heading("Gestures")
-        for (g, d) in [("Swipe left or right with two fingers", "Seek (right goes forward)"),
-                       ("Swipe up or down with two fingers", "Volume (up is louder)"),
-                       ("Double-click the video", "Full screen"),
-                       ("Pinch in or spread out", "Window size"),
-                       ("Drop files or a folder on the window", "Playlist")] {
+        heading(L("Gestures"))
+        for (g, d) in [(L("Swipe left or right with two fingers"), L("Seek (right goes forward)")),
+                       (L("Swipe up or down with two fingers"), L("Volume (up is louder)")),
+                       (L("Double-click the video"), L("Full screen")),
+                       (L("Pinch in or spread out"), L("Window size")),
+                       (L("Drop files or a folder on the window"), L("Playlist"))] {
             row(g, NSAttributedString(string: d, attributes: note))
         }
 
-        heading("Playlists")
+        heading(L("Playlists"))
         let up = shortcutLabel(.volumeUp), down = shortcutLabel(.volumeDown), prev = shortcutLabel(.previousVideo), next = shortcutLabel(.nextVideo)
-        paragraph(NSAttributedString(string: "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. "
-            + "While the list shows, \(up) \(down) move through it and \(prev) \(next) set the volume; while it's hidden, \(up) \(down) are volume and "
-            + "\(prev) \(next) switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, "
-            + "switching shows only the name until you press Play. Every key here can be changed in Settings.", attributes: b))
+        paragraph(NSAttributedString(string: String(format: L("Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. While the list shows, %1$@ %2$@ move through it and %3$@ %4$@ set the volume; while it's hidden, %5$@ %6$@ are volume and %7$@ %8$@ switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, switching shows only the name until you press Play. Every key here can be changed in Settings."), up, down, prev, next, up, down, prev, next), attributes: b))
 
-        heading("Audio, Chapters and Delays")
+        heading(L("Audio, Chapters and Delays"))
         let au = shortcutLabel(.cycleAudioTrack), ae = shortcutLabel(.audioDelayEarlier), al = shortcutLabel(.audioDelayLater)
         let se = shortcutLabel(.subtitleDelayEarlier), sl = shortcutLabel(.subtitleDelayLater), shot = shortcutLabel(.screenshot)
-        paragraph(NSAttributedString(string: "A file with several audio tracks lists them in Playback › Audio Track; \(au) goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are "
-            + "in Playback › Chapters and marked on the seek bar. \(ae) and \(al) move the sound earlier or later against the picture, and \(se) and \(sl) do the same for "
-            + "subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and "
-            + "built-in captions can't be delayed. \(shot) saves the frame on screen at the video's own size as a PNG in Pictures/FFWD.", attributes: b))
+        paragraph(NSAttributedString(string: String(format: L("A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD."), au, ae, al, se, sl, shot), attributes: b))
 
-        heading("Fit, Fill or Stretch")
-        paragraph(NSAttributedString(string: "In full screen the picture is shown whole, with black bars where the screen is a different shape. View › Picture (⇧F) changes that: "
-            + "Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. "
-            + "It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it).", attributes: b))
+        heading(L("Fit, Fill or Stretch"))
+        paragraph(NSAttributedString(string: L("In full screen the picture is shown whole, with black bars where the screen is a different shape. Video › Picture (⇧F) changes that: Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it)."), attributes: b))
 
-        heading("HDR Video")
-        paragraph(NSAttributedString(string: "Settings › Audio/Visual › Picture sets how video looks, HDR10, HLG and HDR10+ included; View › Next Picture Mode (\(shortcutLabel(.toggleHDRMode))) steps through Default, Vivid and the presets made in Settings › Audio/Visual (sliders for brightness, contrast, saturation, gamma and hue), and View › Picture lists them. Either changes the picture while a video plays. "
-            + "Default: macOS shows it with your screen's extra brightness. Vivid: FFWD maps it itself. On a normal screen mid-tones come out brighter and colours fuller; "
-            + "on an HDR screen bright highlights are fitted to what the screen can show. Vivid also shows standard video with the 2.4 curve films are graded for: deeper shadows and richer colour. Rotated files and files with built-in captions get the 2.4 curve too; web addresses and AirPlay look the same either way.", attributes: b))
+        heading(L("HDR Video"))
+        paragraph(NSAttributedString(string: String(format: L("Settings › Audio/Visual › Picture sets how video looks, HDR10, HLG and HDR10+ included; Video › Next Picture Mode (%1$@) steps through Default, Vivid and the presets made in Settings › Audio/Visual (sliders for brightness, contrast, saturation, gamma and hue), and Video › Picture lists them. Video › Picture Controls (%2$@) slides the same sliders in over the video. Either changes the picture while a video plays. Default: macOS shows it with your screen's extra brightness. Vivid: FFWD maps it itself. On a normal screen mid-tones come out brighter and colours fuller; on an HDR screen bright highlights are fitted to what the screen can show. Vivid also shows standard video with the 2.4 curve films are graded for: deeper shadows and richer colour. Rotated files and files with built-in captions get the 2.4 curve too; web addresses and AirPlay look the same either way."), shortcutLabel(.toggleHDRMode), shortcutLabel(.togglePictureControls)), attributes: b))
 
-        heading("Audio Files")
-        paragraph(NSAttributedString(string: "An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down)."
-            + "File › Edit Audio… (\(shortcutLabel(.editAudio))) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file "
-            + "(up to +12 dB, down to Off). File › Export Audio As… (\(shortcutLabel(.exportAudio))) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, "
-            + "and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it.", attributes: b))
+        heading(L("Audio Files"))
+        paragraph(NSAttributedString(string: String(format: L("An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down).File › Edit Audio… (%1$@) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file (up to +12 dB, down to Off). File › Export Audio As… (%2$@) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it."), shortcutLabel(.editAudio), shortcutLabel(.exportAudio)), attributes: b))
 
-        heading("Loop, Picture in Picture and AirPlay")
-        paragraph(NSAttributedString(string: "Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Picture in Picture makes the player window small and keeps it above everything, with all its gestures and controls "
-            + "(point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it "
-            + "at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring).", attributes: b))
+        heading(L("Loop, Picture in Picture and AirPlay"))
+        paragraph(NSAttributedString(string: L("Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Picture in Picture makes the player window small and keeps it above everything, with all its gestures and controls (point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)."), attributes: b))
 
-        heading("Web Videos")
-        paragraph(NSAttributedString(string: "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). "
-            + "A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box.", attributes: b))
+        heading(L("Web Videos"))
+        paragraph(NSAttributedString(string: L("File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box."), attributes: b))
 
-        heading("Subtitles")
-        paragraph(NSAttributedString(string: "embedded tracks, Matroska text tracks, and .srt/.vtt/.ass files beside the video or in Subs. Drop one on the video, or use File › Add Subtitle File… (⇧⌘O). File › Search Online Subtitles… (⇧⌘D), also in the subtitles button's menu, turns the Library panel to its Subtitles page and looks on OpenSubtitles.com, with the words from the file name: ↓ and Return (or a double-click) save the one you pick beside the video and turn it on, ★ marks those made for this exact file, and the page follows the next video. No account needed: 5 downloads a day. Nothing is sent until you open the page; then the words, the language and the video's OpenSubtitles fingerprint (its size and a sum over its first and last 64 KB), never the video. = and − make subtitles larger or smaller (50–300 %, kept), 0 resets. The subtitles button also lists the audio tracks. a video with subtitles (its own text tracks, or a .srt/.vtt/.ass beside it or in Subs) opens with them on, in your language when one matches; files beside the video come first unless Settings › General says otherwise. Settings › Subtitles has a Lower…Higher slider for how far subtitles sit from the bottom edge; the preview there shows the place. In a large window they sit nearer the edge than before. Dragging on the subtitles button does the same from the player: sideways for lower or higher, up or down for size. Dragging sideways on the speed figure steps the speed.", attributes: b))
+        heading(L("Subtitles"))
+        paragraph(NSAttributedString(string: L("embedded tracks, Matroska text tracks, and .srt/.vtt/.ass files beside the video or in Subs. Drop one on the video, or use Subtitles › Add Subtitle File… (⇧⌘O). Subtitles › Search Online Subtitles… (⇧⌘D), also in the subtitles button's menu, turns the Library panel to its Subtitles page and looks on OpenSubtitles.com, with the words from the file name: ↓ and Return (or a double-click) save the one you pick beside the video and turn it on, ★ marks those made for this exact file, and the page follows the next video. No account needed: 5 downloads a day. Nothing is sent until you open the page; then the words, the language and the video's OpenSubtitles fingerprint (its size and a sum over its first and last 64 KB), never the video. = and − make subtitles larger or smaller (50–300 %, kept), 0 resets. The subtitles button also lists the audio tracks. a video with subtitles (its own text tracks, or a .srt/.vtt/.ass beside it or in Subs) opens with them on, in your language when one matches; files beside the video come first unless Settings › General says otherwise. Settings › Subtitles has a Lower…Higher slider for how far subtitles sit from the bottom edge; the preview there shows the place. In a large window they sit nearer the edge than before. Dragging on the subtitles button does the same from the player: sideways for lower or higher, up or down for size. Dragging sideways on the speed figure steps the speed. Two subtitles at once, for learning a language: pick a second track under Second Subtitles in the subtitles button's menu, or press ⇧C (C turns both off and on; Subtitles › Next Subtitles steps through the tracks). Settings › Subtitles › Second subtitles places it stacked at the bottom above or below the first, or at the top of the picture (the badges then move to the top edge), and sets its distance from the first, its size as a share of the first's, and how much of the picture's width both may take. Dragging on the subtitles button moves and resizes both."), attributes: b))
 
-        heading("Seeking and Speed")
-        paragraph(NSAttributedString(string: "exact frames, frame stepping, and a preview picture on the seek bar. The info panel (I) shows the frame number, \"Frame 53 of 247\", and follows each step; files played through FFmpeg show an estimate marked ≈. change it while playing with no pause or mute and pitch kept. The right-hand time can show the time left at the current speed.", attributes: b))
+        heading(L("Seeking and Speed"))
+        paragraph(NSAttributedString(string: L("exact frames, frame stepping, and a preview picture on the seek bar. The info panel (I) shows the frame number, \"Frame 53 of 247\", and follows each step; files played through FFmpeg show an estimate marked ≈. change it while playing with no pause or mute and pitch kept. The right-hand time can show the time left at the current speed."), attributes: b))
 
-        heading("Web Video Copies")
-        paragraph(NSAttributedString(string: "File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it.", attributes: b))
+        heading(L("Web Video Copies"))
+        paragraph(NSAttributedString(string: L("File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it."), attributes: b))
 
-        heading("Save Video As")
-        paragraph(NSAttributedString(string: "File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles.", attributes: b))
+        heading(L("Save Video As"))
+        paragraph(NSAttributedString(string: L("File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles."), attributes: b))
 
-        heading("The Library")
-        paragraph(NSAttributedString(string: "View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the one in Picture in Picture), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is in Picture in Picture. The Library comes back at launch if it was open when FFWD quit.", attributes: b))
+        heading(L("The Library"))
+        paragraph(NSAttributedString(string: L("View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the one in Picture in Picture), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is in Picture in Picture. The Library comes back at launch if it was open when FFWD quit."), attributes: b))
 
-        heading("Opening, Closing and Undo")
-        paragraph(NSAttributedString(string: "a blank player to drop a video or folder on, or click to choose one. A checkbox brings back the Open dialog at launch. every video reopens where you left it and starts playing. Settings › General turns either off: Play videos when they open, Resume where you left off. Playback › Clear Playback Cache forgets every place. while a video is open, opening another (from Finder, File › Open or the browser extension) opens it in a new window and pauses the one playing. Settings › General › Opening another video can instead replace the open video, add the new one to its playlist, or open side by side with all playing: choosing several files at once then opens a window each, tiled across the screen, to compare them. Any number of windows can play at once; pressing play is never blocked. drag a video from the playlist out of the window and it opens in a window of its own where you let go. The video that was playing carries on from the same moment, and the window it left shows the next one, paused. Library rows drag out the same way (several at once open as one window's playlist); hold ⌥ as you start the drag to hand the file to Finder or another app instead. Right-click a row in either list for Open in New Window. File › Close (⌘W) in a playlist takes the video out of the list and plays the next one. On the last video it closes the window; an open Library stays open in its own window, right where it was. Closing the last window doesn't quit FFWD (⌘Q does): it waits in the Dock holding no video, and a click on its Dock icon brings up an empty player. Edit › Undo (⌘Z) and Redo (⇧⌘Z) take back opening, switching and closing videos: a closed window comes back where it was, with the same video at the same moment. ⌘W with only the Library open closes it. ⌥R (Open Most Recent) replaces the video in front with the one opened before it, web videos included (played again from the page, where you left off); File › Open Recent › Clear Menu clears that list too. a new video opens at the width you last sized the player to, in its own shape (never taller than the screen).", attributes: b))
+        heading(L("Opening, Closing and Undo"))
+        paragraph(NSAttributedString(string: L("a blank player to drop a video or folder on, or click to choose one. A checkbox brings back the Open dialog at launch. every video reopens where you left it and starts playing. Settings › General turns either off: Play videos when they open, Resume where you left off. FFWD › Clear Playback Cache forgets every place. while a video is open, opening another (from Finder, File › Open or the browser extension) opens it in a new window and pauses the one playing. Settings › General › Opening another video can instead replace the open video, add the new one to its playlist, or open side by side with all playing: choosing several files at once then opens a window each, tiled across the screen, to compare them. Any number of windows can play at once; pressing play is never blocked. drag a video from the playlist out of the window and it opens in a window of its own where you let go. The video that was playing carries on from the same moment, and the window it left shows the next one, paused. Library rows drag out the same way (several at once open as one window's playlist); hold ⌥ as you start the drag to hand the file to Finder or another app instead. Right-click a row in either list for Open in New Window. File › Close (⌘W) in a playlist takes the video out of the list and plays the next one. On the last video it closes the window; an open Library stays open in its own window, right where it was. Closing the last window doesn't quit FFWD (⌘Q does): it waits in the Dock holding no video, and a click on its Dock icon brings up an empty player. Edit › Undo (⌘Z) and Redo (⇧⌘Z) take back opening, switching and closing videos: a closed window comes back where it was, with the same video at the same moment. ⌘W with only the Library open closes it. ⌥R (Open Most Recent) replaces the video in front with the one opened before it, web videos included (played again from the page, where you left off); File › Open Recent › Clear Menu clears that list too. a new video opens at the width you last sized the player to, in its own shape (never taller than the screen)."), attributes: b))
 
-        heading("File Info")
-        paragraph(NSAttributedString(string: "container, codecs, resolution, frame rate, HDR and Dolby Vision profile, channels, bitrate, language and which decoder is playing. Click a line to show only that line, compact (the file name alone, other lines with their label); click a heading to show only that section; click again, or hide the info, to show everything. A pinned frame number keeps counting as you step.", attributes: b))
+        heading(L("File Info"))
+        paragraph(NSAttributedString(string: L("container, codecs, resolution, frame rate, HDR and Dolby Vision profile, channels, bitrate, language and which decoder is playing. Click a line to show only that line, compact (the file name alone, other lines with their label); click a heading to show only that section; click again, or hide the info, to show everything. A pinned frame number keeps counting as you step."), attributes: b))
 
-        heading("Ambient Mode")
-        paragraph(NSAttributedString(string: "(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. It is for a window: full screen and Picture in Picture hide it, and a click on the dark area brings the player forward.", attributes: b))
+        heading(L("Ambient Mode"))
+        paragraph(NSAttributedString(string: L("(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. It is for a window: full screen and Picture in Picture hide it, and a click on the dark area brings the player forward."), attributes: b))
 
-        heading("Equalizer and Spatial Audio")
-        paragraph(NSAttributedString(string: "Settings › Audio/Visual › Sound has a 10-band equalizer (31 Hz to 16 kHz, 12 dB up or down) with presets (Flat, Bass Boost, Bass Reducer, Treble Boost, Treble Reducer, Voice, Loudness, Small Speakers) and your own saved ones. It works on every file and web video except live streams (HLS). Settings › Audio/Visual › Sound › Spatial audio with head tracking puts stereo and surround sound around you on AirPods and other headphones, through Apple's spatial audio renderer; with head tracking (macOS 15 and later) the sound stays put as you turn your head. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center.", attributes: b))
+        heading(L("Equalizer and Spatial Audio"))
+        paragraph(NSAttributedString(string: L("Settings › Audio/Visual › Sound has a 10-band equalizer (31 Hz to 16 kHz, 12 dB up or down) with presets (Flat, Bass Boost, Bass Reducer, Treble Boost, Treble Reducer, Voice, Loudness, Small Speakers) and your own saved ones. It works on every file and web video except live streams (HLS). Settings › Audio/Visual › Sound › Spatial audio with head tracking puts stereo and surround sound around you on AirPods and other headphones, through Apple's spatial audio renderer; with head tracking (macOS 15 and later) the sound stays put as you turn your head. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center."), attributes: b))
 
-        heading("Picture Presets")
-        paragraph(NSAttributedString(string: "Settings › Audio/Visual › Picture has sliders for brightness, contrast, saturation, gamma and hue that change the playing video as you move them. Moving a slider in Default or Vivid makes a preset; one made from Vivid starts with the sliders where Vivid puts standard video (Gamma −8, Saturation +3). View › Picture lists Default, Vivid and your presets, and View › Next Picture Mode (⇧H) steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted. SDR video matches IINA and mpv instead of macOS's lighter default, also in files macOS plays itself (rotated phone videos, built-in captions); web videos and AirPlay keep macOS's look.", attributes: b))
+        heading(L("Picture Presets"))
+        paragraph(NSAttributedString(string: L("Settings › Audio/Visual › Picture has sliders for brightness, contrast, saturation, gamma and hue that change the playing video as you move them. Moving a slider in Default or Vivid makes a preset; one made from Vivid starts with the sliders where Vivid puts standard video (Gamma −8, Saturation +3). Video › Picture lists Default, Vivid and your presets, and Video › Next Picture Mode (⇧H) steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted. SDR video matches IINA and mpv instead of macOS's lighter default, also in files macOS plays itself (rotated phone videos, built-in captions); web videos and AirPlay keep macOS's look."), attributes: b))
 
-        heading("Dolby Vision")
-        paragraph(NSAttributedString(string: "Settings › Audio/Visual › Picture, View › Picture, or View › Next Picture Mode (⇧H). Default lets macOS show HDR10, HLG and HDR10+ with the screen's extra brightness. Dolby Vision: profile 5 in MP4 and MKV plays through macOS's Dolby Vision decoder; in TS and other files FFmpeg plays, and for hover pictures and screenshots, FFWD applies the Dolby Vision colour data itself (as IINA and mpv do), so the picture is no longer green and purple, and then shows it like any HDR10 video: macOS's look in Default, FFWD's own mapping in Vivid. Profiles 7 and 8 show their HDR10 (or HLG) picture. Vivid tone-maps them in FFWD the way IINA and mpv do (BT.2390 curve): on a normal screen mid-tones come out brighter and colours fuller; on an HDR screen highlights are fitted to the screen's peak. Vivid also shows standard video with the 2.4 curve (BT.1886): deeper shadows and richer colour. Rotated files and files with built-in captions get Vivid's 2.4 curve too (their HDR stays macOS's); web addresses and AirPlay keep the Default look, and so does Dolby Vision profile 5 that macOS decodes. Screenshots in Vivid save the Vivid look.", attributes: b))
+        heading(L("Dolby Vision"))
+        paragraph(NSAttributedString(string: L("Settings › Audio/Visual › Picture, Video › Picture, or Video › Next Picture Mode (⇧H). Default lets macOS show HDR10, HLG and HDR10+ with the screen's extra brightness. Dolby Vision: profile 5 in MP4 and MKV plays through macOS's Dolby Vision decoder; in TS and other files FFmpeg plays, and for hover pictures and screenshots, FFWD applies the Dolby Vision colour data itself (as IINA and mpv do), so the picture is no longer green and purple, and then shows it like any HDR10 video: macOS's look in Default, FFWD's own mapping in Vivid. Profiles 7 and 8 show their HDR10 (or HLG) picture. Vivid tone-maps them in FFWD the way IINA and mpv do (BT.2390 curve): on a normal screen mid-tones come out brighter and colours fuller; on an HDR screen highlights are fitted to the screen's peak. Vivid also shows standard video with the 2.4 curve (BT.1886): deeper shadows and richer colour. Rotated files and files with built-in captions get Vivid's 2.4 curve too (their HDR stays macOS's); web addresses and AirPlay keep the Default look, and so does Dolby Vision profile 5 that macOS decodes. Screenshots in Vivid save the Vivid look."), attributes: b))
 
-        heading("Now Playing and Sleep")
-        paragraph(NSAttributedString(string: "play/pause, skip and the Now Playing widget control the video once one is playing. Now Playing shows the file's own cover (MP4/M4V cover art, a Matroska cover attachment, album art), else a frame a tenth of the way in; nothing is looked up online. while a video plays in a window you can see, the display doesn't sleep; playing in a minimised or hidden window keeps only the Mac awake, so the sound goes on. Paused, the usual sleep settings apply.", attributes: b))
+        heading(L("Now Playing and Sleep"))
+        paragraph(NSAttributedString(string: L("play/pause, skip and the Now Playing widget control the video once one is playing. Now Playing shows the file's own cover (MP4/M4V cover art, a Matroska cover attachment, album art), else a frame a tenth of the way in; nothing is looked up online. while a video plays in a window you can see, the display doesn't sleep; playing in a minimised or hidden window keeps only the Mac awake, so the sound goes on. Paused, the usual sleep settings apply."), attributes: b))
 
-        heading("Recording")
-        paragraph(NSAttributedString(string: "File › New Audio Recording (⇧⌘N) or ffwd://record (Alfred workflow) records the microphone, the Mac's sound, or both. Trim, split or delete, save M4A, MP3, Ogg or WAV.", attributes: b))
+        heading(L("Recording"))
+        paragraph(NSAttributedString(string: L("File › New Audio Recording (⇧⌘N) or ffwd://record (Alfred workflow) records the microphone, the Mac's sound, or both. Trim, split or delete, save M4A, MP3, Ogg or WAV."), attributes: b))
 
-        heading("More")
-        paragraph(NSAttributedString(string: "Zoomed in, drag or swipe with two fingers to move around the picture. Playback › Sound Output sends FFWD's sound to any output, or to two or more at once (tick each: two sets of Bluetooth headphones, say) without setting up a Multi-Output Device; the Mac's own output setting is left alone. Q and W go to the previous and next video in a playlist; with Settings › General › Autoplay next video in folder on (off by default), a single video that ends opens the next video in its folder. If FFWD hangs or won't quit, it keeps a record in ~/Library/Logs/FFWD, and Help › Submit Bug Report… gathers it into a file you can attach, with a list of sound devices and which apps are using the microphone at that moment (nothing is sent on its own). Web videos (YouTube and other pages, through yt-dlp) play at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same spot for faster speeds; Settings › General › Web videos sets how long copies are kept and how much room they take, lists them and clears them. Settings › Audio/Visual switches the controls between Standard and FFWD (the speed and the played part of the seek bar in coral).", attributes: b))
+        heading(L("More"))
+        paragraph(NSAttributedString(string: L("Zoomed in, drag or swipe with two fingers to move around the picture. Audio › Sound Output sends FFWD's sound to any output, or to two or more at once (tick each: two sets of Bluetooth headphones, say) without setting up a Multi-Output Device; the Mac's own output setting is left alone. Q and W go to the previous and next video in a playlist; with Settings › General › Autoplay next video in folder on (off by default), a single video that ends opens the next video in its folder. If FFWD hangs or won't quit, it keeps a record in ~/Library/Logs/FFWD, and Help › Submit Bug Report… gathers it into a file you can attach, with a list of sound devices and which apps are using the microphone at that moment (nothing is sent on its own). Web videos (YouTube and other pages, through yt-dlp) play at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same spot for faster speeds; Settings › General › Web videos sets how long copies are kept and how much room they take, lists them and clears them. Settings › Audio/Visual switches the controls between Standard and FFWD (the speed and the played part of the seek bar in coral)."), attributes: b))
 
-        heading("Open-Source Software")
-        let text = NSMutableAttributedString(string: "FFWD is free software under the GNU General Public License version 3; its source is at "
-            + "github.com/Mstormer/FFWD. "
-            + "AVI, VOB, MPEG and transport streams, FLV, RealMedia, Ogg, WMV and other formats macOS can't play (DivX, "
-            + "MPEG-1/2, VC-1, DV, Opus, DTS, TrueHD, Vorbis, WMA…), sound-only files, and damaged MP4/MKV files, and AV1 on Macs without an AV1 chip (with the dav1d decoder, BSD 2-Clause), are read and decoded with "
-            + "libavformat, libavcodec, libavutil, libswscale and libswresample from the FFmpeg project (version 9.0.2, unmodified), licensed under the GNU Lesser "
-            + "General Public License version 2.1 or later. They are separate libraries inside FFWD.app/Contents/Frameworks "
-            + "and can be replaced with your own build. ", attributes: b)
+        heading(L("Open-Source Software"))
+        let text = NSMutableAttributedString(string: L("FFWD is free software under the GNU General Public License version 3; its source is at github.com/Mstormer/FFWD. AVI, VOB, MPEG and transport streams, FLV, RealMedia, Ogg, WMV and other formats macOS can't play (DivX, MPEG-1/2, VC-1, DV, Opus, DTS, TrueHD, Vorbis, WMA…), sound-only files, and damaged MP4/MKV files, and AV1 on Macs without an AV1 chip (with the dav1d decoder, BSD 2-Clause), are read and decoded with libavformat, libavcodec, libavutil, libswscale and libswresample from the FFmpeg project (version 9.0.2, unmodified), licensed under the GNU Lesser General Public License version 2.1 or later. They are separate libraries inside FFWD.app/Contents/Frameworks and can be replaced with your own build. "), attributes: b)
         var link: [NSAttributedString.Key: Any] = b
         if let u = Self.licenses { link[.link] = u }
-        text.append(NSAttributedString(string: "License text and source", attributes: link))
+        text.append(NSAttributedString(string: L("License text and source"), attributes: link))
         paragraph(text)
 
         let scroll = NSScrollView()

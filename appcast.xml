@@ -7,6 +7,36 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.5.14</title>
+      <pubDate>Sun, 20 Dec 2026 16:56:27 +0000</pubDate>
+      <sparkle:version>43</sparkle:version>
+      <sparkle:shortVersionString>0.5.14</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Two subtitles at once</h3>
+<p>Show a second subtitle track alongside the first, handy for learning a language. Pick it under Second Subtitles in the subtitles button's menu, or press ⇧C to turn it on and off; C turns both off and on.</p>
+<p>Settings › Subtitles places the second track above or below the first, or at the top of the picture, and sets its distance, its size and how wide both may be. Dragging the subtitles button moves and resizes both.</p>
+<h3>Direct links to MKV and other files</h3>
+<p>File › Open URL now plays direct links to MKV, AVI and other files macOS can't stream itself, such as links from download services. The seek bar shows preview pictures for the parts already loaded, and the Web videos settings decide how long a watched file is kept.</p>
+<h3>Picture controls over the video</h3>
+<p>Video › Picture Controls (⌥H) slides the brightness, contrast, saturation, gamma and hue sliders in beside the video, so you can adjust the picture while you watch.</p>
+<h3>Tidier menus</h3>
+<p>New Video, Audio and Subtitles menus hold what used to crowd the View menu. Keyboard shortcuts are unchanged.</p>
+<h3>Choose where messages appear</h3>
+<p>Settings › General › Messages appear puts the volume, speed and other messages at the top, in a corner or in the middle.</p>
+<h3>Eight more languages</h3>
+<p>FFWD now speaks Russian, Ukrainian, Polish, Dutch, Turkish, Indonesian, Vietnamese and Traditional Chinese, and FFWD Help is translated in every language.</p>
+<ul>
+<li>MKV files on a network share (NAS) start and seek faster.</li>
+<li>Two fingers on a zoomed picture seek and change the volume again; click and drag moves the picture. Settings › General can bring back two-finger panning.</li>
+<li>⇧C now turns the second subtitles on and off; Subtitles › Next Subtitles still steps through the tracks.</li>
+<li>Browser extension: keys FFWD uses no longer also trigger the site's own shortcuts, such as opening Prime Video's subtitles menu.</li>
+<li>Browser extension: a gear button in the popup opens Settings and shortcuts.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.5.14-update.zip" type="application/zip" sparkle:edSignature="TjjD3kNb4Qnz0eCUt+la9Cgz4a0Rd3jykHlH70RGLH2zsjDDAMqDC/XoYIBw6zroK1tAOB2GR0/aovCXr1sqBg==" length="20182884"/>
+    </item>
+    <item>
       <title>Version 0.5.12</title>
       <pubDate>Sat, 19 Dec 2026 15:56:34 +0000</pubDate>
       <sparkle:version>42</sparkle:version>

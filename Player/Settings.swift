@@ -28,6 +28,8 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case windowScale                            // value: the window as that many points per video pixel (owner 2026-12-17: ⌘1 ⌘2 ⌘3)
     case toggleAmbient                          // ` : the screen around the window glows with the picture's edge colours (owner 2026-12-17)
     case toggleAmbientAll                       // ⇧` (typed as ~): the same over every screen (owner 2026-12-17)
+    case togglePictureControls                  // ⌥H: the picture sliders over the video (a user, 2026-12-20)
+    case toggleSecondSubtitles                  // ⇧C: the second subtitle track on and off, as C the first (owner 2026-12-19)
 
     var title: String {
         switch self {
@@ -76,6 +78,8 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .subtitleDelayLater: return "Subtitles later"
         case .resetSubtitleDelay: return "Reset subtitle delay"
         case .cycleSubtitles: return "Next subtitles"
+        case .toggleSecondSubtitles: return "Second subtitles on/off"
+        case .togglePictureControls: return "Picture controls"
         case .subtitlesLarger: return "Larger subtitles"
         case .subtitlesSmaller: return "Smaller subtitles"
         case .resetSubtitleSize: return "Default subtitle size"
@@ -161,14 +165,17 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     /// View › Library (the migration to version 16 adds it).
     var addedInLibrary: Bool { self == .showLibrary }
-    /// View › Rotate Clockwise / Counterclockwise (the migration to version 17 adds them).
+    /// Video › Rotate Clockwise / Counterclockwise (the migration to version 17 adds them).
     var addedInRotate: Bool { self == .rotateRight || self == .rotateLeft }
-    /// File › Search Online Subtitles… again (the migration to version 18 adds it; 0.4.10 to 0.5.5 dropped its rows).
+    /// Subtitles › Search Online Subtitles… again (the migration to version 18 adds it; 0.4.10 to 0.5.5 dropped its rows).
     var addedInOnlineSubs: Bool { self == .searchSubtitles }
     /// View › Actual, Double and Half Size (the migration to version 19 adds them).
     var addedInWindowScale: Bool { self == .windowScale }
     /// View › Ambient Mode (the migration to version 20 adds it).
     var addedInAmbient: Bool { self == .toggleAmbient || self == .toggleAmbientAll }
+    /// Subtitles › Second Subtitles on ⇧C (the migration to version 21 takes ⇧C from Next Subtitles, which keeps its menu item).
+    var addedInDualSubs: Bool { self == .toggleSecondSubtitles }
+    var addedInPictureControls: Bool { self == .togglePictureControls }
 
     /// The Shortcuts page's headings and the commands under each, in order (owner 2026-12-17: every command listed once, by category,
     /// no adding or removing). A command missing here would show under File.
@@ -176,10 +183,10 @@ enum ShortcutAction: String, CaseIterable, Codable {
         ("Playback", [.playPause, .rewind, .advance, .nextFrame, .previousFrame, .previousChapter, .nextChapter, .previousVideo, .nextVideo, .toggleLoop, .toggleABLoop]),
         ("Speed", [.faster, .slower, .stepFaster, .stepSlower, .resetSpeed, .preferredSpeed, .setSpeed]),
         ("Sound", [.volumeUp, .volumeDown, .mute, .cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay]),
-        ("Subtitles", [.toggleSubtitles, .cycleSubtitles, .addSubtitleFile, .searchSubtitles, .subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize,
+        ("Subtitles", [.toggleSubtitles, .toggleSecondSubtitles, .cycleSubtitles, .addSubtitleFile, .searchSubtitles, .subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize,
                        .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay]),
         ("Picture and window", [.toggleFullScreen, .toggleAmbient, .toggleAmbientAll, .windowScale, .zoomIn, .zoomOut, .zoomReset, .videoFit, .cycleAspect, .setAspect, .customAspect, .resetAspect,
-                                .rotateRight, .rotateLeft, .toggleHDRMode, .pictureInPicture, .airPlay]),
+                                .rotateRight, .rotateLeft, .toggleHDRMode, .togglePictureControls, .pictureInPicture, .airPlay]),
         ("Panels", [.toggleController, .pinControlBar, .toggleInfo, .pinInfo, .togglePlaylist, .showLibrary, .toggleSeekWave]),
         ("File", [.openFile, .openMostRecent, .openURL, .closeWindow, .screenshot, .saveWebVideo, .editAudio, .exportAudio, .newRecording, .checkForUpdates, .showHelp]),
         ("Audio recorder", [.trimRecording, .splitRecording]),
@@ -239,7 +246,7 @@ extension NSEvent.ModifierFlags {
     }
 }
 
-/// The picture shapes offered by View › Aspect Ratio (as VLC and IINA do), and reading a typed one ("16:9", "1.85", "2.39:1").
+/// The picture shapes offered by Video › Aspect Ratio (as VLC and IINA do), and reading a typed one ("16:9", "1.85", "2.39:1").
 enum AspectRatio {
     static let presets: [(name: String, ratio: Double)] = [("4:3", 4.0 / 3), ("16:9", 16.0 / 9), ("16:10", 16.0 / 10), ("1.85:1", 1.85), ("2.35:1", 2.35),
                                                           ("2.39:1", 2.39), ("1:1", 1), ("5:4", 5.0 / 4), ("21:9", 21.0 / 9)]
@@ -295,9 +302,9 @@ final class Shortcuts {
             row(.toggleLoop, "l", shift), row(.toggleABLoop, "a", shift), row(.pictureInPicture, "p", opt), row(.airPlay, "a", opt), row(.pinInfo, "i", shift), row(.pinControlBar, "v", shift),
             row(.videoFit, "f", shift),
             row(.cycleAspect, "e"), row(.resetAspect, ""), row(.customAspect, "")] + AspectRatio.presets.map { row(.setAspect, "", 0, $0.ratio) } + [
-            row(.toggleHDRMode, "h", shift),
+            row(.toggleHDRMode, "h", shift), row(.togglePictureControls, "h", opt),
             row(.zoomIn, "=", cmd), row(.zoomOut, "-", cmd), row(.zoomReset, "0", cmd), row(.saveWebVideo, "s", cmd | shift), row(.editAudio, "e", cmd), row(.exportAudio, "e", cmd | shift), row(.toggleSeekWave, ""),
-            row(.cycleSubtitles, "c", shift), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
+            row(.toggleSecondSubtitles, "c", shift), row(.cycleSubtitles, ""), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
             row(.showLibrary, "l", cmd),
             row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift),       // QuickTime Player's keys
@@ -325,7 +332,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 20
+    private static let currentVersion = 22
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -408,6 +415,16 @@ final class Shortcuts {
             step(19) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInWindowScale } }
             // Version 20 (owner 2026-12-17): Ambient Mode on ` where that is free
             step(20) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInAmbient } }
+            // Version 21 (owner 2026-12-19): ⇧C turns the second subtitle track on and off; Next Subtitles keeps its item, keyless
+            step(21) { merged in
+                let shift = NSEvent.ModifierFlags.shift.rawValue
+                for i in merged.indices where merged[i].action == .cycleSubtitles && merged[i].key == "c" && merged[i].modifiers == shift { merged[i].key = ""; merged[i].modifiers = 0 }
+                Shortcuts.addNewCommands(to: &merged) { $0.addedInDualSubs }
+            }
+            step(22) { merged in       // a separate step: test builds already at 21 never got it
+                merged.removeAll { $0.action == .togglePictureControls && $0.key.isEmpty }
+                Shortcuts.addNewCommands(to: &merged) { $0.addedInPictureControls }
+            }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
@@ -503,6 +520,8 @@ final class Shortcuts {
         case .subtitleDelayLater: return String(format: L("Subtitles Later by %g Seconds"), v)
         case .resetSubtitleDelay: return L("Reset Subtitle Delay")
         case .cycleSubtitles: return L("Next Subtitles")
+        case .toggleSecondSubtitles: return L("Second Subtitles")
+        case .togglePictureControls: return L("Picture Controls")
         case .subtitlesLarger: return L("Larger Subtitles")
         case .subtitlesSmaller: return L("Smaller Subtitles")
         case .resetSubtitleSize: return L("Default Subtitle Size")

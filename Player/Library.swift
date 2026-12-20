@@ -83,7 +83,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
     private let more = NSButton(), mover = NSButton(), closer = NSButton(), add = NSButton()
     private var bar: NSStackView?, listScroll: NSScrollView?
 
-    /// Which page the panel shows: the Library, or the Subtitles page (`SubtitlePage`, File › Search Online Subtitles…).
+    /// Which page the panel shows: the Library, or the Subtitles page (`SubtitlePage`, Subtitles › Search Online Subtitles…).
     /// Not kept between launches: the panel reopens as the Library.
     enum Page { case library, subtitles }
     private(set) var page = Page.library
@@ -117,7 +117,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         listScroll?.isHidden = subtitles
         empty.isHidden = subtitles || !items.isEmpty
     }
-    /// File › Search Online Subtitles… for this player: the panel opens (or turns) to the Subtitles page and searches;
+    /// Subtitles › Search Online Subtitles… for this player: the panel opens (or turns) to the Subtitles page and searches;
     /// again while that page is up for the same player, it closes.
     func showSubtitles(for wc: PlayerWindowController) {
         guard OpenSubtitles.enabled, let url = wc.view.nowURL else { return }
@@ -959,8 +959,8 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
             let a = AVURLAsset(url: url)
             if (try? await a.load(.isPlayable)) == true, let d = try? await a.load(.duration), d.seconds.isFinite, d.seconds > 0 { return d.seconds }
             var c: UnsafeMutablePointer<AVFormatContext>?
-            guard avformat_open_input(&c, url.path, nil, nil) >= 0, let ctx = c else { return 0.0 }
-            defer { avformat_close_input(&c) }
+            guard FFOpen.open(&c, url) >= 0, let ctx = c else { return 0.0 }
+            defer { FFOpen.close(&c) }
             if ctx.pointee.duration <= 0 { avformat_find_stream_info(ctx, nil) }       // header first; probing only when it has none
             return ctx.pointee.duration > 0 ? Double(ctx.pointee.duration) / Double(AV_TIME_BASE) : 0.0
         }.value
