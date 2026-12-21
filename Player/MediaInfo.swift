@@ -262,7 +262,9 @@ struct MediaInfo {
             default: break
             }
         }
-        return (info, d)
+        // a large file is read in stretches (`MKVLazy`): `d` is the stretch's span, right for the per-track bitrates above, while
+        // the file's length is its stated Duration (a 25.66 GB film showed 0:39 at 5,137 Mb/s, user report 2026-12-21)
+        return (info, m.statedDuration > 0 ? max(d, m.statedDuration) : d)
     }
 
     /// Video for Windows in Matroska: the codec is the FourCC in the BITMAPINFOHEADER (biCompression).
