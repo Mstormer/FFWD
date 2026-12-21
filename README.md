@@ -108,6 +108,8 @@ To build it yourself:
 - **Damaged files:** a cut-short file plays up to where its data stops, broken stretches are skipped, and unreadable files say so at once.
 - **Gestures and menus:** pinch to resize or zoom, swipe to seek or set the volume. Every command is in the menu bar; Help › FFWD Help explains everything.
 
+Sound Output, bug reports, web-video copies and the control style: see Help › FFWD Help.
+
 ## Add-ons
 
 FFWD › Settings › Add-ons installs each of these, or get them here:
@@ -135,8 +137,6 @@ Settings › Shortcuts (⌘,) lists every command by kind (Playback, Speed, Soun
 | ⌘0 | Maximize: a zoomed picture back to whole, else the window to the largest size on the screen (again: back) |
 | ⌘1 / ⌘2 / ⌘3 | Actual / double / half size (one video pixel per screen pixel) |
 | `` ` ``, ⇧`` ` `` | Ambient mode; across every screen |
-
-Sound Output, bug reports, web-video copies and the control style: see Help › FFWD Help.
 | ⇧F | Fit, fill or stretch the picture (stretch fills the whole window or screen; not on an AirPlay screen) |
 | E | Next aspect ratio (Video › Aspect Ratio lists them) |
 | I, ⇧I | File info; pin it so it stays up |
