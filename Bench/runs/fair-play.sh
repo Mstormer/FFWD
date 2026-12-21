@@ -7,12 +7,12 @@ B=${BENCH_ROOT:-${0:A:h:h:h}}   # the folder holding Bench, build/FFWD.app, Link
 # TEST_LOCK=<command prefix>: run the whole script under a machine-wide test lock (the owner's: test-lock.py solo)
 [[ -n ${TEST_LOCK:-} && -z ${INLOCK:-} ]] && exec env INLOCK=1 ${=TEST_LOCK} /bin/zsh ${0:A} "$@"
 cd $B/Bench || exit 1
-export FFWD_APP=$B/build/FFWD.app
+export FFWD_APP=${FFWD_APP:-$B/build/FFWD.app}
 RUN=${1:-fair-play-$(date +%Y%m%d)}; OUT=../Results/$RUN; mkdir -p $OUT; LOG=$OUT/load.log
 CLIPS=(DJI_0894-bar.mp4 DJI_0705-bar.mp4 DJI_0840-h265-bar.mp4)
 for c in $CLIPS; do [[ -e $B/LinkSrc.noindex/$c ]] || { echo "missing $c" | tee -a $LOG; exit 2; }; done
 free_gb() { df -g / | awk 'NR==2{print $4}'; }
-procs() { ps -axo stat=,command= | grep -iE "blender|ffmpeg" | grep -v grep | awk '$1 !~ /^T/' | wc -l | tr -d ' '; }   # paused processes use no CPU
+procs() { ps -axo stat=,command= | grep -iE "blender|ffmpeg" | grep -viE "grep|mcp-for-blender|blender-thumbnailer" | awk '$1 !~ /^T/' | wc -l | tr -d ' '; }   # paused processes use no CPU
 load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
 [[ $(free_gb) -lt 4 ]] && { echo "disk under 4 GB: stop" | tee -a $LOG; exit 2; }
 echo "$(date +%T) FFWD $(defaults read $FFWD_APP/Contents/Info CFBundleShortVersionString)" | tee -a $LOG
@@ -23,7 +23,7 @@ for v in $CLIPS; do for sc in play1 play4; do for attempt in 1 2 3 4 5 6; do
   echo "$(date +%T) START $v $sc try $attempt load $(load1) free $(free_gb)" | tee -a $LOG
   rm -f $OUT/.contam
   ( while true; do [[ $(procs) != 0 ]] && echo 1 > $OUT/.contam; sleep 2; done ) & mon=$!
-  LINK=1 MEMORY=0 PLAYERS="FFWD IINA VLC" VIDEOS="$v" SCENARIOS="$sc" ./suite.sh $RUN 3 > /dev/null 2>&1
+  LINK=1 MEMORY=0 PLAYERS="${RUN_PLAYERS:-FFWD IINA VLC}" VIDEOS="$v" SCENARIOS="$sc" ./suite.sh $RUN 3 > /dev/null 2>&1
   kill $mon 2>/dev/null; wait $mon 2>/dev/null
   c=$(cat $OUT/.contam 2>/dev/null || echo 0)
   n=$(ls $OUT/raw/*-${v%.*}-${v##*.}-$sc-*.json 2>/dev/null | wc -l | tr -d ' ')

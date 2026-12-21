@@ -54,7 +54,7 @@ final class AppearancePane: NSObject {
         let row = form([[NSTextField(labelWithString: L("Controls:")), popup]])
         let styleHint = hint(L("Standard: white controls. FFWD: the speed and the played part of the seek bar in FFWD’s coral, like the browser extension."))
         let ambientRow = form([[NSTextField(labelWithString: L("Ambient:")), ambient]])
-        let ambientHint = hint(L("How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on."))
+        let ambientHint = hint(L("How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off (in full screen it lights the bars around the picture), ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on."))
 
         for b in [rename, remove, reset] { b.bezelStyle = .rounded }
         rename.title = L("Rename…"); remove.title = L("Delete"); reset.title = L("Reset Sliders")

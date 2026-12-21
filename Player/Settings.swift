@@ -31,6 +31,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case togglePictureControls                  // ⌥H: the picture sliders over the video (a user, 2026-12-20)
     case toggleSecondSubtitles                  // ⇧C: the second subtitle track on and off, as C the first (owner 2026-12-19)
     case flipHorizontal, flipVertical
+    case lockAspect                             // View › Lock Window Aspect Ratio (issue 23, owner 2026-12-21): off lets the window take any shape, black bars filling the rest
     case toggleShuffle                          // Playback › Shuffle: the playlist in a shuffled order (owner 2026-12-20)
     case togglePlaylistSide                     // View › Move Playlist to the Right/Left (owner 2026-12-20)
     case pinPlaylist                            // ⇧L: the playlist stays up while playing, as ⇧I the info (owner 2026-12-20; Loop gave up ⇧L)           // Video › Flip: the picture mirrored (owner 2026-12-20)
@@ -99,6 +100,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .openURL: return "Open URL…"
         case .searchSubtitles: return "Search online subtitles…"
         case .toggleLoop: return "Loop"
+        case .lockAspect: return "Lock window aspect ratio"
         case .toggleShuffle: return "Shuffle"
         case .togglePlaylistSide: return "Move playlist to the other side"
         case .pinPlaylist: return "Pin playlist"
@@ -178,6 +180,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     var addedInRotate: Bool { self == .rotateRight || self == .rotateLeft }
     var addedInPinPlaylist: Bool { self == .pinPlaylist }
     var addedInShuffle: Bool { self == .toggleShuffle || self == .togglePlaylistSide }
+    var addedInLockAspect: Bool { self == .lockAspect }
     var addedInFlip: Bool { self == .flipHorizontal || self == .flipVertical }
     /// Subtitles › Search Online Subtitles… again (the migration to version 18 adds it; 0.4.10 to 0.5.5 dropped its rows).
     var addedInOnlineSubs: Bool { self == .searchSubtitles }
@@ -197,7 +200,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         ("Sound", [.volumeUp, .volumeDown, .mute, .cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay]),
         ("Subtitles", [.toggleSubtitles, .toggleSecondSubtitles, .cycleSubtitles, .addSubtitleFile, .searchSubtitles, .subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize,
                        .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay]),
-        ("Picture and window", [.toggleFullScreen, .toggleAmbient, .toggleAmbientAll, .windowScale, .zoomIn, .zoomOut, .zoomReset, .videoFit, .cycleAspect, .setAspect, .customAspect, .resetAspect,
+        ("Picture and window", [.toggleFullScreen, .toggleAmbient, .toggleAmbientAll, .windowScale, .zoomIn, .zoomOut, .zoomReset, .lockAspect, .videoFit, .cycleAspect, .setAspect, .customAspect, .resetAspect,
                                 .rotateRight, .rotateLeft, .flipHorizontal, .flipVertical, .toggleHDRMode, .togglePictureControls, .pictureInPicture, .airPlay]),
         ("Panels", [.toggleController, .pinControlBar, .toggleInfo, .pinInfo, .togglePlaylist, .pinPlaylist, .togglePlaylistSide, .showLibrary, .toggleSeekWave]),
         ("File", [.openFile, .openMostRecent, .openURL, .closeWindow, .screenshot, .saveWebVideo, .editAudio, .exportAudio, .newRecording, .checkForUpdates, .showHelp]),
@@ -319,7 +322,7 @@ final class Shortcuts {
             row(.toggleSecondSubtitles, "c", shift), row(.cycleSubtitles, ""), row(.subtitlesLarger, "="), row(.subtitlesSmaller, "-"), row(.resetSubtitleSize, "0"),
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
             row(.showLibrary, "l", cmd),
-            row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift), row(.flipHorizontal, ""), row(.flipVertical, ""), row(.toggleShuffle, ""), row(.togglePlaylistSide, ""),       // QuickTime Player's keys
+            row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift), row(.flipHorizontal, ""), row(.flipVertical, ""), row(.toggleShuffle, ""), row(.lockAspect, ""), row(.togglePlaylistSide, ""),       // QuickTime Player's keys
             row(.windowScale, "1", cmd, 1), row(.windowScale, "2", cmd, 2), row(.windowScale, "3", cmd, 0.5),    // owner 2026-12-17
             row(.toggleAmbient, "`"), row(.toggleAmbientAll, "~"),                                                                         // owner 2026-12-17, as in the browser extension
         ]
@@ -344,7 +347,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 25
+    private static let currentVersion = 26
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -447,6 +450,8 @@ final class Shortcuts {
                 for i in merged.indices where merged[i].action == .toggleLoop && merged[i].key == "l" && merged[i].modifiers == shift { merged[i].key = "l"; merged[i].modifiers = NSEvent.ModifierFlags.option.rawValue }
                 Shortcuts.addNewCommands(to: &merged) { $0.addedInPinPlaylist }
             }
+            // Version 26 (issue 23, owner 2026-12-21): Lock Window Aspect Ratio, added once with no key
+            step(26) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInLockAspect } }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
@@ -557,6 +562,7 @@ final class Shortcuts {
         case .openURL: return L("Open URL…")
         case .searchSubtitles: return L("Search Online Subtitles…")
         case .toggleLoop: return L("Loop")
+        case .lockAspect: return L("Lock Window Aspect Ratio")
         case .toggleShuffle: return L("Shuffle")
         case .pinPlaylist: return L("Pin Playlist")
         case .togglePlaylistSide: return PlaylistSide.right ? L("Move Playlist to the Left") : L("Move Playlist to the Right")
@@ -1096,4 +1102,13 @@ extension SettingsWindowController {
 enum PlaylistSide { static var right: Bool { get { UserDefaults.standard.bool(forKey: "playlistRight") } set { UserDefaults.standard.set(newValue, forKey: "playlistRight") } } }
 /// The playlist's Repeat button at "All": the list starts again after its last video (owner 2026-12-20).
 enum RepeatAll { static var on: Bool { get { UserDefaults.standard.bool(forKey: "repeatAll") } set { UserDefaults.standard.set(newValue, forKey: "repeatAll") } } }
+/// View › Lock Window Aspect Ratio (issue 23, owner 2026-12-21; key `lockWindowAspect`, default on). Off, the window takes any shape
+/// (tiled, maximized to the screen) and the picture keeps its own shape inside it, black bars (or Ambient Mode's glow) filling the rest.
+enum WindowAspect {
+    static let changed = Notification.Name("FFWDWindowAspectChanged")
+    static var locked: Bool {
+        get { UserDefaults.standard.object(forKey: "lockWindowAspect") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "lockWindowAspect"); NotificationCenter.default.post(name: changed, object: nil) }
+    }
+}
 enum Shuffle { static var on: Bool { get { UserDefaults.standard.bool(forKey: "shuffle") } set { UserDefaults.standard.set(newValue, forKey: "shuffle") } } }

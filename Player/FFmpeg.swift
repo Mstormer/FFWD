@@ -1694,8 +1694,10 @@ enum FFStill {
         return t == 0x64766831 || t == 0x64766865
     }
 
-    static func frame(url: URL, at t: Double, vividOnly: Bool = false) -> CGImage? {
-        guard let v = FFVideo(url: url, threads: true), v.supported else { return nil }
+    /// `threads: false` for a background still (Now Playing artwork): frame threading on a 4K file allocates and frees
+    /// ~400 MB of per-thread buffers that malloc then keeps (measured 2026-12-21: footprint 624 → see NowPlaying).
+    static func frame(url: URL, at t: Double, vividOnly: Bool = false, threads: Bool = true) -> CGImage? {
+        guard let v = FFVideo(url: url, threads: threads), v.supported else { return nil }
         let want = v.demux.startSeconds + max(0, t)
         v.seek(to: want)
         // the picture on screen at `t` is the last one that starts at or before it (the next one isn't up yet)

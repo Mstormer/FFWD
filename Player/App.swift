@@ -703,7 +703,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         guard let w = window, !inPiP, !w.styleMask.contains(.fullScreen) else { view.note(L("Leave full screen or Picture in Picture to maximize")); return }
         let vf = (w.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let content = w.contentRect(forFrameRect: w.frame).size
-        let ar = w.contentAspectRatio.width > 0 ? w.contentAspectRatio : content
+        let chrome0 = NSSize(width: w.frame.width - content.width, height: w.frame.height - content.height)
+        let ar = !WindowAspect.locked ? NSSize(width: vf.width - chrome0.width, height: vf.height - chrome0.height) : w.contentAspectRatio.width > 0 ? w.contentAspectRatio : content
         let chrome = NSSize(width: w.frame.width - content.width, height: w.frame.height - content.height)
         let room = NSSize(width: vf.width - chrome.width, height: vf.height - chrome.height)
         let k = min(room.width / ar.width, room.height / ar.height)
@@ -1282,6 +1283,9 @@ final class DragButton: NSButton {
 final class PlayerView: NSView {
     private(set) var backend: Playback?
     private let videoHost = CALayer()          // the backend's own layer goes in here
+    /// Ambient mode in full screen (owner 2026-12-21): the glow in the bars around the picture, under it, filling the view
+    let ambientBackdrop: CALayer = { let l = CALayer(); l.magnificationFilter = .linear; l.contentsGravity = .resize
+        l.actions = ["contents": NSNull(), "frame": NSNull(), "bounds": NSNull(), "position": NSNull(), "opacity": NSNull()]; return l }()
     private let soundArt = CALayer()           // a waveform symbol in place of the picture, for sound-only files
     private let scrubLayer = AVSampleBufferDisplayLayer()
     private let controls = ControlBar()
@@ -1416,7 +1420,7 @@ final class PlayerView: NSView {
     var ambientQuarter: Int { quarter }
     /// Why Ambient Mode can't start now (nil: it can): the menu item's dimming and the key's note say the same.
     private var ambientBlocked: String? {
-        if window?.styleMask.contains(.fullScreen) != false { return L("In full screen, ⇧` puts Ambient Mode on the other screens") }
+        if window == nil { return L("Ambient Mode needs a video") }
         if inPiP { return L("Leave Picture in Picture to use Ambient Mode") }
         return videoSize.width == 0 ? L("Ambient Mode needs a video") : nil
     }
@@ -1583,7 +1587,7 @@ final class PlayerView: NSView {
             CMTimebaseSetTime(tb, time: .zero); CMTimebaseSetRate(tb, rate: 0)
             scrubLayer.controlTimebase = tb
         }
-        for l in [videoHost, scrubLayer] as [CALayer] { layer?.addSublayer(l) }
+        for l in [ambientBackdrop, videoHost, scrubLayer] as [CALayer] { layer?.addSublayer(l) }
 
         captionOverlay.autoresizingMask = [.width, .height]
         addSubview(captionOverlay)
@@ -1645,6 +1649,7 @@ final class PlayerView: NSView {
         hdrObservers = [NotificationCenter.default.addObserver(forName: SeekWave.changed, object: nil, queue: .main) { [weak self] _ in self?.applySeekWave() },
                         NotificationCenter.default.addObserver(forName: HDRMode.changed, object: nil, queue: .main) { [weak self] _ in self?.hdrModeChanged() },
                         NotificationCenter.default.addObserver(forName: Picture.adjusted, object: nil, queue: .main) { [weak self] _ in self?.pictureAdjusted() },
+                        NotificationCenter.default.addObserver(forName: WindowAspect.changed, object: nil, queue: .main) { [weak self] _ in self?.windowAspectChanged() },
                         NotificationCenter.default.addObserver(forName: AmbientRate.changed, object: nil, queue: .main) { [weak self] _ in
                             guard let self else { return }
                             self.flash(self.hud, String(format: L("Ambient: %d a second"), AmbientRate.fps))
@@ -1759,6 +1764,7 @@ final class PlayerView: NSView {
         // turned a quarter, the picture's layers are as wide as the view is tall; their transform turns them back into it
         let turned = quarter % 2 == 1 ? CGRect(x: 0, y: 0, width: bounds.height, height: bounds.width) : bounds
         videoHost.bounds = turned; videoHost.position = mid
+        ambientBackdrop.frame = bounds
         backend?.layer.frame = videoHost.bounds
         scrubLayer.bounds = turned; scrubLayer.position = mid
         if pictureZoom > 1 { setPictureZoom(pictureZoom, pan: picturePan) } else if quarter != 0 || flipH || flipV { applyPictureZoom() }
@@ -2017,6 +2023,7 @@ final class PlayerView: NSView {
             audioDelay = remembered.audio; subtitleDelay = remembered.subtitle
             captionOverlay.delay = subtitleDelay; captionOverlay2.delay = subtitleDelay
             if audioDelay != 0, backend.supportsAudioDelay { backend.setAudioDelay(audioDelay) }
+            controls.volumeCap = volumeCap
             controls.setVolume(backend.volume, muted: backend.isMuted)
             if size.width > 0, size.height > 0 { pictureAspect = size.width / size.height; previewBubble.aspect = pictureAspect }
             tick()
@@ -2656,13 +2663,17 @@ final class PlayerView: NSView {
         r == r.rounded() ? String(format: "%.0f×", r) : String(format: "%g×", r)
     }
 
+    /// The highest volume this video can really play at: a web stream can't pass 100% (AVFoundation runs no tap on HLS sound),
+    /// so its controls stop there instead of showing a boost that does nothing (owner 2026-12-21)
+    var volumeCap: Float { (backend as? AVPlayerPlayback)?.streamed == true ? 1 : Boost.maxVolume }
     private func changeVolume(_ by: Float) {
         guard let b = backend else { return }
         if onAirPlayScreen { flash(hud, L("Use the TV's volume on AirPlay")); return }
+        if by > 0, volumeCap <= 1, b.volume >= 1 { flash(hud, L("Streams play at most at 100%")); return }
         // past 100% FFWD's own gain goes on (to 200%), never the Mac's volume
         // whole steps (keys, a wheel) land on whole percents; a trackpad's small steps (0.003) are kept as they are, or a slow swipe
         // would round away to nothing, except that crossing 100% stops there once (the detent between the system range and the boost)
-        let old = b.volume, raw = max(0, min(Boost.maxVolume, old + by))
+        let old = b.volume, raw = max(0, min(volumeCap, old + by))
         b.volume = abs(by) >= 0.01 ? (raw * 100).rounded() / 100 : ((old - 1) * (raw - 1) < 0 ? 1 : raw)
         if by != 0, b.isMuted { b.isMuted = false }
         LastVolume.value = b.volume
@@ -2675,7 +2686,7 @@ final class PlayerView: NSView {
     private func setVolume(_ v: Float) {
         guard let b = backend else { return }
         if onAirPlayScreen { controls.setVolume(b.volume, muted: b.isMuted); flash(hud, L("Use the TV's volume on AirPlay")); return }
-        b.volume = max(0, min(Boost.maxVolume, v))
+        b.volume = max(0, min(volumeCap, v))
         LastVolume.value = b.volume
         if b.isMuted && v > 0 { b.isMuted = false }
         controls.setVolume(b.volume, muted: b.isMuted)
@@ -3434,6 +3445,7 @@ final class PlayerView: NSView {
             case .toggleLoop: item.state = loopOne ? .on : .off; return true
             case .togglePlaylistSide: item.title = Shortcuts.title(.togglePlaylistSide, 0); return true
             case .toggleShuffle: item.state = shuffleOn?() == true ? .on : .off; return playlistCount() > 2
+            case .lockAspect: item.state = WindowAspect.locked ? .on : .off; return true
             case .toggleABLoop: item.title = abLoopTitle; item.state = abB != nil ? .on : .off; return backend != nil
             case .pictureInPicture:
                 item.title = inPiP ? L("Exit Picture in Picture") : L("Enter Picture in Picture")
@@ -3542,6 +3554,7 @@ final class PlayerView: NSView {
         case .searchSubtitles: searchOnline()
         case .toggleLoop: toggleLoop()
         case .toggleShuffle: onToggleShuffle?()
+        case .lockAspect: WindowAspect.locked.toggle()
         case .togglePlaylistSide:
             PlaylistSide.right.toggle()
             NotificationCenter.default.post(name: PlayerView.playlistSideChanged, object: nil)
@@ -3570,7 +3583,9 @@ final class PlayerView: NSView {
             perform(sc)
             return
         }
-        if e.keyCode == 53 { if window?.styleMask.contains(.fullScreen) == true { window?.toggleFullScreen(nil) } }
+        if e.keyCode == 53 { if window?.styleMask.contains(.fullScreen) == true {
+            if ambientOn() { onToggleAmbient?(false) }        // Esc ends Ambient Mode with full screen (owner 2026-12-21); F keeps it
+            window?.toggleFullScreen(nil) } }
         else if e.keyCode == 48, Library.tabIn() {}      // Tab with the Library open: its search field (a Tab row of the table wins, above)
         else { super.keyDown(with: e) }
     }
@@ -3883,7 +3898,7 @@ final class PlayerView: NSView {
     /// middle are noted at the first turn and again whenever the window is not where the last turn left it (moved or resized).
     private var turnBase: (size: CGSize, mid: CGPoint, left: NSRect)?
     private func turnWindow(from before: Int) {
-        guard aspect == nil, !pipOn(), let w = window, !w.styleMask.contains(.fullScreen) else { fitWindow(); return }
+        guard WindowAspect.locked, aspect == nil, !pipOn(), let w = window, !w.styleMask.contains(.fullScreen) else { fitWindow(); return }
         let now = w.frame
         if turnBase == nil || turnBase!.left != now {
             turnBase = (before % 2 == 1 ? CGSize(width: now.height, height: now.width) : now.size, CGPoint(x: now.midX, y: now.midY), now)
@@ -3902,7 +3917,7 @@ final class PlayerView: NSView {
     func unturnWindow() {
         // only a window this view turned and that still stands where the turn left it: one turned in full screen or PiP, or
         // moved or resized since, keeps its frame and `fitWindow` shapes it
-        guard quarter % 2 == 1, aspect == nil, !pipOn(), let w = window, !w.styleMask.contains(.fullScreen), let base = turnBase, base.left == w.frame else { turnBase = nil; return }
+        guard WindowAspect.locked, quarter % 2 == 1, aspect == nil, !pipOn(), let w = window, !w.styleMask.contains(.fullScreen), let base = turnBase, base.left == w.frame else { turnBase = nil; return }
         var sz = base.size
         let mid = base.mid
         var r = NSRect(x: (mid.x - sz.width / 2).rounded(), y: (mid.y - sz.height / 2).rounded(), width: sz.width, height: sz.height)
@@ -3970,7 +3985,13 @@ final class PlayerView: NSView {
     func fitWindow() {
         let s = shape
         guard s.width > 0, s.height > 0, let w = window, !w.styleMask.contains(.fullScreen) else { return }
-        w.contentAspectRatio = s
+        // unlocked (issue 23): any shape; a window is fitted to its first video only, later ones keep the shape the user gave it
+        if !WindowAspect.locked {
+            w.resizeIncrements = NSSize(width: 1, height: 1)          // clears contentAspectRatio
+            if Self.freeShaped.contains(ObjectIdentifier(w)) { applyVideoFit(); return }
+            Self.freeShaped.insert(ObjectIdentifier(w))
+        }
+        else { w.contentAspectRatio = s }
         var f = w.frame
         f.size.height = f.width * s.height / s.width
         if let vis = w.screen?.visibleFrame, f.height > vis.height {   // a remembered width with a tall video: fit the screen
@@ -3978,6 +3999,15 @@ final class PlayerView: NSView {
         }
         if let vis = w.screen?.visibleFrame { f.origin.y = max(vis.minY, min(f.origin.y, vis.maxY - f.height)) }
         if f != w.frame { w.setFrame(f, display: true) }
+    }
+    /// Windows already fitted to a video while the aspect ratio is unlocked: they keep the shape the user gives them.
+    static var freeShaped = Set<ObjectIdentifier>()
+    /// Lock Window Aspect Ratio turned on or off: on takes the picture's shape again, off frees the window as it stands.
+    func windowAspectChanged() {
+        if window?.isKeyWindow == true || window?.isMainWindow == true { flash(hud, WindowAspect.locked ? L("Window Aspect Ratio: Locked") : L("Window Aspect Ratio: Free")) }
+        guard let w = window, !w.styleMask.contains(.fullScreen), !pipOn() else { return }
+        if WindowAspect.locked { Self.freeShaped.remove(ObjectIdentifier(w)); fitWindow() }
+        else { w.resizeIncrements = NSSize(width: 1, height: 1); Self.freeShaped.insert(ObjectIdentifier(w)) }
     }
     func setAspect(_ r: Double?, badge: Bool = true) {
         if onAirPlayScreen { flash(hud, L("Aspect ratios don't apply on AirPlay")); return }
@@ -4599,6 +4629,8 @@ final class ControlBar: NSView {
         volume.alphaValue = on ? 0.4 : 1; muteButton.alphaValue = on ? 0.4 : 1
         if on { volume.toolTip = L("Use the TV's volume on AirPlay"); muteButton.toolTip = L("Use the TV's volume on AirPlay") } else { volume.toolTip = L("Volume (↑ ↓ or two-finger swipe); the right half boosts past 100%. Double-click: 100%"); refreshTips() }
     }
+    /// The slider's top: 200%, or 100% for a web stream.
+    var volumeCap: Float = Boost.maxVolume { didSet { volume.maxValue = Double(volumeCap) } }
     func setVolume(_ v: Float, muted: Bool) {
         if abs(volume.doubleValue - Double(v)) > 0.001 { volume.doubleValue = Double(v) }
         let name = Self.speakerSymbol(v, muted: muted)

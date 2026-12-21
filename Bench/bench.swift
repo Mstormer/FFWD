@@ -40,6 +40,7 @@ let launch: Launch = {
     case "IINA": return Launch(ownerName: "IINA", bundleID: "com.colliderli.iina")
     case "VLC": return Launch(ownerName: "VLC", bundleID: "org.videolan.vlc")
     case "Leah": return Launch(ownerName: "Leah", bundleID: nil)
+    case "Movist": return Launch(ownerName: "Movist Pro", bundleID: "com.movist.MovistPro")
     default: let e = ProcessInfo.processInfo.environment; return Launch(ownerName: e["FFWD_OWNER"] ?? e["FLICK_OWNER"] ?? "FFWD", bundleID: e["FFWD_BUNDLE"] ?? e["FLICK_BUNDLE"] ?? "com.amplifyinteractions.ffwd")
     }
 }()
@@ -47,6 +48,7 @@ let launch: Launch = {
 func appPath() -> String {
     switch playerName {
     case "FFWD": let e = ProcessInfo.processInfo.environment; if let a = e["FFWD_APP"] ?? e["FLICK_APP"] { return a }; return URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/../build/FFWD.app").standardizedFileURL.path
+    case "Movist": return "/Applications/Movist Pro.app"
     default: return "/Applications/\(playerName).app"
     }
 }
@@ -378,6 +380,17 @@ Task.detached {
     guard let app else { print("player did not start"); exit(1) }
     if !placed { print("could not place window") }
     sleep(1.0)
+    // Movist Pro's trial sheet comes up on the player window at each launch: Continue Trial (owner 2026-12-21), pressed through AX
+    if playerName == "Movist" {
+        func ax(_ e: AXUIElement, _ k: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, k as CFString, &v); return v }
+        func find(_ e: AXUIElement, _ d: Int) -> AXUIElement? {
+            if (ax(e, "AXRole") as? String) == "AXButton", (ax(e, "AXTitle") as? String) == "Continue Trial" { return e }
+            if d > 6 { return nil }
+            for c in (ax(e, "AXChildren") as? [AXUIElement]) ?? [] { if let f = find(c, d + 1) { return f } }
+            return nil
+        }
+        for _ in 0..<20 { if let b = find(AXUIElementCreateApplication(app.processIdentifier), 0) { AXUIElementPerformAction(b, kAXPressAction as CFString); sleep(0.5); break }; sleep(0.25) }
+    }
     app.activate(options: [.activateIgnoringOtherApps])
     _ = placeWindow(app.processIdentifier)
     sleep(1.0)
@@ -545,6 +558,10 @@ Task.detached {
         if playerName == "FFWD" {
             tap(CGKeyCode([1: 51, 2: 19, 4: 21][rate]!))          // FFWD: ⌫ is 1× (the owner has no 1 key), 2 and 4 set the speed
             sleep(0.4)
+        } else if playerName == "Movist" {
+            // Movist Pro: Z resets the speed, C adds Movist_playSpeedUnit (the suite sets it to 1.0, so C C C is 4×)
+            tap(6); sleep(0.2); for _ in 1..<rate { tap(8); sleep(0.2) }
+            sleep(0.2)
         } else if rate != 1 && !["IINA", "VLC"].contains(playerName) { print("\(playerName) has no speed control"); exit(3) }
         func pids() -> [Int32] { [app.processIdentifier] + decoderPIDs().filter { !preexistingDecoders.contains($0) } }
         func usage(_ pid: Int32) -> (cpu: Double, nj: Double) {

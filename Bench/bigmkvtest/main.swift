@@ -40,6 +40,7 @@ func snapshot(_ w: NSWindow) -> [UInt8]? {
 
 // the sound on its way out, before the volume (so it works muted): the peak of every 5 ms
 let peaks = Locked([Float]())
+let loudAt = Locked(0.0)
 AudioOut.probe = { b in
     guard let d = b.floatChannelData else { return }
     let n = Int(b.frameLength), step = max(1, Int(b.format.sampleRate * 0.005))
@@ -47,6 +48,7 @@ AudioOut.probe = { b in
     var i = 0
     while i < n { var m: Float = 0; for j in i..<min(n, i + step) { m = max(m, abs(d[0][j])) }; add.append(m); i += step }
     peaks.value += add
+    if add.contains(where: { $0 > 0.01 }) { loudAt.value = CACurrentMediaTime() }
 }
 /// Longest run of near-silent 5 ms peaks since `from` (an index into peaks), in seconds.
 func quiet(since from: Int) -> Double {
@@ -256,11 +258,13 @@ for path in args.dropFirst() {
         be.seek(to: target) { _ in landed = be.currentSeconds }
         while landed < 0 && now() - s0 < 10 { spin(0.01) }
         let ts = now() - s0
+        let l0 = now(); while loudAt.value < l0 && now() - l0 < 6 { spin(0.005) }
+        let snd = loudAt.value >= l0 ? loudAt.value - s0 : -1
         spin(0.6)
         let moved = be.currentSeconds - landed
         let ok = landed >= 0 && abs(landed - target) < 6 && (moved > 0.2 || target > dur - 1)
         if !ok { failures += 1 }
-        line += String(format: " %@%.0f→%.1f %.2fs +%.2f", ok ? "" : "FAIL ", target, landed, ts, moved)
+        line += String(format: " %@%.0f→%.1f pic %.2fs snd %.2fs +%.2f", ok ? "" : "FAIL ", target, landed, ts, snd, moved)
     }
     print(line)
     w.orderOut(nil); wc.view.teardown()

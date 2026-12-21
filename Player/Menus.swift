@@ -129,7 +129,7 @@ enum MainMenu {
         let view = submenu(main, L("View"))
         group(view, [
             { add(view, rows(.toggleFullScreen, .pictureInPicture, .airPlay)) },
-            { add(view, rows(.windowScale) + rows(.zoomIn) + rows(.zoomOut) + rows(.zoomReset)) },
+            { add(view, rows(.windowScale) + rows(.zoomIn) + rows(.zoomOut) + rows(.zoomReset) + rows(.lockAspect)) },
             { add(view, rows(.toggleController) + rows(.pinControlBar) + rows(.toggleInfo) + rows(.pinInfo) + rows(.togglePlaylist) + rows(.pinPlaylist) + rows(.togglePlaylistSide) + rows(.toggleSeekWave)) },
             { add(view, rows(.toggleAmbient, .toggleAmbientAll)) },
             { add(view, rows(.showLibrary))
@@ -251,7 +251,7 @@ enum MainMenu {
         case .closeWindow where windowOwn: sel = #selector(NSWindow.closeEvenFaded(_:))
         case .toggleFullScreen where windowOwn: sel = #selector(NSWindow.toggleFullScreen(_:))
         case .addSubtitleFile: sel = #selector(PlayerView.addSubtitleFile(_:))
-        case .openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates, .showLibrary: sel = #selector(AppDelegate.performCommand(_:)); target = app
+        case .openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates, .showLibrary, .lockAspect: sel = #selector(AppDelegate.performCommand(_:)); target = app
         case .trimRecording: sel = #selector(RecorderWindowController.trim(_:))
         case .splitRecording: sel = #selector(RecorderWindowController.split(_:))
         case .exportAudio: sel = #selector(RecorderWindowController.exportAudio(_:))     // the player's for an audio file, the edit window's own
@@ -444,6 +444,7 @@ extension AppDelegate: NSMenuDelegate {
         case .newRecording: newRecording(start: false)
         case .checkForUpdates: MainActor.assumeIsolated { Updater.shared.checkNow() }
         case .openURL: openURLPrompt()
+        case .lockAspect: WindowAspect.locked.toggle()
         case .showLibrary: Library.shared.toggle(); DispatchQueue.main.async { _ = Library.tabIn() }   // opened: the caret is in its search field
         default: break
         }
@@ -454,6 +455,7 @@ extension AppDelegate: NSMenuDelegate {
         if !item.keyEquivalent.isEmpty, !item.keyEquivalentModifierMask.contains(.command),
            let w = NSApp.keyWindow, Library.typingNow || !(w.windowController is PlayerWindowController || Library.holdsNow(w)) { return false }
         if let c = item.representedObject as? Command, c.action == .openMostRecent { return !RecentOpens.list().isEmpty }
+        if let c = item.representedObject as? Command, c.action == .lockAspect { item.state = WindowAspect.locked ? .on : .off; return true }   // ticked while locked (HIG: a checkmark shows an attribute in effect)
         if item.action == #selector(undoEdit(_:)) || item.action == #selector(redoEdit(_:)) {
             let undo = item.action == #selector(undoEdit(_:))
             if let t = NSApp.keyWindow?.firstResponder as? NSTextView, let u = t.undoManager, undo ? u.canUndo : u.canRedo { item.title = undo ? L("Undo") : L("Redo"); return true }
@@ -704,7 +706,7 @@ final class HelpWindow: NSWindowController {
         paragraph(NSAttributedString(string: L("container, codecs, resolution, frame rate, HDR and Dolby Vision profile, channels, bitrate, language and which decoder is playing. Click a line to show only that line, compact (the file name alone, other lines with their label); click a heading to show only that section; click again, or hide the info, to show everything. A pinned frame number keeps counting as you step."), attributes: b))
 
         heading(L("Ambient Mode"))
-        paragraph(NSAttributedString(string: L("(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. It is for a window: full screen and Picture in Picture hide it, and a click on the dark area brings the player forward."), attributes: b))
+        paragraph(NSAttributedString(string: L("(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. In full screen it lights the bars around the picture instead. Picture in Picture hides it, and a click on the dark area brings the player forward."), attributes: b))
 
         heading(L("Equalizer and Spatial Audio"))
         paragraph(NSAttributedString(string: L("Settings › Audio/Visual › Sound has a 10-band equalizer (31 Hz to 16 kHz, 12 dB up or down) with presets (Flat, Bass Boost, Bass Reducer, Treble Boost, Treble Reducer, Voice, Loudness, Small Speakers) and your own saved ones. It works on every file and web video except live streams (HLS). Settings › Audio/Visual › Sound › Spatial audio with head tracking puts stereo and surround sound around you on AirPods and other headphones, through Apple's spatial audio renderer; with head tracking (macOS 15 and later) the sound stays put as you turn your head. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center."), attributes: b))

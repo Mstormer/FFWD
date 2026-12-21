@@ -16,7 +16,7 @@ VIDEOS=(${=VIDEOS:-DJI_0894-bar.mp4 DJI_0705-bar.mp4 DJI_0840-h265-bar.mp4})
 OUT=../Results/$RUN; mkdir -p $OUT/raw $OUT/pm
 typeset -A BAR; source ./bars.env
 log() { print -r -- "$(date +%H:%M:%S) $*" | tee -a $OUT/power.log; }
-closeall() { for a in FFWD IINA VLC mpv; do pkill -x $a 2>/dev/null; done; pkill -f iina-cli 2>/dev/null; sleep 1; }
+closeall() { for a in FFWD IINA VLC mpv 'Movist Pro'; do pkill -x $a 2>/dev/null; done; pkill -f iina-cli 2>/dev/null; sleep 1; }
 CLONES=$HOME/Library/Caches/FFWDBench; mkdir -p $CLONES
 clone() { local c=$CLONES/$1-$(date +%s)$RANDOM-$2; cp -c ${MEDIA:-../Media}/$2 $c; print -r -- $c; }
 FB=com.amplifyinteractions.ffwd
@@ -31,7 +31,7 @@ POS=$OUT/.positions.plist
 restore_pos() { [[ $(head -c 4 $POS) == none ]] && { defaults delete $FB positions 2>/dev/null; return; }
   local T=$OUT/.domain.plist; defaults export $FB $T && plutil -replace positions -xml "$(cat $POS)" $T && defaults import $FB $T && /usr/bin/trash $T; }
 PM=
-stop_pm() { [[ -n $PM ]] && kill -INT $PM 2>/dev/null; PM=; sleep 1.5; }   # sudo passes the signal on to powermetrics
+stop_pm() { [[ -n $PM ]] && kill -TERM $PM 2>/dev/null; PM=; sleep 1.5; }   # sudo passes TERM on to powermetrics (INT was not passed on, 2026-12-21: every run kept recording, 40 GB)
 trap 'stop_pm; closeall; restore_rate; restore_check; restore_pos; log "stopped"; exit 130' INT TERM
 
 # powermetrics needs root, granted once without a password (owner, 2026-12-13: /etc/sudoers.d/powermetrics), so nothing ever waits on a prompt

@@ -349,6 +349,17 @@ enum WebCache {
         return p.terminationReason == .exit && p.terminationStatus == 0
     }
 
+    /// Where a video track's pictures really end: the latest of its last few frames' times (B-frames come out of order) plus
+    /// one frame. nil if the track can't say.
+    private static func lastFrameEnd(_ t: AVAssetTrack) async -> CMTime? {
+        guard t.canProvideSampleCursors, let c = t.makeSampleCursorAtLastSampleInDecodeOrder() else { return nil }
+        var last = c.presentationTimeStamp
+        for _ in 0..<32 { guard c.stepInDecodeOrder(byCount: -1) == -1 else { break }; last = max(last, c.presentationTimeStamp) }
+        let fps = (try? await t.load(.nominalFrameRate)) ?? 0
+        guard last.isNumeric, fps > 0 else { return nil }
+        return last + CMTime(seconds: 1 / Double(fps), preferredTimescale: last.timescale)
+    }
+
     /// Picture and sound files into one MP4, copied as they are.
     private static func join(_ files: [URL], to out: URL) async -> Bool {
         let comp = AVMutableComposition()
@@ -357,7 +368,10 @@ enum WebCache {
             guard let d = try? await a.load(.duration) else { return false }
             for t in (try? await a.load(.tracks)) ?? [] where t.mediaType == .video || t.mediaType == .audio {
                 guard let ct = comp.addMutableTrack(withMediaType: t.mediaType, preferredTrackID: kCMPersistentTrackID_Invalid) else { return false }
-                do { try ct.insertTimeRange(CMTimeRange(start: .zero, duration: d), of: t, at: .zero) } catch { return false }
+                // the picture only as far as its last frame: a header can claim more (owner 2026-12-21: a YouTube video of 3:28 was
+                // saved as 6:57, sound ending halfway; FFWD played 3:28, Quick Look and other apps showed the header's length)
+                let len = t.mediaType == .video ? min(d, await lastFrameEnd(t) ?? d) : d
+                do { try ct.insertTimeRange(CMTimeRange(start: .zero, duration: len), of: t, at: .zero) } catch { return false }
                 if t.mediaType == .video, let tf = try? await t.load(.preferredTransform) { ct.preferredTransform = tf }
             }
         }

@@ -21,7 +21,7 @@
 "%g Minute%@" = "%g分";
 "%g Second%@" = "%g秒";
 "%g×" = "%g×";
-"(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. It is for a window: full screen and Picture in Picture hide it, and a click on the dark area brings the player forward." = "(表示 › アンビエントモード)は、プレイヤーウインドウの周囲の画面を暗くし、映像の端にある色でその周囲を照らします。色は映像の中央から外側へ、画面の端までやわらかく広がります。再生中は映像に合わせて変化し、一時停止中は動きません(設定 › オーディオ/ビジュアル › アンビエント、1秒あたり1〜60回、初期値は10)。⇧   を押すと、すべての画面に広がります。表示中にFFWDが最前面にある間は、ポインタが端に触れるまでメニューバーとDockが隠れます。ウインドウ用の機能のため、フルスクリーンとピクチャ・イン・ピクチャでは表示されず、暗い部分をクリックするとプレイヤーが前面に出ます。";
+"(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. In full screen it lights the bars around the picture instead. Picture in Picture hides it, and a click on the dark area brings the player forward." = "(表示 › アンビエントモード)は、プレイヤーウインドウの周囲の画面を暗くし、映像の端にある色でその周囲を照らします。色は映像の中央から外側へ、画面の端までやわらかく広がります。再生中は映像に合わせて変化し、一時停止中は動きません(設定 › オーディオ/ビジュアル › アンビエント、1秒あたり1〜60回、初期値は10)。⇧   を押すと、すべての画面に広がります。表示中にFFWDが最前面にある間は、ポインタが端に触れるまでメニューバーとDockが隠れます。フルスクリーンでは代わりに映像の周りの帯を照らします。ピクチャ・イン・ピクチャでは表示されず、暗い部分をクリックするとプレイヤーが前面に出ます。";
 ", Dolby Vision profile %d" = "、Dolby Vision プロファイル %d";
 ", about %@ left" = "、残り約%@";
 "1 day" = "1日";
@@ -309,10 +309,9 @@
 "Higher-quality H.265 conversion in File › Save Video As…: smaller files than this Mac’s own encoder makes, more slowly. It starts at x265 quality 22, and More Options there changes that." = "ファイル › ビデオを別名で保存…でのより高品質なH.265変換です。このMac内蔵のエンコーダより小さいファイルになりますが、時間がかかります。x265の品質22から始まり、そこで「その他のオプション」から変更できます。";
 "How loud this part is when played and saved. Double-click to return to 0 dB." = "この部分の再生時と保存時の音量です。ダブルクリックすると0 dBに戻ります。";
 "How loud this track is when played and saved. Double-click to return to 0 dB." = "再生時と保存時のこのトラックの音量。ダブルクリックで 0 dB に戻ります。";
-"How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "再生中にウインドウ周りの光がビデオに合わせて更新される頻度です（一時停止中は更新しません）。` キーでフルスクリーン以外のときにアンビエントモードをオン/オフし、⇧` ですべての画面に広げます。オンの間はメニューバーとDockが隠れます。";
+"How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off (in full screen it lights the bars around the picture), ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "再生中にウインドウ周りの光がビデオに合わせて更新される頻度です（一時停止中は更新しません）。` キーでアンビエントモードをオン/オフし（フルスクリーンでは映像の周りの帯を照らします）、⇧` ですべての画面に広げます。オンの間はメニューバーとDockが隠れます。";
 "In GB, from 1 to 1000. When saved videos pass this, the ones played longest ago are removed." = "1〜1000のGB単位。保存されたビデオがこの値を超えると、最も前に再生したものから削除されます。";
 "In full screen the picture is shown whole, with black bars where the screen is a different shape. Video › Picture (⇧F) changes that: Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it)." = "ビデオ › 映像(⇧F)で変更できます。フィルは黒い帯がなくなるまで拡大し、端を切り取ります。ストレッチは四隅まで引き伸ばして歪めます。フィットは元に戻します。この選択はすべてのビデオで保持されます。これはFFWD自身のウインドウとフルスクリーンの見え方を決めるため、スクリーンミラーリングに表示される内容にも影響します。AirPlayの画面には常に映像全体が表示されます(macOSにはその設定がありません)。";
-"In full screen, ⇧` puts Ambient Mode on the other screens" = "フルスクリーンでは、⇧`でアンビエントモードを他の画面にも表示します";
 "Increase Speed by %g×" = "速度を%g×上げる";
 "Info Off" = "情報オフ";
 "Info On" = "情報オン";
@@ -711,6 +710,7 @@
 "Stopped." = "停止しました。";
 "Stream quality" = "ストリームの画質";
 "Stream quality: %@" = "ストリームの画質: %@";
+"Streams play at most at 100%" = "ストリームの音量は最大100%です";
 "Submit Bug Report…" = "バグレポートを送信…";
 "Subtitle" = "字幕";
 "Subtitle Track" = "字幕トラック";

@@ -161,7 +161,7 @@ final class AVPlayerPlayback: Playback {
     private let boostTap = BoostTap()
     private var boostMix: AVAudioMix?
     private var boostAsked = false
-    private var streamed: Bool { asset.url.absoluteString.lowercased().contains(".m3u8") }
+    var streamed: Bool { asset.url.absoluteString.lowercased().contains(".m3u8") }
     var boostStats: (peakIn: Float, peakOut: Float) { (boostTap.storage.peakIn, boostTap.storage.peakOut) }
     var volume: Float {
         get { level }

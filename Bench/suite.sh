@@ -17,7 +17,7 @@ mkdir -p $OUT/raw
 typeset -A BAR; source ./bars.env
 log() { print -r -- "$(date +%H:%M:%S) $*" | tee -a $OUT/suite.log; }
 
-closeall() { for a in Flick FFWD Leah IINA mpv VLC; do pkill -x $a 2>/dev/null; done; pkill -f iina-cli 2>/dev/null; sleep 1; }
+closeall() { for a in Flick FFWD Leah IINA mpv VLC 'Movist Pro'; do pkill -x $a 2>/dev/null; done; pkill -f iina-cli 2>/dev/null; sleep 1; }
 
 # Per-run copies live outside Documents/Desktop/Downloads, so opening them never triggers a
 # folder-access privacy prompt (FFWD scans the video's folder for subtitle files).
@@ -57,13 +57,15 @@ swiftc -O -swift-version 5 -o bench bench.swift 2>&1 | grep error: && { log "ben
 log "start: window x=${BENCH_X:-0} players=$PLAYERS reps=$REPS videos=$VIDEOS scenarios=$SCENARIOS"
 
 # --- seek tests: players interleaved per repetition ---
-for rep in $(seq 1 $REPS); do
+for rep in $( [[ ${SEEKS:-1} == 1 ]] && seq 1 $REPS ); do   # SEEKS=0: memory only
   for v in $VIDEOS; do
     for sc in $SCENARIOS; do
       for p in $PLAYERS; do
         skip $p $v $sc && continue
         out=$OUT/raw/$p-${v%.*}-${v##*.}-$sc-$rep.json
         [[ -f $out ]] && continue
+        # pause switch (owner 2026-12-21: "pause as I have time"): while this file exists no new test starts
+        while [[ -e $HOME/FFWD-bench-pause ]]; do sleep 5; done
         c=$(clone r$rep-$p-$sc $v)
         for attempt in 1 2; do
           [[ $p == FFWD ]] && fresh_start
@@ -85,17 +87,18 @@ if [[ ${MEMORY:-1} == 1 ]]; then
   mb() { footprint -p $1 2>/dev/null | awk '/Footprint:/ {v=$(NF-5); u=$(NF-4); if (u=="GB") v*=1024; if (u=="KB") v/=1024; print int(v); exit}'; }
   # only decoder services started after the player (others belong to other apps, e.g. photo analysis; 2026-12-10)
   vt() { local t=0 m; for q in $(pgrep -f "VTDecoderXPCService|VTEncoderXPCService"); do (( ${pre[(Ie)$q]} )) && continue; m=$(mb $q); t=$((t + ${m:-0})); done; print $t; }
-  proc() { [[ $1 == FFWD ]] && print ${FFWD_PROC:-${FLICK_PROC:-FFWD}} || print $1; }   # FFWD_PROC=Flick for a build from before the rename
+  proc() { [[ $1 == FFWD ]] && print ${FFWD_PROC:-${FLICK_PROC:-FFWD}} || { [[ $1 == Movist ]] && print "Movist Pro" || print $1; }; }   # FFWD_PROC=Flick for a build from before the rename
   print "player\tvideo\tphase\tbusy_app\tbusy_vt\tsettled_app\tsettled_vt" > $OUT/memory.tsv
   for v in ${VIDEOS[1]} ${VIDEOS[3]:-}; do
     [[ -z $v ]] && continue
     for p in $PLAYERS; do
       skip $p $v && continue
       for ph in ${=MEM_PHASES:-none play1 hold drag}; do
+        while [[ -e $HOME/FFWD-bench-pause ]]; do sleep 5; done
         c=$(clone m-$p-$ph $v)
         closeall; sleep 1; pre=($(pgrep -f "VTDecoderXPCService|VTEncoderXPCService"))
         BENCH_KEEP=1 ./bench $p $c $ph /dev/null --bar ${BAR[$p]} >> $OUT/suite.log 2>&1
-        sleep 1.5; pid=$(pgrep -x $(proc $p) | head -1)
+        sleep 1.5; pid=$(pgrep -x "$(proc $p)" | head -1)
         if [[ -n $pid ]]; then
           a1=$(mb $pid); v1=$(vt); sleep 4.5; a2=$(mb $pid); v2=$(vt)
           print "$p\t$v\t$ph\t$a1\t$v1\t$a2\t$v2" >> $OUT/memory.tsv

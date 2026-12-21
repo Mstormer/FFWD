@@ -21,7 +21,7 @@
 "%g Minute%@" = "%g 分钟";
 "%g Second%@" = "%g 秒";
 "%g×" = "%g×";
-"(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. It is for a window: full screen and Picture in Picture hide it, and a click on the dark area brings the player forward." = "（显示 › 环境模式）会使播放器窗口周围的屏幕变暗，并用画面边缘的颜色为其打光，这些颜色从画面中央向外扩散，柔和地一直延伸到屏幕边缘。它在播放时跟随视频变化（设置 › 音频/视觉 › 环境，每秒 1 到 60 次，默认 10 次），暂停时保持不动。⇧   可将其铺满所有屏幕。显示时若 FFWD 位于最前，菜单栏和程序坞会隐藏，直到指针移到它们所在的位置。它仅适用于窗口：全屏和画中画会将其隐藏，点按暗区会将播放器带到前面。";
+"(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. In full screen it lights the bars around the picture instead. Picture in Picture hides it, and a click on the dark area brings the player forward." = "（显示 › 环境模式）会使播放器窗口周围的屏幕变暗，并用画面边缘的颜色为其打光，这些颜色从画面中央向外扩散，柔和地一直延伸到屏幕边缘。它在播放时跟随视频变化（设置 › 音频/视觉 › 环境，每秒 1 到 60 次，默认 10 次），暂停时保持不动。⇧   可将其铺满所有屏幕。显示时若 FFWD 位于最前，菜单栏和程序坞会隐藏，直到指针移到它们所在的位置。全屏时它改为照亮画面周围的黑边。画中画会将其隐藏，点按暗区会将播放器带到前面。";
 ", Dolby Vision profile %d" = "，Dolby Vision 配置文件 %d";
 ", about %@ left" = "，约剩 %@";
 "1 day" = "1 天";
@@ -309,10 +309,9 @@
 "Higher-quality H.265 conversion in File › Save Video As…: smaller files than this Mac’s own encoder makes, more slowly. It starts at x265 quality 22, and More Options there changes that." = "“文件 › 视频存储为…”中更高画质的 H.265 转换：文件比此 Mac 自带编码器生成的更小，但速度更慢。它从 x265 画质 22 开始，可在那里的“更多选项”中更改。";
 "How loud this part is when played and saved. Double-click to return to 0 dB." = "这一段在播放和存储时的响度。双击可恢复为 0 dB。";
 "How loud this track is when played and saved. Double-click to return to 0 dB." = "此轨道在播放和存储时的音量。连按两次恢复为 0 dB。";
-"How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "播放时窗口周围的光晕跟随视频更新的频率（暂停时不更新）。` 键在非全屏幕时打开或关闭氛围模式，⇧` 将其扩展到所有屏幕，打开时菜单栏和程序坞会隐藏。";
+"How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off (in full screen it lights the bars around the picture), ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "播放时窗口周围的光晕跟随视频更新的频率（暂停时不更新）。` 键打开或关闭氛围模式（全屏幕时照亮画面周围的黑边），⇧` 将其扩展到所有屏幕，打开时菜单栏和程序坞会隐藏。";
 "In GB, from 1 to 1000. When saved videos pass this, the ones played longest ago are removed." = "单位为 GB，范围 1 到 1000。已存储的视频超过此大小时，将移除最早播放的视频。";
 "In full screen the picture is shown whole, with black bars where the screen is a different shape. Video › Picture (⇧F) changes that: Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it)." = "视频 › 画面”（⇧F）可更改此行为：“填充”会放大画面直到黑边消失，并裁掉边缘；“拉伸”会将画面拉到四角，使其变形；“适应”则恢复原状。该选择对所有视频都有效。它影响的是 FFWD 自己的窗口和全屏，因此也影响“屏幕镜像”所显示的内容；AirPlay 屏幕始终完整显示画面（macOS 对此没有设置）。";
-"In full screen, ⇧` puts Ambient Mode on the other screens" = "全屏时，⇧` 会将环境模式放到其他屏幕上";
 "Increase Speed by %g×" = "速度提高 %g×";
 "Info Off" = "信息已关闭";
 "Info On" = "信息已开启";
@@ -711,6 +710,7 @@
 "Stopped." = "已停止。";
 "Stream quality" = "流媒体画质";
 "Stream quality: %@" = "流媒体画质：%@";
+"Streams play at most at 100%" = "流媒体最高只能以 100% 音量播放";
 "Submit Bug Report…" = "提交错误报告…";
 "Subtitle" = "字幕";
 "Subtitle Track" = "字幕轨道";

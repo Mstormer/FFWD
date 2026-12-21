@@ -21,7 +21,7 @@
 "%g Minute%@" = "%g분";
 "%g Second%@" = "%g초";
 "%g×" = "%g×";
-"(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. It is for a window: full screen and Picture in Picture hide it, and a click on the dark area brings the player forward." = "(보기 › 앰비언트 모드)는 플레이어 윈도우 주변의 화면을 어둡게 하고, 화면 가장자리를 영상 가장자리의 색으로 밝힙니다. 색은 영상 중앙에서 바깥으로 퍼져 화면 가장자리까지 부드럽게 이어집니다. 재생 중에는 영상을 따라 바뀌고(설정 › 오디오/비디오 › 앰비언트, 초당 1~60회, 기본값 10회) 일시 정지 중에는 그대로 유지됩니다. ⇧   를 누르면 모든 화면에 퍼집니다. 앰비언트 모드가 표시되고 FFWD가 맨 앞에 있는 동안에는 포인터가 닿을 때까지 메뉴 막대와 Dock이 숨겨집니다. 윈도우용 기능이므로 전체 화면과 화면 속 화면에서는 숨겨지며, 어두운 영역을 클릭하면 플레이어가 앞으로 나옵니다.";
+"(View › Ambient Mode) darkens the screen around the player window and lights it with the colours at the edges of the picture, each spreading outward from the middle of the picture, soft and out to the edges of the screen. It follows the video while it plays (Settings › Audio/Visual › Ambient, 1 to 60 times a second, 10 by default) and holds still while paused. ⇧   spreads it over every screen. While it shows and FFWD is in front, the menu bar and the Dock hide until the pointer reaches them. In full screen it lights the bars around the picture instead. Picture in Picture hides it, and a click on the dark area brings the player forward." = "(보기 › 앰비언트 모드)는 플레이어 윈도우 주변의 화면을 어둡게 하고, 화면 가장자리를 영상 가장자리의 색으로 밝힙니다. 색은 영상 중앙에서 바깥으로 퍼져 화면 가장자리까지 부드럽게 이어집니다. 재생 중에는 영상을 따라 바뀌고(설정 › 오디오/비디오 › 앰비언트, 초당 1~60회, 기본값 10회) 일시 정지 중에는 그대로 유지됩니다. ⇧   를 누르면 모든 화면에 퍼집니다. 앰비언트 모드가 표시되고 FFWD가 맨 앞에 있는 동안에는 포인터가 닿을 때까지 메뉴 막대와 Dock이 숨겨집니다. 전체 화면에서는 대신 영상 주변의 검은 띠를 비춥니다. 화면 속 화면에서는 숨겨지며, 어두운 영역을 클릭하면 플레이어가 앞으로 나옵니다.";
 ", Dolby Vision profile %d" = ", Dolby Vision 프로파일 %d";
 ", about %@ left" = ", 약 %@ 남음";
 "1 day" = "1일";
@@ -309,10 +309,9 @@
 "Higher-quality H.265 conversion in File › Save Video As…: smaller files than this Mac’s own encoder makes, more slowly. It starts at x265 quality 22, and More Options there changes that." = "파일 › 영상을 다른 이름으로 저장…의 고품질 H.265 변환: 이 Mac 자체 인코더보다 파일이 작지만 더 느립니다. x265 품질 22로 시작하며, 여기의 옵션 더 보기에서 변경할 수 있습니다.";
 "How loud this part is when played and saved. Double-click to return to 0 dB." = "재생 및 저장 시 이 부분의 음량입니다. 더블 클릭하면 0 dB로 돌아갑니다.";
 "How loud this track is when played and saved. Double-click to return to 0 dB." = "재생 및 저장 시 이 트랙의 음량입니다. 이중 클릭하면 0 dB로 돌아갑니다.";
-"How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off outside full screen, ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "재생 중 윈도우 주변의 빛이 비디오를 따라 바뀌는 빈도입니다(일시 정지 중에는 바뀌지 않음). ` 키로 전체 화면이 아닐 때 앰비언트 모드를 켜고 끄며, ⇧`로 모든 화면에 넓힙니다. 켜져 있는 동안 메뉴 막대와 Dock이 가려집니다.";
+"How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off (in full screen it lights the bars around the picture), ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on." = "재생 중 윈도우 주변의 빛이 비디오를 따라 바뀌는 빈도입니다(일시 정지 중에는 바뀌지 않음). ` 키로 앰비언트 모드를 켜고 끄며(전체 화면에서는 영상 주변의 검은 띠를 비춥니다), ⇧`로 모든 화면에 넓힙니다. 켜져 있는 동안 메뉴 막대와 Dock이 가려집니다.";
 "In GB, from 1 to 1000. When saved videos pass this, the ones played longest ago are removed." = "GB 단위, 1~1000. 저장된 영상이 이 크기를 넘으면 가장 오래전에 재생한 것부터 제거됩니다.";
 "In full screen the picture is shown whole, with black bars where the screen is a different shape. Video › Picture (⇧F) changes that: Fill enlarges it until the bars are gone and cuts the edges off; Stretch pulls it to the corners and distorts it; Fit puts it back. The choice is kept for every video. It shapes FFWD's own window and full screen, and so what Screen Mirroring shows; an AirPlay screen always shows the picture whole (macOS has no setting for it)." = "전체 화면에서는 화면 모양이 다르면 검은 띠가 생기며 영상 전체가 표시됩니다. 비디오 › 화면(⇧F)에서 이를 바꿀 수 있습니다. 채움은 띠가 없어질 때까지 확대하고 가장자리를 잘라 냅니다. 늘리기는 모서리까지 늘려 영상이 왜곡됩니다. 맞춤은 원래대로 되돌립니다. 선택한 설정은 모든 영상에 유지됩니다. 이 설정은 FFWD 자체 윈도우와 전체 화면에 적용되므로 화면 미러링에 표시되는 내용에도 반영됩니다. AirPlay 화면에는 항상 영상 전체가 표시됩니다(macOS에는 이에 대한 설정이 없습니다).";
-"In full screen, ⇧` puts Ambient Mode on the other screens" = "전체 화면에서 ⇧`를 누르면 다른 화면에 앰비언트 모드가 적용됩니다";
 "Increase Speed by %g×" = "속도 %g× 높이기";
 "Info Off" = "정보 끔";
 "Info On" = "정보 켬";
@@ -711,6 +710,7 @@
 "Stopped." = "중단됨.";
 "Stream quality" = "스트림 화질";
 "Stream quality: %@" = "스트림 화질: %@";
+"Streams play at most at 100%" = "스트림은 최대 100%까지 재생됩니다";
 "Submit Bug Report…" = "버그 보고서 제출…";
 "Subtitle" = "자막";
 "Subtitle Track" = "자막 트랙";

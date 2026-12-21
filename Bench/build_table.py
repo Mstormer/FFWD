@@ -9,6 +9,7 @@ averages.json (mean of the clips; memory over its two clips; missed = total) and
 With POWER_RUN (power.sh + power.py: powermetrics, CPU and GPU), playN_power_w = the whole Mac's power while playing minus
 the quiet-Mac reading of the same round, median of the rounds, in W (below zero reads as 0); it replaces CPU-only energy."""
 import glob, json, os, statistics, sys
+PLAYERS = tuple(__import__("os").environ.get("TABLE_PLAYERS", "FFWD IINA VLC").split())   # TABLE_PLAYERS="FFWD Movist"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze import summarise
 FFWD = lambda p: "FFWD" if p == "Flick" else p   # results from before the rename say Flick
@@ -58,7 +59,7 @@ for clip, ps in sorted(acc.items()):
         row["n"] = {k: len(x) for k, x in m.items()}
         T.setdefault(clip, {})[p] = row
 A = {}
-for p in ("FFWD", "IINA", "VLC"):
+for p in PLAYERS:
     keys = {k for c in T.values() for k in c.get(p, {}) if k != "n"}
     A[p] = {k: (sum(T[c][p][k] for c in T if k in T[c][p]) if k in ("click_missed", "clicks") else
                 round(statistics.mean(T[c][p][k] for c in T if k in T[c][p]), 2)) for k in sorted(keys)}
@@ -81,5 +82,5 @@ json.dump(tally, open(os.path.join(out, "tally.json"), "w"), indent=1)
 for c, ps in list(T.items()) + [("average", A)]:
     print(f"\n{c}")
     keys = sorted({k for v in ps.values() for k in v if k != "n"})
-    for k in keys: print(k.ljust(20) + "".join(str(ps[p].get(k, "-")).rjust(10) for p in ("FFWD", "IINA", "VLC")))
+    for k in keys: print(k.ljust(20) + "".join(str(ps[p].get(k, "-")).rjust(10) for p in PLAYERS))
 print("\ntally (per clip, lead > 5 %):", tally)

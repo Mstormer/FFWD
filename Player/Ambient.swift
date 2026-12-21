@@ -145,8 +145,9 @@ final class AmbientGlow: NSObject {
         for n in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.didDeminiaturizeNotification] {
             observers.append(nc.addObserver(forName: n, object: w, queue: .main) { [weak self] _ in self?.refresh(order: true) })
         }
+        observers.append(nc.addObserver(forName: WindowAspect.changed, object: nil, queue: .main) { [weak self] _ in self?.refresh() })
         observers.append(nc.addObserver(forName: NSWindow.willMiniaturizeNotification, object: w, queue: .main) { [weak self] _ in self?.hide() })
-        observers.append(nc.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: w, queue: .main) { [weak self] _ in self?.hide() })
+        // no hide on the way into full screen: the glow stays up through the change either way (owner 2026-12-21: F lapsed it)
         observers.append(nc.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: w, queue: .main) { [weak self] _ in self?.refresh(order: true) })
         observers.append(nc.addObserver(forName: NSWindow.didExitFullScreenNotification, object: w, queue: .main) { [weak self] _ in self?.refresh(order: true) })
         observers.append(nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.refresh(order: true) })
@@ -161,7 +162,7 @@ final class AmbientGlow: NSObject {
 
     /// The video now in the window (a new `PlayerView` per video).
     func bind(_ v: PlayerView) {
-        if let old = bound, old !== v { old.ambientTap.arm(false, fps: 1); old.ambientTap.onFrame = nil; old.onPictureChanged = nil }
+        if let old = bound, old !== v { old.ambientBackdrop.contents = nil; old.ambientTap.arm(false, fps: 1); old.ambientTap.onFrame = nil; old.onPictureChanged = nil }
         dropOutput()
         bound = v
         v.ambientTap.onFrame = { [weak self] f in self?.take(f) }
@@ -176,6 +177,7 @@ final class AmbientGlow: NSObject {
         poll?.invalidate(); poll = nil
         dropOutput()
         if let v = bound { v.ambientTap.arm(false, fps: 1); v.ambientTap.onFrame = nil; v.onPictureChanged = nil }
+        bound?.ambientBackdrop.contents = nil
         bound = nil
         observers.forEach { NotificationCenter.default.removeObserver($0) }; observers = []
         hide(close: true)
@@ -188,7 +190,7 @@ final class AmbientGlow: NSObject {
     /// Should the glow be up now: a window on a screen, not full screen, Picture in Picture or minimised, with a picture to read.
     private var wanted: Bool {
         // full screen: only the other screens glow (⇧`, owner 2026-12-18)
-        guard let wc, let w = wc.window, w.isVisible, !w.isMiniaturized, !w.styleMask.contains(.fullScreen) || allScreens, !wc.inPiP, w.screen != nil else { return false }
+        guard let wc, let w = wc.window, w.isVisible, !w.isMiniaturized, !wc.inPiP, w.screen != nil else { return false }
         return true
     }
 
@@ -237,11 +239,15 @@ final class AmbientGlow: NSObject {
         else {
             let others = allScreens ? NSScreen.screens.filter { $0 != screen } : []
             let full = pw.styleMask.contains(.fullScreen)
-            areas = ((full ? [] : [screen]) + others).map { ($0.frame, false) }
-            if NSApp.isActive {
+            // ` with the window's aspect ratio unlocked (owner 2026-12-21): only the bars inside the window glow, nothing around it
+            let barsOnly = !full && !allScreens && !WindowAspect.locked
+            areas = ((full || barsOnly ? [] : [screen]) + others).map { ($0.frame, false) }
+            if NSApp.isActive, !barsOnly {
                 areas += others.compactMap { s in
-                    let h = s.frame.maxY - s.visibleFrame.maxY
-                    return h > 0 ? (NSRect(x: s.frame.minX, y: s.visibleFrame.maxY, width: s.frame.width, height: h), true) : nil
+                    // with "Displays have separate Spaces" off macOS reports no menu bar area on the other screens (visible frame = frame)
+                    // yet still draws one there (owner 2026-12-21: ⇧` left them showing): at least a menu bar's height, from the top
+                    let h = max(s.frame.maxY - s.visibleFrame.maxY, max(NSStatusBar.system.thickness, s.safeAreaInsets.top) + 8)
+                    return (NSRect(x: s.frame.minX, y: s.frame.maxY - h, width: s.frame.width, height: h), true)
                 }
             }
         }
@@ -252,6 +258,15 @@ final class AmbientGlow: NSObject {
         for (p, area) in zip(panes, areas) {
             if p.win.frame != area.rect { p.win.setFrame(area.rect, display: false) }
             if let v = bound, let r = pic, let src { draw(src, picture: r, quarter: v.ambientQuarter, screen: area.rect, into: p) }
+        }
+        // full screen: the bars around the picture glow inside the player itself (owner 2026-12-21), the other screens as before
+        if let v = bound {
+            // and in a window shaped freely (Lock Window Aspect Ratio off, issue 23) the bars inside it, continuing the glow outside
+            let player = pw.styleMask.contains(.fullScreen) ? screen.frame : v.window.map { $0.convertToScreen(v.convert(v.bounds, to: nil)) } ?? .zero
+            if let r = pic, let src, player.width - r.width > 2 || player.height - r.height > 2 {
+                draw(src, picture: r, quarter: v.ambientQuarter, screen: player, layer: v.ambientBackdrop,
+                     size: v.bounds, space: screen.colorSpace?.cgColorSpace)
+            } else if v.ambientBackdrop.contents != nil { v.ambientBackdrop.contents = nil }
         }
         if Self.invisibleForTest { shown = true; pollIfNeeded(); return }
         let high = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
@@ -266,9 +281,10 @@ final class AmbientGlow: NSObject {
             if lvl == high { if changed || !p.win.isVisible || order { p.win.orderFrontRegardless() } }
             else if order || changed || !p.win.isVisible { p.win.order(.below, relativeTo: pw.windowNumber) }
         }
+        if panes.isEmpty, shown, Self.showing.contains(ObjectIdentifier(self)) { Self.showing.remove(ObjectIdentifier(self)); Self.applyBars() }   // bars only: the menu bar and Dock stay
         if !shown || added {
             shown = true
-            Self.showing.insert(ObjectIdentifier(self)); Self.applyBars()
+            if !panes.isEmpty { Self.showing.insert(ObjectIdentifier(self)); Self.applyBars() }
             for p in panes where p.win.alphaValue < 1 {
                 let w = p.win
                 NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.25); w.animator().alphaValue = 1 }
@@ -306,6 +322,9 @@ final class AmbientGlow: NSObject {
     /// the picture's middle to the cell crosses it, read from the 32×18 copy softened first, so neighbouring rays blend;
     /// the grid is smoothed once more and scaled up by the layer, which leaves no visible cells.
     private func draw(_ f: (rgb: [Float], w: Int, h: Int), picture p: NSRect, quarter: Int, screen s: NSRect, into pane: Pane) {
+        draw(f, picture: p, quarter: quarter, screen: s, layer: pane.glow, size: pane.win.contentView?.bounds ?? .zero, space: pane.win.screen?.colorSpace?.cgColorSpace)
+    }
+    private func draw(_ f: (rgb: [Float], w: Int, h: Int), picture p: NSRect, quarter: Int, screen s: NSRect, layer: CALayer, size: NSRect, space: CGColorSpace?) {
         guard p.width > 4, p.height > 4 else { return }
         let cell: CGFloat = 16
         let gw = max(2, Int((s.width / cell).rounded(.up))), gh = max(2, Int((s.height / cell).rounded(.up)))
@@ -332,14 +351,14 @@ final class AmbientGlow: NSObject {
         for i in 0..<(gw * gh) {
             px[i * 4] = UInt8(min(255, out[i * 3] * Self.strength)); px[i * 4 + 1] = UInt8(min(255, out[i * 3 + 1] * Self.strength)); px[i * 4 + 2] = UInt8(min(255, out[i * 3 + 2] * Self.strength))
         }
-        let cs = (pane.win.screen?.colorSpace?.cgColorSpace) ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        let cs = space ?? CGColorSpace(name: CGColorSpace.sRGB)!
         guard let dp = CGDataProvider(data: Data(px) as CFData),
               let img = CGImage(width: gw, height: gh, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: gw * 4, space: cs,
                                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: dp, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        pane.glow.frame = pane.win.contentView?.bounds ?? .zero
-        pane.glow.contents = img
+        layer.frame = size
+        layer.contents = img
         CATransaction.commit()
     }
     /// RGB floats of the copy, each pixel averaged with its neighbours twice (a 3×3 box), so an edge is read as a band, not a line.

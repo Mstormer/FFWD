@@ -39,7 +39,7 @@ final class NowPlaying {
         g.maximumSize = CGSize(width: 600, height: 600)
         g.requestedTimeToleranceBefore = CMTime(seconds: 2, preferredTimescale: 600); g.requestedTimeToleranceAfter = CMTime(seconds: 2, preferredTimescale: 600)
         if let i = try? await g.image(at: CMTime(seconds: t, preferredTimescale: 600)).image { return i }
-        guard let full = FFStill.frame(url: url, at: t) else { return nil }
+        guard let full = FFStill.frame(url: url, at: t, threads: false) else { return nil }
         let k = min(1, 600 / Double(max(full.width, full.height)))
         guard k < 1, let c = CGContext(data: nil, width: Int(Double(full.width) * k), height: Int(Double(full.height) * k), bitsPerComponent: 8, bytesPerRow: 0,
                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return full }

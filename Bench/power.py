@@ -31,7 +31,7 @@ def shown(jfile):
     f = sorted({b for t, b in j.get('frames', []) if b >= 0 and t >= t0})
     return len(f) / (f[-1] - f[0] + 1) if len(f) > 10 else None
 
-PLAYER_PROCS = {'FFWD': ['FFWD'], 'IINA': ['IINA', 'mpv'], 'VLC': ['VLC']}
+PLAYER_PROCS = {'FFWD': ['FFWD'], 'IINA': ['IINA', 'mpv'], 'VLC': ['VLC'], 'Movist': ['Movist Pro']}
 def reading(pmfile, jfile):
     j = json.load(open(jfile))
     if j.get('idle'): a, b = j['measureStart'], j['measureEnd']
