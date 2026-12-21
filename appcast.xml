@@ -7,6 +7,20 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.5.19</title>
+      <pubDate>Mon, 21 Dec 2026 20:51:13 +0000</pubDate>
+      <sparkle:version>49</sparkle:version>
+      <sparkle:shortVersionString>0.5.19</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Fixes and improvements</h3>
+<ul>
+<li>Info shows the full length and bitrate of very large MKV files.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.5.19-update.zip" type="application/zip" sparkle:edSignature="Am2deyJL7XvccC8xFLoFShzX1J2m1bd/YvkMqIV7g+SQXExGH9CPVscWUKe+UEyYbmQh+5E33uBjkeRrG2e+Dw==" length="20654756"/>
+    </item>
+    <item>
       <title>Version 0.5.18</title>
       <pubDate>Mon, 21 Dec 2026 20:26:11 +0000</pubDate>
       <sparkle:version>48</sparkle:version>
