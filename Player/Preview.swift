@@ -258,3 +258,33 @@ final class PreviewBubble: NSView {
         NSAnimationContext.runAnimationGroup { $0.duration = on ? 0.08 : 0.12; animator().alphaValue = on ? 1 : 0 }
     }
 }
+
+/// Hover pictures of a file whose track says to show it turned (iPhone portrait video): the decoder's pictures are the file's
+/// own, so they are turned here (issue 22).
+final class TurnedPreview: PreviewSource {
+    private let base: PreviewSource, turn: CGImagePropertyOrientation
+    private static let ctx = CIContext(options: [.cacheIntermediates: false])
+    init(_ base: PreviewSource, _ turn: CGImagePropertyOrientation) { self.base = base; self.turn = turn }
+    var spacing: Double { get { base.spacing } set { base.spacing = newValue } }
+    func request(seconds: Double, _ done: @escaping (CGImage, Int) -> Void) {
+        base.request(seconds: seconds) { [turn] img, n in
+            let ci = CIImage(cgImage: img).oriented(turn)
+            done(Self.ctx.createCGImage(ci, from: ci.extent) ?? img, n)
+        }
+    }
+    /// nil for no turn; only quarter turns (what cameras write), mirrored ones included
+    static func orientation(_ t: CGAffineTransform) -> CGImagePropertyOrientation? {
+        let a = Int(t.a.rounded()), b = Int(t.b.rounded()), c = Int(t.c.rounded()), d = Int(t.d.rounded())
+        switch (a, b, c, d) {
+        case (1, 0, 0, 1): return nil
+        case (0, 1, -1, 0): return .right
+        case (-1, 0, 0, -1): return .down
+        case (0, -1, 1, 0): return .left
+        case (-1, 0, 0, 1): return .upMirrored
+        case (1, 0, 0, -1): return .downMirrored
+        case (0, 1, 1, 0): return .leftMirrored
+        case (0, -1, -1, 0): return .rightMirrored
+        default: return nil
+        }
+    }
+}

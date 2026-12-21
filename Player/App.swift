@@ -1829,6 +1829,7 @@ final class PlayerView: NSView {
             var asset = AVURLAsset(url: url)
             var newIndex: MediaIndex?
             var playAsset: AVURLAsset?
+            var turn: CGImagePropertyOrientation?            // a rotated file (iPhone portrait): AVPlayer turns it; the frame index's pictures aren't
             // AVFoundation plays MPEG program/transport streams too, but its pictures can't be retagged (they
             // look washed out, see DisplayTone): with video they go to FFmpeg; sound alone stays here
             let remote = !url.isFileURL                        // http(s) and HLS: AVFoundation only
@@ -1921,7 +1922,12 @@ final class PlayerView: NSView {
                         audioChoice = av.player.currentItem?.currentMediaSelection.selectedMediaOption(in: g).flatMap { o in g.options.firstIndex(of: o) } ?? 0
                     }
                 }
-                size = (try? await asset.loadTracks(withMediaType: .video).first?.load(.naturalSize)) ?? .zero
+                if let vt = try? await asset.loadTracks(withMediaType: .video).first, let n = try? await vt.load(.naturalSize) {
+                    let tf = (try? await vt.load(.preferredTransform)) ?? .identity
+                    let r = CGRect(origin: .zero, size: n).applying(tf)
+                    size = CGSize(width: abs(r.width), height: abs(r.height))       // issue 22: a portrait iPhone video opened landscape
+                    turn = TurnedPreview.orientation(tf)
+                }
             } else if remote, !ffRemote {
                 // the probe got no answer, and the address is an MP4 or QuickTime file: it may still play from disk
                 if probe == .other, WebCache.canFetch(asset.url), ["mp4", "m4v", "mov", "m4a", "3gp"].contains(asset.url.pathExtension.lowercased()) {
@@ -2059,7 +2065,11 @@ final class PlayerView: NSView {
                 if let t = startCaption2 { selectCaption2(captionSources.firstIndex { $0.title == t }) }; startCaption2 = nil }
             if newIndex == nil, let playAsset, !remote { newIndex = await MediaIndex(asset: playAsset) }
             if tornDown || (ProcessInfo.processInfo.environment["FFWD_NO_ENGINE"] ?? ProcessInfo.processInfo.environment["FLICK_NO_ENGINE"]) != nil { return }   // (the variable: diagnostics only)
-            if let idx = newIndex, let eng = ScrubEngine(index: idx) {
+            // issue 22: the scrub engine's pictures are the file's own, unturned (they flashed sideways during a drag); a turned file
+            // seeks through AVPlayer as a web video does, and only its hover pictures come from the index, turned
+            if let idx = newIndex, let turn {
+                if !FFStill.isDolbyVision(idx.format) { previewSource = TurnedPreview(Thumbnailer(index: idx), turn) }
+            } else if let idx = newIndex, let eng = ScrubEngine(index: idx) {
                 eng.onFrame = { [weak self] px, d, exact in
                     self?.display(px)
                     if exact { DispatchQueue.main.async { self?.engineReached(d) } }
@@ -3919,6 +3929,7 @@ final class PlayerView: NSView {
     /// The video's own shape (zero for sound only).
     private(set) var videoSize = CGSize.zero
     var videoSizeForTest: CGSize { videoSize }
+    var hasScrubEngineForTest: Bool { engine != nil }
     /// The video's height in pixels, for Actual Size (`videoSize` is only a shape for a Matroska file whose display size is a ratio).
     private(set) var videoPixelHeight: CGFloat = 0
     /// Where the picture goes inside the player, for a chosen aspect ratio: whole (Fit), covering with the edges cut (Fill), or the
