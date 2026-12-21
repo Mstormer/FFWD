@@ -7,6 +7,21 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.5.17</title>
+      <pubDate>Mon, 21 Dec 2026 03:17:52 +0000</pubDate>
+      <sparkle:version>46</sparkle:version>
+      <sparkle:shortVersionString>0.5.17</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Fixes and improvements</h3>
+<ul>
+<li>Portrait videos from iPhone open upright in a portrait window, without black bars.</li>
+<li>Scrubbing a portrait video no longer turns it sideways.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.5.17-update.zip" type="application/zip" sparkle:edSignature="aBirElP0vLT+uvNCnwfRDBkC/MonT4J4bOlCt6o7EWeZvgChXAEg8m1xRsx/UTPDEoMplYrZXyLViZarzkidBQ==" length="20637956"/>
+    </item>
+    <item>
       <title>Version 0.5.16</title>
       <pubDate>Sun, 20 Dec 2026 22:10:01 +0000</pubDate>
       <sparkle:version>45</sparkle:version>
