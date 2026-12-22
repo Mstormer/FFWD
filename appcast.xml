@@ -7,6 +7,23 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.6.3</title>
+      <pubDate>Tue, 22 Dec 2026 22:02:57 +0000</pubDate>
+      <sparkle:version>53</sparkle:version>
+      <sparkle:shortVersionString>0.6.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Browser extensions 0.6.3</h3>
+<p>M now mutes and unmutes the video. You can change the key in the extension's settings, and your own shortcuts stay as they are.</p>
+<h3>Fixes and improvements</h3>
+<ul>
+<li>Theatre and ambient modes in the browser light up only the video on Reddit and other feeds, even if you've moved the speed badge.</li>
+<li>Esc closes FFWD's Settings.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.6.3-update.zip" type="application/zip" sparkle:edSignature="ltL3Vko443xevcCdernXM7cJYRsaqmWXPPdcdBLdhsNA4c8EXrA65V4fgcysBBdUV6J1YSafGOHEmxafBxe2Dg==" length="21060620"/>
+    </item>
+    <item>
       <title>Version 0.6.2</title>
       <pubDate>Tue, 22 Dec 2026 21:37:08 +0000</pubDate>
       <sparkle:version>52</sparkle:version>
