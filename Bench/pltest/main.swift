@@ -1,4 +1,5 @@
 import AppKit
+for k in ["infoShown", "infoPinned", "infoRow"] { UserDefaults.standard.removeObject(forKey: k) }   // each run starts with the info hidden
 import ScreenCaptureKit
 // Shuffle, Maximize, PiP frame memory, playlist side and the info panel's pin across videos (owner 2026-12-20).
 // Parked, muted. Usage: pltest clipA clipB clipC clipD
@@ -83,6 +84,23 @@ autoreleasepool {
     wc.view.teardown(); wc.close()
 }
 print(fails == 0 ? "ALL OK" : "\(fails) FAILED")
+// Picture in Picture is the player as usual, on top (owner 2026-12-21): the playlist stays, the window keeps its buttons
+autoreleasepool {
+    PlayerWindowController.pipPlace = { w, r in NSRect(x: w.frame.minX, y: w.frame.minY, width: r.width, height: r.height) }
+    let wc = PlayerWindowController(urls: [c[0], c[1]]), w = wc.window!
+    let obs = adopt(w); spin(2)
+    let listShown = wc.playlistShownForTest
+    wc.togglePiP(); spin(1.5)
+    check(wc.inPiP && w.level == .floating, "PiP floats")
+    check(wc.playlistShownForTest == listShown, "PiP keeps the playlist as it was (\(listShown))")
+    check(w.standardWindowButton(.closeButton)?.isHidden != true, "PiP keeps the window's own buttons (none on a parked window)")
+    check(wc.pipButtons?.lockButton != nil, "PiP adds the touch button")
+    wc.togglePiP(); spin(1.5)
+    check(!wc.inPiP && w.level == .normal, "back to a normal window")
+    PlayerWindowController.pipPlace = nil
+    obs.forEach { NotificationCenter.default.removeObserver($0) }
+    wc.view.teardown(); wc.close()
+}
 // the Library stays docked to a player that goes into Picture in Picture, its drawer at the same level
 autoreleasepool {
     Library.alwaysFits = true
@@ -105,6 +123,7 @@ print(fails == 0 ? "ALL OK" : "\(fails) FAILED")
 // playlist on the right stays below the info pill
 autoreleasepool {
     PlaylistSide.right = true
+    for k in ["infoShown", "infoPinned", "infoRow"] { UserDefaults.standard.removeObject(forKey: k) }   // the info panel is remembered (owner 2026-12-21)
     let wc = PlayerWindowController(urls: Array(c.prefix(3))), w = wc.window!
     let obs = adopt(w); spin(2)
     if !wc.view.playlistVisible() { wc.togglePlaylist() }
@@ -123,6 +142,7 @@ print(fails == 0 ? "ALL OK" : "\(fails) FAILED")
 // dragging the playlist by its header to the other side (events posted to this window only)
 autoreleasepool {
     PlaylistSide.right = false
+    for k in ["infoShown", "infoPinned", "infoRow"] { UserDefaults.standard.removeObject(forKey: k) }   // the info panel is remembered (owner 2026-12-21)
     let wc = PlayerWindowController(urls: Array(c.prefix(3))), w = wc.window!
     let obs = adopt(w); spin(2)
     if !wc.view.playlistVisible() { wc.togglePlaylist() }; spin(0.5)
@@ -143,6 +163,7 @@ autoreleasepool {
 print(fails == 0 ? "ALL OK" : "\(fails) FAILED")
 // a pinned row in a narrow PiP window keeps its text (truncated, never wrapped away)
 autoreleasepool {
+    for k in ["infoShown", "infoPinned", "infoRow"] { UserDefaults.standard.removeObject(forKey: k) }   // the info panel is remembered (owner 2026-12-21)
     let wc = PlayerWindowController(urls: [c[0]]), w = wc.window!
     let obs = adopt(w); spin(2)
     wc.view.run(.toggleInfo); spin(1)

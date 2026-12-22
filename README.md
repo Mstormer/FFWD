@@ -74,7 +74,7 @@ To build it yourself:
 - **Save Video As… (⇧⌘S):** keep a copy as is, or convert to H.265 MP4 with the Mac's hardware encoder or with HandBrake.
 - **Loop and A-B loop:** Loop (⌥L) repeats the video; A-B Loop (⇧A) sets A, sets B, then clears.
 - **Quick Look:** press Space on a video or sound file in Finder to play it in FFWD’s own player, in every format FFWD opens.
-- **Picture in Picture:** ⌥P shrinks the player above every app and Space, where and as big as you last left it.
+- **Pinned:** ⌥P shrinks the player above every app and Space, where and as big as you last left it.
 - **AirPlay:** ⌥A sends files macOS plays itself, and a playlist stays on the screen.
 - **Media keys:** play/pause, skip and Now Playing control the video, with the file's cover or a frame as artwork.
 - **Screen stays on:** the display doesn't sleep while a visible video plays.
@@ -156,7 +156,7 @@ Settings › Shortcuts (⌘,) lists every command by kind (Playback, Speed, Soun
 | ⌘E, ⇧⌘E | Edit an audio file; export it as M4A, MP3, Ogg or WAV |
 | ⇧L | Pin the playlist (stays up while playing) |
 | ⇧A | A-B loop (set A, set B, clear; A and B show as red lines on the seek bar) |
-| ⌥P, ⌥A | Picture in Picture; AirPlay |
+| ⌥P, ⌥A | Pinned; AirPlay |
 | ⌘U, ⇧⌘D | Open a web address; search online subtitles |
 | ⌘L | The Library |
 | ? | This list, in FFWD Help (every key above, one ruled row each) |

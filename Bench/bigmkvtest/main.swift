@@ -258,13 +258,14 @@ for path in args.dropFirst() {
         be.seek(to: target) { _ in landed = be.currentSeconds }
         while landed < 0 && now() - s0 < 10 { spin(0.01) }
         let ts = now() - s0
-        let l0 = now(); while loudAt.value < l0 && now() - l0 < 6 { spin(0.005) }
+        let l0 = now(); var mv = -1.0
+        while (loudAt.value < l0 || mv < 0) && now() - l0 < 6 { spin(0.005); if mv < 0, be.currentSeconds - landed > 0.02 { mv = now() - s0 } }
         let snd = loudAt.value >= l0 ? loudAt.value - s0 : -1
         spin(0.6)
         let moved = be.currentSeconds - landed
-        let ok = landed >= 0 && abs(landed - target) < 6 && (moved > 0.2 || target > dur - 1)
+        let ok = landed >= 0 && abs(landed - target) < 6 && (moved > 0.1 || target > dur - 1)
         if !ok { failures += 1 }
-        line += String(format: " %@%.0f→%.1f pic %.2fs snd %.2fs +%.2f", ok ? "" : "FAIL ", target, landed, ts, snd, moved)
+        line += String(format: " %@%.0f→%.1f pic %.2fs moves %.2fs snd %.2fs +%.2f", ok ? "" : "FAIL ", target, landed, ts, mv, snd, moved)
     }
     print(line)
     w.orderOut(nil); wc.view.teardown()

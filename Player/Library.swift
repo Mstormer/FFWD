@@ -213,7 +213,13 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
             if dockedIn !== wc { detach(hop: hop) }
             dockedIn = wc
             style(docked: true)
-            if fits(p, beside: w) {
+            // too small a window for it inside (it would cover the traffic lights): a drawer at another edge where one fits, else at
+            // its own edge even where that runs off the screen (owner 2026-12-21). The chosen edge stays as it was.
+            let cramped = !w.styleMask.contains(.fullScreen) && !wc.libraryFitsInside
+            let q = cramped && !fits(p, beside: w) ? [Place.right, .left, .bottom].first { $0 != p && fits($0, beside: w) } ?? p : p
+            if q != p { setColumns(for: q) }
+            if fits(q, beside: w) || cramped {
+                let p = q
                 if inside { wc.dockLibrary(nil, at: p, animated: false); inside = false }   // it changes windows: an animation still running would carry it out of the drawer
                 panel.tucked = p == .left ? .maxX : p == .right ? .minX : .maxY
                 panel.outside = true
@@ -357,7 +363,7 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
     @objc private func playerMoved(_ n: Notification) {
         guard isOpen, let w = n.object as? NSWindow, w === dockedIn?.window else { return }
         if n.name == NSWindow.willEnterFullScreenNotification { hideDrawer(animated: false); return }
-        if n.name == NSWindow.didResizeNotification, !inside, fits(place, beside: w), let d = drawerMade, d.parent === w {
+        if n.name == NSWindow.didResizeNotification, !inside, drawerEdge == place, fits(place, beside: w), let d = drawerMade, d.parent === w {
             put(d, at: drawerFrame(place, beside: w)); return
         }
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(resettle), object: nil)
@@ -1344,7 +1350,7 @@ final class LibraryPanel: NSView {
         effect.wantsLayer = true; effect.layer?.cornerRadius = 10; effect.layer?.masksToBounds = true
         effect.autoresizingMask = [.width, .height]
         addSubview(effect)
-        shade.wantsLayer = true; shade.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.45).cgColor   // names stay readable over a bright picture
+        shade.wantsLayer = true; shade.layer?.backgroundColor = NSColor.black.withAlphaComponent(Glass.shade).cgColor   // the shared tint (Glass), only over a picture
         shade.layer?.cornerRadius = 10
         addSubview(shade)
         registerForDraggedTypes([.fileURL])

@@ -38,86 +38,86 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     var title: String {
         switch self {
-        case .toggleController: return "Show/hide controller"
-        case .slower: return "Decrease speed"
-        case .faster: return "Increase speed"
-        case .rewind: return "Skip back"
-        case .advance: return "Skip forward"
-        case .resetSpeed: return "Reset speed"
-        case .preferredSpeed: return "Preferred speed"
-        case .playPause: return "Play/pause"
-        case .mute: return "Mute"
-        case .toggleSubtitles: return "Show/hide subtitles"
-        case .openFile: return "Open…"
-        case .openMostRecent: return "Open most recent"
-        case .addSubtitleFile: return "Add subtitle file…"
-        case .closeWindow: return "Close window"
-        case .toggleFullScreen: return "Full screen"
-        case .togglePlaylist: return "Show/hide playlist"
-        case .toggleInfo: return "Show/hide info"
-        case .nextFrame: return "Next frame"
-        case .previousFrame: return "Previous frame"
-        case .stepFaster: return "Next speed step up"
-        case .stepSlower: return "Next speed step down"
-        case .setSpeed: return "Set speed"
-        case .previousVideo: return "Previous video"
-        case .nextVideo: return "Next video"
-        case .volumeUp: return "Volume up"
-        case .volumeDown: return "Volume down"
-        case .showHelp: return "Help"
-        case .newRecording: return "New audio recording"
-        case .trimRecording: return "Trim recording"
-        case .splitRecording: return "Split recording"
-        case .checkForUpdates: return "Check for updates"
-        case .showLibrary: return "Library"
-        case .flipHorizontal: return "Flip horizontally"
-        case .flipVertical: return "Flip vertically"
-        case .rotateRight: return "Rotate clockwise"
-        case .rotateLeft: return "Rotate counterclockwise"
-        case .windowScale: return "Window size (× the video)"
-        case .toggleAmbient: return "Ambient mode"
-        case .toggleAmbientAll: return "Ambient mode on all screens"
-        case .cycleAudioTrack: return "Next audio track"
-        case .audioDelayEarlier: return "Audio earlier"
-        case .audioDelayLater: return "Audio later"
-        case .resetAudioDelay: return "Reset audio delay"
-        case .subtitleDelayEarlier: return "Subtitles earlier"
-        case .subtitleDelayLater: return "Subtitles later"
-        case .resetSubtitleDelay: return "Reset subtitle delay"
-        case .cycleSubtitles: return "Next subtitles"
-        case .toggleSecondSubtitles: return "Second subtitles on/off"
-        case .togglePictureControls: return "Picture controls"
-        case .subtitlesLarger: return "Larger subtitles"
-        case .subtitlesSmaller: return "Smaller subtitles"
-        case .resetSubtitleSize: return "Default subtitle size"
-        case .nextChapter: return "Next chapter"
-        case .previousChapter: return "Previous chapter"
-        case .screenshot: return "Screenshot"
-        case .saveWebVideo: return "Save video as…"
-        case .editAudio: return "Edit audio"
-        case .toggleSeekWave: return "Waveform seek bar (audio files)"
-        case .exportAudio: return "Export audio as…"
-        case .openURL: return "Open URL…"
-        case .searchSubtitles: return "Search online subtitles…"
-        case .toggleLoop: return "Loop"
-        case .lockAspect: return "Lock window aspect ratio"
-        case .toggleShuffle: return "Shuffle"
-        case .togglePlaylistSide: return "Move playlist to the other side"
-        case .pinPlaylist: return "Pin playlist"
-        case .toggleABLoop: return "A-B loop"
-        case .pictureInPicture: return "Picture in Picture"
-        case .airPlay: return "AirPlay"
-        case .pinInfo: return "Pin info"
-        case .pinControlBar: return "Pin controls"
-        case .videoFit: return "Fit, fill or stretch the picture"
-        case .cycleAspect: return "Next aspect ratio"
-        case .setAspect: return "Set aspect ratio"
-        case .customAspect: return "Custom aspect ratio…"
-        case .resetAspect: return "Default aspect ratio"
-        case .toggleHDRMode: return "Next picture mode"
-        case .zoomIn: return "Bigger (window, then zoom)"
-        case .zoomOut: return "Smaller (zoom, then window)"
-        case .zoomReset: return "Maximize"
+        case .toggleController: return L("Show/hide controller")
+        case .slower: return L("Decrease speed")
+        case .faster: return L("Increase speed")
+        case .rewind: return L("Skip back")
+        case .advance: return L("Skip forward")
+        case .resetSpeed: return L("Reset speed")
+        case .preferredSpeed: return L("Preferred speed")
+        case .playPause: return L("Play/pause")
+        case .mute: return L("Mute")
+        case .toggleSubtitles: return L("Show/hide subtitles")
+        case .openFile: return L("Open…")
+        case .openMostRecent: return L("Open most recent")
+        case .addSubtitleFile: return L("Add subtitle file…")
+        case .closeWindow: return L("Close window")
+        case .toggleFullScreen: return L("Full screen")
+        case .togglePlaylist: return L("Show/hide playlist")
+        case .toggleInfo: return L("Show/hide info")
+        case .nextFrame: return L("Next frame")
+        case .previousFrame: return L("Previous frame")
+        case .stepFaster: return L("Next speed step up")
+        case .stepSlower: return L("Next speed step down")
+        case .setSpeed: return L("Set speed")
+        case .previousVideo: return L("Previous video")
+        case .nextVideo: return L("Next video")
+        case .volumeUp: return L("Volume up")
+        case .volumeDown: return L("Volume down")
+        case .showHelp: return L("Help")
+        case .newRecording: return L("New audio recording")
+        case .trimRecording: return L("Trim recording")
+        case .splitRecording: return L("Split recording")
+        case .checkForUpdates: return L("Check for updates")
+        case .showLibrary: return L("Library")
+        case .flipHorizontal: return L("Flip horizontally")
+        case .flipVertical: return L("Flip vertically")
+        case .rotateRight: return L("Rotate clockwise")
+        case .rotateLeft: return L("Rotate counterclockwise")
+        case .windowScale: return L("Window size (× the video)")
+        case .toggleAmbient: return L("Ambient mode")
+        case .toggleAmbientAll: return L("Ambient mode on all screens")
+        case .cycleAudioTrack: return L("Next audio track")
+        case .audioDelayEarlier: return L("Audio earlier")
+        case .audioDelayLater: return L("Audio later")
+        case .resetAudioDelay: return L("Reset audio delay")
+        case .subtitleDelayEarlier: return L("Subtitles earlier")
+        case .subtitleDelayLater: return L("Subtitles later")
+        case .resetSubtitleDelay: return L("Reset subtitle delay")
+        case .cycleSubtitles: return L("Next subtitles")
+        case .toggleSecondSubtitles: return L("Second subtitles on/off")
+        case .togglePictureControls: return L("Picture controls")
+        case .subtitlesLarger: return L("Larger subtitles")
+        case .subtitlesSmaller: return L("Smaller subtitles")
+        case .resetSubtitleSize: return L("Default subtitle size")
+        case .nextChapter: return L("Next chapter")
+        case .previousChapter: return L("Previous chapter")
+        case .screenshot: return L("Screenshot")
+        case .saveWebVideo: return L("Save video as…")
+        case .editAudio: return L("Edit audio")
+        case .toggleSeekWave: return L("Waveform seek bar (audio files)")
+        case .exportAudio: return L("Export audio as…")
+        case .openURL: return L("Open URL…")
+        case .searchSubtitles: return L("Search online subtitles…")
+        case .toggleLoop: return L("Loop")
+        case .lockAspect: return L("Lock window aspect ratio")
+        case .toggleShuffle: return L("Shuffle")
+        case .togglePlaylistSide: return L("Move playlist to the other side")
+        case .pinPlaylist: return L("Pin playlist")
+        case .toggleABLoop: return L("A-B loop")
+        case .pictureInPicture: return L("Pin window")
+        case .airPlay: return L("AirPlay")
+        case .pinInfo: return L("Pin info")
+        case .pinControlBar: return L("Pin controls")
+        case .videoFit: return L("Fit, fill or stretch the picture")
+        case .cycleAspect: return L("Next aspect ratio")
+        case .setAspect: return L("Set aspect ratio")
+        case .customAspect: return L("Custom aspect ratio…")
+        case .resetAspect: return L("Default aspect ratio")
+        case .toggleHDRMode: return L("Next picture mode")
+        case .zoomIn: return L("Bigger (window, then zoom)")
+        case .zoomOut: return L("Smaller (zoom, then window)")
+        case .zoomReset: return L("Maximize")
         }
     }
 
@@ -353,7 +353,14 @@ final class Shortcuts {
 
     private init() {
         let ud = UserDefaults.standard
-        if let d = ud.data(forKey: "shortcuts"), let saved = try? JSONDecoder().decode([Shortcut].self, from: d) {
+        // read row by row: one row this build can't read is left out, never the whole table reset to defaults (owner 2026-12-21);
+        // the file as it was is kept once under shortcutsUnread
+        let read = ud.data(forKey: "shortcuts").flatMap { d -> [Shortcut]? in
+            guard let r = SafeDecode.each(Shortcut.self, from: d) else { return nil }
+            if r.dropped > 0, ud.data(forKey: "shortcutsUnread") == nil { ud.set(d, forKey: "shortcutsUnread") }
+            return r.items
+        }
+        if let saved = read {
             items = saved
             /// One migration: runs once on a table saved below version `v`, then saves it and records `v`.
             func step(_ v: Int, _ f: (inout [Shortcut]) -> Void) {
@@ -433,8 +440,9 @@ final class Shortcuts {
             // Version 21 (owner 2026-12-19): ⇧C turns the second subtitle track on and off; Next Subtitles keeps its item, keyless
             step(21) { merged in
                 let shift = NSEvent.ModifierFlags.shift.rawValue
-                for i in merged.indices where merged[i].action == .cycleSubtitles && merged[i].key == "c" && merged[i].modifiers == shift { merged[i].key = "l"; merged[i].modifiers = NSEvent.ModifierFlags.option.rawValue }
-                Shortcuts.addNewCommands(to: &merged) { $0.addedInDualSubs }
+                let optL = merged.contains { $0.key == "l" && $0.modifiers == NSEvent.ModifierFlags.option.rawValue }
+                for i in merged.indices where merged[i].action == .cycleSubtitles && merged[i].key == "c" && merged[i].modifiers == shift && !optL { merged[i].key = "l"; merged[i].modifiers = NSEvent.ModifierFlags.option.rawValue }
+                Shortcuts.addNewCommands(to: &merged) { $0.addedInDualSubs }   // ⇧C still taken: the new command comes keyless
             }
             step(22) { merged in       // a separate step: test builds already at 21 never got it
                 merged.removeAll { $0.action == .togglePictureControls && $0.key.isEmpty }
@@ -447,7 +455,8 @@ final class Shortcuts {
             // Version 25 (owner 2026-12-20): ⇧L pins the playlist; Loop keeps its item, keyless, where it still had ⇧L
             step(25) { merged in
                 let shift = NSEvent.ModifierFlags.shift.rawValue
-                for i in merged.indices where merged[i].action == .toggleLoop && merged[i].key == "l" && merged[i].modifiers == shift { merged[i].key = "l"; merged[i].modifiers = NSEvent.ModifierFlags.option.rawValue }
+                let optL = merged.contains { $0.key == "l" && $0.modifiers == NSEvent.ModifierFlags.option.rawValue }
+                for i in merged.indices where merged[i].action == .toggleLoop && merged[i].key == "l" && merged[i].modifiers == shift && !optL { merged[i].key = "l"; merged[i].modifiers = NSEvent.ModifierFlags.option.rawValue }
                 Shortcuts.addNewCommands(to: &merged) { $0.addedInPinPlaylist }
             }
             // Version 26 (issue 23, owner 2026-12-21): Lock Window Aspect Ratio, added once with no key
@@ -567,7 +576,7 @@ final class Shortcuts {
         case .pinPlaylist: return L("Pin Playlist")
         case .togglePlaylistSide: return PlaylistSide.right ? L("Move Playlist to the Left") : L("Move Playlist to the Right")
         case .toggleABLoop: return L("Set Loop Start (A)")
-        case .pictureInPicture: return L("Enter Picture in Picture")
+        case .pictureInPicture: return L("Pin Window")
         case .airPlay: return L("AirPlay…")
         case .pinInfo: return L("Pin Info")
         case .pinControlBar: return L("Pin Controls")
@@ -768,16 +777,12 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
     private func buildContent() -> NSView {
         let root = NSView()
-        let heading = NSTextField(labelWithString: L("Shortcuts"))
-        heading.font = .systemFont(ofSize: 15, weight: .semibold)
-        let hint = NSTextField(wrappingLabelWithString: L("Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself."))
-        hint.font = .systemFont(ofSize: 11); hint.preferredMaxLayoutWidth = 530         // without it the label is measured too tall (an empty band)
-        hint.setContentHuggingPriority(.required, for: .vertical); heading.setContentHuggingPriority(.required, for: .vertical)
-        hint.textColor = .secondaryLabelColor
+        typealias S = SettingsStyle
+        let hint = S.inset(S.hint(L("Every command, by kind. Click a key box, then press the key (with modifiers if you like). Esc cancels. ⌫ clears the box; press it again to use ⌫ itself."), width: S.width - 8))
 
         list.orientation = .vertical
         list.alignment = .leading
-        list.spacing = 6
+        list.spacing = 0                                        // rows of one card touch; the gaps between cards are set in `shapeList`
         list.translatesAutoresizingMaskIntoConstraints = false
         // flipped (owner 2026-12-17: the list scrolled out of sight): unflipped, the list grew down into negative y and
         // every "scroll to y" below (the kept place, the top) pointed past it until the next wheel turn
@@ -804,11 +809,11 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
         search.placeholderString = L("Search shortcuts"); search.target = self; search.action = #selector(filterChanged)
         search.sendsSearchStringImmediately = true; search.widthAnchor.constraint(equalToConstant: 530).isActive = true
-        let stack = NSStackView(views: [heading, hint, search, scroll, buttons])
+        let stack = NSStackView(views: [hint, search, scroll, buttons])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
-        stack.setCustomSpacing(8, after: heading)
+        stack.setCustomSpacing(16, after: search)
         stack.setHuggingPriority(.required, for: .vertical); stack.distribution = .fill
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -818,7 +823,6 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             stack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             stack.topAnchor.constraint(equalTo: root.topAnchor),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor),
-            hint.widthAnchor.constraint(equalToConstant: 530),
         ])
         return root
     }
@@ -850,6 +854,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             fitSelectedTab()
         } else { list.layoutSubtreeIfNeeded() }                  // already at full height: more rows change nothing, so no sizing pass
         applyFilter()
+        list.layoutSubtreeIfNeeded()                            // the gaps between cards are part of the height
         let maxY = max(0, list.frame.height - scrollHeight.constant)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: min(keep, maxY)))
         scroll.reflectScrolledClipView(scroll.contentView)
@@ -866,7 +871,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
                 .sorted { (items[$0].action.placeInCategory, $0) < (items[$1].action.placeInCategory, $1) }
             guard !mine.isEmpty else { continue }
             let h = headings[cat] ?? {
-                let t = NSTextField(labelWithString: ShortcutAction.heading(cat)); t.font = .systemFont(ofSize: 13, weight: .semibold)
+                let t = SettingsStyle.headingLabel(ShortcutAction.heading(cat))
                 headings[cat] = t; return t
             }()
             views.append(h); views += mine.map { rows[$0] }
@@ -877,9 +882,23 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             if v.superview === list { list.removeArrangedSubview(v) }
             list.insertArrangedSubview(v, at: i)
         }
-        for v in views { list.setCustomSpacing(NSStackView.useDefaultSpacing, after: v) }          // a row that used to sit before a heading
-        for (i, v) in views.enumerated() where headings.values.contains(where: { $0 === v }) && i > 0 { list.setCustomSpacing(16, after: views[i - 1]) }
-        for v in views where headings.values.contains(where: { $0 === v }) { list.setCustomSpacing(8, after: v) }
+    }
+
+    /// Each category's rows as one card: rounded at its first and last shown row, 24 pt to the next heading, 8 under a heading.
+    private func shapeList() {
+        var group: [ShortcutRow] = []
+        func close() {
+            let shown = group.filter { !$0.isHidden }
+            for r in group {
+                r.place = (r === shown.first, r === shown.last)
+                list.setCustomSpacing(r === shown.last ? 24 : 0, after: r)
+            }
+            group = []
+        }
+        for v in list.arrangedSubviews {
+            if let r = v as? ShortcutRow { group.append(r) } else { close(); list.setCustomSpacing(8, after: v) }
+        }
+        close()
     }
 
     /// Hides the rows whose command, value or key doesn't contain every word typed (case and accents ignored); empty shows all.
@@ -901,6 +920,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         let empty = !words.isEmpty && headings.values.allSatisfy(\.isHidden)
         if empty { noMatch.stringValue = String(format: L("No shortcuts match “%@”"), search.stringValue) }
         if noMatch.isHidden == empty { noMatch.isHidden = !empty }
+        shapeList()
     }
 
     /// Asks first: it puts back every key and number at once, with no undo (HIG audit 2026-12-17).
@@ -930,6 +950,9 @@ private final class ShortcutRow: NSStackView {
     private let keyField: KeyRecorder
     private let valueField = NSTextField()
     private let unit = NSTextField(labelWithString: "")
+    /// Where the row sits in its category's card: its top, its bottom, or between.
+    var place = (first: false, last: false) { didSet { if place != oldValue { needsDisplay = true } } }
+    override func draw(_ dirty: NSRect) { SettingsStyle.drawSlice(bounds, first: place.first, last: place.last) }
 
     /// Shows another table row in these controls.
     func show(index i: Int, _ s: Shortcut) {
@@ -952,6 +975,8 @@ private final class ShortcutRow: NSStackView {
         super.init(frame: .zero)
         orientation = .horizontal
         spacing = 8
+        detachesHiddenViews = false                          // a command without a number keeps the key boxes in one column
+        edgeInsets = NSEdgeInsets(top: 0, left: SettingsStyle.side, bottom: 0, right: SettingsStyle.side)
 
         name.stringValue = shortcut.action.title
         name.lineBreakMode = .byTruncatingTail; name.toolTip = shortcut.action.title
@@ -971,7 +996,7 @@ private final class ShortcutRow: NSStackView {
             self.onChange()
         }
 
-        valueField.alignment = .center
+        valueField.alignment = .right
         valueField.formatter = {
             let f = NumberFormatter()
             f.minimum = 0; f.maximum = 3600; f.maximumFractionDigits = 2; f.numberStyle = .decimal
@@ -985,9 +1010,13 @@ private final class ShortcutRow: NSStackView {
         unit.textColor = .secondaryLabelColor
         for v in [name, keyField, valueField, unit] { addArrangedSubview(v) }
         setCustomSpacing(4, after: valueField)
-        name.widthAnchor.constraint(equalToConstant: 230).isActive = true
-        keyField.widthAnchor.constraint(equalToConstant: 130).isActive = true
-        valueField.widthAnchor.constraint(equalToConstant: 64).isActive = true
+        // fixed columns: name, key box, number, unit
+        name.widthAnchor.constraint(equalToConstant: 300).isActive = true
+        keyField.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        valueField.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        unit.widthAnchor.constraint(equalToConstant: 14).isActive = true
+        widthAnchor.constraint(equalToConstant: SettingsStyle.width).isActive = true
+        heightAnchor.constraint(equalToConstant: 36).isActive = true
     }
 
     required init?(coder: NSCoder) { fatalError() }

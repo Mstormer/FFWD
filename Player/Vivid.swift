@@ -54,7 +54,7 @@ enum Picture {
     static let adjusted = Notification.Name("FFWDPictureAdjusted")
     private static let ud = UserDefaults.standard
     private static let state: Locked<(presets: [PicturePreset], chosen: String)> = {
-        let list = (ud.data(forKey: "picturePresets").flatMap { try? JSONDecoder().decode([PicturePreset].self, from: $0) }) ?? []
+        let list = (ud.data(forKey: "picturePresets").flatMap { SafeDecode.each(PicturePreset.self, from: $0)?.items }) ?? []
         let id = ud.string(forKey: "picturePreset") ?? ""
         return Locked((list, list.contains { $0.id == id } ? id : ""))               // a preset that is gone: its base stays
     }()

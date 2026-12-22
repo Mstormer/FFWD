@@ -119,8 +119,8 @@ final class Updater: NSObject {
     func checkNow() {
         guard let c = make() else {
             let a = NSAlert()
-            a.messageText = "Updates aren\u{2019}t set up in this copy of FFWD"
-            a.informativeText = "Get new versions from where you got FFWD: github.com/Mstormer/FFWD/releases, or brew upgrade --cask mstormer/tap/ffwd."
+            a.messageText = L("Updates aren’t set up in this copy of FFWD")
+            a.informativeText = L("Get new versions from where you got FFWD: github.com/Mstormer/FFWD/releases, or brew upgrade --cask mstormer/tap/ffwd.")
             a.runModal(); return
         }
         c.perform(NSSelectorFromString("checkForUpdates:"), with: nil)

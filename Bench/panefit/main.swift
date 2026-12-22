@@ -24,7 +24,7 @@ func lowest(_ v: NSView, in doc: NSView) -> CGFloat {
 }
 if ProcessInfo.processInfo.environment["PANEFIT_OS"] != nil { OpenSubtitles.keyOverride = "panefit" }   // shows Settings › Subtitles › Online subtitles
 let sw = SettingsWindowController.shared
-sw.window!.appearance = NSAppearance(named: .darkAqua)
+sw.window!.appearance = NSAppearance(named: ProcessInfo.processInfo.environment["PANEFIT_LIGHT"] == nil ? .darkAqua : .aqua)
 _ = adopt(sw.window!)
 sw.showWindow(nil); spin(0.5)
 var bad = 0

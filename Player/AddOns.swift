@@ -12,7 +12,7 @@ final class AddOnsPane: NSViewController {
         let run: (AddOnsPane) -> Void
     }
     private var items: [Item] = []
-    private var statusLabels: [NSTextField] = [], dots: [NSView] = [], buttons: [NSButton] = []
+    private var statusLabels: [NSTextField] = [], dots: [NSView] = [], buttons: [NSButton] = [], icons: [NSImageView] = []
     private let note = NSTextField(wrappingLabelWithString: "")
 
     override func loadView() {
@@ -36,68 +36,61 @@ final class AddOnsPane: NSViewController {
                  appID: "com.runningwithcrayons.Alfred", installed: { AlfredWorkflow.isInstalled }, action: L("Install…"),
                  run: { $0.installAlfred() }),
         ]
-        let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 0
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)   // the same page edges as every other page
-        let title = NSTextField(labelWithString: L("Add-ons")); title.font = .systemFont(ofSize: 15, weight: .semibold)
-        let sub = NSTextField(wrappingLabelWithString: L("Extras that bring videos and recordings to FFWD from other apps."))
-        sub.textColor = .secondaryLabelColor; sub.font = .systemFont(ofSize: 12)
-        sub.preferredMaxLayoutWidth = Self.inner; note.preferredMaxLayoutWidth = Self.inner
-        stack.addArrangedSubview(title); stack.setCustomSpacing(4, after: title)
-        stack.addArrangedSubview(sub); stack.setCustomSpacing(16, after: sub)
-        let card = NSBox(); card.boxType = .custom; card.cornerRadius = 10; card.borderWidth = 1
-        card.borderColor = .separatorColor; card.fillColor = .controlBackgroundColor; card.contentViewMargins = .zero
-        let rows = NSStackView(); rows.orientation = .vertical; rows.spacing = 0; rows.alignment = .leading
-        for (i, it) in items.enumerated() {
-            if i > 0 { let s = NSBox(); s.boxType = .separator; rows.addArrangedSubview(s); s.widthAnchor.constraint(equalTo: rows.widthAnchor).isActive = true }
-            let r = row(it, i); rows.addArrangedSubview(r); r.widthAnchor.constraint(equalTo: rows.widthAnchor).isActive = true
-        }
-        card.contentView = rows
-        for v in [card, rows, title, sub, note] as [NSView] { v.setContentHuggingPriority(.required, for: .vertical) }
-        stack.addArrangedSubview(card)
-        card.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40).isActive = true
-        stack.setCustomSpacing(16, after: card)
-        note.font = .systemFont(ofSize: 11); note.textColor = .secondaryLabelColor
-        note.stringValue = L("The browser extension is based on Video Speed Controller (MIT License, © 2014 Ilya Grigorik) and its Firefox port. It sends only the video's address and time to FFWD on this Mac; nothing leaves your computer. Full licence texts: FFWD › About, and the extension's own settings.")
-        stack.addArrangedSubview(note)
-        note.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40).isActive = true
+        typealias S = SettingsStyle
+        let card = S.card(items.enumerated().map { row($1, $0) })
+        note.stringValue = L("The browser extension is based on Video Speed Controller (MIT License, © 2014 Ilya Grigorik) and its Firefox port. It sends only the video's address, title, time and speed to FFWD on this Mac; nothing leaves your computer. Full licence texts: FFWD › About, and the extension's own settings.")
+        note.font = .systemFont(ofSize: 11.5); note.textColor = .secondaryLabelColor; note.isSelectable = false
+        note.preferredMaxLayoutWidth = S.width - 8; note.widthAnchor.constraint(equalToConstant: S.width - 8).isActive = true
+        note.setContentHuggingPriority(.required, for: .vertical)
+        let stack = S.page([.init(title: L("Add-ons"), sub: L("Extras that bring videos and recordings to FFWD from other apps."), card: card, note: S.inset(note))])
         view = stack
         refresh()
     }
 
-    /// The page is `Self.width` wide inside its 20 pt margins; wrapping labels are told their width, or the page is measured far
-    /// too tall and scrolls into an empty box (owner's recording, 2026-12-13).
-    private static let inner: CGFloat = 570 - 40, buttonWidth: CGFloat = 104
+    private static let iconSize: CGFloat = 36
+    /// Room for every title a button here can take, so `refresh` renaming one never runs into the text beside it.
+    private static let buttonWidth: CGFloat = {
+        let titles = [L("Set Up…"), L("Set Up Again…"), L("Reinstall…"), L("Install…"), L("Update…"), L("Downloading…")]
+        return max(90, titles.map { ceil(NSButton(title: $0, target: nil, action: nil).intrinsicContentSize.width) }.max() ?? 0)
+    }()
+    private static func logo(_ name: String) -> NSImage? {
+        if name == "HandBrake", let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "fr.handbrake.HandBrake") { return NSWorkspace.shared.icon(forFile: u.path) }
+        return Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "AddOnLogos").flatMap(NSImage.init(contentsOf:))
+    }
     private func row(_ it: Item, _ i: Int) -> NSView {
         let icon = NSImageView()
-        if it.appID.isEmpty {
-            icon.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 22, weight: .regular))
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        // a tool that came without an app shows its own logo once it is installed (owner 2026-12-21): its app's icon if that
+        // is on this Mac, else the copy in FFWD (AddOnLogos/<name>.png); the arrow while it isn't
+        if it.appID.isEmpty, it.installed(), let logo = Self.logo(it.name) { icon.image = logo }
+        else if it.appID.isEmpty {
+            icon.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 24, weight: .regular))
             icon.contentTintColor = .secondaryLabelColor
         } else if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: it.appID) { icon.image = NSWorkspace.shared.icon(forFile: u.path) }
-        else { icon.image = NSImage(systemSymbolName: "puzzlepiece.extension", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 22, weight: .regular)); icon.contentTintColor = .secondaryLabelColor }
-        let name = NSTextField(labelWithString: it.name); name.font = .systemFont(ofSize: 13, weight: .medium)
-        let detail = NSTextField(wrappingLabelWithString: it.detail); detail.font = .systemFont(ofSize: 11); detail.textColor = .secondaryLabelColor
-        detail.preferredMaxLayoutWidth = Self.inner - 16 - 32 - 12 - 16 - Self.buttonWidth - 16
-        detail.widthAnchor.constraint(equalToConstant: detail.preferredMaxLayoutWidth).isActive = true     // measured and drawn at one width (a last line was cut)
+        else { icon.image = NSImage(systemSymbolName: "puzzlepiece.extension", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 24, weight: .regular)); icon.contentTintColor = .secondaryLabelColor }
+        let name = NSTextField(labelWithString: it.name); name.font = .systemFont(ofSize: 13, weight: .semibold)
+        // measured and drawn at one width (a last line was cut); wrapping labels are told their width, or the page is measured far too tall
+        let detail = SettingsStyle.hint(it.detail, width: SettingsStyle.width - 4 * SettingsStyle.side - Self.iconSize - Self.buttonWidth)
         let dot = NSView(); dot.wantsLayer = true; dot.layer?.cornerRadius = 4
         dot.translatesAutoresizingMaskIntoConstraints = false
         dot.widthAnchor.constraint(equalToConstant: 8).isActive = true; dot.heightAnchor.constraint(equalToConstant: 8).isActive = true
-        let status = NSTextField(labelWithString: ""); status.font = .systemFont(ofSize: 11)
+        let status = NSTextField(labelWithString: ""); status.font = .systemFont(ofSize: 11.5)
         let statusRow = NSStackView(views: [dot, status]); statusRow.spacing = 6; statusRow.alignment = .centerY
-        let text = NSStackView(views: [name, detail, statusRow]); text.orientation = .vertical; text.alignment = .leading; text.spacing = 4
+        let text = NSStackView(views: [name, detail, statusRow]); text.orientation = .vertical; text.alignment = .leading; text.spacing = 2
+        text.setCustomSpacing(4, after: detail)
         let b = NSButton(title: it.action, target: self, action: #selector(act(_:))); b.tag = i; b.bezelStyle = .rounded; b.controlSize = .regular
         // laid out by hand: a stack view's own insets left the text touching the separators, and every button its own width
         let h = NSView()
         for v in [icon, text, b] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; h.addSubview(v) }
         for v in [name, detail, status] { v.setContentHuggingPriority(.required, for: .vertical); v.setContentCompressionResistancePriority(.required, for: .vertical) }
         NSLayoutConstraint.activate([
-            icon.widthAnchor.constraint(equalToConstant: 32), icon.heightAnchor.constraint(equalToConstant: 32),
-            icon.leadingAnchor.constraint(equalTo: h.leadingAnchor, constant: 16), icon.centerYAnchor.constraint(equalTo: h.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: Self.iconSize), icon.heightAnchor.constraint(equalToConstant: Self.iconSize),
+            icon.leadingAnchor.constraint(equalTo: h.leadingAnchor, constant: 12), icon.centerYAnchor.constraint(equalTo: h.centerYAnchor),
             text.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 12),
             text.topAnchor.constraint(equalTo: h.topAnchor, constant: 10), text.bottomAnchor.constraint(equalTo: h.bottomAnchor, constant: -10),
-            text.trailingAnchor.constraint(lessThanOrEqualTo: b.leadingAnchor, constant: -16),
-            b.widthAnchor.constraint(equalToConstant: Self.buttonWidth),
-            b.trailingAnchor.constraint(equalTo: h.trailingAnchor, constant: -16), b.centerYAnchor.constraint(equalTo: h.centerYAnchor)])
-        statusLabels.append(status); dots.append(dot); buttons.append(b)
+            text.trailingAnchor.constraint(lessThanOrEqualTo: b.leadingAnchor, constant: -12),
+            b.trailingAnchor.constraint(equalTo: h.trailingAnchor, constant: -12), b.centerYAnchor.constraint(equalTo: h.centerYAnchor)])
+        statusLabels.append(status); dots.append(dot); buttons.append(b); icons.append(icon)
         return h
     }
 
@@ -106,6 +99,7 @@ final class AddOnsPane: NSViewController {
         for (i, it) in items.enumerated() where i < statusLabels.count {
             let appThere = it.appID.isEmpty || NSWorkspace.shared.urlForApplication(withBundleIdentifier: it.appID) != nil
             let on = it.installed()
+            if on, it.appID.isEmpty, i < icons.count, icons[i].contentTintColor != nil, let logo = Self.logo(it.name) { icons[i].image = logo; icons[i].contentTintColor = nil }   // installed just now
             statusLabels[i].stringValue = on ? L("Set up") : appThere ? L("Not set up") : String(format: L("%@ is not installed"), it.name)
             statusLabels[i].textColor = on ? .secondaryLabelColor : .tertiaryLabelColor
             dots[i].layer?.backgroundColor = (on ? NSColor.systemGreen : NSColor.tertiaryLabelColor).cgColor
@@ -127,10 +121,10 @@ final class AddOnsPane: NSViewController {
         // Chrome and Firefox: the store's copy (updated by the browser) or the one inside FFWD
         a.messageText = String(format: L("Add the extension to %@"), browser.name)
         a.informativeText = browser == .chrome
-            ? L("The helper is in place. Get the extension from the Chrome Web Store, where Chrome keeps it up to date, or install the copy inside FFWD.")
-            : L("The helper is in place. Get the extension from Firefox Add-ons, where Firefox keeps it up to date, or install the copy inside FFWD.")
+            ? L("FFWD is ready for Chrome. Now add the extension: get it from the Chrome Web Store, where Chrome keeps it up to date, or install the one included with FFWD.")
+            : L("FFWD is ready for Firefox. Now add the extension: get it from Firefox Add-ons, where Firefox keeps it up to date, or install the one included with FFWD.")
         a.addButton(withTitle: browser == .chrome ? L("Open Chrome Web Store") : L("Open Firefox Add-ons"))
-        a.addButton(withTitle: L("Install Copy in FFWD…")); a.addButton(withTitle: L("Cancel"))
+        a.addButton(withTitle: L("Install Included Extension…")); a.addButton(withTitle: L("Cancel"))
         a.beginSheetModal(for: view.window!) { [weak self] r in
             if r == .alertFirstButtonReturn { browser.openStore(store) }
             else if r == .alertSecondButtonReturn { DispatchQueue.main.async { self?.localSteps(browser, NSAlert()) } }
@@ -228,7 +222,7 @@ enum BrowserBridge {
         var steps: String {
             switch self {
             case .firefox: return L("Choose Add to Firefox below and confirm in Firefox's own prompt. Then play a video and choose Open in FFWD, or press ⌥⇧F.")
-            case .chrome: return L("The copy inside FFWD goes into Chrome as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.")
+            case .chrome: return L("The included extension goes into Chrome as an unpacked extension:\n\n1. Choose Show Extension below. The “Chrome Extension” folder is selected in Finder, and chrome://extensions is copied.\n2. In Chrome, paste the address into the address bar and press Return.\n3. Turn on Developer mode, top right.\n4. Click Load unpacked and choose that folder.\n\nLeave the folder where it is: Chrome loads the extension from it. Chrome may remind you about developer-mode extensions when it starts.")
             case .safari: return L("FFWD Extension is now in Applications. In Safari, open Settings › Extensions, tick FFWD – Video Speed Control, then allow it on all websites.")
             }
         }

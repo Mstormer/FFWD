@@ -126,7 +126,7 @@ close(wc)
 for (name, base) in [("ignores Range, downloaded", nr), ("answers Range, streamed", rg)] {
     print("11. ffwd://open?url=…&t=7.5 on the server that \(name): starts at 7.5 s")
     try? FileManager.default.removeItem(at: WebCache.root)
-    var c = URLComponents(string: "ffwd://open")!; c.queryItems = [URLQueryItem(name: "url", value: base + "clip.mp4?x=1&y=2"), URLQueryItem(name: "t", value: "7.5")]
+    var c = URLComponents(string: "ffwd://open")!; c.queryItems = [URLQueryItem(name: "url", value: base + "clip.mp4?x=1&y=2"), URLQueryItem(name: "t", value: "7.5"), URLQueryItem(name: "r", value: "1.5")]
     guard let w = AppDelegate.handoff(c.url!) else { check(false, "handoff parsed"); continue }
     check(w.absoluteString == base + "clip.mp4?x=1&y=2" && PlayerView.handoffStart[w] == 7.5, "handoff parsed (\(w.absoluteString))")
     (wc, t, seen) = open(w.absoluteString)
@@ -135,6 +135,8 @@ for (name, base) in [("ignores Range, downloaded", nr), ("answers Range, streame
     print("   \(String(format: "%.1f", t)) s, \(backendName(wc)), at \(String(format: "%.2f", at)) s, statuses \(seen)")
     check(wc.view.backend != nil && at >= 7.4 && at < 9.5, "plays from 7.5 s")
     check(PlayerView.handoffStart[w] == nil, "handoff time taken")
+    check(PlayerView.handoffRate[w] == nil && UserDefaults.standard.float(forKey: "rate") == 1.5, "plays at the browser's speed, 1.5×")
+    UserDefaults.standard.removeObject(forKey: "rate")
     close(wc)
 }
 

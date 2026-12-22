@@ -33,63 +33,49 @@ final class AppearancePane: NSObject {
     private var sliders: [NSSlider] = [], figures: [NSTextField] = []
     let eqSection: EqualizerSection
     private static let rows: [(String, Double, WritableKeyPath<PicturePreset, Double>)] = [
-        ("Brightness:", 100, \.brightness), ("Contrast:", 100, \.contrast), ("Saturation:", 100, \.saturation), ("Gamma:", 100, \.gamma), ("Hue:", 180, \.hue)]
+        ("Brightness", 100, \.brightness), ("Contrast", 100, \.contrast), ("Saturation", 100, \.saturation), ("Gamma", 100, \.gamma), ("Hue", 180, \.hue)]
 
     override init() {
-        func heading(_ t: String) -> NSTextField { let h = NSTextField(labelWithString: t); h.font = .systemFont(ofSize: 15, weight: .semibold); return h }
-        // one label column for the whole page (labels end at 84 pt), and each hint right under the control it explains, in the control column
-        let labelW: CGFloat = 84, inset = labelW + 8
-        func hint(_ t: String) -> NSView {
-            let h = NSTextField(wrappingLabelWithString: t); h.font = .systemFont(ofSize: 11); h.textColor = .secondaryLabelColor
-            h.preferredMaxLayoutWidth = 530 - inset; h.widthAnchor.constraint(equalToConstant: 530 - inset).isActive = true
-            let box = NSStackView(views: [h]); box.edgeInsets = NSEdgeInsets(top: 0, left: inset, bottom: 0, right: 0); return box
-        }
-        func form(_ rows: [[NSView]]) -> NSGridView {
-            let g = NSGridView(views: rows); g.rowSpacing = 8; g.columnSpacing = 8
-            g.column(at: 0).xPlacement = .trailing; g.column(at: 0).width = labelW
-            for r in 0..<g.numberOfRows { g.row(at: r).yPlacement = .center }
-            return g
-        }
+        typealias S = SettingsStyle
         popup.addItems(withTitles: [L("Standard"), L("FFWD")])
-        let row = form([[NSTextField(labelWithString: L("Controls:")), popup]])
-        let styleHint = hint(L("Standard: white controls. FFWD: the speed and the played part of the seek bar in FFWD’s coral, like the browser extension."))
-        let ambientRow = form([[NSTextField(labelWithString: L("Ambient:")), ambient]])
-        let ambientHint = hint(L("How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off (in full screen it lights the bars around the picture), ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on."))
+        ambient.addItems(withTitles: Set(AmbientRate.choices + [AmbientRate.fps]).sorted().map { String(format: L("%d times a second"), $0) })
 
         for b in [rename, remove, reset] { b.bezelStyle = .rounded }
         rename.title = L("Rename…"); remove.title = L("Delete"); reset.title = L("Reset Sliders")
-        let modeControls = NSStackView(views: [mode, rename, remove]); modeControls.spacing = 8
-        let modeRow = form([[NSTextField(labelWithString: L("Mode:")), modeControls]])
+        mode.addItems(withTitles: Picture.titles)
+        // as wide as the built-in names need (German, Russian…); a longer preset name of the user's is cut short, not the card
+        let fit = NSPopUpButton(); fit.addItems(withTitles: Array(Picture.titles.prefix(2)))
+        mode.widthAnchor.constraint(equalToConstant: min(170, max(120, ceil(fit.intrinsicContentSize.width)))).isActive = true
         base.addItems(withTitles: [L("As macOS shows it (Default)"), L("Mapped by FFWD (Vivid)")])
         baseLabel.stringValue = L("HDR video:")
-        let grid = NSGridView()
-        grid.rowSpacing = 8; grid.columnSpacing = 8
-        grid.addRow(with: [baseLabel, base])
+        // the five picture sliders: one label column, each slider starting 12 pt after it and stretching to the figures on the right
+        let names = Self.rows.map { NSTextField(labelWithString: S.bare(L($0.0))) }
+        let labelW = max(88, names.map { ceil($0.intrinsicContentSize.width) }.max() ?? 0)
+        var pictureRows: [NSView] = []
         for (n, r) in Self.rows.enumerated() {
             let sl = NSSlider(value: 0, minValue: -r.1, maxValue: r.1, target: nil, action: nil)
-            sl.isContinuous = true; sl.tag = n; sl.widthAnchor.constraint(equalToConstant: 362).isActive = true
-            sl.numberOfTickMarks = 3; sl.allowsTickMarkValuesOnly = false                 // the middle mark is "untouched"
+            sl.isContinuous = true; sl.tag = n
+            sl.widthAnchor.constraint(equalToConstant: S.inner - labelW - 36 - 2 * S.side).isActive = true
             let fig = NSTextField(labelWithString: "0"); fig.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular); fig.alignment = .right
+            fig.textColor = .secondaryLabelColor
             fig.widthAnchor.constraint(equalToConstant: 36).isActive = true
-            let label = NSTextField(labelWithString: L(r.0))
+            names[n].widthAnchor.constraint(equalToConstant: labelW).isActive = true
             sl.setAccessibilityLabel(L(r.0).replacingOccurrences(of: ":", with: ""))
             sliders.append(sl); figures.append(fig)
-            grid.addRow(with: [label, sl, fig])
+            pictureRows.append(S.row(S.line([names[n], sl, fig], spacing: S.side), vertical: 7))
         }
-        grid.addRow(with: [NSGridCell.emptyContentView, reset])
-        grid.column(at: 0).xPlacement = .trailing; grid.column(at: 0).width = labelW
-        for r in 0..<grid.numberOfRows { grid.row(at: r).yPlacement = .center }
-        let modeHint = hint(L("Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and gives standard video deeper shadows and richer colour."))
-        let pictureHint = hint(L("Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted."))
-        eqSection = EqualizerSection(hint: { t in
-            let h = NSTextField(wrappingLabelWithString: t); h.font = .systemFont(ofSize: 11); h.textColor = .secondaryLabelColor
-            h.preferredMaxLayoutWidth = 530; h.widthAnchor.constraint(equalToConstant: 530).isActive = true; return h })
-        let stack = NSStackView(views: [heading(L("Player")), row, styleHint, ambientRow, ambientHint, heading(L("Picture")), modeRow, modeHint, grid, pictureHint, heading(L("Sound")), eqSection.view])
-        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
-        // a hint 4 pt under its control and 12 pt above the next; sections 28 pt apart; page edges as on every other page
-        for v in [row, ambientRow, modeRow, grid] { stack.setCustomSpacing(4, after: v) }
-        stack.setCustomSpacing(12, after: styleHint); stack.setCustomSpacing(28, after: ambientHint); stack.setCustomSpacing(12, after: modeHint); stack.setCustomSpacing(28, after: pictureHint)
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        eqSection = EqualizerSection()
+        let modeHint = L("Default: macOS shows HDR video with your screen's extra brightness. Vivid: FFWD maps HDR itself for brighter mid-tones and fuller colour, and gives standard video deeper shadows and richer colour.")
+        let stack = S.page([
+            .init(title: L("Player"), card: S.card([
+                S.option(L("Controls:"), hint: L("Standard: white controls. FFWD: the speed and the played part of the seek bar in FFWD’s coral, like the browser extension."), control: popup),
+                S.option(L("Ambient:"), hint: L("How often the glow around the window follows the video while it plays (never while paused). ` turns Ambient Mode on and off (in full screen it lights the bars around the picture), ⇧` spreads it over every screen, and the menu bar and Dock hide while it is on."), control: ambient)])),
+            .init(title: L("Picture"), card: S.card([
+                S.option(L("Mode:"), hint: modeHint, control: S.line([mode, rename, remove])),
+                S.option(L("HDR video:"), control: base, label: baseLabel)] + pictureRows + [S.row(S.spread([reset], []))]),
+                  note: S.note(L("Move a slider and the playing video changes with it. In Default or Vivid that makes a new preset; one made in Vivid starts from Vivid's own figures (Gamma −8 and Saturation +3 on standard video), and Vivid stays as it is. Video › Picture lists the presets, and Next Picture Mode steps through them. Web videos, AirPlay, rotated files, files with built-in captions and screenshots stay unadjusted."))),
+            .init(title: L("Sound"), card: eqSection.view, note: eqSection.note),
+        ])
         view = stack
         super.init()
         popup.target = self; popup.action = #selector(changed)

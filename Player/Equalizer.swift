@@ -40,7 +40,7 @@ enum AudioEQ {
     }
     /// The owner's own presets, after the built-in ones.
     static var saved: [EQPreset] {
-        get { (UserDefaults.standard.data(forKey: "eqPresets")).flatMap { try? JSONDecoder().decode([EQPreset].self, from: $0) } ?? [] }
+        get { (UserDefaults.standard.data(forKey: "eqPresets")).flatMap { SafeDecode.each(EQPreset.self, from: $0)?.items } ?? [] }
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "eqPresets") }
     }
     static var all: [EQPreset] { builtIn + saved }
@@ -130,22 +130,23 @@ final class EQFilters {
 
 /// Settings › Audio/Visual › Sound: on/off, presets, and ten sliders.
 final class EqualizerSection: NSObject {
-    let view: NSView
+    let view: NSView, note: NSView      // the card, and its caption
     private let toggle = NSButton(checkboxWithTitle: L("Equalizer"), target: nil, action: nil)
     private let preset = NSPopUpButton(), save = NSButton(), remove = NSButton()
     private let spatialCheck = NSButton(checkboxWithTitle: L("Spatial audio with head tracking"), target: nil, action: nil)
     private var sliders: [NSSlider] = [], figures: [NSTextField] = []
     private var observer: NSObjectProtocol?
 
-    init(hint: (String) -> NSView) {
+    override init() {
+        typealias S = SettingsStyle
         for b in [save, remove] { b.bezelStyle = .rounded }
         save.title = L("Save Preset…"); remove.title = L("Delete")
-        let top = NSStackView(views: [toggle, preset, save, remove]); top.spacing = 8
-        let row = NSStackView(); row.spacing = 14; row.alignment = .top
+        preset.addItems(withTitles: AudioEQ.builtIn.map { L($0.name) })
+        let row = NSStackView(); row.alignment = .top; row.distribution = .equalSpacing
+        row.widthAnchor.constraint(equalToConstant: S.inner).isActive = true
         for f in AudioEQ.bands {
             let sl = NSSlider(value: 0, minValue: Double(-AudioEQ.range), maxValue: Double(AudioEQ.range), target: nil, action: nil)
             sl.isVertical = true; sl.isContinuous = true; sl.tag = sliders.count
-            sl.numberOfTickMarks = 3; sl.allowsTickMarkValuesOnly = false
             sl.heightAnchor.constraint(equalToConstant: 110).isActive = true
             let name = f >= 1000 ? "\(Int(f / 1000)) kHz" : f == f.rounded() ? "\(Int(f)) Hz" : String(format: "%.1f Hz", f)
             sl.setAccessibilityLabel(name)
@@ -155,17 +156,10 @@ final class EqualizerSection: NSObject {
             col.widthAnchor.constraint(equalToConstant: 38).isActive = true
             sliders.append(sl); figures.append(fig); row.addArrangedSubview(col)
         }
-        let h = hint(L("Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it."))
-        let centred = NSStackView(views: [row]); centred.orientation = .vertical; centred.alignment = .centerX
-        centred.widthAnchor.constraint(equalToConstant: 530).isActive = true
-        let shText = NSTextField(wrappingLabelWithString: L("Puts the sound around you on AirPods and other headphones, and with head tracking it stays put as you turn your head. Stereo and surround both work. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center instead."))
-        shText.font = .systemFont(ofSize: 11); shText.textColor = .secondaryLabelColor
-        shText.preferredMaxLayoutWidth = 508; shText.widthAnchor.constraint(equalToConstant: 508).isActive = true
-        let sh = NSStackView(views: [shText]); sh.edgeInsets = NSEdgeInsets(top: 0, left: 22, bottom: 0, right: 0)
-        let stack = NSStackView(views: [top, centred, h, spatialCheck, sh]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
-        stack.setCustomSpacing(12, after: top); stack.setCustomSpacing(4, after: centred); stack.setCustomSpacing(20, after: h)
-        stack.setCustomSpacing(2, after: spatialCheck)
-        view = stack
+        note = S.note(L("Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it."))
+        // the control row, the strip under it, then spatial audio
+        view = S.card([S.row(S.ends([toggle], [preset, save, remove])), S.row(row, vertical: 12),
+                       S.check(spatialCheck, hint: L("Puts the sound around you on AirPods and other headphones, and with head tracking it stays put as you turn your head. Stereo and surround both work. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center instead."))])
         super.init()
         toggle.target = self; toggle.action = #selector(toggled)
         spatialCheck.target = self; spatialCheck.action = #selector(spatialToggled)

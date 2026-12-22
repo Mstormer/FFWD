@@ -303,7 +303,7 @@ func pipTest(_ wc: PlayerWindowController, _ what: String) {
     check(w.level == .floating && w.collectionBehavior.contains(.canJoinAllSpaces), "\(what): the same window floats above every app and Space")
     let r = w.frame.width / w.frame.height
     check(w.frame.width <= 480 && w.frame.width < before.width && abs(r - before.width / before.height) < 0.03, "\(what): it is small and keeps the video's shape (\(Int(w.frame.width)) pt wide, \(r))")
-    check(w.standardWindowButton(.closeButton)?.isHidden != false && wc.pipButtons != nil, "\(what): the window's own buttons are gone and the two hover buttons are there")
+    check(w.standardWindowButton(.closeButton)?.isHidden != true && wc.pipButtons != nil, "\(what): the window keeps its own buttons, plus the touch button (owner 2026-12-21)")
     func snap() -> Double? {
         let cfg = SCStreamConfiguration(); cfg.width = Int(w.frame.width * 2); cfg.height = Int(w.frame.height * 2)
         guard let img = capture(w, cfg) else { return nil }
@@ -323,16 +323,16 @@ func pipTest(_ wc: PlayerWindowController, _ what: String) {
     check(v.inPiP, "\(what): and a double-click does nothing")
     wc.pipButtons?.lockButton.performClick(nil); spin(0.3)
     check(!wc.pipLocked && !v.gesturesLocked, "\(what): the touch button switches them on again")
-    v.mouseDown(with: mouse(.leftMouseDown, 2)); spin(0.8)
-    check(!v.inPiP && v.isPlayingNow, "\(what): a double-click goes back to the window and the video keeps playing")
+    v.keyDown(with: key(35, option: true)); spin(0.8)
+    check(!v.inPiP && v.isPlayingNow, "\(what): ⌥P goes back to the window and the video keeps playing")
     check(abs(w.frame.width - before.width) < 1 && w.level == level && w.standardWindowButton(.closeButton)?.isHidden != true && wc.pipButtons == nil, "\(what): at the size it had, with its own buttons (\(Int(w.frame.width)) pt)")
     let cfg = SCStreamConfiguration(); cfg.width = 1280; cfg.height = 853
     let back = capture(w, cfg).flatMap { ocrStamp($0) }
     check(back != nil, "\(what): the window shows the picture (counter \(back.map { String($0) } ?? "unreadable"))")
-    // ✕ goes back too
+    // the place and size are kept for next time (owner 2026-12-20/21)
     v.keyDown(with: key(35, option: true)); w.setFrameOrigin(parkOrigin(w)); spin(0.6)
-    wc.pipButtons?.closeButton.performClick(nil); spin(0.6)
-    check(!v.inPiP && abs(w.frame.width - before.width) < 1, "\(what): ✕ goes back to the window")
+    v.keyDown(with: key(35, option: true)); spin(0.6)
+    check(!v.inPiP && abs(w.frame.width - before.width) < 1, "\(what): ⌥P again goes back to the window")
 }
 
 // loop, A-B loop, and the hand-over to AVPlayer for Picture in Picture and AirPlay (the system windows are never opened here)

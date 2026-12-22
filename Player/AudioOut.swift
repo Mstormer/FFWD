@@ -287,7 +287,9 @@ final class AudioOut {
         paused = false
         node.stop()
         pitch.reset(); eq.reset(); limiter.reset()              // or what the time-pitch unit still held from before (85 ms) comes out first: a stutter of the old place (issue 11)
+        let tr0 = Self.now()
         decoder.reset(at: max(0, seconds))
+        let tr1 = Self.now()
         start = seconds
         scheduled = 0
         let g = gen
@@ -295,7 +297,10 @@ final class AudioOut {
             schedule(quiet, g)
         }
         fill(gen)
+        if Self.seekTrace { FileHandle.standardError.write(String(format: "SEEKTRACE reset %.1f ms, fill %.1f ms (%.2f s queued, first buffer %.1f ms)\n", (tr1 - tr0) * 1000, (Self.now() - tr1) * 1000, scheduled, (firstAt - tr1) * 1000).data(using: .utf8)!) }
     }
+    static let seekTrace = ProcessInfo.processInfo.environment["FFWD_SEEKTRACE"] != nil
+    private var firstAt = 0.0
 
     private static func silence(_ seconds: Double, _ format: AVAudioFormat) -> AVAudioPCMBuffer? {
         let frames = AVAudioFrameCount(min(seconds, 60) * format.sampleRate)
@@ -354,9 +359,13 @@ final class AudioOut {
 
     /// Queue `b` on the node and count it in `scheduled`; once consumed it asks for more.
     private func schedule(_ b: AVAudioPCMBuffer, _ g: Int) {
+        if scheduled == 0 { firstAt = Self.now() }
         scheduled += Double(b.frameLength) / decoder.output.sampleRate
         node.scheduleBuffer(b, completionCallbackType: .dataConsumed) { [weak self] _ in self?.q.async { self?.fill(g) } }
     }
+
+    /// Sound is queued for the place last reset to (on the queue).
+    var hasQueued: Bool { scheduled > 0 }
 
     /// Seconds of audio the node has handed on since the last reset.
     private var played: Double {
@@ -418,7 +427,7 @@ final class SyncedAudio {
             out.reset(at: seconds - d)
             if playing { out.play() }
         }
-        if playing { clockFollows(r) }
+        if playing { clockWhenHeard(r) }
     }
     func pause() { pending.bump(); aq.async { [out] in out.pause() } }
     func stop() { aq.sync { out.stop() } }
@@ -432,7 +441,49 @@ final class SyncedAudio {
     func play(rate r: Float) {
         out.rate = r
         aq.async { [out] in out.play() }
-        clockFollows(r)
+        clockWhenHeard(r)
+    }
+
+    /// A seek has landed while playing: as `playNow`, the pictures move at once and the sound is read from the output's latency further
+    /// on, so what is heard lines up with them, once the sound for that place is queued (a few ms; owner 2026-12-21: no waiting for
+    /// the sound, no sound catching up). Sound not ready (a slow drive) falls back to `clockWhenHeard`, at most 0.5 s.
+    func seekLanded(rate r: Float) {
+        out.rate = r
+        let g = pending.bump(), d = delay.value, t = sync.currentTime(), lead = out.latency * Double(r)
+        calm.value = AudioOut.now() + out.latency + 0.5
+        aq.async { [self] in
+            out.reset(at: t.seconds + lead - d)
+            out.play()
+            guard g == pending.value else { return }
+            if out.hasQueued { sync.setRate(r, time: t) } else { clockWhenHeard(r) }
+            traceDrift("seek")
+        }
+    }
+
+    /// FFWD_SEEKTRACE: how far the sound heard is from the picture a second after a seek or Play (positive: sound ahead).
+    private func traceDrift(_ what: String) {
+        guard AudioOut.seekTrace else { return }
+        for after in [0.3, 1.0] {
+            clockQ.asyncAfter(deadline: .now() + after) { [self] in
+                let h = out.heard.map { String(format: "%+.1f ms", ($0 + delay.value - sync.currentTime().seconds) * 1000) } ?? "not heard"
+                FileHandle.standardError.write("SEEKTRACE \(what) +\(after) s: sound vs picture \(h)\n".data(using: .utf8)!)
+            }
+        }
+    }
+
+    /// After a seek (or a new delay) the pictures wait for the sound to be heard, so it never catches up with them, but never more than
+    /// 0.5 s (owner 2026-12-21: longer is noticeable): a TrueHD or DTS track looks for its next sync point first. Before, the
+    /// pictures started after the output's fixed latency and the sound joined up to 0.8 s later on a 4K TrueHD film.
+    private func clockWhenHeard(_ r: Float) {
+        let g = pending.bump(), start = AudioOut.now(), cap = max(out.latency, 0.5)
+        calm.value = start + cap + 0.5
+        func check() {
+            guard g == pending.value else { return }
+            let waited = AudioOut.now() - start
+            if out.heard != nil || waited >= cap { sync.setRate(r, time: sync.currentTime()); return }
+            clockQ.asyncAfter(deadline: .now() + 0.01) { check() }
+        }
+        clockQ.asyncAfter(deadline: .now() + min(out.latency, cap)) { check() }
     }
 
     /// Play pressed: the pictures move at once and the sound is read from `latency` further on, so what is heard lines up with them
@@ -444,6 +495,7 @@ final class SyncedAudio {
         calm.value = AudioOut.now() + out.latency + 0.5
         sync.setRate(r, time: t)
         aq.async { [out] in out.reset(at: t.seconds + lead - d); out.play() }
+        traceDrift("play")
     }
 
     /// New speed: the time-pitch unit takes it at once; the pictures change when that audio is heard,

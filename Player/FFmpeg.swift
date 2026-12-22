@@ -336,8 +336,8 @@ final class MKVPacketFeed: PacketFeed, MKVPacketHolder {
 
     func reset(at seconds: Double) {
         // the packet playing at `seconds`; FFAudio trims it to the exact sample
-        let t = Int64(seconds / av_q2d(timeBase))
-        cursor.reset { pk in (pk.firstIndex { $0.pts > t } ?? pk.count) - 1 }
+        let u = seconds / av_q2d(timeBase), t = u.isFinite ? Int64(max(-9e18, min(9e18, u))) : 0   // Int64() of NaN traps
+        cursor.reset { pk in pk.first(ptsAbove: t) - 1 }
     }
 
     func replace(from tables: [Int: MKVFile.Packets]) { cursor.replace(from: tables) }
@@ -1196,7 +1196,7 @@ final class FFPlayback: Playback {
         go(to: seconds) { [weak self] ok in
             guard let self else { return }
             if wasPlaying && self.isPlaying {
-                if let s = self.sound { self.q.async { s.play(rate: self.rate) } }
+                if let s = self.sound { self.q.async { s.seekLanded(rate: self.rate) } }
                 else { self.sync.setRate(self.rate, time: self.sync.currentTime()) }
             }
             completion(ok)

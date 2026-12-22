@@ -193,6 +193,9 @@ final class RemoteStore {
 
     private init?(url: URL) {
         dir = WebCache.folder(url)
+        // never over a whole saved video: a YouTube page and its saved copy share a folder, and reading the page's address here
+        // (the info panel did) put the page's bytes in place of the copy and then removed the folder while it played (owner 2026-12-21)
+        if let e = WebCache.entry(dir), e.partial != true { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         file = dir.appendingPathComponent("stream.part")
         // pieces from an earlier time, if the folder holds a partial stream of this address

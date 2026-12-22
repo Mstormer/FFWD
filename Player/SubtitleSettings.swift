@@ -77,35 +77,24 @@ final class SubtitlesPane: NSViewController {
 
     override func loadView() {
         view = NSView()
-        func heading(_ t: String) -> NSTextField { let f = NSTextField(labelWithString: t); f.font = .systemFont(ofSize: 15, weight: .semibold); return f }
-        func row(_ label: String, _ views: [NSView]) -> NSView {
-            let l = NSTextField(labelWithString: label)                 // one label column, flush with the headings
-            l.widthAnchor.constraint(equalToConstant: 80).isActive = true   // the page's label column
-            let s = NSStackView(views: [l] + views); s.spacing = 8; return s
-        }
+        typealias S = SettingsStyle
         onCheck.setButtonType(.switch); onCheck.title = L("Turn on subtitles when a video has them")
         prefer.addItems(withTitles: [L("Subtitle files beside the video"), L("The video's own subtitles")])
-        let hint = NSTextField(wrappingLabelWithString: L("A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order."))
-        hint.font = .systemFont(ofSize: 11); hint.textColor = .secondaryLabelColor
-        hint.widthAnchor.constraint(equalToConstant: 442).isActive = true; hint.preferredMaxLayoutWidth = 442
-        // right under the menu it explains, in the control column (owner, 2026-12-17: a hint sits under its own option)
-        let preferHint = NSStackView(views: [hint]); preferHint.edgeInsets = NSEdgeInsets(top: 0, left: 88, bottom: 0, right: 0)
-
         size.addItems(withTitles: SubtitleSize.steps.map { "\(Int($0 * 100))%" })
         systemText.setButtonType(.switch); systemText.title = L("System colour")
         width.addItems(withTitles: [L("None"), L("Thin"), L("Medium"), L("Thick"), L("Heavy")])
         for c in [textWell, outlineWell] { c.colorWellStyle = .minimal; c.widthAnchor.constraint(equalToConstant: 24).isActive = true; c.heightAnchor.constraint(equalToConstant: 24).isActive = true }
         textWell.setAccessibilityLabel(L("Text colour")); outlineWell.setAccessibilityLabel(L("Outline colour"))
         for c in [onCheck, prefer, size, systemText, width, resetButton, position] as [NSControl] { c.target = self; c.action = #selector(changed) }
-        position.isContinuous = true; position.controlSize = .small; position.widthAnchor.constraint(equalToConstant: 200).isActive = true
+        position.isContinuous = true; position.controlSize = .small; position.widthAnchor.constraint(equalToConstant: 150).isActive = true
         position.setAccessibilityLabel(L("Subtitle position"))
         textWell.target = self; textWell.action = #selector(changed); outlineWell.target = self; outlineWell.action = #selector(changed)
         resetButton.action = #selector(resetAll)
         place2.addItems(withTitles: [L("Stacked at the bottom, above the first"), L("Stacked at the bottom, below the first"), L("At the top of the picture")])
-        regionW.isContinuous = true; regionW.controlSize = .small; regionW.widthAnchor.constraint(equalToConstant: 200).isActive = true
+        regionW.isContinuous = true; regionW.controlSize = .small; regionW.widthAnchor.constraint(equalToConstant: 150).isActive = true
         regionW.setAccessibilityLabel(L("Subtitle width")); regionW.target = self; regionW.action = #selector(changed)
         size2.addItems(withTitles: Self.sizes2.map { String(format: L("%d%% of the first"), Int($0)) })
-        gap2.isContinuous = true; gap2.controlSize = .small; gap2.widthAnchor.constraint(equalToConstant: 200).isActive = true
+        gap2.isContinuous = true; gap2.controlSize = .small; gap2.widthAnchor.constraint(equalToConstant: 150).isActive = true
         gap2.setAccessibilityLabel(L("Distance from the first subtitles"))
         for c in [place2, size2, gap2] as [NSControl] { c.target = self; c.action = #selector(changed) }
 
@@ -121,6 +110,10 @@ final class SubtitlesPane: NSViewController {
         ground.colors = [NSColor(srgbRed: 0.09, green: 0.09, blue: 0.10, alpha: 1).cgColor, NSColor(srgbRed: 0.04, green: 0.04, blue: 0.05, alpha: 1).cgColor]
         ground.startPoint = CGPoint(x: 0.5, y: 1); ground.endPoint = CGPoint(x: 0.5, y: 0)
         frameLayer.addSublayer(sky); frameLayer.addSublayer(ground)
+        // the two halves round their own outer corners: AppKit resets the backing layer's radius
+        sky.cornerRadius = 8; ground.cornerRadius = 8; sky.masksToBounds = true; ground.masksToBounds = true
+        sky.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner, .layerMinXMinYCorner, .layerMaxXMinYCorner]
+        ground.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         previewScene = (sky, ground)
         previewBox.layer = frameLayer
         preview.alignment = .center; preview.maximumNumberOfLines = 3; preview.lineBreakMode = .byWordWrapping; preview.preferredMaxLayoutWidth = 480; previewBack.maximumNumberOfLines = 3; previewBack.preferredMaxLayoutWidth = 480; preview.translatesAutoresizingMaskIntoConstraints = false
@@ -135,53 +128,45 @@ final class SubtitlesPane: NSViewController {
         preview2Top = preview2.topAnchor.constraint(equalTo: previewBox.topAnchor, constant: previewLift)
         NSLayoutConstraint.activate([preview2.centerXAnchor.constraint(equalTo: previewBox.centerXAnchor), preview2.widthAnchor.constraint(lessThanOrEqualTo: previewBox.widthAnchor, constant: -16)])
         previewBox.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([previewBox.widthAnchor.constraint(equalToConstant: 530), previewBox.heightAnchor.constraint(equalToConstant: 196),
+        NSLayoutConstraint.activate([previewBox.widthAnchor.constraint(equalToConstant: S.inner), previewBox.heightAnchor.constraint(equalToConstant: 196),
                                      preview.centerXAnchor.constraint(equalTo: previewBox.centerXAnchor), { let c = preview.bottomAnchor.constraint(equalTo: previewBox.bottomAnchor, constant: -previewLift); previewBottom = c; return c }(),
                                      preview.widthAnchor.constraint(lessThanOrEqualTo: previewBox.widthAnchor, constant: -16),
                                      previewBack.leadingAnchor.constraint(equalTo: preview.leadingAnchor), previewBack.trailingAnchor.constraint(equalTo: preview.trailingAnchor), previewBack.topAnchor.constraint(equalTo: preview.topAnchor), previewBack.bottomAnchor.constraint(equalTo: preview.bottomAnchor)])
 
-        // the three controls, then the preview across the page's width
-        // Size with Restore Defaults across from it; Text and Outline share the next line, split by a thin rule
-        let push = NSView(); push.setContentHuggingPriority(.init(1), for: .horizontal)
-        let sizeRow = NSStackView(views: [row(L("Size:"), [size]), push, resetButton]); sizeRow.widthAnchor.constraint(equalToConstant: 530).isActive = true
         let bar = NSBox(); bar.boxType = .separator; bar.translatesAutoresizingMaskIntoConstraints = false
         bar.widthAnchor.constraint(equalToConstant: 1).isActive = true; bar.heightAnchor.constraint(equalToConstant: 18).isActive = true
-        let outlineLabel = NSTextField(labelWithString: L("Outline:"))
-        let lookLine = NSStackView(views: [row(L("Text:"), [textWell, systemText]), bar, outlineLabel, width, outlineWell])
-        lookLine.spacing = 8; lookLine.setCustomSpacing(16, after: lookLine.arrangedSubviews[0]); lookLine.setCustomSpacing(16, after: bar)
-        lookLine.setHuggingPriority(.required, for: .horizontal)     // its natural width: the gaps stay 16 pt, Outline doesn't drift right
-        let lower = NSTextField(labelWithString: L("Lower")), higher = NSTextField(labelWithString: L("Higher"))
-        for l in [lower, higher] { l.font = .systemFont(ofSize: 11); l.textColor = .secondaryLabelColor }
-        let controls = NSStackView(views: [sizeRow, lookLine, row(L("Position:"), [lower, position, higher])])
-        controls.orientation = .vertical; controls.alignment = .leading; controls.spacing = 12
-        let preferRow = row(L("Prefer:"), [prefer])
-        let narrow = NSTextField(labelWithString: L("Narrower")), wide = NSTextField(labelWithString: L("Wider"))
-        for l in [narrow, wide] { l.font = .systemFont(ofSize: 11); l.textColor = .secondaryLabelColor }
-        let closer = NSTextField(labelWithString: L("Closer")), farther = NSTextField(labelWithString: L("Farther"))
-        for l in [closer, farther] { l.font = .systemFont(ofSize: 11); l.textColor = .secondaryLabelColor }
-        let hint2 = NSTextField(wrappingLabelWithString: L("Choose a second track from the subtitles button, under Second Subtitles. Dragging that button moves and resizes both. Width is how much of the picture both may take before wrapping."))
-        hint2.font = .systemFont(ofSize: 11); hint2.textColor = .secondaryLabelColor
-        hint2.widthAnchor.constraint(equalToConstant: 442).isActive = true; hint2.preferredMaxLayoutWidth = 442
-        let placeHint = NSStackView(views: [hint2]); placeHint.edgeInsets = NSEdgeInsets(top: 0, left: 88, bottom: 0, right: 0)
-        let placeRow = row(L("Place:"), [place2])
-        let second = NSStackView(views: [placeRow, placeHint, row(L("Distance:"), [closer, gap2, farther]), row(L("Size:"), [size2]), row(L("Width:"), [narrow, regionW, wide])])
-        second.orientation = .vertical; second.alignment = .leading; second.spacing = 12; second.setCustomSpacing(4, after: placeRow)
-        var views: [NSView] = [heading(L("When a video opens")), onCheck, preferRow, preferHint,
-                               heading(L("Look")), controls, previewBox, heading(L("Second subtitles")), second]
-        if OpenSubtitles.enabled { views += onlineSection(heading) }
-        let stack = NSStackView(views: views)
-        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
-        stack.setCustomSpacing(4, after: preferRow); stack.setCustomSpacing(28, after: preferHint)
-        for i in [0, 4] { stack.setCustomSpacing(8, after: stack.arrangedSubviews[i]) }        // headings sit close to their section
-        stack.setCustomSpacing(20, after: controls)
-        stack.setCustomSpacing(28, after: previewBox); stack.setCustomSpacing(8, after: stack.arrangedSubviews[7])
-        if OpenSubtitles.enabled { stack.setCustomSpacing(28, after: second); stack.setCustomSpacing(8, after: stack.arrangedSubviews[9]) }
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        let outlineLabel = NSTextField(labelWithString: S.bare(L("Outline:"))); outlineLabel.textColor = .secondaryLabelColor
+        let look = S.line([textWell, systemText, bar, outlineLabel, width, outlineWell])
+        look.setCustomSpacing(12, after: systemText); look.setCustomSpacing(12, after: bar)
+        outlineLabel.centerYAnchor.constraint(equalTo: systemText.centerYAnchor).isActive = true
+        func ends(_ low: String, _ slider: NSSlider, _ high: String) -> NSView {
+            let a = NSTextField(labelWithString: low), b = NSTextField(labelWithString: high)
+            for l in [a, b] { l.textColor = .secondaryLabelColor }
+            return S.line([a, slider, b])
+        }
+        var sections: [S.Section] = [
+            .init(title: L("When a video opens"), card: S.card([
+                S.check(onCheck),
+                S.option(L("Prefer:"), hint: L("A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order."), control: prefer)])),
+            // the preview sits the same distance from the card's edges on every side (owner 2026-12-21)
+            .init(title: L("Look"), card: S.card([
+                S.option(L("Size:"), control: S.line([size, resetButton], spacing: 16)),
+                S.option(L("Text:"), control: look),
+                S.option(L("Position:"), control: ends(L("Lower"), position, L("Higher"))),
+                S.row(previewBox, vertical: S.side)])),
+            .init(title: L("Second subtitles"), card: S.card([
+                S.option(L("Place:"), hint: L("Choose a second track from the subtitles button, under Second Subtitles. Dragging that button moves and resizes both. Width is how much of the picture both may take before wrapping."), control: place2),
+                S.option(L("Distance:"), control: ends(L("Closer"), gap2, L("Farther"))),
+                S.option(L("Size:"), control: size2),
+                S.option(L("Width:"), control: ends(L("Narrower"), regionW, L("Wider")))])),
+        ]
+        if OpenSubtitles.enabled { sections.append(onlineSection()) }
+        let stack = S.page(sections)
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                                      stack.topAnchor.constraint(equalTo: view.topAnchor), stack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor),
-                                     view.widthAnchor.constraint(equalToConstant: 560)])
+                                     view.widthAnchor.constraint(equalToConstant: 570)])
         sync()
         NotificationCenter.default.addObserver(forName: SubtitleSize.changed, object: nil, queue: .main) { [weak self] _ in self?.sync() }
     }
@@ -246,18 +231,12 @@ final class SubtitlesPane: NSViewController {
     @objc private func resetAll() { SubtitleStyle.reset(); sync() }
 
     /// Subtitles › Search Online Subtitles…: the language it starts in. No account option (owner 2026-12-15).
-    private func onlineSection(_ heading: (String) -> NSTextField) -> [NSView] {
-        func row(_ label: String, _ v: NSView) -> NSView {
-            let l = NSTextField(labelWithString: label); l.widthAnchor.constraint(equalToConstant: 80).isActive = true     // the page's label column
-            let s = NSStackView(views: [l, v]); s.spacing = 8; return s
-        }
-        let hint = NSTextField(wrappingLabelWithString: L("Subtitles › Search Online Subtitles looks on OpenSubtitles.com. Nothing is sent until you open it: then the words, the language and a fingerprint of the video's size and ends, never the video. You get 5 downloads a day, with no account needed."))
-        hint.font = .systemFont(ofSize: 11); hint.textColor = .secondaryLabelColor
-        hint.widthAnchor.constraint(equalToConstant: 530).isActive = true; hint.preferredMaxLayoutWidth = 530
+    private func onlineSection() -> SettingsStyle.Section {
         for l in OpenSubtitles.languages { osLang.addItem(withTitle: l.name) }
         osLang.selectItem(at: OpenSubtitles.languages.firstIndex { $0.code == OpenSubtitles.language } ?? 0)
         osLang.target = self; osLang.action = #selector(osLangChanged)
-        return [heading(L("Online subtitles")), hint, row(L("Language:"), osLang)]
+        return .init(title: L("Online subtitles"), card: SettingsStyle.card([SettingsStyle.option(L("Language:"), control: osLang)]),
+                     note: SettingsStyle.note(L("Subtitles › Search Online Subtitles looks on OpenSubtitles.com. Nothing is sent until you open it: then the words, the language and a fingerprint of the video's size and ends, never the video. You get 5 downloads a day, with no account needed.")))
     }
     @objc private func osLangChanged() {
         OpenSubtitles.language = OpenSubtitles.languages[max(0, osLang.indexOfSelectedItem)].code

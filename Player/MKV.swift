@@ -736,6 +736,14 @@ final class MappedTable<Element: BitwiseCopyable>: RandomAccessCollection {
 }
 
 extension MappedTable where Element == MKVFile.Packet {
+    /// The first packet whose time is after `pts` (an audio track's packets are in time order): a binary search, where a
+    /// scan from the start took 341 ms to seek near the end of a 1 h 48 min TrueHD track, 7.7 million packets (2026-12-21).
+    func first(ptsAbove pts: Int64) -> Int {
+        var lo = 0, hi = count
+        while lo < hi { let m = (lo + hi) / 2; if self[m].pts <= pts { lo = m + 1 } else { hi = m } }
+        return lo
+    }
+
     /// The first packet stored at `offset` or after it (tables are in file order).
     func first(atOrAfter offset: Int64) -> Int {
         var lo = 0, hi = count

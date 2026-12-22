@@ -133,6 +133,7 @@ final class AmbientGlow: NSObject {
     /// How dark the glow is: the extension's 70 % black over it.
     static let strength: Float = 0.3
 
+    private var lastDisplay: CGDirectDisplayID?
     init(_ wc: PlayerWindowController, allScreens: Bool) {
         self.wc = wc
         self.allScreens = allScreens
@@ -142,6 +143,14 @@ final class AmbientGlow: NSObject {
         for n in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
             observers.append(nc.addObserver(forName: n, object: w, queue: .main) { [weak self] _ in self?.refresh() })
         }
+        // dragged to another screen: the menu bar there kept showing now and then (owner 2026-12-21), so the hiding is set again
+        // only when it lands on another display: macOS also sends this for the same screen (owner 2026-12-21: the menu bar bounced)
+        lastDisplay = w.screen?.displayID
+        observers.append(nc.addObserver(forName: NSWindow.didChangeScreenNotification, object: w, queue: .main) { [weak self, weak w] _ in
+            guard let self, let d = w?.screen?.displayID, d != self.lastDisplay else { return }
+            self.lastDisplay = d
+            if self.shown { self.reassertBarsAfterDrag() }
+        })
         for n in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.didDeminiaturizeNotification] {
             observers.append(nc.addObserver(forName: n, object: w, queue: .main) { [weak self] _ in self?.refresh(order: true) })
         }
@@ -227,6 +236,24 @@ final class AmbientGlow: NSObject {
         NSApp.presentationOptions = o
     }
 
+    /// macOS applies the menu bar's hiding to the screen in front when it is set; after a move to another screen it can stay with the
+    /// old one, so the options are taken off and put back on a turn later.
+    private static func reassertBars() {
+        var o = NSApp.presentationOptions
+        guard !showing.isEmpty, !invisibleForTest, o.contains(.autoHideMenuBar), !o.contains(.fullScreen) else { return }
+        o.remove(.autoHideMenuBar); o.remove(.autoHideDock); NSApp.presentationOptions = o
+        DispatchQueue.main.async { applyBars() }
+    }
+
+    /// Hiding the menu bar mid-drag changed the screen's usable area and macOS moved the window under the pointer
+    /// (owner 2026-12-21: the grab point jumped on the new screen), so it waits for the mouse button to come up.
+    private func reassertBarsAfterDrag() {
+        guard NSEvent.pressedMouseButtons & 1 != 0 else { Self.reassertBars(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, self.shown else { return }
+            self.reassertBarsAfterDrag()
+        }
+    }
     /// Places a window on each screen the glow covers, below the player, and draws the rays from the last copy of the picture.
     func refresh(order: Bool = false) {
         guard wanted, let pw = wc?.window, let screen = pw.screen else { hide(); return }
@@ -402,4 +429,9 @@ final class AmbientWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     override func mouseDown(with event: NSEvent) { onClick?() }
+}
+
+extension NSScreen {
+    /// The display's number, the same for as long as it is connected.
+    var displayID: CGDirectDisplayID? { (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { CGDirectDisplayID($0.uint32Value) } }
 }

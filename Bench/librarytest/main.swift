@@ -111,6 +111,18 @@ if let w = floatingWindow, let f = w.contentView?.superview {
 let m = NSMenu(); lib.fill(m)
 print("options:", m.items.map { $0.isSeparatorItem ? "—" : ($0.state == .on ? "✓ " : "") + $0.title })
 if let gone { try? FileManager.default.moveItem(at: out.appendingPathComponent("moved-away.tmp"), to: gone) }
+// a small window (owner 2026-12-21: the Library lay over the traffic lights): inside, its top is 32 pt down or more (9 pt below the lights) and its sides 9 pt in; too small for
+// that and it hangs outside as a drawer
+Library.alwaysFits = false
+let keepFrame = win.frame
+for (size, inside) in [(NSSize(width: 640, height: 260), true), (NSSize(width: 344, height: 200), false)] {
+    win.setContentSize(size); spin(0.5); lib.move(to: .bottom, in: wc); spin(0.8)
+    let inPlayer = lib.panel.window === win
+    let f = inPlayer ? lib.panel.convert(lib.panel.bounds, to: wc.window!.contentView) : .zero, h = wc.window!.contentView!.bounds.height
+    print("small window \(Int(size.width))×\(Int(size.height)):", inPlayer == inside && (!inPlayer || (h - f.maxY >= 32 && f.minY >= 50 && f.height >= 120 && f.minX == 9 && wc.window!.contentView!.bounds.width - f.maxX == 9)) ? "ok" : "FAIL",
+          inPlayer ? "inside, top \(h - f.maxY) pt down, sides \(f.minX) and \(wc.window!.contentView!.bounds.width - f.maxX), bottom \(f.minY), height \(f.height)" : "outside, in \(lib.panel.window.map { "\(type(of: $0))" } ?? "nothing")")
+}
+win.setFrame(keepFrame, display: false); Library.alwaysFits = true; lib.move(to: .bottom, in: wc); spin(0.8)
 print("came on the mouse's screen:", cameOnScreen)
 lib.close()
 obs.forEach { NotificationCenter.default.removeObserver($0) }

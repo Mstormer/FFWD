@@ -205,7 +205,7 @@ if (ud.object(forKey: "old-table-marker") as? Int) == nil {
     check(!menuItems("Subtitles").contains { $0.title == "Search Online Subtitles…" }, "Search Online Subtitles… is gone from the File menu")
     check(menuItems("Playback").contains { $0.title == "Loop" && $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .option }, "Loop is in the Playback menu on ⌥L")
     check(menuItems("Playback").contains { $0.title == "Set Loop Start (A)" && $0.keyEquivalent == "a" }, "the A-B loop item is in the Playback menu on ⇧A")
-    check(menuItems("View").contains { $0.title == "Enter Picture in Picture" }, "Picture in Picture is in the View menu")
+    check(menuItems("View").contains { $0.title == "Pin Window" }, "Pin Window is in the View menu")
     check(menuItems("View").contains { $0.title == "AirPlay…" }, "AirPlay… is in the View menu")
     let fs = menuItems("View").filter { $0.title == "Enter Full Screen" }
     check(fs.count == 2 && fs.filter { !$0.isHidden }.count == 1 && fs.filter { $0.isHidden }.allSatisfy { $0.allowsKeyEquivalentWhenHidden && !$0.keyEquivalent.isEmpty }, "Full Screen is listed once; its second key is a hidden item that still works (\(fs.count) items)")

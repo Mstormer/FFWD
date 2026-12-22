@@ -349,8 +349,9 @@ final class MKVAudio: AudioSource, MKVPacketHolder {
     }
 
     func reset(at seconds: Double) {
-        let tscale = tscale
-        cursor.reset { pk in pk.firstIndex { Double($0.pts) * tscale >= seconds } ?? pk.count }
+        // the first packet at or after `seconds`: after the last one before it (whole timestamp units, rounded up)
+        let u = (seconds / tscale).rounded(.up), t = u.isFinite ? Int64(max(0, min(9e18, u))) - 1 : -1   // Int64() of NaN traps
+        cursor.reset { pk in pk.first(ptsAbove: t) }
     }
 
     func next() -> CMSampleBuffer? {
@@ -738,7 +739,7 @@ final class NativePlayback: Playback {
         start(at: seconds) { [weak self] ok in
             guard let self else { return }
             if wasPlaying && self.isPlaying {
-                if let s = self.sound { self.q.async { s.play(rate: self.rate) } }
+                if let s = self.sound { self.q.async { s.seekLanded(rate: self.rate) } }
                 else { self.sync.setRate(self.rate, time: self.sync.currentTime()) }
             }
             completion(ok)

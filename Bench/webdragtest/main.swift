@@ -34,6 +34,33 @@ if let q = ProcessInfo.processInfo.environment["WEBDRAG_QUALITY"], let av = b as
     }
     exit(0)
 }
+// WEBINFO=1: the info panel on a web page names the video and reads what plays, and the saved copy stays (owner 2026-12-21)
+if ProcessInfo.processInfo.environment["WEBINFO"] != nil {
+    func panel(_ v: PlayerView) -> String {
+        v.toggleInfo(nil); var w = 0.0
+        while !(v.infoPanelForTest.textForTest as! NSTextView).string.contains("Name") && w < 15 { spin(0.2); w += 0.2 }
+        spin(1); let t = (v.infoPanelForTest.textForTest as! NSTextView).string; v.toggleInfo(nil); return t
+    }
+    print("streaming (\(type(of: b))):\n" + panel(wc.view))
+    var w = 0.0
+    while wc.view.backend is AVPlayerPlayback && w < 120 { spin(1); w += 1 }
+    spin(2)
+    let dirs = { (try? FileManager.default.contentsOfDirectory(atPath: WebCache.root.path)) ?? [] }
+    print("after \(w) s (\(type(of: wc.view.backend!))), cache folders \(dirs())")
+    print(panel(wc.view))
+    spin(3)
+    print("cache folders now \(dirs()), files \(dirs().map { (try? FileManager.default.contentsOfDirectory(atPath: WebCache.root.appendingPathComponent($0).path)) ?? [] })")
+    exit(0)
+}
+// WEBVOL=1: what the volume reaches on this address (a stream stays at 100%; owner 2026-12-21)
+if ProcessInfo.processInfo.environment["WEBVOL"] != nil {
+    let bar = Mirror(reflecting: wc.view).children.first { $0.label == "controls" }?.value as! ControlBar
+    let sl = Mirror(reflecting: bar).children.first { $0.label == "volume" }?.value as! NSSlider
+    print("backend \(type(of: b)) streamed \((b as? AVPlayerPlayback)?.streamed ?? false) cap \(wc.view.volumeCap) slider max \(sl.maxValue)")
+    wc.view.setVolumeForTest(1.8); print("after 180%: \(b.volume) slider \(sl.doubleValue)")
+    for k in [20, 60] { spin(Double(k == 20 ? 20 : 40)); print("at \(k) s: cap \(wc.view.volumeCap) slider max \(sl.maxValue) volume \(b.volume) backend \(type(of: wc.view.backend!))") }
+    exit(0)
+}
 // WEBRATE=3,4: plays 12 s at 1x so HD loads, then 30 s at each rate, reporting quality, buffer, waits, dropped frames
 if let rs = ProcessInfo.processInfo.environment["WEBRATE"], let av = b as? AVPlayerPlayback, let p = av.player as AVPlayer?, let it = p.currentItem {
     var waits = 0; let o = p.observe(\.timeControlStatus) { pl, _ in if pl.timeControlStatus == .waitingToPlayAtSpecifiedRate { waits += 1 } }

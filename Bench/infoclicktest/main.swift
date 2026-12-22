@@ -10,6 +10,7 @@ var failed = 0
 func check(_ ok: Bool, _ what: String) { print(ok ? "ok   " : "FAIL ", what); if !ok { failed += 1 } }
 func pause(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
 
+for k in ["infoShown", "infoPinned", "infoRow"] { UserDefaults.standard.removeObject(forKey: k) }   // every run starts from a fresh panel
 var info = MediaInfo()
 info.sections = [MediaInfo.Section(title: "File", rows: [("Name", "Night Ferry 2019 1080p.mkv"), ("Size", "4.21 GB"), ("Duration", "1:42:07")]),
                  MediaInfo.Section(title: "Video", rows: [("Codec", "HEVC Main 10"), ("Size", "1920 × 1080"), ("Frame rate", "23.976 fps")]),
@@ -77,7 +78,12 @@ p.show(info); click("Name"); render("7-name")
 check(shown == "Night Ferry 2019 1080p.mkv", "the file name shows alone (\(shown.debugDescription))")
 click("Night Ferry")
 click("Channels"); p.unpin(); render("6-unpinned")
-check(p.pinnedForTest == nil && shown.contains("Video") && shown.contains("Channels"), "hiding the info (unpin) shows everything")
+check(p.pinnedForTest == nil && shown.contains("Video") && shown.contains("Channels"), "unpin() shows everything")
+// remembered (owner 2026-12-21): the row a click picks is what the next panel starts with; clicking it again forgets it
+p.show(info); click("Channels")
+do { let q = InfoPanel(frame: .zero); check(q.pinnedForTest?.key == "Channels" && InfoMemory.row?.section == "Audio", "a new panel (next video, next launch) starts on the picked row") }
+click("Channels")
+do { let q = InfoPanel(frame: .zero); check(q.pinnedForTest == nil && InfoMemory.row == nil, "clicking the row again: the next panel shows everything") }
 check(tv.isSelectable == false && tv.isEditable == false, "the text can't be selected, so no field editor swaps in on a click")
 // in a real, parked, muted player: the pinned panel in the corner, as far from the top as from the right
 if CommandLine.arguments.count > 2 {
@@ -94,7 +100,7 @@ if CommandLine.arguments.count > 2 {
     let b = wc.view.bounds, f = ip.frame
     let right = b.maxX - f.maxX, top = b.maxY - f.maxY
     check((ip.textForTest as! NSTextView).string == (CommandLine.arguments[2] as NSString).lastPathComponent, "the player's panel shows the file name alone")
-    check(abs(right - top) < 0.5 && right == 12, "it sits in the corner: \(right) pt from the right, \(top) pt from the top (was \(b.maxY - full.maxY) from the top)")
+    check(ip.compact && f.height == 24 && right == 0 && top == 0, "a 24 pt pill flush in the corner (no window buttons here): \(f.height) tall, \(right) pt from the right, \(top) pt from the top (was \(b.maxY - full.maxY) from the top)")
     check(f.width < full.width, "and narrower (\(Int(f.width)) of \(Int(full.width)) pt)")
     for (v, name) in [(wc.view as NSView, "8-player-pinned")] {
         let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
@@ -112,12 +118,12 @@ if CommandLine.arguments.count > 2 {
         ip.clickForTest(line: String(tv.string[at]))
         spin(0.5)
         let st = ip.scrollForTest, shown = tv.string
-        if st.offset != 0 || st.scroller || !(shown.hasPrefix(r) || r == "Name") || ip.frame.height < 30 { bad.append("\(r): offset \(st.offset), scroller \(st.scroller), height \(ip.frame.height), \(shown.debugDescription)") }
+        if st.offset != 0 || st.scroller || !(shown.hasPrefix(r) || r == "Name") || ip.frame.height != 24 { bad.append("\(r): offset \(st.offset), scroller \(st.scroller), height \(ip.frame.height), \(shown.debugDescription)") }
         let rep = wc.view.bitmapImageRepForCachingDisplay(in: wc.view.bounds)!; wc.view.cacheDisplay(in: wc.view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("9-\(r.replacingOccurrences(of: "/", with: "-")).png"))
         ip.clickForTest(line: String(tv.string.prefix(min(tv.string.count, 6)))); spin(0.5)
     }
-    check(bad.isEmpty && !rows.isEmpty, "each of \(rows.count) rows pinned shows at the top, whole, with no scroller\(bad.isEmpty ? "" : ": " + bad.joined(separator: "; "))")
+    check(bad.isEmpty && !rows.isEmpty, "each of \(rows.count) rows pinned shows whole in a 24 pt pill, with no scroller\(bad.isEmpty ? "" : ": " + bad.joined(separator: "; "))")
 
     // clicks routed as AppKit routes them (hit test, then that view's mouseDown), in the margins and on the text:
     // each pins or unpins and none pauses the video (owner, 2026-12-15: "occasionally clicking it pauses the video")
@@ -153,26 +159,54 @@ if CommandLine.arguments.count > 2 {
         check(moving >= 8 && big < 100 && oneWay && fills && !ip.slidingForTest, "the slide runs in \(moving) steps, at most \(Int(big)) pt each, one way, the backing filling the panel (\(fills)), and ends (\(!ip.slidingForTest))")
         ip.unpin(); spin(0.5)
     }
-    // Picture in Picture: both buttons alike and evenly placed; a pinned row in their row, left of the touch button
+    // ⌥-clicks pick several rows; letting ⌥ go shows just those, compact (owner 2026-12-21)
+    do {
+        let tv = ip.textForTest as! NSTextView
+        InfoPanel.testingOption = true; InfoPanel.testing = true
+        for k in ["Codec\t", "Duration\t"] { if let r = tv.string.range(of: k) { ip.clickForTest(line: String(tv.string[r])) } }
+        let still = !ip.isPinnedRow && tv.string.contains("\n\n")
+        InfoPanel.testingOption = false; ip.optionUpForTest(); spin(0.6)
+        let lines = tv.string.components(separatedBy: "\n")
+        let f = ip.convert(ip.bounds, to: wc.view), vb = wc.view.bounds
+        check(still && ip.isPinnedRow && ip.compact && lines.count == 2 && abs(vb.maxX - f.maxX) < 0.5 && abs(vb.maxY - f.maxY) < 0.5 && f.height < 50,
+              "⌥-picked rows: the list stays while ⌥ is down (\(still)), then the two rows show compact in the corner (\(lines), \(f))")
+        if let v = pw.contentView { let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("picked.png")) }
+        ip.unpin(); InfoPanel.testing = false; wc.view.needsLayout = true; spin(0.5)
+    }
+    // Picture in Picture is the player as usual (owner 2026-12-21): only the touch button is added; a pinned row sits where it
+    // does in any window, 12 pt from the top and right
     PlayerWindowController.pipPlace = { w, r in NSRect(origin: w.frame.origin, size: r.size) }
     wc.togglePiP(); spin(1.0)
     if let c = wc.pipButtons {
-        let a = c.closeButton.frame, b = c.lockButton.frame, cb = c.bounds
-        print("      PiP \(cb.size): ✕ \(a), touch \(b), chrome in \(c.superview.map { String(describing: type(of: $0)) } ?? "-") \(c.frame)")
-        check(a.size == b.size && a.size == NSSize(width: 24, height: 24) && a.minX == cb.maxX - b.maxX && cb.maxY - a.maxY == cb.maxY - b.maxY && a.minX == cb.maxY - a.maxY,
-              "PiP buttons: same size, as far from their sides as from the top (✕ \(a.minX) / \(cb.maxY - a.maxY), touch \(cb.maxX - b.maxX) / \(cb.maxY - b.maxY))")
+        let b = c.lockButton.frame, cb = c.bounds
+        check(b.size == NSSize(width: 24, height: 24) && b.minX == 8 && cb.maxY - b.maxY == 8, "PiP: the touch button, 24 pt, 8 pt in at the top left of a window without buttons (\(b))")
         let tv = ip.textForTest as! NSTextView
         if let r = tv.string.range(of: "Container\t") { ip.clickForTest(line: String(tv.string[r])); spin(0.6) }
-        let f = ip.convert(ip.bounds, to: c), gap = b.minX - f.maxX
-        check(f.height == b.height, "PiP: the pinned row is as tall as the buttons (\(f.height) / \(b.height))")
-        let tvf = (ip.textForTest as! NSTextView).convert((ip.textForTest as! NSTextView).bounds, to: c)
-        check(abs(tvf.midY - b.midY) <= 1, "PiP: its text is centred on the buttons' middle (\(tvf.midY) / \(b.midY))")
-        check(abs(f.maxY - b.maxY) < 0.5 && abs(gap - 8) < 0.5, "PiP: a pinned row sits in the buttons' row, \(gap) pt left of the touch button, tops level (\(cb.maxY - f.maxY) / \(cb.maxY - b.maxY))")
-        c.closeButton.alphaValue = 1; c.lockButton.alphaValue = 1
+        let f = ip.convert(ip.bounds, to: wc.view), vb = wc.view.bounds
+        check(ip.compact && abs(vb.maxX - f.maxX) < 0.5 && abs(vb.maxY - f.maxY) < 0.5, "PiP: a pinned row is the same pill as in any window, 8 pt from the top and right (\(vb.maxX - f.maxX) / \(vb.maxY - f.maxY))")
         if let v = pw.contentView { let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("pip.png")) }
+        ip.unpin(); wc.view.needsLayout = true; spin(0.5)
+        // a pinned section in PiP: its heading 12 pt below the panel's top, no more (owner 2026-12-21: too much space above Position)
+        pw.setContentSize(NSSize(width: 290, height: 163)); spin(0.6)
+        if let r = tv.string.range(of: "Position\n") { ip.clickForTest(line: String(tv.string[r])); spin(0.6) }
+        let tf = tv.convert(tv.bounds, to: ip), pf = ip.convert(ip.bounds, to: wc.view)
+        check(ip.bounds.maxY - tf.maxY <= 7 && tf.minY >= 0, "PiP: a pinned section starts 6 pt into the panel (text top \(ip.bounds.maxY - tf.maxY), panel \(pf), text \(tf), string \(tv.string.debugDescription))")
+        if let v = pw.contentView { let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("pip-section.png")) }
         ip.unpin(); wc.view.needsLayout = true; spin(0.5)
     } else { check(false, "PiP chrome present") }
     wc.togglePiP(); spin(0.6); PlayerWindowController.pipPlace = nil
+    // remembered across windows (a quit and relaunch opens a new window from the same defaults): shown, pinned, row
+    InfoMemory.row = nil; ip.clickForTest(line: "Duration"); wc.view.togglePinInfo(); spin(0.3)
+    check(InfoMemory.shown && InfoMemory.pinned && InfoMemory.row?.key != nil, "shown, pinned and the row are saved")
+    let wc2 = PlayerWindowController(url: URL(fileURLWithPath: CommandLine.arguments[2])); let obs2 = adopt(wc2.window!)
+    waited = 0; while (wc2.view.backend == nil || !(wc2.view.infoPanelForTest.textForTest as! NSTextView).string.contains(":") ) && waited < 20 { spin(0.1); waited += 0.1 }
+    spin(0.5)
+    let ip2 = wc2.view.infoPanelForTest, s2 = (ip2.textForTest as! NSTextView).string
+    check(!ip2.isHidden && ip2.isPinnedRow && !s2.contains("Video") && wc2.view.infoPinned, "a new window opens with the info shown, pinned, on that row (\(s2.debugDescription))")
+    wc2.view.toggleInfo(nil); wc2.view.toggleInfo(nil); spin(0.5)
+    check(ip2.isPinnedRow && !wc2.view.infoPinned, "hidden and shown again: still that row, no longer pinned")
+    wc2.view.toggleInfo(nil); check(!InfoMemory.shown, "hidden: saved as hidden")
+    wc2.window?.orderOut(nil); wc2.view.teardown(); obs2.forEach(NotificationCenter.default.removeObserver)
     pw.orderOut(nil); wc.view.teardown(); obs.forEach(NotificationCenter.default.removeObserver)
 }
 print(failed == 0 ? "ALL OK" : "\(failed) FAILED"); exit(failed == 0 ? 0 : 1)

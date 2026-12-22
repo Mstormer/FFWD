@@ -54,6 +54,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems ?? []
         guard let w = q.first(where: { $0.name == "url" })?.value.flatMap(AppDelegate.webURL) else { return nil }
         if let t = q.first(where: { $0.name == "t" })?.value.flatMap(Double.init), t.isFinite, t > 1 { PlayerView.handoffStart[w] = t }
+        // the speed the browser played at (owner 2026-12-21), FFWD's own range
+        if let n = q.first(where: { $0.name == "title" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty { PlayerView.handoffTitle[w] = String(n.prefix(300)) }
+        if let r = q.first(where: { $0.name == "r" })?.value.flatMap(Float.init), r.isFinite, r > 0 { PlayerView.handoffRate[w] = min(16, max(0.07, r)) }
         return w
     }
 
@@ -326,7 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.allowsMultipleSelection = true
         p.canChooseDirectories = true
         // New Audio Recording, at the left above Cancel and Open (the row of buttons itself belongs to macOS)
-        let rec = NSButton(title: "New Audio Recording", target: self, action: #selector(recordFromOpenPanel(_:)))
+        let rec = NSButton(title: L("New Audio Recording"), target: self, action: #selector(recordFromOpenPanel(_:)))
         rec.image = NSImage(systemSymbolName: "record.circle", accessibilityDescription: nil); rec.imagePosition = .imageLeading
         rec.translatesAutoresizingMaskIntoConstraints = false
         let acc = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 44))
@@ -389,7 +392,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     private let list = PlaylistPanel()
     private(set) var items: [URL]
     private(set) var current: Int
-    private var infoShown = false
+    private var infoShown = InfoMemory.shown
     /// The video in the window; nil while the window is blank.
     var url: URL? { items.indices.contains(current) ? items[current] : nil }
     var isEmpty: Bool { items.isEmpty }
@@ -402,6 +405,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     private(set) var pipLocked = false
     var inPiP: Bool { pipSaved != nil }
     var pipButtons: PiPChrome? { pipChrome }
+    var playlistShownForTest: Bool { !list.isHidden }
     /// Ambient mode for this window (nil: off). It lasts while the window plays one video after another.
     private(set) var ambient: AmbientGlow?
     /// ` on and off; ⇧` on over every screen, or from the player's screen out to every screen, and off from there.
@@ -441,7 +445,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         items = s.items
         current = min(max(0, s.current), items.count - 1)
         list.set(items, current: current)
-        list.isHidden = items.count < 2 || inPiP
+        list.isHidden = items.count < 2
         host.needsLayout = true
         updateMenuKeys()
         play(current, autoplay: s.playing, start: s.at)
@@ -500,6 +504,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         ref.wc = self
         if let url {
             view.startPaused = !(playing ?? OpenPrefs.autoplay)
+            view.startInfo = infoShown                       // the info as last left, also after a quit (InfoMemory)
             if let at { view.startAt = at }
             view.load(url)
         } else { showPrompt() }
@@ -507,6 +512,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The Library's panel, slid out of one of this window's edges (nil: slid away). `Library` owns the panel.
+    /// Room for the Library inside this window (else it hangs outside as a drawer, even past the screen's edge).
+    var libraryFitsInside: Bool { host.libraryFitsInside }
     func dockLibrary(_ v: NSView?, at edge: Library.Place, animated: Bool = true) { host.dock(v, at: edge, animated: animated); if v != nil { view.reveal() } }
 
     private func showPrompt() {
@@ -555,6 +562,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.onReopenAV = { [weak self] then in self?.reopenAV(then) }
         v.playlistCount = { [weak self] in self?.items.count ?? 1 }
         v.playlistVisible = { [weak self] in self?.list.isHidden == false }
+        v.libraryInsideRight = { [weak self] in self?.host.libraryInsideRight == true }
         v.onTogglePlaylist = { [weak self] in self?.togglePlaylist() }
         v.onFinished = { [weak self] in
             guard let self else { return }
@@ -570,7 +578,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             RecentOpens.note(next)
             self.play(0, autoplay: true)
         }
-        v.onInfoToggled = { [weak self] on in self?.infoShown = on; self?.host.needsLayout = true }
+        v.onInfoToggled = { [weak self] on in self?.infoShown = on; InfoMemory.shown = on; self?.host.needsLayout = true }
         v.onWebCached = { [weak self, weak v] in guard let self, self.view === v else { return }; self.reopen(audio: nil) }
         v.pipOn = { [weak self] in self?.inPiP ?? false }
         v.onTogglePiP = { [weak self] in self?.togglePiP() }
@@ -674,8 +682,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
 
     /// The video `by` steps on: in list order, or with Shuffle in a shuffled order made once per list (the current one first,
     /// so Previous goes back through what played) and made again when the list changes.
+    /// ↑/↓ with the playlist showing walk the list as it is drawn, Shuffle or not (owner 2026-12-21: ↓ jumped from 1 to 3)
+    static var inListOrder = false
     private func index(by: Int) -> Int? {
-        guard Shuffle.on, items.count > 2 else { let i = current + by; return items.indices.contains(i) ? i : nil }
+        guard Shuffle.on, !Self.inListOrder, items.count > 2 else { let i = current + by; return items.indices.contains(i) ? i : nil }
         if shuffled.count != items.count || shuffledFor != items || !shuffled.contains(current) {
             shuffled = [current] + items.indices.filter { $0 != current }.shuffled(); shuffledFor = items
         }
@@ -700,7 +710,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     /// View › Maximize (⌘0, owner 2026-12-20): the largest window in the video's shape that fits the screen, not full
     /// screen; again from there, back to the size it had.
     func maximize() {
-        guard let w = window, !inPiP, !w.styleMask.contains(.fullScreen) else { view.note(L("Leave full screen or Picture in Picture to maximize")); return }
+        guard let w = window, !w.styleMask.contains(.fullScreen) else { view.note(L("Leave full screen to maximize")); return }
         let vf = (w.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let content = w.contentRect(forFrameRect: w.frame).size
         let chrome0 = NSSize(width: w.frame.width - content.width, height: w.frame.height - content.height)
@@ -758,7 +768,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         if window?.minSize == PlayerSize.blankMinimum { window?.minSize = NSSize(width: 200, height: 112) }
         items = found
         list.set(items, current: 0)
-        list.isHidden = items.count < 2 || inPiP
+        list.isHidden = items.count < 2
         host.needsLayout = true
         updateMenuKeys()
         current = 0
@@ -774,7 +784,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         undoable(L("Add to Playlist")) {
             items += new
             list.set(items, current: current)
-            list.isHidden = inPiP ? true : (items.count < 2 ? true : list.isHidden && items.count - new.count > 1)
+            list.isHidden = items.count < 2 ? true : list.isHidden && items.count - new.count > 1
             host.needsLayout = true
             updateMenuKeys()
         }
@@ -796,17 +806,16 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             pipLocked = false; view.gesturesLocked = false
             w.level = s.level; w.collectionBehavior = s.behavior; w.minSize = s.minSize
             buttons.forEach { $0.isHidden = false }
-            list.isHidden = items.count < 2 || s.listHidden
             var f = s.frame                                     // the size it had, in the shape of the video playing now
             f.size.height = (f.width * ar.height / ar.width).rounded()
             w.setFrame(f, display: true, animate: animate)
             host.needsLayout = true
             updateMenuKeys()
-            view.note(L("Picture in Picture Off"))
+            view.note(L("Unpinned"))
             if Library.made { Library.shared.pipChanged() }
             return
         }
-        guard !w.styleMask.contains(.fullScreen) else { view.note(L("Leave full screen to use Picture in Picture")); return }
+        guard !w.styleMask.contains(.fullScreen) else { view.note(L("Leave full screen to pin the window")); return }
         let screen = (w.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let width = min(480, (screen.width * 0.3).rounded()), height = (width * ar.height / ar.width).rounded()
         var r = NSRect(x: screen.maxX - width - 24, y: screen.minY + 24, width: width, height: height)
@@ -819,18 +828,17 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         w.level = .floating
         w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         w.minSize = NSSize(width: 200, height: (200 * ar.height / ar.width).rounded())
-        buttons.forEach { $0.isHidden = true }
-        list.isHidden = true
+        // owner 2026-12-21: Picture in Picture is the player as it always is (window buttons, playlist, info, every gesture),
+        // only on top, where and as big as it was left, with the touch button that turns gestures and controls off
         let c = PiPChrome(frame: host.bounds)
         c.autoresizingMask = [.width, .height]
-        c.onClose = { [weak self] in self?.togglePiP() }
         c.onLock = { [weak self] in self?.togglePiPLock() }
         host.addSubview(c)
         pipChrome = c
         w.setFrame(r, display: true, animate: animate)
         host.needsLayout = true
         updateMenuKeys()
-        view.note(L("Picture in Picture"))
+        view.note(L("Pinned"))
         if Library.made { Library.shared.pipChanged() }
     }
     /// Remembers Picture in Picture's frame when it ends or its window closes.
@@ -868,7 +876,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             items.remove(at: i)
             if i < current { current -= 1 }
             list.set(items, current: current)
-            list.isHidden = items.count < 2 || inPiP
+            list.isHidden = items.count < 2
             host.needsLayout = true
             updateMenuKeys()
         }
@@ -883,7 +891,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         items.remove(at: i)
         let n = min(i, items.count - 1)
         list.set(items, current: n)
-        list.isHidden = items.count < 2 || inPiP
+        list.isHidden = items.count < 2
         host.needsLayout = true
         updateMenuKeys()
         play(n, autoplay: autoplay)
@@ -1121,15 +1129,34 @@ final class PlayerHost: NSView {
     private(set) weak var library: NSView?
     private var libraryEdge = Library.Place.left
     private var listShown: Bool { list?.isHidden == false }
+    /// The Library lies over the picture along the right edge: the info panel goes left of it.
+    var libraryInsideRight: Bool { library != nil && libraryEdge == .right }
+    /// The player lays out again: its info panel keeps clear of the Library.
+    private func playerNeedsLayout() { for v in subviews where v is PlayerView { v.needsLayout = true } }
 
     /// Where the Library sits: clear of the title bar and the control bar like the playlist, which goes to its right when both are on the left.
+    /// The least it shows inside a player: its bar, the column heads and two rows (owner 2026-12-21: at the smallest window size it
+    /// lay over the traffic lights), and how low it may go to make room: just above the play button.
+    static let libraryLeast: CGFloat = 120, libraryLowest: CGFloat = 50
+    /// Room inside this player for the Library at that edge, clear of the window's buttons; where there is none it hangs below as a drawer.
+    var libraryFitsInside: Bool { bounds.height - PlayerView.belowLights - Self.libraryLeast >= Self.libraryLowest }
+    /// Where a right-hand panel starts under the compact info pill (flush at the top), 9 pt below it; nil without one (owner 2026-12-21:
+    /// the Library lay over it).
+    private var pillBelow: CGFloat? {
+        subviews.lazy.compactMap { $0 as? PlayerView }.first.flatMap { v -> CGFloat? in
+            let i = v.infoPanelForTest; return !i.isHidden && i.isPinnedRow ? i.fittingHeight + PlayerView.edge : nil }
+    }
     private func libraryFrame(_ edge: Library.Place) -> NSRect {
-        let top: CGFloat = 40, bottom: CGFloat = 76, h = max(120, bounds.height - top - bottom)
+        // on the right, 9 pt from the top as the full info panel (owner 2026-12-21); elsewhere 9 pt below the traffic lights
+        let top = edge == .right ? max(PlayerView.edge, pillBelow ?? 0) : PlayerView.belowLights, bottom: CGFloat = 76, h = max(Self.libraryLeast, bounds.height - top - bottom), e = PlayerView.edge
+        // its top never above the window's buttons (9 pt below them): in a small window it moves lower, down to just above the play button
+        func clear(_ y: CGFloat, _ h: CGFloat) -> CGFloat { max(Self.libraryLowest, min(y, bounds.height - top - h)) }
         // along the bottom it sits 12 pt lower, nearer the timeline (owner, 2026-12-13)
-        if edge == .bottom { let bh = min(260, max(120, h * 0.6)); return NSRect(x: 12, y: bottom - 12, width: bounds.width - 24, height: bh) }
+        if edge == .bottom { let bh = min(260, max(Self.libraryLeast, h * 0.6)); return NSRect(x: e, y: clear(bottom - 12, bh), width: bounds.width - 2 * e, height: bh) }
         let beside = edge == .left && listShown ? min(PlaylistPanel.width, bounds.width * 0.4) + 8 : 0
-        let w = min(340, max(200, bounds.width * 0.45 - beside))
-        return NSRect(x: edge == .left ? 12 : bounds.width - 12 - w, y: bottom, width: w, height: h)   // on the left the playlist moves over, to its right (owner, 2026-12-13)
+        // at least 300 pt, so the search field keeps room beside the title and buttons (owner 2026-12-21: at 200 it showed one letter)
+        let w = min(340, max(300, bounds.width * 0.45 - beside), bounds.width - 2 * e)
+        return NSRect(x: edge == .left ? e : bounds.width - e - w, y: clear(bottom, h), width: w, height: h)   // on the left the playlist moves over, to its right (owner, 2026-12-13)
     }
     /// The same place, just outside the window's edge: where the panel slides in from and out to.
     private func libraryAway(_ edge: Library.Place) -> NSRect {
@@ -1140,7 +1167,7 @@ final class PlayerHost: NSView {
     func dock(_ v: NSView?, at edge: Library.Place, animated: Bool = true) {
         guard let v else {
             guard let old = library else { return }
-            library = nil; slideFrom = nil; slideTimer?.invalidate(); slideTimer = nil; needsLayout = true
+            library = nil; slideFrom = nil; slideTimer?.invalidate(); slideTimer = nil; needsLayout = true; playerNeedsLayout()
             guard animated else { return }             // the Library moves it to another window itself
             if Motion.reduced {                         // Reduce Motion: it fades where it lies
                 NSAnimationContext.runAnimationGroup({ $0.duration = Motion.fade; old.animator().alphaValue = 0 }, completionHandler: { [weak self, weak old] in
@@ -1157,7 +1184,7 @@ final class PlayerHost: NSView {
         if !fresh, library !== v { NSAnimationContext.runAnimationGroup { $0.duration = 0; v.animator().alphaValue = 1 }; v.alphaValue = 1 }
         // back during its slide-away: that animation is stopped, or it would carry the panel off and snap it back
         if !fresh, library !== v { v.layer?.removeAllAnimations(); v.frame = slid(edge) }
-        library = v; libraryEdge = edge
+        library = v; libraryEdge = edge; playerNeedsLayout()
         if fresh || moving {
             v.autoresizingMask = []
             if fresh { v.removeFromSuperview(); addSubview(v, positioned: .above, relativeTo: nil) }
@@ -1207,18 +1234,18 @@ final class PlayerHost: NSView {
         if let library { library.frame = slid(libraryEdge) }
         guard let list, !list.dragging else { return }      // held under the pointer while dragged by its header
         let w = min(PlaylistPanel.width, bounds.width * 0.4)
-        let h = max(60, list.fittingHeight(bounds.height - 76 - 40))
+        let h = max(60, list.fittingHeight(bounds.height - 76 - PlayerView.belowLights))
         if PlaylistSide.right {                           // owner 2026-12-20: either side; left of a Library lying inside on the right
-            let maxX = library != nil && libraryEdge == .right ? libraryFrame(.right).minX - 8 : bounds.width - 12
-            let width = min(w, max(120, maxX - 12))
+            let maxX = library != nil && libraryEdge == .right ? libraryFrame(.right).minX - 8 : bounds.width - PlayerView.edge
+            let width = min(w, max(120, maxX - PlayerView.edge))
             // below the info pill (one pinned row stays top right) with the same 8 pt gap, never over it (owner 2026-12-20)
-            let pill = subviews.lazy.compactMap { $0 as? PlayerView }.first.flatMap { v -> CGFloat? in
-                let i = v.infoPanelForTest; return !i.isHidden && i.isPinnedRow ? 12 + i.fittingHeight + 8 : nil }   // its place once slid (12 pt from the top)
-            let top = max(40, pill ?? 0), hh = max(60, min(h, list.fittingHeight(bounds.height - 76 - top)))
+            let pill = pillBelow
+            // 9 pt from the top on the right, as the full info panel (owner 2026-12-21)
+            let top = max(PlayerView.edge, pill ?? 0), hh = max(60, min(h, list.fittingHeight(bounds.height - 76 - top)))
             list.frame = NSRect(x: maxX - width, y: bounds.height - top - hh, width: width, height: hh); return
         }
-        let x = library != nil && libraryEdge == .left ? libraryFrame(.left).maxX + 8 : 12        // right of a Library lying inside on the left
-        list.frame = NSRect(x: x, y: bounds.height - 40 - h, width: min(w, max(120, bounds.width - x - 12)), height: h)
+        let x = library != nil && libraryEdge == .left ? libraryFrame(.left).maxX + 8 : PlayerView.edge        // right of a Library lying inside on the left
+        list.frame = NSRect(x: x, y: bounds.height - PlayerView.belowLights - h, width: min(w, max(120, bounds.width - x - PlayerView.edge)), height: h)
     }
 
     private func urls(_ info: NSDraggingInfo) -> [URL] {
@@ -1320,6 +1347,10 @@ final class PlayerView: NSView {
     var startAt: Double?
     /// Where a browser handoff (`ffwd://open?url=…&t=…`) left the video, taken by the first view that loads that address.
     static var handoffStart: [URL: Double] = [:]
+    /// The browser's speed for an address handed over, taken by the view that loads it (as `handoffStart`).
+    static var handoffRate: [URL: Float] = [:]
+    /// The browser tab's title for an address handed over (a name until yt-dlp's title or the cache's is known).
+    static var handoffTitle: [URL: String] = [:]
     var startPaused = false
     private var openingNotice = false
     var startCaption: String??                              // nil = leave alone, .some(nil) = off, else the title of the track to choose again (indexes change when the sources are rebuilt)
@@ -1328,6 +1359,8 @@ final class PlayerView: NSView {
     private(set) var resolvedTitle: String?
     /// The web page this view plays (streamed, or from its cached file), for WebCache.
     private(set) var webPage: URL?
+    /// What actually plays: the saved copy of a web page, the stream yt-dlp found, else the address or file opened. The info panel reads it.
+    private(set) var mediaURL: URL?
     private var cacheTitle = ""
     /// The page's file is ready: the window reopens it there, at the same spot (PlayerWindowController).
     var onWebCached: (() -> Void)?
@@ -1421,12 +1454,13 @@ final class PlayerView: NSView {
     /// Why Ambient Mode can't start now (nil: it can): the menu item's dimming and the key's note say the same.
     private var ambientBlocked: String? {
         if window == nil { return L("Ambient Mode needs a video") }
-        if inPiP { return L("Leave Picture in Picture to use Ambient Mode") }
+        if inPiP { return L("Unpin the window to use Ambient Mode") }
         return videoSize.width == 0 ? L("Ambient Mode needs a video") : nil
     }
     /// The touch button of Picture in Picture: no pointer gestures and no controls on hover, so nothing is set off by accident.
     var gesturesLocked = false {
         didSet {
+            infoPanel.locked = gesturesLocked                  // the info panel takes no clicks either (owner 2026-12-21)
             guard gesturesLocked != oldValue, gesturesLocked else { return }
             hideTimer?.invalidate(); hideTimer = nil
             NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.12); controls.animator().alphaValue = 0 }
@@ -1480,6 +1514,7 @@ final class PlayerView: NSView {
     var shuffleOn: (() -> Bool)?
     var playlistCount: () -> Int = { 1 }
     var playlistVisible: () -> Bool = { false }
+    var libraryInsideRight: () -> Bool = { false }
     var onTogglePlaylist: (() -> Void)?
     var onFinished: (() -> Void)?
     var onInfoToggled: ((Bool) -> Void)?
@@ -1519,6 +1554,9 @@ final class PlayerView: NSView {
     var captionMenuTitlesForTest: [String] { let m = NSMenu(); fillSubtitlesMenu(m); return m.items.map { ($0.state == .on ? "✓" : "") + ($0.isEnabled ? "" : "(off)") + $0.title } }
     var statusTextForTest: String { status.alphaValue > 0 ? status.stringValue : "" }
     var volumeForTest: Float { backend?.volume ?? -1 }
+    var volumeBadgeFrameForTest: NSRect { volumeBadge.frame }
+    func setInfoForTest(_ on: Bool) { setInfo(on) }
+    func changeVolumeForTest(_ by: Float) { changeVolume(by) }
     func setVolumeForTest(_ v: Float) { setVolume(v) }
     func doubleClickVolumeForTest() { controls.volumeSliderForTest.resetTo100() }
     var startInfo = false
@@ -1637,8 +1675,6 @@ final class PlayerView: NSView {
             t.textColor = .white
             t.alignment = .center
             t.wantsLayer = true
-            t.layer?.backgroundColor = NSColor(white: 0, alpha: 0.6).cgColor
-            t.layer?.cornerRadius = 10
             t.alphaValue = 0
             addSubview(t)
         }
@@ -1667,10 +1703,7 @@ final class PlayerView: NSView {
     }
     /// The HUD and status badges: a soft black rounded box.
     private func styleBadges() {
-        for t in [hud, status] {        // the same in both styles: a style only recolours (owner 2026-12-12)
-            t.layer?.backgroundColor = NSColor(white: 0, alpha: 0.6).cgColor
-            t.layer?.cornerRadius = 10
-        }
+        // both styles: the shared glass (BadgeLabel), a style only recolours (owner 2026-12-12)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -1698,6 +1731,40 @@ final class PlayerView: NSView {
     /// The picture sliders over the video's right edge; opened state is shared, so the next video in this window keeps them (`PictureControls`).
     static var pictureControlsOpen = false
     private var pictureControls: PictureControls?
+    /// Every panel and message keeps the traffic lights' distance from the window's edge: 9 pt (owner 2026-12-21); on the
+    /// left, panels start 9 pt below the lights (9 + 14 + 9).
+    static let edge: CGFloat = 9, belowLights: CGFloat = 32
+    /// A message where the info panel, the Library lying inside or the picture controls would cover it (owner 2026-12-21: the
+    /// volume badge sat under the compact info pill): below a compact pill, left of a full panel (below it when there is no room).
+    func clearOfPanels(_ r: NSRect) -> NSRect {
+        var panels: [NSRect] = []
+        if !infoPanel.isHidden, infoPanel.alphaValue > 0.01 { panels.append(infoPanel.frame) }
+        if let p = pictureControls, !p.isHidden, p.alphaValue > 0.01 { panels.append(p.frame) }
+        if let h = superview as? PlayerHost {
+            if let l = h.library, l.superview != nil { panels.append(convert(l.frame, from: l.superview)) }
+            if let l = h.list, l.superview != nil, !l.isHidden, l.alphaValue > 0.01 { panels.append(convert(l.frame, from: l.superview)) }   // owner 2026-12-21
+        }
+        func free(_ f: NSRect) -> Bool { f.minX >= Self.edge - 0.5 && f.maxX <= bounds.width - Self.edge + 0.5 && f.minY >= 76 && f.maxY <= bounds.height + 0.5
+            && !panels.contains { $0.insetBy(dx: -4, dy: -4).intersects(f) } }
+        if free(r) { return r }
+        // the nearest open place beside a panel (same height or same top; owner 2026-12-21: left of the full info), else under one
+        let g: CGFloat = 8
+        var spots: [NSRect] = [], under: [NSRect] = []
+        for p in panels {
+            for y in [r.minY, p.maxY - r.height] {
+                spots.append(NSRect(x: p.minX - g - r.width, y: y, width: r.width, height: r.height))
+                spots.append(NSRect(x: p.maxX + g, y: y, width: r.width, height: r.height))
+            }
+            for x in [r.minX, p.minX, p.maxX - r.width] { under.append(NSRect(x: x, y: p.minY - g - r.height, width: r.width, height: r.height)) }
+        }
+        if !infoPanel.isHidden, infoPanel.compact, infoPanel.frame.insetBy(dx: -4, dy: -4).intersects(r) {   // the compact pill: under it (owner 2026-12-21)
+            let f = NSRect(x: r.minX, y: (infoPanel.frame.minY - g - r.height).rounded(), width: r.width, height: r.height)
+            if free(f) { return f }
+        }
+        let d = { (f: NSRect) in hypot(f.midX - r.midX, f.midY - r.midY) }
+        let f = spots.filter(free).min { d($0) < d($1) } ?? under.filter(free).min { d($0) < d($1) } ?? r
+        return NSRect(x: f.minX.rounded(), y: f.minY.rounded(), width: f.width, height: f.height)
+    }
     private var pictureControlsChecked = false     // a new video in a window that had them open shows them at once
     func togglePictureControls() { setPictureControls(pictureControls == nil) }
     func setPictureControls(_ on: Bool, animated: Bool = true) {
@@ -1706,7 +1773,7 @@ final class PlayerView: NSView {
             let p = PictureControls(); p.onClose = { [weak self] in self?.setPictureControls(false) }
             pictureControls = p; addSubview(p, positioned: .above, relativeTo: nil)
             p.frame.origin = CGPoint(x: bounds.maxX, y: pictureControlsY(p))
-            let to = CGPoint(x: bounds.maxX - PictureControls.width - 12, y: p.frame.origin.y)
+            let to = CGPoint(x: bounds.maxX - PictureControls.width - Self.edge, y: p.frame.origin.y)
             if animated, !Motion.reduced { NSAnimationContext.runAnimationGroup { $0.duration = 0.2; p.animator().setFrameOrigin(to) } } else { p.setFrameOrigin(to) }
             window?.makeFirstResponder(p)
         } else if !on, let p = pictureControls {
@@ -1776,37 +1843,44 @@ final class PlayerView: NSView {
         // with a second subtitle at the top, the badge goes to the top edge (as the compact info pill) so it doesn't cover it
         let hudTop: CGFloat = captionChoice2 != nil && SecondSubtitle.onTop ? 8 : 48
         let hx: CGFloat, hy: CGFloat, bottom: CGFloat = 76      // clear of the control bar, shown or not
+        let e = Self.edge
         switch HUDPlace.choice {
-        case .top: hx = bounds.midX - hw / 2; hy = bounds.maxY - min(hudTop, 12) - 32       // close to the edge, as the info panel
-        case .topLeft: hx = 12; hy = bounds.maxY - 12 - 32
-        case .topRight: hx = bounds.maxX - hw - 12; hy = bounds.maxY - 12 - 32
+        case .top: hx = bounds.midX - hw / 2; hy = bounds.maxY - min(hudTop, e) - 32       // as far from the edge as the traffic lights
+        case .topLeft: hx = e; hy = bounds.maxY - Self.belowLights - 32                   // under the traffic lights
+        case .topRight: hx = bounds.maxX - hw - e; hy = bounds.maxY - e - 32
         case .center: hx = bounds.midX - hw / 2; hy = bounds.midY + 24
-        case .bottomLeft: hx = 16; hy = bottom
-        case .bottomRight: hx = bounds.maxX - hw - 16; hy = bottom
+        case .bottomLeft: hx = e; hy = bottom
+        case .bottomRight: hx = bounds.maxX - hw - e; hy = bottom
         }
-        hud.frame = NSRect(x: hx, y: hy, width: hw, height: 32)
+        hud.frame = clearOfPanels(NSRect(x: hx, y: hy, width: hw, height: 32))
         status.frame = NSRect(x: bounds.midX - 160, y: bounds.midY - 16, width: 320, height: 32)
         captionOverlay.frame = bounds; captionOverlay2.frame = bounds
         if !pictureControlsChecked, window != nil, bounds.width > 0 { pictureControlsChecked = true; if PlayerView.pictureControlsOpen { setPictureControls(true, animated: false) } }
-        else if let p = pictureControls { p.setFrameOrigin(CGPoint(x: bounds.maxX - PictureControls.width - 12, y: pictureControlsY(p))) }
-        infoPanel.compact = pipOn() && infoPanel.isPinnedRow                    // a pill as tall as PiP's buttons
-        let iw = min(infoPanel.fittingWidth, bounds.width - (infoPanel.compact ? 80 : 24))   // PiP: clear of both buttons
+        else if let p = pictureControls { p.setFrameOrigin(CGPoint(x: bounds.maxX - PictureControls.width - Self.edge, y: pictureControlsY(p))) }
+        // one pinned row is a 24 pt pill level with the window's buttons, in every window (owner 2026-12-21: smaller, and not far below
+        // the traffic lights); PiP lays out as any window
+        infoPanel.compact = infoPanel.isPinnedRow
+        var iw = min(infoPanel.fittingWidth, bounds.width - 24)
         let ih = infoPanel.fittingHeight
-        // always as far from the top as from the right (owner 2026-12-15/16: first for a pinned row, then for every state).
-        // PiP has its buttons in the top corners (24 pt, 8 pt in, `PiPChrome`): one pinned row sits in their row, left of the
-        // touch button with the same 8 pt gap (owner 2026-12-16); anything longer goes below them, its edge in line with theirs
-        let pip = pipOn(), row = pip && infoPanel.isPinnedRow
-        // the pill takes the top-right corner and the touch button moves left of it (owner 2026-12-20)
-        let top: CGFloat = !pip ? 12 : row ? 8 : 40, right: CGFloat = !pip ? 12 : 8
-        let chrome = superview?.subviews.lazy.compactMap { $0 as? PiPChrome }.first
-        chrome?.lockInset = row && !infoPanel.isHidden ? 8 + iw + 8 : 8
+        // always as far from the top as from the right (owner 2026-12-15/16: first for a pinned row, then for every state)
+        // the full panel 8 px (4 pt) from the top and right edge; the compact pill flush in the corner, its round top right
+        // following the window's (owner 2026-12-21)
+        let top: CGFloat = infoPanel.compact ? 0 : Self.edge, right: CGFloat = infoPanel.compact ? 0 : Self.edge
+        // in Picture in Picture the pill stays right of the touch button (24 pt, 10 pt past the zoom button; 8 pt in without
+        // buttons) with 8 pt between: in a narrow window it ran under it (owner 2026-12-21); the text then loses its middle
+        if infoPanel.compact, pipOn() {
+            var lockMax: CGFloat = 8 + 24
+            if let z = window?.standardWindowButton(.zoomButton), let sv = z.superview { lockMax = convert(sv.convert(z.frame, to: nil), from: nil).maxX + 10 + 24 }
+            iw = max(40, min(iw, bounds.width - right - lockMax - 8))
+        }
         // a long list (a Blu-ray remux with dozens of tracks) is cut to the window and scrolls inside (user report 2026-12-12)
         let ihFit = min(ih, max(60, bounds.height - top - 76))
         // with the playlist showing on the right the info goes left; a single pinned row stays where it is (owner 2026-12-20)
-        // (PiP too); on the left it goes below the window's buttons (traffic lights, or PiP's ✕), 40 pt down (owner 2026-12-20)
-        let left = PlaylistSide.right && playlistVisible() && !infoPanel.isPinnedRow
-        let ltop: CGFloat = 40, lh = min(ih, max(60, bounds.height - ltop - 76))
-        infoPanel.place(left ? NSRect(x: pip ? 8 : 12, y: max(76, bounds.height - ltop - lh), width: iw, height: lh)
+        // (PiP too); on the left it goes below the window's buttons (traffic lights, or PiP's ✕), 9 pt below them (owner 2026-12-20, 2026-12-21)
+        // also with the Library lying inside along the right edge (owner 2026-12-21: they ended up on top of each other)
+        let left = (PlaylistSide.right && playlistVisible() || libraryInsideRight()) && !infoPanel.isPinnedRow
+        let ltop = Self.belowLights, lh = min(ih, max(60, bounds.height - ltop - 76))
+        infoPanel.place(left ? NSRect(x: Self.edge, y: max(76, bounds.height - ltop - lh), width: iw, height: lh)
                              : NSRect(x: bounds.width - iw - right, y: max(76, bounds.height - top - ihFit), width: iw, height: ihFit))     // slides there after a pin
     }
 
@@ -1819,7 +1893,10 @@ final class PlayerView: NSView {
         let direct = url.isFileURL ? nil : directFile; directFile = nil
         let cached = url.isFileURL ? nil : direct ?? WebCache.hit(page)
         let url = cached?.file ?? page
+        mediaURL = url
         if let cached { resolvedTitle = cached.title; webPage = page; window?.title = cached.title }
+        // the browser's page title for a hand-off, until (or unless) yt-dlp or the cache has a better one (owner 2026-12-21)
+        if !page.isFileURL, let t = PlayerView.handoffTitle.removeValue(forKey: page), resolvedTitle == nil { resolvedTitle = t; window?.title = t }
         // a slow open (a file on a network drive, a big index to read) says so after a moment instead of a silent black window
         openingNotice = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -1880,7 +1957,7 @@ final class PlayerView: NSView {
                     probe = await WebCache.probe(found.url)
                     if tornDown { return }
                     if WebCache.keepable(probe, found.url), case .whole(_, let n) = probe { playDownloaded(found.url, page: page, title: found.title, expected: n); return }
-                    asset = AVURLAsset(url: found.url); resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0; webPage = page; cacheTitle = found.title
+                    asset = AVURLAsset(url: found.url); mediaURL = found.url; resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0; webPage = page; cacheTitle = found.title
                 }
                 else if !tornDown { openFailed = true; flash(status, L("yt-dlp couldn't find a video at this address"), hold: true, width: 420); return }
             }
@@ -2027,6 +2104,10 @@ final class PlayerView: NSView {
             controls.setVolume(backend.volume, muted: backend.isMuted)
             if size.width > 0, size.height > 0 { pictureAspect = size.width / size.height; previewBubble.aspect = pictureAspect }
             tick()
+            // a hand-off from the browser plays on at the browser's speed, and it stays FFWD's speed as any speed change does
+            if let r = PlayerView.handoffRate.removeValue(forKey: page), r != rate {
+                rate = r; UserDefaults.standard.set(r, forKey: "rate"); flash(hud, PlayerView.label(r), width: speedBadgeWidth)
+            }
             controls.setRate(rate)
             backend.setRate(rate)
             if startAt == nil, let h = PlayerView.handoffStart.removeValue(forKey: page) { startAt = h }   // continues where the browser paused
@@ -2215,7 +2296,7 @@ final class PlayerView: NSView {
         if CACurrentMediaTime() - lastSaved > 5, backend?.isPlaying == true { savePosition(now: false) }
         noteFrame()
         if target == nil || trimmed, let b = backend {
-            let t = trimmed ? shownSeconds : b.currentSeconds
+            let t = trimmed ? shownSeconds : seekShown ?? b.currentSeconds
             if controls.alphaValue > 0 { controls.setTime(t, playing: b.isPlaying || ffDrag?.resume == true) } else { controls.noteTime(t) }
             onClock?(t, rate, b.isPlaying)
             updateCaptions(t)
@@ -2456,7 +2537,11 @@ final class PlayerView: NSView {
         if let index {
             seek(toFrame: index.frame(at: s), settleAfter: delay)
         } else {
-            backend?.seek(to: s) { [weak self] _ in DispatchQueue.main.async { self?.wakeClock() } }         // the clock may have stopped: paint the caption once the seek has landed
+            // until it lands the player's clock still reads the old place: the bar and captions stay on the clicked one, or quick
+            // clicks on a big MKV still being read made the bar run back to the old place and forward again (a user, 2026-12-21)
+            seekGen &+= 1; let g = seekGen
+            seekShown = s; seekShownAt = CACurrentMediaTime()
+            backend?.seek(to: s) { [weak self] _ in DispatchQueue.main.async { guard let self else { return }; if g == self.seekGen { self.seekShown = nil }; self.wakeClock() } }   // the clock may have stopped: paint the caption once the seek has landed
             controls.setTime(s, playing: backend?.isPlaying ?? false)
         }
     }
@@ -2468,7 +2553,11 @@ final class PlayerView: NSView {
     var scrollAxis: NSUserInterfaceLayoutOrientation?     // the direction a two-finger gesture started in
 
     /// The time of the picture on screen (the scrubbed frame while seeking, else the player's clock).
-    private var shownSeconds: Double { currentFrame.flatMap { index?.seconds($0) } ?? backend?.currentSeconds ?? 0 }
+    private var shownSeconds: Double { currentFrame.flatMap { index?.seconds($0) } ?? seekShown ?? backend?.currentSeconds ?? 0 }
+    /// Where a seek without the frame index is going, until it has landed (`seek(seconds:)`).
+    private var seekShown: Double? { get { CACurrentMediaTime() - seekShownAt < 3 ? seekHeld : nil } set { seekHeld = newValue } }   // a seek that never reports back holds the bar 3 s at most
+    private var seekHeld: Double?, seekShownAt = 0.0
+    private var seekGen = 0
     /// Playing, or mid-seek with play to resume.
     private var playingOrResuming: Bool { ffDrag.map(\.resume) ?? (target != nil ? resumeAfterSeek : backend?.isPlaying ?? false) }
     private func setScrubVisible(_ on: Bool) {
@@ -2640,7 +2729,8 @@ final class PlayerView: NSView {
             backend?.play(rate: rate); wakeClock()
         }
         controls.setTime(controls.time, playing: playingOrResuming)
-        if isPlayingNow { scheduleHide() } else { chrome(true, 0.12); savePosition() }
+        // paused: the seek bar comes up for a second, then fades (owner 2026-12-21); the list and info stay as they are
+        if isPlayingNow { scheduleHide() } else { showControls(paused: true); scheduleHide(after: 1); savePosition() }
         nowPlayingChanged()
     }
 
@@ -2678,7 +2768,8 @@ final class PlayerView: NSView {
         if by != 0, b.isMuted { b.isMuted = false }
         LastVolume.value = b.volume
         hud.alphaValue = 0
-        volumeBadge.show(b.volume, muted: b.isMuted, in: bounds)
+        volumeBadge.show(b.volume, muted: b.isMuted, cap: volumeCap, in: bounds)
+        volumeBadge.frame = clearOfPanels(volumeBadge.frame)
         controls.setVolume(b.volume, muted: b.isMuted)
     }
 
@@ -3039,7 +3130,7 @@ final class PlayerView: NSView {
     /// loop stays when it is the same file again (an audio-track change), not for another video.
     func carry(from old: PlayerView, loop: Bool) {
         controlsPinned = old.controlsPinned; infoPinned = old.infoPinned
-        infoPanel.pin = old.infoPanel.pin                   // a pinned section or row stays as it was on the next video (owner 2026-12-20)
+        infoPanel.rows = old.infoPanel.rows; infoPanel.pin = old.infoPanel.pin                   // a pinned section or row stays as it was on the next video (owner 2026-12-20)
         if loop { abA = old.abA; abB = old.abB; aspect = old.aspect; quarter = old.quarter; turnBase = old.turnBase; flipH = old.flipH; flipV = old.flipV }      // reopened: the same video, so the same picture shape
     }
 
@@ -3121,7 +3212,7 @@ final class PlayerView: NSView {
     /// Picture in Picture is the player window itself, made small and kept above every app and Space (`PlayerWindowController.togglePiP`),
     /// so every backend, gesture and key works as in the window. A video with no picture has nothing to float.
     func togglePiP() {
-        if !inPiP { guard backend != nil, !tornDown, soundArt.superlayer == nil else { flash(hud, L("Picture in Picture needs a video with a picture")); return } }
+        if !inPiP { guard backend != nil, !tornDown, soundArt.superlayer == nil else { flash(hud, L("Only a video with a picture can be pinned")); return } }
         onTogglePiP?()
     }
     func note(_ text: String) { flash(hud, text) }
@@ -3319,7 +3410,8 @@ final class PlayerView: NSView {
         if onAirPlayScreen { flash(hud, L("Use the TV's volume on AirPlay")); return }
         b.isMuted.toggle()
         hud.alphaValue = 0
-        volumeBadge.show(b.volume, muted: b.isMuted, in: bounds)
+        volumeBadge.show(b.volume, muted: b.isMuted, cap: volumeCap, in: bounds)
+        volumeBadge.frame = clearOfPanels(volumeBadge.frame)
         controls.setVolume(b.volume, muted: b.isMuted)
     }
     @objc private func chooseRate(_ s: NSMenuItem) { if let r = s.representedObject as? Float { setRate(r) } }
@@ -3420,7 +3512,7 @@ final class PlayerView: NSView {
             case .flipHorizontal, .flipVertical:
                 item.state = (c.action == .flipHorizontal ? flipH : flipV) ? .on : .off
                 return backend != nil && videoSize.width > 0
-            case .windowScale: return backend != nil && videoSize.width > 0 && !inPiP && window?.styleMask.contains(.fullScreen) == false   // dimmed in full screen; the key says to leave it
+            case .windowScale: return backend != nil && videoSize.width > 0 && window?.styleMask.contains(.fullScreen) == false   // dimmed in full screen; the key says to leave it
             case .toggleAmbient, .toggleAmbientAll:
                 item.state = ambientOn() && (c.action == .toggleAmbientAll) == ambientEverywhere() ? .on : .off
                 return ambientOn() || ambientBlocked == nil || (c.action == .toggleAmbientAll && window?.styleMask.contains(.fullScreen) == true && !inPiP && videoSize.width > 0)
@@ -3448,7 +3540,7 @@ final class PlayerView: NSView {
             case .lockAspect: item.state = WindowAspect.locked ? .on : .off; return true
             case .toggleABLoop: item.title = abLoopTitle; item.state = abB != nil ? .on : .off; return backend != nil
             case .pictureInPicture:
-                item.title = inPiP ? L("Exit Picture in Picture") : L("Enter Picture in Picture")
+                item.title = inPiP ? L("Unpin Window") : L("Pin Window")
                 return backend != nil
             case .airPlay: return backend != nil
             default: break
@@ -3580,6 +3672,8 @@ final class PlayerView: NSView {
     override func keyDown(with e: NSEvent) {
         if var sc = Shortcuts.shared.match(e) {
             sc.action = Shortcuts.effective(sc, playlist: playlistCount() > 1, visible: playlistVisible())
+            let arrow = sc.key == MainMenu.key(NSUpArrowFunctionKey) || sc.key == MainMenu.key(NSDownArrowFunctionKey)
+            PlayerWindowController.inListOrder = arrow && playlistVisible(); defer { PlayerWindowController.inListOrder = false }
             perform(sc)
             return
         }
@@ -3594,7 +3688,7 @@ final class PlayerView: NSView {
     /// (owner 2026-12-16, issue 11: playing or pausing on a single click had to wait out the double-click time, up to a second;
     /// right-click plays and pauses). Clicks on the control bar and other overlays never reach this view.
     override func mouseDown(with e: NSEvent) {
-        if e.clickCount == 2 { if gesturesLocked { return }; if inPiP { onTogglePiP?() } else { window?.toggleFullScreen(nil) }; return }
+        if e.clickCount == 2 { if gesturesLocked { return }; goFullScreen(); return }
         super.mouseDown(with: e)
     }
     /// Full screen from Picture in Picture: back to the window first (the small floating window can't go full screen).
@@ -3647,7 +3741,7 @@ final class PlayerView: NSView {
     /// brings it back to the whole picture, and the next pinch sizes the window again (owner 2026-12-12).
     override func magnify(with e: NSEvent) {
         if gesturesLocked { return }
-        if e.phase == .began || e.phase == .mayBegin { pinchZoomsPicture = !inPiP && backend != nil && (pictureZoom > 1.001 || windowAtMax); pinchBeganZoomed = pictureZoom > 1.001 }
+        if e.phase == .began || e.phase == .mayBegin { pinchZoomsPicture = backend != nil && (pictureZoom > 1.001 || windowAtMax); pinchBeganZoomed = pictureZoom > 1.001 }
         // One gesture, one stage (owner, 2026-12-13): a spread that grows the window to the screen stops there and the next
         // spread zooms the picture; a pinch that brings a zoomed picture back to whole stops there and the next shrinks the window.
         // A pinch that starts with the picture whole on a window at the screen's size shrinks the window (2026-12-12: it could not).
@@ -3659,7 +3753,7 @@ final class PlayerView: NSView {
     /// picture; smaller zooms out first, then shrinks the window (owner 2026-12-12).
     func flashMessage(_ text: String) { flash(hud, text) }
     func zoomStep(in bigger: Bool) {
-        guard !inPiP, backend != nil else { return }
+        guard backend != nil else { return }
         let mid = NSPoint(x: bounds.midX, y: bounds.midY), before = window?.frame.size ?? .zero
         func windowMoved() -> Bool { let a = window?.frame.size ?? .zero; return abs(a.width - before.width) > 2 || abs(a.height - before.height) > 2 }
         // the window step comes first unless the picture is zoomed; a window step that can't move (at the screen's edge, held by its
@@ -3763,7 +3857,7 @@ final class PlayerView: NSView {
     /// anamorphic video, a chosen ratio and a quarter turn keep their shape. Too big: the largest that fits; too small: the smallest
     /// window; the HUD says which. Kept round the window's middle and on the screen; picture zoom goes back to whole.
     func setWindowScale(_ m: CGFloat, name: String) {
-        guard !inPiP, let w = window, let screen = w.screen, m > 0 else { return }
+        guard let w = window, let screen = w.screen, m > 0 else { return }
         if w.styleMask.contains(.fullScreen) { flash(hud, L("Leave full screen to change the window size")); return }
         let s = shape, vis = screen.visibleFrame
         guard s.width > 0, s.height > 0, videoSize.width > 0, videoSize.height > 0, videoPixelHeight > 0 else { return }
@@ -3829,6 +3923,8 @@ final class PlayerView: NSView {
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = Motion.d(duration)
             for b in buttons { b.animator().alphaValue = visible ? 1 : 0 }
+        } completionHandler: {
+            if !visible { NotificationCenter.default.post(name: .windowButtonsFaded, object: w) }
         }
     }
 
@@ -3842,9 +3938,15 @@ final class PlayerView: NSView {
 
     /// The playlist was dragged to a side: shown again, the fade timer started afresh (owner 2026-12-20: it faded on landing).
     func keepControlsUp() { showControls() }
-    private func showControls() {
+    /// `paused`: a pause brings the timeline up for a second even with PiP's touch button off (owner 2026-12-21).
+    private func showControls(paused: Bool = false) {
         wakeClock()
-        if gesturesLocked { return }                    // Picture in Picture with the touch button off: nothing comes up
+        if gesturesLocked {                             // Picture in Picture with the touch button off: nothing comes up,
+            guard paused else { return }                // except the timeline for a second after a pause (no list, info or buttons)
+            if let b = backend { controls.setTime(b.currentSeconds, playing: false) }
+            NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.12); controls.animator().alphaValue = 1 }
+            return
+        }
         NSCursor.setHiddenUntilMouseMoves(false)
         chrome(true, 0.12)
         if controls.alphaValue == 0, target == nil, let b = backend { controls.setTime(b.currentSeconds, playing: b.isPlaying) }
@@ -4047,7 +4149,7 @@ final class PlayerView: NSView {
         return out
     }
     private(set) var controlsPinned = false
-    private(set) var infoPinned = false
+    private(set) var infoPinned = InfoMemory.pinned
     /// Quick Look: the control bar stays up from the start, no badge (there is no pointer to bring it back).
     func pinControlsQuietly() { controlsPinned = true; controlsHiddenByUser = false; showControls() }
     func togglePinControls() {
@@ -4056,7 +4158,7 @@ final class PlayerView: NSView {
         flash(hud, L(controlsPinned ? "Controls Pinned" : "Controls Unpinned"))
     }
     func togglePinInfo() {
-        infoPinned.toggle()
+        infoPinned.toggle(); InfoMemory.pinned = infoPinned
         if infoPinned, infoPanel.isHidden { setInfo(true) }
         chrome(true, 0.12)
         if !infoPinned { scheduleHide() }
@@ -4168,14 +4270,17 @@ final class PlayerView: NSView {
     }
 
     private func setInfo(_ on: Bool) {
-        if !on { infoPinned = false; infoPanel.unpin() }       // hidden and shown again: every line (owner 2026-12-15)
+        // hiding unpins it (⇧I) but keeps the row a click picked: that choice is remembered (owner 2026-12-21, replacing "shown again: every line", 2026-12-15)
+        if !on { infoPinned = false; InfoMemory.pinned = false }
         infoPanel.isHidden = !on
         onInfoToggled?(on)
         if on { showControls() }                       // up with the controls, fading with them while playing
         guard on, infoTask == nil, let url = loadedURL else { return }
+        // a web video: read what plays (its saved file or stream), named by its title rather than the page's address
+        let src = mediaURL ?? url, name = url.isFileURL ? nil : title
         infoTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            let info = await MediaInfo.load(url, mkv: self.mkv, decoder: self.decoderName)
+            let info = await MediaInfo.load(src, mkv: self.mkv, decoder: self.decoderName, name: name)
             guard !Task.isCancelled else { return }
             self.infoPanel.show(info)
             self.noteFrame(force: true)
@@ -4219,14 +4324,44 @@ final class PlayerView: NSView {
     private var flashFades: [ObjectIdentifier: DispatchWorkItem] = [:]
 }
 
+
+/// The one backing of every panel and badge over the picture (owner 2026-12-21: the playlist, Library, info panel, volume and
+/// speed badges each looked different): the HUD material blended inside the window, with the same dark tint so text reads
+/// over a bright picture, 10 pt corners.
+enum Glass {
+    static let radius: CGFloat = 10, shade: CGFloat = 0.3
+    static func make() -> NSVisualEffectView { let e = NSVisualEffectView(); style(e); return e }
+    static func style(_ e: NSVisualEffectView, radius r: CGFloat = radius) {
+        e.material = .hudWindow; e.blendingMode = .withinWindow; e.state = .active
+        e.wantsLayer = true; e.layer?.cornerRadius = r; e.layer?.masksToBounds = true
+        if !e.subviews.contains(where: { $0.identifier == tint }) {
+            let t = NSView(); t.identifier = tint; t.wantsLayer = true; t.layer?.backgroundColor = NSColor.black.withAlphaComponent(shade).cgColor
+            t.frame = e.bounds; t.autoresizingMask = [.width, .height]; e.addSubview(t, positioned: .below, relativeTo: nil)
+        }
+    }
+    private static let tint = NSUserInterfaceItemIdentifier("glassTint")
+}
 /// A rounded message badge whose text sits in the middle of the box, vertically as well.
 final class BadgeLabel: NSTextField {
     override class var cellClass: AnyClass? { get { CenteredCell.self } set {} }
+    // the same glass as the playlist, Library and info panel (owner 2026-12-21); the text sits on it in `inner`
+    private let glass = Glass.make(), inner = NSTextField(labelWithString: "")
 
     convenience init() {
         self.init(frame: .zero)
         isEditable = false; isSelectable = false; isBordered = false; drawsBackground = false
+        appearance = NSAppearance(named: .darkAqua)
+        inner.cell = CenteredCell(textCell: ""); inner.isEditable = false; inner.isSelectable = false; inner.isBordered = false; inner.drawsBackground = false
+        addSubview(glass); addSubview(inner)
     }
+    override var stringValue: String { get { inner.stringValue } set { inner.stringValue = newValue; needsLayout = true } }
+    override var attributedStringValue: NSAttributedString { get { inner.attributedStringValue } set { inner.attributedStringValue = newValue } }
+    override var font: NSFont? { get { inner.font } set { inner.font = newValue } }
+    override var textColor: NSColor? { get { inner.textColor } set { inner.textColor = newValue } }
+    override var alignment: NSTextAlignment { get { inner.alignment } set { inner.alignment = newValue } }
+    override var lineBreakMode: NSLineBreakMode { get { inner.lineBreakMode } set { inner.lineBreakMode = newValue } }
+    override func layout() { super.layout(); glass.frame = bounds; inner.frame = bounds.insetBy(dx: 8, dy: 0) }
+    override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); needsLayout = true }
 
     final class CenteredCell: NSTextFieldCell {
         override func titleRect(forBounds r: NSRect) -> NSRect {
@@ -4459,7 +4594,7 @@ final class ControlBar: NSView {
         super.layout()
         CATransaction.begin(); CATransaction.setDisableActions(true)
         gradient.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height + fadeReach)   // past the top: a layer only, clicks unchanged
-        pill.frame = NSRect(x: 10, y: 8, width: max(0, bounds.width - 20), height: 40)      // centred on the controls' row (mid)
+        pill.frame = NSRect(x: PlayerView.edge, y: 8, width: max(0, bounds.width - 2 * PlayerView.edge), height: 40)      // centred on the controls' row (mid)
         CATransaction.commit()
         // Every element sized to what it draws, 20 pt from the edges and 20 pt apart (HIG: consistent spacing); in the pill,
         // 20 pt inside its ends.
@@ -4806,8 +4941,8 @@ final class VolumeBadge: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor(white: 0, alpha: 0.6).cgColor
-        layer?.cornerRadius = 10
+        appearance = NSAppearance(named: .darkAqua)
+        let glass = Glass.make(); glass.frame = bounds; glass.autoresizingMask = [.width, .height]; addSubview(glass); glass.layer?.zPosition = -1   // as the panels (owner 2026-12-21); behind the level bar's layers
         icon.contentTintColor = .white
         icon.symbolConfiguration = .init(pointSize: 13, weight: .semibold)
         label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
@@ -4825,7 +4960,8 @@ final class VolumeBadge: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func show(_ v: Float, muted: Bool, in host: NSRect) {
+    /// `cap`: the most this video can play at (100% for a web stream, which can't be boosted): the bar is full there (owner 2026-12-21).
+    func show(_ v: Float, muted: Bool, cap: Float = Boost.maxVolume, in host: NSRect) {
         let pct = Int((v * 100).rounded())
         let symbol = ControlBar.speakerSymbol(v, muted: muted)
         if symbol != shownSymbol { shownSymbol = symbol; icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }      // the image only changes now and then
@@ -4833,14 +4969,14 @@ final class VolumeBadge: NSView {
         let w: CGFloat = 104, h: CGFloat = 44
         // top centre, centred on the speed badge's line (same corner radius and backing)
         // follows Settings › General › Messages appear, as the other messages do (a user, 2026-12-20)
-        let top = host.maxY - 12 - h, x: CGFloat, y: CGFloat      // along the top: 12 pt from the edge, as the info panel
+        let e = PlayerView.edge, top = host.maxY - e - h, x: CGFloat, y: CGFloat      // along the top: as far in as the traffic lights
         switch HUDPlace.choice {
         case .top: x = host.midX - w / 2; y = top
-        case .topLeft: x = 12; y = top
-        case .topRight: x = host.maxX - w - 12; y = top
+        case .topLeft: x = e; y = host.maxY - PlayerView.belowLights - h
+        case .topRight: x = host.maxX - w - e; y = top
         case .center: x = host.midX - w / 2; y = host.midY + 24 - (h - 32) / 2
-        case .bottomLeft: x = 16; y = 76
-        case .bottomRight: x = host.maxX - w - 16; y = 76
+        case .bottomLeft: x = e; y = 76
+        case .bottomRight: x = host.maxX - w - e; y = 76
         }
         frame = NSRect(x: x.rounded(), y: y.rounded(), width: w, height: h)
         // 12 pt side padding; the icon and figure share one row, the level bar sits 8 pt below it
@@ -4848,7 +4984,7 @@ final class VolumeBadge: NSView {
         label.frame = NSRect(x: 38, y: 20, width: w - 50, height: 16)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         levelTrack.frame = NSRect(x: 12, y: 9, width: w - 24, height: 3)
-        level.frame = NSRect(x: 12, y: 9, width: (w - 24) * CGFloat(muted ? 0 : min(v, Boost.maxVolume) / Boost.maxVolume), height: 3)
+        level.frame = NSRect(x: 12, y: 9, width: (w - 24) * CGFloat(muted ? 0 : min(v, cap) / max(cap, 0.01)), height: 3)
         level.backgroundColor = (v > 1 ? NSColor.systemOrange : NSColor.white).cgColor
         CATransaction.commit()
         alphaValue = 1
@@ -4884,50 +5020,61 @@ final class VolumeBadge: NSView {
 /// The two buttons of the Picture in Picture window, shown only while the pointer is over it: ✕ (top left) goes back to the
 /// window as it was, and the touch button (top right) switches gestures and the controls off or on. Everything else passes
 /// through to the player underneath.
+/// Picture in Picture's one extra control (owner 2026-12-21: the player as usual, on top, plus this): the touch button, shown on
+/// hover beside the window's own buttons, turns gestures and the hover controls off and on.
 final class PiPChrome: NSView {
-    var onClose: (() -> Void)?, onLock: (() -> Void)?
-    /// A disc exactly as big as its constraints: an image button's alignment insets come from its symbol, so the ✕ came out
-    /// 24×27 and the touch button 24×32 (a pill, lower down: owner's screenshot, 2026-12-16).
+    var onLock: (() -> Void)?
+    /// A disc exactly as big as its frame: an image button's alignment insets come from its symbol (24×32 before, owner 2026-12-16).
     final class Disc: NSButton { override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero } }
-    let closeButton = Disc(), lockButton = Disc()
-    private var lockTrail: NSLayoutConstraint!
-    /// How far the touch button sits from the right: 8, or left of a pinned info pill (owner 2026-12-20).
-    var lockInset: CGFloat = 8 { didSet { if lockInset != oldValue { lockTrail.constant = -lockInset } } }
+    let lockButton = Disc()
     private var hideWork: DispatchWorkItem?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        for (b, sel) in [(closeButton, #selector(closePressed)), (lockButton, #selector(lockPressed))] {
-            b.isBordered = false; b.target = self; b.action = sel; b.alphaValue = 0; b.imagePosition = .imageOnly; b.imageScaling = .scaleNone
-            b.wantsLayer = true; b.layer?.cornerRadius = 12
-            b.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(b)
-            NSLayoutConstraint.activate([b.widthAnchor.constraint(equalToConstant: 24), b.heightAnchor.constraint(equalToConstant: 24), b.topAnchor.constraint(equalTo: topAnchor, constant: 8)])
-        }
-        closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8).isActive = true
-        lockTrail = lockButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8); lockTrail.isActive = true
-        style(closeButton, "xmark", lit: false)
-        closeButton.setAccessibilityLabel(L("Exit Picture in Picture")); closeButton.toolTip = L("Exit Picture in Picture")
+        let b = lockButton
+        b.isBordered = false; b.target = self; b.action = #selector(lockPressed); b.alphaValue = 0; b.imagePosition = .imageOnly; b.imageScaling = .scaleNone
+        b.wantsLayer = true; b.layer?.cornerRadius = 12
+        // the same glass as the panels, behind the glyph (owner 2026-12-21: the black and white discs stood out)
+        let g = NSVisualEffectView(); Glass.style(g, radius: 12); g.frame = NSRect(x: 0, y: 0, width: 24, height: 24)
+        g.autoresizingMask = [.width, .height]; b.addSubview(g); g.layer?.zPosition = -1
+        addSubview(b)
         setLocked(false)
+        NotificationCenter.default.addObserver(forName: .windowButtonsFaded, object: nil, queue: .main) { [weak self] n in
+            guard let self, self.locked, !self.cornered, (n.object as? NSWindow) === self.window else { return }
+            self.cornered = true; self.needsLayout = true
+        }
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    /// White glyph on a dark disc; lit (gestures off) turns it round: dark glyph on a white disc.
+    /// 10 pt right of the zoom button, centred on the window's buttons; 8 pt in from the top left without them.
+    override func layout() {
+        super.layout()
+        if locked && cornered {   // the window's buttons hide while gestures are off, so once they have faded it takes their corner (owner 2026-12-21)
+            let top = window?.standardWindowButton(.zoomButton).map { z in bounds.maxY - (convert(z.convert(z.bounds, to: nil), from: nil).midY + 12) } ?? 4
+            lockButton.frame = NSRect(x: top.rounded(), y: bounds.maxY - top.rounded() - 24, width: 24, height: 24)   // as high as beside the buttons, as far in from the left
+        } else if let z = window?.standardWindowButton(.zoomButton), z.superview != nil {
+            let r = convert(z.convert(z.bounds, to: nil), from: nil)
+            lockButton.frame = NSRect(x: r.maxX + 8, y: (r.midY - 12).rounded(), width: 24, height: 24)
+        } else { lockButton.frame = NSRect(x: 8, y: bounds.maxY - 32, width: 24, height: 24) }
+    }
+
+    /// On glass like the panels: a white glyph, red while gestures are off (the one thing to notice).
     private func style(_ b: NSButton, _ symbol: String, lit: Bool) {
         b.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
-        b.contentTintColor = lit ? .black : .white
-        b.layer?.backgroundColor = (lit ? NSColor.white.withAlphaComponent(0.9) : NSColor.black.withAlphaComponent(0.55)).cgColor
+        b.contentTintColor = lit ? .systemRed : NSColor.white.withAlphaComponent(0.9)
+        b.layer?.backgroundColor = nil
     }
+    private var locked = false, cornered = false
     func setLocked(_ on: Bool) {
+        locked = on; if !on { cornered = false }; needsLayout = true
         let label = on ? L("Turn Gestures and Controls On") : L("Turn Gestures and Controls Off")
         style(lockButton, on ? "hand.raised.slash" : "hand.tap", lit: on)
         lockButton.setAccessibilityLabel(label); lockButton.toolTip = label
     }
-    @objc private func closePressed() { onClose?() }
     @objc private func lockPressed() { onLock?() }
 
-    // only the two buttons take clicks; the rest of the window is the player's
-    override func hitTest(_ p: NSPoint) -> NSView? { let v = super.hitTest(p); return v === closeButton || v === lockButton ? v : nil }
+    // only the button takes clicks; the rest of the window is the player's
+    override func hitTest(_ p: NSPoint) -> NSView? { let v = super.hitTest(p); return v === lockButton || v?.isDescendant(of: lockButton) == true ? lockButton : nil }   // its glass is a subview (owner 2026-12-21: clicks stopped)
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
@@ -4945,8 +5092,8 @@ final class PiPChrome: NSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: w)
     }
     private func fade(to a: CGFloat) {
-        guard closeButton.alphaValue != a else { return }
-        NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.12); closeButton.animator().alphaValue = a; lockButton.animator().alphaValue = a }
+        guard lockButton.alphaValue != a else { return }
+        NSAnimationContext.runAnimationGroup { $0.duration = Motion.d(0.12); lockButton.animator().alphaValue = a }
     }
 }
 
@@ -4975,3 +5122,5 @@ enum LastVolume {
         set { UserDefaults.standard.set(newValue, forKey: "volume") }
     }
 }
+
+extension Notification.Name { static let windowButtonsFaded = Notification.Name("FFWDWindowButtonsFaded") }
