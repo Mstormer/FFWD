@@ -106,11 +106,23 @@ final class MediaIndex {
         // them the playback renderer mis-orders B-frames right after a seek.
         let sortedPTS = order.map { pk[$0].pts }
         let delay = pk.indices.map { sortedPTS[$0] - pk[$0].pts }.max().map { max(0, $0) } ?? 0
-        let out = pk.indices.map { i in
+        var out = pk.indices.map { i in
             Sample(pts: pk[i].pts, dts: sortedPTS[i] - delay, dur: dur[i], offset: pk[i].offset, size: pk[i].size,
                    sync: pk[i].keyframe, droppable: pk[i].discardable)
         }
+        // A marked whole picture that isn't a clean start (later pictures may reach behind it) gives way to a clean one up to
+        // `reach` before it; without one near, the file's mark stands (issue 21).
+        var clean = Set<Int32>()
+        if mkv.nals != nil {
+            var last: Int64?
+            for i in out.indices where out[i].sync {
+                if mkv.start(ofPicture: Int(out[i].offset), Int(out[i].offset) + Int(out[i].size)) == .clean { last = out[i].pts; clean.insert(Int32(i)) }
+                else if let last, out[i].pts - last < Int64(Self.reach) * Int64(ts) { out[i].sync = false }
+            }
+            out[0].sync = true                         // so "none marked" isn't taken for "all whole pictures" below
+        }
         self.init(url: mkv.url, samples: out, timescale: ts, format: fmt, origin: origin, duration: duration)
+        if mkv.nals != nil { cleanStarts = clean }
     }
 
     init?(url: URL, samples out: [Sample], timescale ts: Int32, format fmt: CMVideoFormatDescription, origin: Int64? = nil, duration given: Double? = nil) {
@@ -256,6 +268,11 @@ final class MediaIndex {
         let end = i + 1 < byPTS.count ? seconds(Int(byPTS[i + 1])) : seconds(d) + frameDuration
         return seconds(d) + max(0, end - seconds(d)) * 0.5
     }
+
+    static let reach = 15.0
+    /// The checked starting points of an H.264 or HEVC Matroska table; nil where the marks weren't checked.
+    private var cleanStarts: Set<Int32>?
+    func startsClean(for d: Int) -> Bool { cleanStarts.map { $0.contains(Int32(gopStart(for: d))) } ?? true }
 
     /// Sync sample a decode must start from to reach `d` (steps back one GOP for open-GOP leading pictures).
     func gopStart(for d: Int) -> Int {

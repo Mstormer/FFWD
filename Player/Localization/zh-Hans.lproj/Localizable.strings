@@ -46,7 +46,7 @@
 "Add the extension to %@" = "将扩展添加到 %@";
 "Add to Firefox" = "添加到 Firefox";
 "Add to Playlist" = "添加到播放列表";
-"Add to the playlist" = "添加到播放列表";
+"Add to playlist" = "添加到播放列表";
 "Add-ons" = "附加组件";
 "Added %d videos to the playlist" = "已向播放列表添加 %d 个视频";
 "Added to the playlist" = "已添加到播放列表";
@@ -54,6 +54,7 @@
 "Added. %d downloads left today." = "已添加。今天还可下载 %d 个。";
 "Afrikaans" = "南非荷兰语";
 "AirPlay" = "AirPlay";
+"AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "AirPlay 使用的是 macOS 自带播放器：FFWD 自己播放的文件（MP4、MOV、M4V）会在控制条上显示 AirPlay 按钮，并在你要求时通过它在同一秒重新打开；播放列表中接下来的视频会继续留在 AirPlay 屏幕上，此时适用电视自己的音量；Matroska、AVI 以及 FFWD 自行解码的其他格式无法使用它（请使用 Mac 的“屏幕镜像”）。";
 "AirPlay…" = "隔空播放…";
 "Already in the playlist" = "已在播放列表中";
 "Always Start at the Last Position" = "始终从上次位置开始";
@@ -71,7 +72,6 @@
 "An Ogg page came out too large." = "有一个 Ogg 页面过大。";
 "An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down).File › Edit Audio… (%1$@) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file (up to +12 dB, down to Off). File › Export Audio As… (%2$@) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it." = "音频文件如有封面则会显示封面。将指针指向进度条时，会在该时刻附近显示波形来代替画面；⌥ 点按进度条（或“显示 › 波形进度条”）会把进度条本身绘制为文件的波形，并随播放逐步填满；带声音的视频也有同样的进度条。按住 ⌥ 并指向视频的进度条，会在那里显示波形来代替画面。在速度数字上左右拖移可更改速度；在字幕按钮上拖移可将字幕移低或移高（左右拖移）或更改其大小（上下拖移）。“文件 › 编辑音频…”（%1$@）会在录音机的编辑器中打开文件：可修剪、拆分、删除，并有一个音量滑块，可作用于所选部分、播放头所在的片段或整个文件（最高 +12 dB，最低为关闭）。“文件 › 导出音频为…”（%2$@）会将其存为 M4A、MP3、Ogg 或 WAV。两者都针对副本操作：文件本身绝不会被更改，覆盖保存也会被拒绝。超过两个声道的声音会在此混为立体声，高于 48 kHz 的采样率会被降到 48 kHz。";
 "Any language" = "任何语言";
-"Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen." = "在打开视频时适用。选择“并排”后，一次选取的多个文件会各自在独立的窗口中打开，并平铺在屏幕上。";
 "Applying the volume change…" = "正在应用音量更改…";
 "Arabic" = "阿拉伯语";
 "As macOS shows it (Default)" = "与 macOS 显示的一致（默认）";
@@ -215,6 +215,7 @@
 "Display size" = "显示尺寸";
 "Distance from the first subtitles" = "与第一个字幕的距离";
 "Distance:" = "距离：";
+"Do nothing" = "不执行任何操作";
 "Dolby Vision" = "Dolby Vision";
 "Don't Save" = "不存储";
 "Done" = "完成";
@@ -222,7 +223,10 @@
 "Done. FFWD now opens these." = "完成。FFWD 现在会打开这些文件。";
 "Done. The earlier apps are back." = "完成。之前的 App 已恢复。";
 "Double Size" = "两倍大小";
+"Double-click the picture:" = "双击画面：";
+"Double-click the top of the window" = "双击窗口顶部";
 "Double-click the video" = "双击视频";
+"Double-clicking the strip beside the window buttons does what title bars do on this Mac (System Settings › Desktop & Dock)." = "双击窗口按钮旁的顶部区域，效果与这台 Mac 上的标题栏相同（系统设置 › 桌面与程序坞）。";
 "Download web videos for smooth speeds above 2×" = "下载网络视频以获得 2× 以上的流畅速度";
 "Downloading…" = "正在下载…";
 "Downloads" = "下载";
@@ -281,7 +285,10 @@
 "File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "“文件 › 新建录音”(⇧⌘N) 可录制麦克风、Mac 的声音或某个 App 的声音，也可将两者录成各有音量的两条轨道。可修剪、分割，并存储为 M4A、MP3、Ogg 或 WAV。";
 "File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it." = "“文件 › 打开 URL…”（⌘U）可播放 http 或 https 地址，包括 HLS。安装 yt-dlp 后，YouTube 链接等页面也能以 HLS 流的方式播放；字幕按钮旁的画质按钮可限制分辨率。在 2× 以上时，FFWD 会在后台保存一份副本并切换到该副本；“设置 › 通用 › 网络视频”可设定副本的保留时长和可占用的空间（可选预设，或用“其他…”设为 1 到 1000 GB 的任意大小），还可列出副本、在访达中显示以及清除。如果服务器上的视频文件无法流式播放（它忽略字节范围，一些静态主机即如此），则会先下载并显示进度，然后从该副本播放；这种情况不需要 yt-dlp。";
 "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box." = "“文件 › 打开 URL…”会通过 macOS 自带的播放器播放 http 或 https 地址，包括 HLS 流（因此没有逐帧步进和预览）。如果已安装 yt-dlp（brew install yt-dlp），YouTube 链接等网页也能播放；首次使用时，FFWD 会告知你该地址将发送给你自己的 yt-dlp，再由它发送到网站。⌘V 可粘贴到“打开 URL”输入框中。";
+"File › Open in New Window… (⌥⌘O) always opens a new window, with several files as its playlist. Settings › General › Opening another video can do the same for everything you open, with the other videos still playing." = "“文件 › 在新窗口中打开…”（⌥⌘O）始终打开新窗口，多个文件会成为它的播放列表。“设置 › 通用 › 打开另一个视频时”可以对你打开的所有内容这样做，同时其他视频继续播放。";
 "File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles." = "“文件 › 视频存储为…”会将打开的视频存储到你选择的位置。“与原始相同”会将网络视频已存储的副本从缓存中移出（你自己的文件则会被拷贝），不做任何转换。“H.265 MP4，快速”使用 Mac 自带的硬件编码器进行转换。“H.265 MP4，最小”在已安装 HandBrake 命令行工具时使用它（“设置 › 附加组件”可用 Homebrew 安装；FFWD 绝不内置它）：x265 画质 22，不裁剪，拷贝第一条音轨。“更多选项”可设定画质、HandBrake 的速度和最大尺寸（2160p、1080p、720p、480p）。一个小窗口会显示进度、剩余时间和“取消”。两种转换都只保留一条音轨，不保留字幕。";
+"Files opened together become one playlist" = "一起打开的文件共用一个窗口和播放列表";
+"Files opened together play side by side" = "一起打开的文件并排显示，全部播放";
 "Finding the video…" = "正在查找视频…";
 "Finnish" = "芬兰语";
 "Fit, Fill and Stretch don't apply on AirPlay" = "适应、填充和拉伸不适用于 AirPlay";
@@ -362,6 +369,10 @@
 "It hasn't been saved. Delete moves it to the Trash." = "尚未存储。“删除”会将其移到废纸篓。";
 "Italian" = "意大利语";
 "Japanese" = "日语";
+"Jump To" = "跳到";
+"Jump to %g%%" = "跳到 %g%%";
+"Jump to a percentage" = "跳到百分比位置";
+"Jump to the Start" = "跳到开头";
 "Keep downloads:" = "下载保留时间：";
 "Keep only the selection (⌘T)" = "仅保留所选部分（⌘T）";
 "Keep the Separate Window on Top" = "让独立窗口保持在最前";
@@ -392,7 +403,7 @@
 "Loop Off" = "循环播放已关闭";
 "Loop On" = "循环播放已开启";
 "Loop end (B) must come after A" = "终点 (B) 必须在 A 之后";
-"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Pinned makes the player window small and keeps it above everything, with all its gestures and controls (point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "“循环”会重复播放视频；“A-B 循环”依次设置起点、终点，再清除；两者在进度条上都显示为红线。“已固定”会将播放器窗口缩小并保持在所有内容之上，所有手势和控制仍然可用（指向它会出现 ✕，点按即可将其放回，双击也一样；还有触控按钮，可关闭手势和控制，以免误触发）。AirPlay 使用的是 macOS 自带播放器：FFWD 自己播放的文件（MP4、MOV、M4V）会在控制条上显示 AirPlay 按钮，并在你要求时通过它在同一秒重新打开；播放列表中接下来的视频会继续留在 AirPlay 屏幕上，此时适用电视自己的音量；Matroska、AVI 以及 FFWD 自行解码的其他格式无法使用它（请使用 Mac 的“屏幕镜像”）。";
+"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar." = "“循环”会重复播放视频；“A-B 循环”依次设置起点、终点，再清除；两者在进度条上都显示为红线。";
 "Loop start (A) set at %@" = "起点 (A) 已设为 %@";
 "Loop, Pinned and AirPlay" = "循环、已固定和 AirPlay";
 "Looping %@" = "正在循环 %@";
@@ -432,6 +443,8 @@
 "New Audio Recording" = "新建录音";
 "New Preset" = "新建预设";
 "New audio recording" = "新建录音";
+"New window, keep playing" = "新窗口，其他视频继续播放";
+"New window, pause others" = "新窗口，暂停其他视频";
 "Next" = "下一个";
 "Next Aspect Ratio" = "下一个宽高比";
 "Next Audio Track" = "下一音轨";
@@ -486,6 +499,7 @@
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "关闭：放大时，双指仍可用于快进快退和调节音量。无论如何，点按并拖移都可移动画面。";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg 在此只能包含一个或两个声道；此录音有 %d 个声道。";
 "Onboarding" = "新手引导";
+"One window per file" = "每个文件一个窗口";
 "Online subtitles" = "在线字幕";
 "Online subtitles aren't available in this copy of FFWD." = "此 FFWD 副本不提供在线字幕。";
 "Online subtitles: %@" = "在线字幕：%@";
@@ -509,11 +523,11 @@
 "Open in FFWD" = "在 FFWD 中打开";
 "Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment." = "用 FFWD 打开（Firefox）：将正在播放的视频发送到这里，在那边暂停，FFWD 从同一时刻继续播放。";
 "Open in New Window" = "在新窗口中打开";
-"Open in a new window and pause the other" = "在新窗口中打开并暂停另一个";
+"Open in New Window…" = "在新窗口中打开…";
+"Open in new window…" = "在新窗口中打开…";
 "Open most recent" = "打开最近的";
 "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up." = "打开或拖入多个文件或一个文件夹，它们会在同一个窗口中播放。按 L 显示列表；按 Q 和 W 转到上一个和下一个视频。按 I 显示视频详情，按 ⇧I 让它保持显示。";
 "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. While the list shows, %1$@ %2$@ move through it and %3$@ %4$@ set the volume; while it's hidden, %5$@ %6$@ are volume and %7$@ %8$@ switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, switching shows only the name until you press Play. Every key here can be changed in Settings." = "打开或拖入多个视频或一个文件夹（包括其子文件夹），即可在同一个窗口中播放。显示列表时，%1$@ %2$@ 在列表中移动，%3$@ %4$@ 设定音量；列表隐藏时，%5$@ %6$@ 调节音量，%7$@ %8$@ 切换视频。播放时，列表会随控制一同淡出。一个视频结束后会开始下一个。暂停时，切换只显示名称，直到你按下播放。这里的每个按键都可以在“设置”中更改。";
-"Open side by side, all playing" = "并排打开，全部播放";
 "Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "在 FFWD 中打开 Flick 曾打开的常见视频和音频文件（%d 种）吗？macOS 会要求逐一确认每种类型。其他类型可在“设置”›“通用”中设定。";
 "Open with FFWD" = "用 FFWD 打开";
 "Open-Source Licenses" = "开源许可证";
@@ -553,10 +567,12 @@
 "Pin Info" = "固定信息";
 "Pin Playlist" = "固定播放列表";
 "Pin Window" = "固定窗口";
+"Pin Window (⌥P) keeps the player above every app, where it is and as big as it is, with all its gestures and controls. Any number of windows can be pinned at once, and each can still be moved and resized. The touch button beside the window buttons switches gestures and controls off, so nothing is set off by accident. Settings › General can move a pinned window to its last place instead." = "“固定窗口”（⌥P）让播放器保持在所有 App 之上，位置和大小不变，所有手势和控制仍然可用。可以同时固定任意数量的窗口，每个窗口仍可移动和调整大小。窗口按钮旁的触控按钮可关闭手势和控制，以免误触发。也可以在“设置 › 通用”中让固定的窗口移到上次的位置。";
 "Pin controls" = "固定控件";
 "Pin info" = "固定信息";
 "Pin playlist" = "固定播放列表";
 "Pin window" = "固定窗口";
+"Pin windows in the last pinned spot" = "将窗口固定在上次的位置";
 "Pinch in or spread out" = "双指张合";
 "Pinned" = "已固定";
 "Place:" = "位置：";
@@ -634,7 +650,7 @@
 "Repeat: All" = "重复：全部";
 "Repeat: Off" = "重复：关";
 "Repeat: One" = "重复：单个";
-"Replace the open video" = "替换打开的视频";
+"Replace current video" = "替换当前视频";
 "Reset Audio Delay" = "重置音频延迟";
 "Reset Sliders" = "重置滑块";
 "Reset Speed" = "重置速度";
@@ -932,6 +948,7 @@
 "Use FFWD" = "使用 FFWD";
 "Use FFWD for Checked" = "对勾选项使用 FFWD";
 "Use the TV's volume on AirPlay" = "使用 AirPlay 时请用电视的音量";
+"Uses the last pinned window's place and size, unless another window is pinned" = "使用上一个固定窗口的位置和大小，除非已有其他窗口固定";
 "Video" = "视频";
 "View" = "显示";
 "View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the pinned one), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is pinned. The Library comes back at launch if it was open when FFWD quit." = "“显示 › 资料库”（⌘L）会将存储的文件列表从播放器的左、右或底部边缘滑出，或显示在它自己的小窗口中（⋯ 按钮或“显示 › 资料库选项”可选择；再有一个按钮可将其移出和移回）。它在两次启动之间保持不变。可用 + 添加文件，也可拖入文件，或使用“添加当前视频”；可按名称搜索；可移除其中一项（Delete）或“全部清除”。右键点按列标题可选择显示的内容：名称、路径、种类、时长、上次位置、添加日期。双击或按回车键会在最前面的播放器窗口（或已固定的窗口）中取代当前视频播放该文件，是单独播放而非作为播放列表；选择“按顺序全部播放”时，其后的文件会按列表顺序逐个接着播放。对于播放到一半的文件，会询问是继续还是从头开始（勾选 \"始终如此\"，或在选项中选择，即可不再询问）。移动或重命名的文件会被重新找到；缺失的文件会显示为暗淡。“保持在最前”会让独立窗口保持在 FFWD 各窗口之上，视频已固定时还会保持在所有 App 之上。如果资料库在 FFWD 退出时是打开的，它会在启动时恢复。";
@@ -972,6 +989,7 @@
 "Window Aspect Ratio: Locked" = "窗口宽高比：已锁定";
 "Window size" = "窗口大小";
 "Window size (× the video)" = "窗口大小（视频的 × 倍）";
+"Windows" = "窗口";
 "Windows Media" = "Windows Media";
 "Working" = "正在处理…";
 "Yes" = "是";
@@ -997,4 +1015,5 @@
 "“%@” is already in that folder. Choose another name or folder." = "“%@”已在该文件夹中。请选择其他名称或文件夹。";
 "“%@” itself is unchanged. Without saving, the edits are lost." = "“%@”本身不会改变。不存储的话，编辑内容将丢失。";
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L 滑出一个你常回来看的视频和音频列表。用 + 或拖放添加文件，并按名称搜索。FFWD 会记住每个文件上次停下的位置。";
-"⌥P shrinks the player to a small window that stays above every app. Point at it for ✕ to return, or double-click it. ⌥A sends the video to an AirPlay screen." = "⌥P 将播放器缩成一个始终位于所有 App 之上的小窗口。将指针移到上面点按 ✕，或连按两下即可返回。⌥A 将视频发送到 AirPlay 屏幕。";
+"⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 到 ⌥9 跳到视频的 10% 到 90%，⌥0 跳到开头。可以在“设置”的快捷键页面改用其他按键。";
+"⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P 让播放器在原处保持在所有 App 之上。想固定多少个窗口都可以。⌥A 将视频发送到 AirPlay 屏幕。";

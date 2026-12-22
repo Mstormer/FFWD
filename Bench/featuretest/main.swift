@@ -293,7 +293,8 @@ func abLoopTest(_ wc: PlayerWindowController, _ what: String) {
 func pipTest(_ wc: PlayerWindowController, _ what: String) {
     let v = wc.view, w = wc.window!
     PlayerWindowController.pipPlace = { w, r in NSRect(origin: w.frame.origin, size: r.size) }
-    defer { PlayerWindowController.pipPlace = nil }
+    PinPlace.last = true
+    defer { PlayerWindowController.pipPlace = nil; PinPlace.last = false }
     guard v.backend != nil else { check(false, "\(what): opened"); return }
     if !v.isPlayingNow { v.remote(.play) }
     spin(0.8)

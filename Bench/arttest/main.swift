@@ -15,6 +15,15 @@ func art(_ u: URL, _ d: Double) -> CGImage? {
     Task.detached { out = await NowPlaying.artwork(u, duration: d); s.signal() }
     s.wait(); return out
 }
+// arttest save out-dir seconds file…: the picture for each file as a PNG
+if CommandLine.arguments[1] == "save" {
+    for p in CommandLine.arguments.dropFirst(4) {
+        let u = URL(fileURLWithPath: p), t0 = Date(), i = art(u, Double(CommandLine.arguments[3])!)
+        if let i { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[2] + "/" + u.lastPathComponent + ".png")) }
+        print("\(u.lastPathComponent): \(i.map { "\($0.width)×\($0.height)" } ?? "none") in \(String(format: "%.2f", Date().timeIntervalSince(t0))) s")
+    }
+    exit(0)
+}
 for u in a[0...1] {
     let i = art(u, 12); let c = i.map(centre)
     check(i != nil && c!.0 > 200 && c!.1 < 40 && c!.2 < 40, "\(u.lastPathComponent): the red cover (\(i.map { "\($0.width)×\($0.height)" } ?? "none"), centre \(c.map { "\($0)" } ?? "-"))")

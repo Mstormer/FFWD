@@ -139,8 +139,9 @@ final class GeneralPane: NSObject {
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
     private var checks: [NSButton] = []                      // one per row: which kinds the two top buttons act on
-    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSButton(), openPanel = NSButton(), autoplayCheck = NSButton(), resumeCheck = NSButton(), nextCheck = NSButton(), anotherPopup = NSPopUpButton(), panCheck = NSButton(), hudPopup = NSPopUpButton()
+    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSSwitch(), openPanel = NSSwitch(), autoplayCheck = NSSwitch(), resumeCheck = NSSwitch(), nextCheck = NSSwitch(), anotherPopup = NSPopUpButton(), panCheck = NSSwitch(), pinCheck = NSSwitch(), clickPopup = NSPopUpButton(), hudPopup = NSPopUpButton()
     private let checkAll = NSButton(), uncheckAll = NSButton()
+    private let anotherHint = NSTextField(labelWithString: "")
     private static let uncheckedKey = "defaultAppsUnchecked"  // first extension of each unchecked row; every row starts checked
     private var checkedTypes: [UTType] { zip(buttons, checks).filter { $1.state == .on }.flatMap { $0.0.group.types } }
     private var busy = false
@@ -187,7 +188,6 @@ final class GeneralPane: NSObject {
         status.preferredMaxLayoutWidth = S.width - 8; status.widthAnchor.constraint(equalToConstant: S.width - 8).isActive = true
         status.isHidden = true
 
-        autoCheck.setButtonType(.switch); autoCheck.title = L("Check for updates automatically")
         let (autoOn, feed) = MainActor.assumeIsolated { (Updater.automatic, Updater.configured) }
         autoCheck.state = autoOn ? .on : .off; autoCheck.isEnabled = feed
         autoCheck.target = self; autoCheck.action = #selector(autoChanged)
@@ -195,22 +195,18 @@ final class GeneralPane: NSObject {
             ? L("FFWD looks for a new version about once a day, never while a video plays or a recording runs, and asks before installing. FFWD › Check for Updates… looks now.")
             : L("This copy has no update feed set up. Get new versions from where you got FFWD.")
 
-        openPanel.setButtonType(.switch); openPanel.title = L("Open dialog at launch")
         openPanel.state = Launch.opensPanel ? .on : .off
         openPanel.target = self; openPanel.action = #selector(openPanelChanged)
 
-        autoplayCheck.setButtonType(.switch); autoplayCheck.title = L("Play videos when they open")
-        resumeCheck.setButtonType(.switch); resumeCheck.title = L("Resume where you left off")
-        nextCheck.setButtonType(.switch); nextCheck.title = L("Autoplay next video in folder")
-        panCheck.setButtonType(.switch); panCheck.title = L("Two fingers move a zoomed picture")
-        for c in [autoplayCheck, resumeCheck, nextCheck, panCheck] { c.target = self; c.action = #selector(videoPrefsChanged) }
+        clickPopup.addItems(withTitles: DoubleClick.allCases.map(\.title))
+        clickPopup.target = self; clickPopup.action = #selector(videoPrefsChanged)
+        for c in [autoplayCheck, resumeCheck, nextCheck, panCheck, pinCheck] { c.target = self; c.action = #selector(videoPrefsChanged) }
         hudPopup.addItems(withTitles: HUDPlace.allCases.map(\.title))
         hudPopup.target = self; hudPopup.action = #selector(videoPrefsChanged)
         anotherPopup.addItems(withTitles: OpenAnother.allCases.map(\.title))
         anotherPopup.target = self; anotherPopup.action = #selector(videoPrefsChanged)
         syncVideoPrefs()
 
-        webCheck.setButtonType(.switch); webCheck.title = L("Download web videos for smooth speeds above 2×")
         webCheck.target = self; webCheck.action = #selector(webChanged)
         keepPopup.addItems(withTitles: WebCache.keepChoices.map(WebCache.keepName)); keepPopup.target = self; keepPopup.action = #selector(webChanged)
         limitPopup.target = self; limitPopup.action = #selector(webChanged)      // its items: syncWeb (the presets, a size of the user's own, Other…)
@@ -230,25 +226,29 @@ final class GeneralPane: NSObject {
 
         let stack = S.page([
             .init(title: L("When FFWD opens"), card: S.card([
-                S.check(openPanel, hint: L("Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well."))])),
+                S.toggle(L("Open dialog at launch"), openPanel, hint: L("Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well."))])),
             .init(title: L("When a video opens"), card: S.card([
-                S.check(autoplayCheck, hint: L("Off: a video opens paused on its first picture. A playlist still plays on to its next video.")),
-                S.check(resumeCheck, hint: L("Off: a video starts from the beginning. FFWD still remembers where you stopped.")),
-                S.check(nextCheck, hint: L("When a video that isn't in a playlist ends, the next one in its folder plays.")),
-                S.check(panCheck, hint: L("Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.")),
-                S.option(L("Messages appear:"), control: hudPopup),
-                S.option(L("Opening another video:"), hint: L("Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen."), control: anotherPopup)])),
+                S.toggle(L("Play videos when they open"), autoplayCheck, hint: L("Off: a video opens paused on its first picture. A playlist still plays on to its next video.")),
+                S.toggle(L("Resume where you left off"), resumeCheck, hint: L("Off: a video starts from the beginning. FFWD still remembers where you stopped.")),
+                S.toggle(L("Autoplay next video in folder"), nextCheck, hint: L("When a video that isn't in a playlist ends, the next one in its folder plays.")),
+                S.toggle(L("Two fingers move a zoomed picture"), panCheck, hint: L("Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.")),
+                S.option(L("Messages appear:"), control: hudPopup)])),
+            .init(title: L("Windows"), card: S.card([
+                S.option(L("Opening another video:"), hint: Self.togetherHint(.newWindow), control: anotherPopup, hintLabel: anotherHint, orHint: Self.togetherHint(.together)),
+                S.option(L("Double-click the picture:"), control: clickPopup),
+                S.toggle(L("Pin windows in the last pinned spot"), pinCheck, hint: L("Uses the last pinned window's place and size, unless another window is pinned"))])),
             .init(title: L("Web videos"), card: S.card([
-                S.check(webCheck, hint: L("YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free.")),
+                S.toggle(L("Download web videos for smooth speeds above 2×"), webCheck, hint: L("YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free.")),
                 S.option(L("Keep downloads:"), control: keepPopup),
                 S.option(L("Up to:"), control: limitPopup),
                 S.row(S.ends([cacheUse], [videosButton, finder, clear]))])),
             // the status line sits under the card; hidden while empty
             .init(title: L("Open with FFWD"), card: S.card(kinds), note: S.inset(status)),
-            .init(title: L("Updates"), card: S.card([S.check(autoCheck, hint: upHint)])),
+            .init(title: L("Updates"), card: S.card([S.toggle(L("Check for updates automatically"), autoCheck, hint: upHint)])),
             .init(title: L("Your Settings"), card: S.card([S.row(S.spread([exportButton, importButton], []))]),
                   note: S.note(L("A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it."))),
         ])
+        anotherHint.stringValue = Self.togetherHint(OpenAnother.choice)
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -328,9 +328,9 @@ final class GeneralPane: NSObject {
         run(g.types, make: !DefaultApps.status(g).allFFWD)
     }
     @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
-    private func syncVideoPrefs() { autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off; nextCheck.state = OpenPrefs.nextInFolder ? .on : .off; anotherPopup.selectItem(at: OpenAnother.choice.rawValue); panCheck.state = ZoomPan.twoFingers ? .on : .off; hudPopup.selectItem(at: HUDPlace.allCases.firstIndex(of: HUDPlace.choice) ?? 0) }
+    private func syncVideoPrefs() { anotherHint.stringValue = Self.togetherHint(OpenAnother.choice); autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off; nextCheck.state = OpenPrefs.nextInFolder ? .on : .off; anotherPopup.selectItem(at: OpenAnother.allCases.firstIndex(of: OpenAnother.choice) ?? 0); clickPopup.selectItem(at: DoubleClick.choice.rawValue); pinCheck.state = PinPlace.last ? .on : .off; panCheck.state = ZoomPan.twoFingers ? .on : .off; hudPopup.selectItem(at: HUDPlace.allCases.firstIndex(of: HUDPlace.choice) ?? 0) }
     private var webObserver: NSObjectProtocol?
-    private let webCheck = NSButton(), keepPopup = NSPopUpButton(), limitPopup = NSPopUpButton(), videosButton = NSPopUpButton(), cacheUse = NSTextField(labelWithString: "")
+    private let webCheck = NSSwitch(), keepPopup = NSPopUpButton(), limitPopup = NSPopUpButton(), videosButton = NSPopUpButton(), cacheUse = NSTextField(labelWithString: "")
     private func syncWeb() {
         webCheck.state = WebCache.enabled ? .on : .off
         keepPopup.selectItem(at: WebCache.keepChoices.firstIndex(of: WebCache.keepDays) ?? 2)
@@ -388,7 +388,11 @@ final class GeneralPane: NSObject {
     }
     @objc private func clearCache() { WebCache.clear() }
     /// Every open player shows the change on its HUD (`PlayerView.hdrModeChanged`).
-    @objc private func videoPrefsChanged() { OpenPrefs.autoplay = autoplayCheck.state == .on; OpenPrefs.resume = resumeCheck.state == .on; OpenPrefs.nextInFolder = nextCheck.state == .on; OpenAnother.choice = OpenAnother(rawValue: anotherPopup.indexOfSelectedItem) ?? .newWindow; ZoomPan.twoFingers = panCheck.state == .on; let hp = HUDPlace.allCases[max(0, hudPopup.indexOfSelectedItem)]; if hp != HUDPlace.choice { HUDPlace.choice = hp; NotificationCenter.default.post(name: HUDPlace.changed, object: nil) } }
+    /// What becomes of several files opened together, under the choice that decides it.
+    private static func togetherHint(_ c: OpenAnother) -> String {
+        c == .together ? L("Files opened together play side by side") : L("Files opened together become one playlist")
+    }
+    @objc private func videoPrefsChanged() { OpenPrefs.autoplay = autoplayCheck.state == .on; OpenPrefs.resume = resumeCheck.state == .on; OpenPrefs.nextInFolder = nextCheck.state == .on; OpenAnother.choice = OpenAnother.allCases[max(0, anotherPopup.indexOfSelectedItem)]; anotherHint.stringValue = Self.togetherHint(OpenAnother.choice); DoubleClick.choice = DoubleClick(rawValue: clickPopup.indexOfSelectedItem) ?? .fullScreen; PinPlace.last = pinCheck.state == .on; ZoomPan.twoFingers = panCheck.state == .on; let hp = HUDPlace.allCases[max(0, hudPopup.indexOfSelectedItem)]; if hp != HUDPlace.choice { HUDPlace.choice = hp; NotificationCenter.default.post(name: HUDPlace.changed, object: nil) } }
     func setVideoPrefsForTest(autoplay: Bool, resume: Bool) { autoplayCheck.state = autoplay ? .on : .off; resumeCheck.state = resume ? .on : .off; videoPrefsChanged() }
     @objc private func exportSettings() { SettingsTransfer.export(from: view.window) }
     @objc private func importSettings() { SettingsTransfer.importFile(from: view.window) }

@@ -46,7 +46,7 @@
 "Add the extension to %@" = "Thêm tiện ích mở rộng vào %@";
 "Add to Firefox" = "Thêm vào Firefox";
 "Add to Playlist" = "Thêm vào danh sách phát";
-"Add to the playlist" = "Thêm vào danh sách phát";
+"Add to playlist" = "Thêm vào danh sách phát";
 "Add-ons" = "Tiện ích bổ sung";
 "Added %d videos to the playlist" = "Đã thêm %d video vào danh sách phát";
 "Added to the playlist" = "Đã thêm vào danh sách phát";
@@ -54,6 +54,7 @@
 "Added. %d downloads left today." = "Đã thêm. Hôm nay còn %d lượt tải.";
 "Afrikaans" = "Tiếng Afrikaans";
 "AirPlay" = "AirPlay";
+"AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "AirPlay là của trình phát riêng của macOS: một tệp mà FFWD tự phát (MP4, MOV, M4V) hiện nút AirPlay trên thanh và được mở lại qua đó ở cùng giây khi bạn yêu cầu; các video kế tiếp trong danh sách phát vẫn ở trên màn hình AirPlay, nơi âm lượng của chính TV được áp dụng; Matroska, AVI và các định dạng khác mà FFWD tự giải mã không thể dùng nó (hãy dùng Phản chiếu màn hình của máy Mac).";
 "AirPlay…" = "AirPlay…";
 "Already in the playlist" = "Đã có trong danh sách phát";
 "Always Start at the Last Position" = "Luôn bắt đầu từ vị trí cuối cùng";
@@ -71,7 +72,6 @@
 "An Ogg page came out too large." = "Một trang Ogg quá lớn.";
 "An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down).File › Edit Audio… (%1$@) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file (up to +12 dB, down to Off). File › Export Audio As… (%2$@) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it." = "Tệp âm thanh hiển thị ảnh bìa của nó nếu có. Trỏ vào thanh tua sẽ hiện dạng sóng quanh thời điểm đó thay cho hình ảnh, và ⌥-nhấp vào thanh tua (hoặc Xem › Thanh tua dạng sóng) sẽ vẽ chính thanh đó thành dạng sóng của tệp, được tô đầy khi phát; video có âm thanh cũng có thanh tương tự. Giữ ⌥ khi trỏ vào thanh tua của video sẽ hiện dạng sóng tại đó thay cho hình ảnh.  Kéo ngang trên con số tốc độ sẽ đổi tốc độ; kéo trên nút phụ đề sẽ dời phụ đề thấp hơn hoặc cao hơn (kéo ngang) hoặc đổi cỡ của chúng (kéo lên và xuống).Tệp › Chỉnh sửa âm thanh… (%1$@) mở tệp trong trình chỉnh sửa của máy ghi âm: cắt, tách, xóa, và một thanh trượt Âm lượng cho vùng chọn, đoạn dưới đầu phát hoặc toàn bộ tệp (tối đa +12 dB, thấp nhất là Tắt). Tệp › Xuất âm thanh thành… (%2$@) lưu thành M4A, MP3, Ogg hoặc WAV. Cả hai đều làm việc trên một bản sao: tệp gốc không bao giờ bị thay đổi, và việc lưu đè lên nó sẽ bị từ chối. Âm thanh có hơn hai kênh sẽ được trộn xuống âm thanh nổi ở đó, và tốc độ lấy mẫu trên 48 kHz sẽ được hạ xuống mức này.";
 "Any language" = "Bất kỳ ngôn ngữ nào";
-"Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen." = "Áp dụng khi một video đang mở. Với Cạnh nhau, nhiều tệp được chọn cùng lúc sẽ mở trong các cửa sổ riêng, xếp lát trên màn hình.";
 "Applying the volume change…" = "Đang áp dụng thay đổi âm lượng…";
 "Arabic" = "Tiếng Ả Rập";
 "As macOS shows it (Default)" = "Như macOS hiển thị (Mặc định)";
@@ -215,6 +215,7 @@
 "Display size" = "Kích thước hiển thị";
 "Distance from the first subtitles" = "Khoảng cách từ phụ đề đầu tiên";
 "Distance:" = "Khoảng cách:";
+"Do nothing" = "Không làm gì";
 "Dolby Vision" = "Dolby Vision";
 "Don't Save" = "Không lưu";
 "Done" = "Xong";
@@ -222,7 +223,10 @@
 "Done. FFWD now opens these." = "Xong. FFWD hiện sẽ mở các loại này.";
 "Done. The earlier apps are back." = "Xong. Các app trước đó đã được khôi phục.";
 "Double Size" = "Gấp đôi kích thước";
+"Double-click the picture:" = "Nhấp đúp vào hình:";
+"Double-click the top of the window" = "Nhấp đúp vào phần trên của cửa sổ";
 "Double-click the video" = "Nhấp đúp vào video";
+"Double-clicking the strip beside the window buttons does what title bars do on this Mac (System Settings › Desktop & Dock)." = "Nhấp đúp vào dải bên cạnh các nút cửa sổ sẽ làm như thanh tiêu đề trên máy Mac này (Cài đặt hệ thống › Màn hình nền & Dock).";
 "Download web videos for smooth speeds above 2×" = "Tải video web để có tốc độ mượt trên 2×";
 "Downloading…" = "Đang tải về…";
 "Downloads" = "Tải về";
@@ -281,7 +285,10 @@
 "File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "Tệp › Bản ghi âm mới (⇧⌘N) ghi micrô, âm thanh của máy Mac hoặc một app, hoặc cả hai thành hai rãnh với mức riêng cho từng rãnh. Cắt, tách và lưu thành M4A, MP3, Ogg hoặc WAV.";
 "File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it." = "Tệp › Mở URL… (⌘U) phát một địa chỉ http hoặc https, kể cả HLS. Khi đã cài yt-dlp, các trang như liên kết YouTube cũng phát được, dưới dạng luồng HLS; nút chất lượng bên cạnh nút phụ đề giới hạn độ phân giải. Trên 2×, FFWD lưu một bản sao ở nền và chuyển sang nó; Cài đặt › Chung › Video web đặt thời gian giữ các bản sao và dung lượng chúng được chiếm (một giá trị đặt sẵn, hoặc Khác… cho mọi cỡ từ 1 đến 1000 GB), liệt kê chúng, hiển thị trong Finder và xóa chúng. Một tệp video trên máy chủ không thể phát trực tuyến (bỏ qua dải byte, như một số máy chủ tĩnh) sẽ được tải xuống trước, có hiển thị tiến trình, và phát từ bản sao đó; không cần yt-dlp cho trường hợp này.";
 "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box." = "Tệp › Mở URL… phát một địa chỉ http hoặc https, kể cả luồng HLS, bằng trình phát riêng của macOS (nên không có bước từng khung hình hay xem trước). Một trang web như liên kết YouTube sẽ phát nếu đã cài yt-dlp (brew install yt-dlp); lần đầu, FFWD cho bạn biết địa chỉ được gửi tới yt-dlp của bạn và từ đó tới trang web. ⌘V dán vào ô Mở URL.";
+"File › Open in New Window… (⌥⌘O) always opens a new window, with several files as its playlist. Settings › General › Opening another video can do the same for everything you open, with the other videos still playing." = "Tệp › Mở trong cửa sổ mới… (⌥⌘O) luôn mở một cửa sổ mới, với nhiều tệp làm danh sách phát. Cài đặt › Chung › Khi mở video khác có thể làm vậy với mọi thứ bạn mở, trong khi các video khác vẫn phát.";
 "File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles." = "Tệp › Lưu video thành… lưu video đang mở vào nơi bạn chọn. Giống bản gốc di chuyển bản sao đã lưu của video web ra khỏi bộ nhớ đệm (tệp của riêng bạn sẽ được sao chép), không chuyển đổi. H.265 MP4, nhanh chuyển đổi bằng bộ mã hóa phần cứng của máy Mac. H.265 MP4, nhỏ nhất dùng công cụ dòng lệnh của HandBrake khi đã được cài (Cài đặt › Tiện ích bổ sung cài nó bằng Homebrew; FFWD không bao giờ đóng gói kèm): x265 ở chất lượng 22, không cắt xén, rãnh âm thanh đầu tiên được sao chép. Thêm tùy chọn đặt chất lượng, tốc độ của HandBrake và kích thước tối đa (2160p, 1080p, 720p, 480p). Một cửa sổ nhỏ hiển thị tiến trình, thời gian còn lại và Hủy. Cả hai cách chuyển đổi đều giữ một rãnh âm thanh và không có phụ đề.";
+"Files opened together become one playlist" = "Các tệp mở cùng lúc dùng chung một cửa sổ và danh sách phát";
+"Files opened together play side by side" = "Các tệp mở cùng lúc được xếp cạnh nhau và đều phát";
 "Finding the video…" = "Đang tìm video…";
 "Finnish" = "Tiếng Phần Lan";
 "Fit, Fill and Stretch don't apply on AirPlay" = "Vừa khít, Lấp đầy và Kéo giãn không áp dụng trên AirPlay";
@@ -362,6 +369,10 @@
 "It hasn't been saved. Delete moves it to the Trash." = "Chưa được lưu. Xóa sẽ chuyển nó vào Thùng rác.";
 "Italian" = "Tiếng Ý";
 "Japanese" = "Tiếng Nhật";
+"Jump To" = "Nhảy đến";
+"Jump to %g%%" = "Nhảy đến %g%%";
+"Jump to a percentage" = "Nhảy đến phần trăm";
+"Jump to the Start" = "Nhảy về đầu";
 "Keep downloads:" = "Giữ các bản tải về:";
 "Keep only the selection (⌘T)" = "Chỉ giữ vùng chọn (⌘T)";
 "Keep the Separate Window on Top" = "Giữ cửa sổ riêng luôn ở trên cùng";
@@ -392,7 +403,7 @@
 "Loop Off" = "Tắt lặp";
 "Loop On" = "Bật lặp";
 "Loop end (B) must come after A" = "Điểm kết thúc vòng lặp (B) phải sau A";
-"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Pinned makes the player window small and keeps it above everything, with all its gestures and controls (point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "Lặp sẽ phát lại video; Lặp A-B đặt một điểm đầu, rồi một điểm cuối, rồi xóa; cả hai hiện thành các đường đỏ trên thanh tua. Đã ghim làm cửa sổ trình phát nhỏ lại và giữ nó phía trên mọi thứ, với đầy đủ cử chỉ và điều khiển (trỏ vào nó để thấy ✕, nút này đưa nó trở lại, cũng như nhấp đúp, và nút cảm ứng, nút này tắt cử chỉ và điều khiển để không có gì bị kích hoạt nhầm). AirPlay là của trình phát riêng của macOS: một tệp mà FFWD tự phát (MP4, MOV, M4V) hiện nút AirPlay trên thanh và được mở lại qua đó ở cùng giây khi bạn yêu cầu; các video kế tiếp trong danh sách phát vẫn ở trên màn hình AirPlay, nơi âm lượng của chính TV được áp dụng; Matroska, AVI và các định dạng khác mà FFWD tự giải mã không thể dùng nó (hãy dùng Phản chiếu màn hình của máy Mac).";
+"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar." = "Lặp sẽ phát lại video; Lặp A-B đặt một điểm đầu, rồi một điểm cuối, rồi xóa; cả hai hiện thành các đường đỏ trên thanh tua.";
 "Loop start (A) set at %@" = "Điểm bắt đầu vòng lặp (A) đặt tại %@";
 "Loop, Pinned and AirPlay" = "Lặp, Đã ghim và AirPlay";
 "Looping %@" = "Đang lặp %@";
@@ -432,6 +443,8 @@
 "New Audio Recording" = "Bản ghi âm mới";
 "New Preset" = "Giá trị đặt sẵn mới";
 "New audio recording" = "Bản ghi âm mới";
+"New window, keep playing" = "Cửa sổ mới, video khác vẫn phát";
+"New window, pause others" = "Cửa sổ mới, tạm dừng video khác";
 "Next" = "Kế tiếp";
 "Next Aspect Ratio" = "Tỷ lệ khung hình kế tiếp";
 "Next Audio Track" = "Rãnh âm thanh kế tiếp";
@@ -486,6 +499,7 @@
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Tắt: hai ngón tay vẫn tua và đổi âm lượng khi đã phóng to. Nhấp và kéo di chuyển hình theo cả hai cách.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg ở đây chỉ chứa được một hoặc hai kênh; bản ghi này có %d.";
 "Onboarding" = "Giới thiệu";
+"One window per file" = "Mỗi tệp một cửa sổ";
 "Online subtitles" = "Phụ đề trực tuyến";
 "Online subtitles aren't available in this copy of FFWD." = "Phụ đề trực tuyến không khả dụng trong bản FFWD này.";
 "Online subtitles: %@" = "Phụ đề trực tuyến: %@";
@@ -509,11 +523,11 @@
 "Open in FFWD" = "Mở trong FFWD";
 "Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment." = "Mở trong FFWD cho Firefox: gửi video đang phát sang đây, tạm dừng nó ở đó, và FFWD tiếp tục từ cùng thời điểm.";
 "Open in New Window" = "Mở trong cửa sổ mới";
-"Open in a new window and pause the other" = "Mở trong cửa sổ mới và tạm dừng cửa sổ kia";
+"Open in New Window…" = "Mở trong cửa sổ mới…";
+"Open in new window…" = "Mở trong cửa sổ mới…";
 "Open most recent" = "Mở video gần đây nhất";
 "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up." = "Mở hoặc thả nhiều tệp hay một thư mục và chúng sẽ phát trong một cửa sổ. L hiện danh sách; Q và W chuyển đến video trước và kế tiếp. I hiện thông tin chi tiết về video, và ⇧I giữ chúng hiển thị.";
 "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. While the list shows, %1$@ %2$@ move through it and %3$@ %4$@ set the volume; while it's hidden, %5$@ %6$@ are volume and %7$@ %8$@ switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, switching shows only the name until you press Play. Every key here can be changed in Settings." = "Mở hoặc thả nhiều video, hoặc một thư mục (được tìm cùng các thư mục con), để phát chúng trong một cửa sổ. Khi danh sách hiện, %1$@ %2$@ di chuyển trong danh sách và %3$@ %4$@ đặt âm lượng; khi danh sách ẩn, %5$@ %6$@ là âm lượng và %7$@ %8$@ chuyển video. Khi đang phát, danh sách mờ đi cùng các điều khiển. Video kế tiếp bắt đầu khi video hiện tại kết thúc. Khi tạm dừng, việc chuyển chỉ hiện tên cho đến khi bạn nhấn Phát. Mọi phím ở đây đều có thể đổi trong Cài đặt.";
-"Open side by side, all playing" = "Mở cạnh nhau, tất cả đều phát";
 "Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "Mở các tệp video và âm thanh phổ biến mà Flick đã mở (%d loại) trong FFWD? macOS yêu cầu bạn xác nhận từng loại. Các loại khác có thể đặt trong Cài đặt › Chung.";
 "Open with FFWD" = "Mở bằng FFWD";
 "Open-Source Licenses" = "Giấy phép mã nguồn mở";
@@ -553,10 +567,12 @@
 "Pin Info" = "Ghim thông tin";
 "Pin Playlist" = "Ghim danh sách phát";
 "Pin Window" = "Ghim cửa sổ";
+"Pin Window (⌥P) keeps the player above every app, where it is and as big as it is, with all its gestures and controls. Any number of windows can be pinned at once, and each can still be moved and resized. The touch button beside the window buttons switches gestures and controls off, so nothing is set off by accident. Settings › General can move a pinned window to its last place instead." = "Ghim cửa sổ (⌥P) giữ trình phát phía trên mọi ứng dụng, nguyên vị trí và kích thước, với đầy đủ cử chỉ và điều khiển. Có thể ghim bao nhiêu cửa sổ cùng lúc cũng được, và vẫn di chuyển hay đổi kích thước từng cửa sổ được. Nút cảm ứng bên cạnh các nút cửa sổ tắt cử chỉ và điều khiển để không có gì bị kích hoạt nhầm. Cài đặt › Chung có thể đưa cửa sổ đã ghim về vị trí gần nhất.";
 "Pin controls" = "Ghim điều khiển";
 "Pin info" = "Ghim thông tin";
 "Pin playlist" = "Ghim danh sách phát";
 "Pin window" = "Ghim cửa sổ";
+"Pin windows in the last pinned spot" = "Ghim cửa sổ ở vị trí ghim gần nhất";
 "Pinch in or spread out" = "Chụm vào hoặc mở rộng ra";
 "Pinned" = "Đã ghim";
 "Place:" = "Vị trí:";
@@ -634,7 +650,7 @@
 "Repeat: All" = "Lặp lại: tất cả";
 "Repeat: Off" = "Lặp lại: tắt";
 "Repeat: One" = "Lặp lại: một";
-"Replace the open video" = "Thay thế video đang mở";
+"Replace current video" = "Thay thế video hiện tại";
 "Reset Audio Delay" = "Đặt lại độ trễ âm thanh";
 "Reset Sliders" = "Đặt lại các thanh trượt";
 "Reset Speed" = "Đặt lại tốc độ";
@@ -932,6 +948,7 @@
 "Use FFWD" = "Dùng FFWD";
 "Use FFWD for Checked" = "Dùng FFWD cho mục đã chọn";
 "Use the TV's volume on AirPlay" = "Dùng âm lượng của TV trên AirPlay";
+"Uses the last pinned window's place and size, unless another window is pinned" = "Dùng vị trí và kích thước của cửa sổ được ghim gần nhất, trừ khi đang có cửa sổ khác được ghim";
 "Video" = "Video";
 "View" = "Xem";
 "View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the pinned one), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is pinned. The Library comes back at launch if it was open when FFWD quit." = "Xem › Thư viện (⌘L) trượt một danh sách tệp đã lưu ra từ cạnh trái, phải hoặc dưới của trình phát, hoặc hiện nó trong một cửa sổ nhỏ riêng (nút ⋯ hoặc Xem › Tùy chọn thư viện để chọn; một nút nữa di chuyển nó ra và vào). Nó được giữ lại giữa các lần khởi chạy. Thêm tệp bằng +, bằng cách thả vào, hoặc bằng Thêm video hiện tại; tìm theo tên; xóa một mục (Delete) hoặc Xóa tất cả. Nhấp chuột phải vào tiêu đề cột để chọn nội dung hiển thị: Tên, Đường dẫn, Loại, Thời lượng, Vị trí cuối cùng, Ngày thêm. Nhấp đúp hoặc Return phát tệp thay cho video trong cửa sổ trình phát ở phía trước (hoặc cửa sổ đã ghim), phát riêng chứ không theo danh sách phát; với Phát tất cả theo thứ tự, các tệp sau nó, theo thứ tự liệt kê, sẽ phát lần lượt. Một tệp đang xem dở sẽ hỏi bạn muốn tiếp tục hay bắt đầu từ đầu (đánh dấu \"Luôn làm vậy\", hoặc chọn trong các tùy chọn, để ngừng hỏi). Tệp đã di chuyển hoặc đổi tên sẽ được tìm lại; tệp bị mất sẽ bị làm mờ. Giữ trên cùng giữ cửa sổ riêng phía trên các cửa sổ của FFWD, và phía trên mọi app khi một video được ghim. Thư viện sẽ trở lại khi khởi chạy nếu nó đang mở lúc FFWD thoát.";
@@ -972,6 +989,7 @@
 "Window Aspect Ratio: Locked" = "Tỷ lệ khung hình cửa sổ: Đã khóa";
 "Window size" = "Kích thước cửa sổ";
 "Window size (× the video)" = "Kích thước cửa sổ (× video)";
+"Windows" = "Cửa sổ";
 "Windows Media" = "Windows Media";
 "Working" = "Đang xử lý";
 "Yes" = "Có";
@@ -997,4 +1015,5 @@
 "“%@” is already in that folder. Choose another name or folder." = "“%@” đã có trong thư mục đó. Hãy chọn tên hoặc thư mục khác.";
 "“%@” itself is unchanged. Without saving, the edits are lost." = "Bản thân “%@” không thay đổi. Nếu không lưu, các chỉnh sửa sẽ mất.";
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L trượt ra một danh sách các video và âm thanh bạn hay quay lại. Thêm tệp bằng + hoặc bằng cách thả vào, và tìm theo tên. FFWD nhớ nơi bạn đã dừng ở từng tệp.";
-"⌥P shrinks the player to a small window that stays above every app. Point at it for ✕ to return, or double-click it. ⌥A sends the video to an AirPlay screen." = "⌥P thu nhỏ trình phát thành một cửa sổ nhỏ luôn nằm trên mọi app. Trỏ vào nó để thấy ✕ quay lại, hoặc nhấp đúp vào nó. ⌥A gửi video đến màn hình AirPlay.";
+"⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 đến ⌥9 nhảy đến 10 đến 90 phần trăm của video, và ⌥0 về đầu. Cài đặt › Phím tắt có thể gán chúng cho phím khác.";
+"⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P giữ trình phát phía trên mọi ứng dụng, ngay tại chỗ. Ghim bao nhiêu cửa sổ tùy thích. ⌥A gửi video đến màn hình AirPlay.";

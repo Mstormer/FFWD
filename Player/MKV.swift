@@ -61,7 +61,7 @@ final class MKVFile {
 
     let url: URL
     private(set) var tracks: [Track] = []
-    typealias Packets = MappedTable<Packet>
+    typealias Packets = PacketTable
     private(set) var packets: [Int: Packets] = [:]   // by track number
     /// Per-track totals that outlive the packet tables (the info panel's bitrate and frame rate).
     struct Totals { var count = 0; var bytes = 0; var first: Packet? }
@@ -305,7 +305,7 @@ final class MKVFile {
     /// Per-track totals, file order, and a duration from the video when Info states none.
     private func finish() {
         for (k, a) in packets {
-            a.sort { $0.offset < $1.offset }
+            a.sortByOffset()                                 // file order normally is offset order
             totals[k] = Totals(count: a.count, bytes: a.reduce(0) { $0 + Int($1.size) }, first: a.first)
         }
         if duration <= 0, let v = video, let last = packets[v.number]?.max(by: { $0.pts < $1.pts }) {
@@ -414,6 +414,7 @@ final class MKVFile {
     /// block headers (one per frame of a remux), so the range is cut at cluster starts into parts read at once
     /// and joined in file order: the same table a read from the front gives.
     private func scan(_ from: Int, _ to: Int) {
+        _ = nals                                             // made here, before the parts are read at once
         // on a network share (a user's NAS over SMB, 2026-12-20: MKV froze, MP4 fine) 48 reads at once thrash the share and
         // starve the player's own reads: one part, front to back, which SMB reads ahead well
         let parts = MKVFile.onNetwork(url) ? 1 : min(48, max(1, (to - from) / (16 << 20)))
@@ -431,8 +432,7 @@ final class MKVFile {
         }
         DispatchQueue.concurrentPerform(iterations: sinks.count) { i in scanPart(cuts[i], cuts[i + 1], sinks[i]) }
         for (n, dst) in packets {
-            dst.reserve(dst.count + sinks.reduce(0) { $0 + ($1.tables[n]?.count ?? 0) })
-            for s in sinks { if let src = s.tables[n] { dst.append(contentsOf: src) } }
+            for s in sinks { if let src = s.tables.removeValue(forKey: n) { dst.append(contentsOf: src) } }   // each part freed once joined
         }
         // Chapters stored among the clusters with no SeekHead entry (the old read from the front found them too)
         if chapters.isEmpty, let r = sinks.lazy.compactMap(\.chaptersAt).first {
@@ -540,6 +540,8 @@ final class MKVFile {
         let end = start + n
         let lacing = (flags >> 1) & 3
         if lacing == 0 {
+            // some muxers mark pictures that aren't whole ones (issue 21): decoding from there smears until the next real keyframe
+            let key = key && !(Int(tn) == nals?.track && self.start(ofPicture: o, end) == .notWhole)
             table.append(Packet(pts: pts, offset: Int64(o), size: Int32(end - o), keyframe: key, discardable: disc, duration: Int32(clamping: max(0, duration))))
             return
         }
@@ -578,6 +580,67 @@ final class MKVFile {
             table.append(Packet(pts: pts &+ Int64(i) &* step, offset: Int64(o), size: Int32(s), keyframe: key, discardable: disc, duration: Int32(clamping: step)))
             o += s
         }
+    }
+
+    /// What a video frame marked as a keyframe really is: one a decoder can start from, a whole picture that later ones may
+    /// still reach behind, or no whole picture at all.
+    enum Start { case clean, whole, notWhole }
+    /// The H.264 or HEVC video track, and the bytes in its NAL unit lengths.
+    private(set) lazy var nals: (track: Int, hevc: Bool, len: Int)? = {
+        guard let v = video, !v.encoded, let p = v.codecPrivate.map([UInt8].init) else { return nil }
+        if v.codecID == "V_MPEG4/ISO/AVC", p.count > 6, p[0] == 1 { return (v.number, false, Int(p[4] & 3) + 1) }
+        if v.codecID == "V_MPEGH/ISO/HEVC", p.count > 22, p[0] == 1 { return (v.number, true, Int(p[21] & 3) + 1) }
+        return nil
+    }()
+    /// Read from the frame's first bytes, on the page its block header was just read from. Anything unreadable counts as clean:
+    /// the file's own mark stands.
+    func start(ofPicture from: Int, _ to: Int) -> Start {
+        guard let nals else { return .clean }
+        var o = from
+        while o + nals.len + 2 < to {
+            var n = 0
+            for k in 0..<nals.len { n = n << 8 | Int(base[o + k]) }
+            o += nals.len
+            guard n > 0, n <= to - o else { return .clean }
+            let end = o + n
+            if nals.hevc {
+                let type = (base[o] >> 1) & 0x3f
+                if (16...23).contains(type) { return .clean }
+                if type < 16 { return .whole }                   // a marked picture of another kind: only trusted when nothing better is near
+            } else {
+                switch base[o] & 0x1f {
+                case 5: return .clean
+                case 6:                                          // supplemental information: a recovery point makes it a place to start
+                    var p = o + 1
+                    while p + 1 < end, base[p] != 0x80 {
+                        var type = 0, size = 0
+                        while p < end, base[p] == 0xff { type += 255; p += 1 }
+                        guard p < end else { break }
+                        type += Int(base[p]); p += 1
+                        while p < end, base[p] == 0xff { size += 255; p += 1 }
+                        guard p < end else { break }
+                        size += Int(base[p]); p += 1
+                        if type == 6 { return .clean }
+                        p += size
+                    }
+                case 1, 2:
+                    var bit = (o + 1) * 8
+                    func ue() -> Int? {                          // Exp-Golomb
+                        var zeros = 0
+                        while bit < end * 8, base[bit / 8] >> UInt8(7 - bit % 8) & 1 == 0 { zeros += 1; bit += 1 }
+                        guard zeros < 32, bit + zeros < end * 8 else { return nil }
+                        var v = 0
+                        for _ in 0...zeros { v = v << 1 | Int(base[bit / 8] >> UInt8(7 - bit % 8) & 1); bit += 1 }
+                        return v - 1
+                    }
+                    guard ue() != nil, let slice = ue() else { return .clean }
+                    return [2, 4].contains(slice % 5) ? .whole : .notWhole
+                default: break
+                }
+            }
+            o = end
+        }
+        return .clean
     }
 
     /// A stretch that starts mid-file: video before its first keyframe belongs to a picture group whose start isn't in it.
@@ -653,15 +716,23 @@ final class MKVLazy {
         let t = origin &+ Self.units(h, s)
         var lo = 0, hi = h.cues.count
         while lo < hi { let m = (lo + hi) / 2; if h.cues[m].time <= t { lo = m + 1 } else { hi = m } }
-        let k = lo - 1                                       // last cue at or before t (-1: none)
-        let from = k >= 1 ? h.cues[k - 1].cluster : h.firstCluster
-        let to = Self.end(h, after: from, at: t &+ Self.units(h, span))
-        guard from >= h.firstCluster, from < to, h.isCluster(from), !stop.value else { return nil }
-        let w = MKVFile(stretch: h, from: from, to: to, stop: stop)
-        let atStart = from == h.firstCluster
-        if !atStart { w.dropVideoBeforeKeyframe() }
-        guard let i = MediaIndex(mkv: w, origin: origin, duration: duration) else { return nil }
-        return Stretch(mkv: w, index: i, atStart: atStart, atEnd: to >= h.segEnd)
+        var k = lo - 1                                       // last cue at or before t (-1: none)
+        while true {
+            let from = k >= 1 ? h.cues[k - 1].cluster : h.firstCluster
+            let to = Self.end(h, after: from, at: t &+ Self.units(h, span))
+            guard from >= h.firstCluster, from < to, h.isCluster(from), !stop.value else { return nil }
+            let w = MKVFile(stretch: h, from: from, to: to, stop: stop)
+            let atStart = from == h.firstCluster
+            if !atStart { w.dropVideoBeforeKeyframe() }
+            guard let i = MediaIndex(mkv: w, origin: origin, duration: duration) else { return nil }
+            // the seek index can point at pictures no decoder can start from (issue 21): begin earlier, up to `reach` before
+            if !atStart, !i.startsClean(for: i.frame(at: s)), h.cues[k - 1].time > t &- Self.units(h, MediaIndex.reach) {
+                let far = t &- Self.units(h, h.cues[k - 1].time > t &- Self.units(h, 4) ? 6 : MediaIndex.reach + 1)
+                while k > 0, h.cues[k - 1].time > far { k -= 1; if k == 0 { break } }
+                continue
+            }
+            return Stretch(mkv: w, index: i, atStart: atStart, atEnd: to >= h.segEnd)
+        }
     }
 
     /// The whole table, read in the background (utility priority, so playing reads go first); nil once stopped.
@@ -710,10 +781,9 @@ final class MappedTable<Element: BitwiseCopyable>: RandomAccessCollection {
         count += t.count
     }
 
-    func sort(by less: (Element, Element) -> Bool) {
-        guard let base, count > 1 else { return }
-        var b = UnsafeMutableBufferPointer(start: base, count: count)
-        if zip(b, b.dropFirst()).contains(where: { less($1, $0) }) { b.sort(by: less) }   // file order normally is offset order
+    func removeAll() {
+        if let base { munmap(base, capacity * MemoryLayout<Element>.stride) }
+        base = nil; capacity = 0; count = 0
     }
 
     /// Room for `n` in all, made once (joining parts would otherwise double it on the way).
@@ -735,7 +805,85 @@ final class MappedTable<Element: BitwiseCopyable>: RandomAccessCollection {
     }
 }
 
-extension MappedTable where Element == MKVFile.Packet {
+/// A track's packets, in file order, at about 8.6 bytes each instead of 32. A TrueHD track has 1,200 packets a second: 7.7 million
+/// in a two-hour film, 240 MB as plain values (a user's report, 2026-12-22: "2-3x more memory than Movist Pro"). Packets are kept
+/// 64 to a group: the group holds the first one's time and offset, the others only their distance from it. A group whose packets
+/// don't fit that (large video frames, times far apart, uneven durations) is kept whole in `wide`. Filled once, then read-only.
+final class PacketTable: RandomAccessCollection {
+    private struct Group {
+        var pts: Int64, offset: Int64
+        var keys: UInt64, discards: UInt64          // one bit a packet
+        var duration: Int32
+        var at: Int32                               // its place, in groups, in `small` (or in `wide`: -1 - place)
+    }
+    private struct Small { var offset: UInt32; var pts: Int16; var size: UInt16 }
+    private static let n = 64
+    private let groups = MappedTable<Group>()
+    private let small = MappedTable<Small>()
+    private let wide = MappedTable<MKVFile.Packet>()
+    private var tail: [MKVFile.Packet] = []         // the last, unfinished group
+    var count: Int { groups.count * Self.n + tail.count }
+    var startIndex: Int { 0 }
+    var endIndex: Int { count }
+
+    init() {}
+
+    subscript(i: Int) -> MKVFile.Packet {
+        precondition(i >= 0 && i < count)
+        let k = i / Self.n, r = i % Self.n
+        guard k < groups.count else { return tail[r] }
+        let g = groups[k]
+        guard g.at >= 0 else { return wide[Int(-1 - g.at) * Self.n + r] }
+        let e = small[Int(g.at) * Self.n + r]
+        return MKVFile.Packet(pts: g.pts + Int64(e.pts), offset: g.offset + Int64(e.offset), size: Int32(e.size),
+                              keyframe: g.keys >> UInt64(r) & 1 == 1, discardable: g.discards >> UInt64(r) & 1 == 1, duration: g.duration)
+    }
+
+    func append(_ p: MKVFile.Packet) {
+        if tail.isEmpty { tail.reserveCapacity(Self.n) }
+        tail.append(p)
+        if tail.count == Self.n { close() }
+    }
+
+    func append(contentsOf t: PacketTable) { for p in t { append(p) } }
+
+    /// Bytes this table holds in memory.
+    var bytes: Int { groups.bytes + small.bytes + wide.bytes + tail.capacity * MemoryLayout<MKVFile.Packet>.stride }
+
+    func sortByOffset() {
+        var last = Int64.min, sorted = true
+        for p in self { if p.offset < last { sorted = false; break }; last = p.offset }
+        guard !sorted else { return }
+        let all = Array(self).sorted { $0.offset < $1.offset }
+        groups.removeAll(); small.removeAll(); wide.removeAll(); tail = []
+        for p in all { append(p) }
+    }
+
+    private func close() {
+        let f = tail[0]
+        var g = Group(pts: f.pts, offset: f.offset, keys: 0, discards: 0, duration: f.duration, at: 0)
+        // the numbers come from the file: a damaged one may hold any time, so the subtractions wrap or report overflow
+        let fits = tail.allSatisfy { p in
+            let d = p.pts.subtractingReportingOverflow(f.pts), o = p.offset - f.offset
+            return !d.overflow && Int16(exactly: d.partialValue) != nil && UInt32(exactly: o) != nil && UInt16(exactly: p.size) != nil && p.duration == f.duration
+        }
+        if fits {
+            g.at = Int32(small.count / Self.n)
+            for (r, p) in tail.enumerated() {
+                small.append(Small(offset: UInt32(p.offset - f.offset), pts: Int16(p.pts - f.pts), size: UInt16(p.size)))
+                if p.keyframe { g.keys |= 1 << UInt64(r) }
+                if p.discardable { g.discards |= 1 << UInt64(r) }
+            }
+        } else {
+            g.at = Int32(-1 - wide.count / Self.n)
+            for p in tail { wide.append(p) }
+        }
+        groups.append(g)
+        tail.removeAll(keepingCapacity: true)
+    }
+}
+
+extension PacketTable {
     /// The first packet whose time is after `pts` (an audio track's packets are in time order): a binary search, where a
     /// scan from the start took 341 ms to seek near the end of a 1 h 48 min TrueHD track, 7.7 million packets (2026-12-21).
     func first(ptsAbove pts: Int64) -> Int {

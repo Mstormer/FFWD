@@ -32,6 +32,18 @@ final class NowPlaying {
         if let i = await AlbumArt.image(url) { return i }
         return await frame(url, at: duration > 0 ? duration * 0.1 : 0)
     }
+    /// Matroska through the hardware decoder, from the few seconds of the file around `t`. FFmpeg decoding one 4K picture leaves
+    /// about 200 MB the allocator keeps for good, counted against the app (2026-12-22; malloc_zone_pressure_relief frees none of it).
+    /// nil: not Matroska, a big file with no seek index, a codec the hardware can't take, or Dolby Vision (FFmpeg has its colours).
+    private static func matroskaStill(_ url: URL, at t: Double) -> CGImage? {
+        guard let h = MKVFile(url: url, headerOnly: true) else { return nil }
+        let index: MediaIndex?
+        if let lz = MKVLazy(header: h) { index = lz.stretch(at: t, span: 1)?.index }
+        else { index = h.length < 256 << 20 ? MKVFile(url: url).flatMap { MediaIndex(mkv: $0) } : nil }
+        guard let index, !FFStill.isDolbyVision(index.format) else { return nil }
+        // the keyframe: near enough, and nothing before it to decode
+        return FFStill.frame(index: index, at: index.seconds(Int(index.syncOf[index.frame(at: t)])))
+    }
     /// One picture of the video, small: AVFoundation where it reads the file (nearest keyframe is fine), else FFmpeg.
     private static func frame(_ url: URL, at t: Double) async -> CGImage? {
         let g = AVAssetImageGenerator(asset: AVURLAsset(url: url))
@@ -39,7 +51,7 @@ final class NowPlaying {
         g.maximumSize = CGSize(width: 600, height: 600)
         g.requestedTimeToleranceBefore = CMTime(seconds: 2, preferredTimescale: 600); g.requestedTimeToleranceAfter = CMTime(seconds: 2, preferredTimescale: 600)
         if let i = try? await g.image(at: CMTime(seconds: t, preferredTimescale: 600)).image { return i }
-        guard let full = FFStill.frame(url: url, at: t, threads: false) else { return nil }
+        guard let full = matroskaStill(url, at: t) ?? FFStill.frame(url: url, at: t, threads: false) else { return nil }
         let k = min(1, 600 / Double(max(full.width, full.height)))
         guard k < 1, let c = CGContext(data: nil, width: Int(Double(full.width) * k), height: Int(Double(full.height) * k), bitsPerComponent: 8, bytesPerRow: 0,
                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return full }

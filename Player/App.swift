@@ -45,7 +45,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let w = Self.handoff(u) else { continue }
             NSApp.activate(); open(w)
         }
-        if !files.isEmpty { open(files) }
+        if !files.isEmpty { gather(files) }
+    }
+
+    /// One Finder open can come as several deliveries: macOS hands over the files marked as downloaded apart from the others,
+    /// 1 to 10 ms later (measured 2026-12-22), and each became a window of its own. They are gathered into one set before anything opens.
+    private var arriving: [URL] = [], arrival: DispatchWorkItem?
+    private func gather(_ files: [URL]) {
+        // the split loses Finder's order: by name, as Finder lists them
+        arriving = arriving.isEmpty ? files : (arriving + files).sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        arrival?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let all = arriving
+            arriving = []; arrival = nil
+            open(all)
+        }
+        arrival = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: w)
     }
 
     /// The address in `ffwd://open?url=…&t=…` (Chrome, Edge and Firefox through the native host's `open -b`, Safari through
@@ -110,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .newWindow: players.forEach { $0.view.pauseForAnother() }; return false
         case .replace: front.show(items)
         case .playlist: front.append(items)
+        case .alongside: openOut(items, at: nil, note: false); return true   // one new window with them all, beside the front one; the others play on
         case .together: return false                      // a new window; the others play on
         }
         front.window?.makeKeyAndOrderFront(nil)
@@ -152,10 +170,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Library rows dragged out of FFWD, or Open in New Window (owner, 2026-12-18, as a playlist row): a window of their own
     /// where they were let go (`p` nil: cascaded from the front player, or centred with none), several as its playlist. As
     /// when opening another: the playing videos pause, unless Open side by side, all playing is chosen.
-    @discardableResult func openOut(_ urls: [URL], at p: NSPoint?) -> PlayerWindowController {
+    @discardableResult func openOut(_ urls: [URL], at p: NSPoint?, note: Bool = true) -> PlayerWindowController {
         let players = windows.filter { !$0.isEmpty }
-        if OpenAnother.choice != .together { players.forEach { $0.view.pauseForAnother() } }
-        urls.forEach { RecentOpens.note($0) }
+        if !OpenAnother.choice.keepsPlaying { players.forEach { $0.view.pauseForAnother() } }
+        if note { urls.forEach { RecentOpens.note($0) } }
         openedAny = true
         let wc = PlayerWindowController(urls: urls)
         let front = NSApp.orderedWindows.lazy.compactMap { $0.windowController as? PlayerWindowController }.first { w in players.contains { $0 === w } }
@@ -322,7 +340,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let found = Playlist.droppable(p.urls)
         return found.isEmpty ? nil : found
     }
-    @objc func openDocument(_ sender: Any?) {
+    @objc func openDocument(_ sender: Any?) { runOpenPanel { self.open($0) } }
+    /// File › Open in New Window… (⌥⌘O; a user, 2026-12-22): a window of their own whatever "Opening another video" says, several
+    /// files as its playlist. A blank window, if there is one, is that window.
+    func openInNewWindow() { runOpenPanel { self.openNew($0) } }
+    func openNew(_ urls: [URL]) {
+        let items = Playlist.expand(urls)
+        guard !items.isEmpty else { return }
+        urls.forEach { RecentOpens.note($0) }
+        if fillBlank(items) { return }
+        openOut(items, at: nil, note: false)
+    }
+    private func runOpenPanel(_ then: ([URL]) -> Void) {
         let p = mediaPanel
         p.allowedContentTypes = [.audiovisualContent] + Playlist.extraExtensions.sorted().compactMap { UTType(filenameExtension: $0) }
         p.allowsOtherFileTypes = true
@@ -339,7 +368,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.accessoryView = acc; p.isAccessoryViewDisclosed = true
         recordAfterPanel = false
         let r = p.runModal()
-        if recordAfterPanel { newRecording(start: false) } else if r == .OK, !p.urls.isEmpty { open(p.urls) }
+        if recordAfterPanel { newRecording(start: false) } else if r == .OK, !p.urls.isEmpty { then(p.urls) }
     }
     private var recordAfterPanel = false
     @objc private func recordFromOpenPanel(_ s: Any?) { recordAfterPanel = true; mediaPanel.cancel(nil) }
@@ -400,7 +429,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
     var onOpen: (() -> Void)?
     private(set) var prompt: OpenPrompt?
     /// Picture in Picture: what the window was before it was made small and floating (nil: not in it).
-    private var pipSaved: (frame: NSRect, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior, minSize: NSSize, listHidden: Bool)?
+    private var pipSaved: (frame: NSRect, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior, minSize: NSSize, moved: Bool)?
     private var pipChrome: PiPChrome?
     private(set) var pipLocked = false
     var inPiP: Bool { pipSaved != nil }
@@ -457,7 +486,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let w = max(urls.isEmpty ? PlayerSize.blankMinimum.width : 0, min(PlayerSize.width ?? min(1280, screen.width * 0.7), screen.width))   // the size the last player window was left at
         let rect = NSRect(x: screen.midX - w / 2, y: screen.midY - w * 9 / 32, width: w, height: w * 9 / 16)
-        let win = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+        let win = PlayerWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                            backing: .buffered, defer: false)
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
@@ -791,8 +820,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         view.badge(new.count == 1 ? L("Added to the playlist") : String(format: L("Added %d videos to the playlist"), new.count))
     }
 
-    /// Picture in Picture: this same window, small in the bottom right corner and above every app and Space, so the player keeps all
-    /// its gestures, keys and controls. ✕ and the touch button appear on hover (`PiPChrome`); a double-click or ⌥P goes back.
+    /// Pin Window (was Picture in Picture): this same window above every app and Space, where and as big as it is, so any number can be
+    /// pinned at once (owner 2026-12-22). With `PinPlace.last` it goes to the last pinned window's place, unless another is pinned,
+    /// and back when unpinned. The touch button appears on hover (`PiPChrome`).
     func togglePiP() {
         defer { ambient?.refresh(order: true) }               // hidden in Picture in Picture, back after it
         guard let w = window else { return }
@@ -806,9 +836,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             pipLocked = false; view.gesturesLocked = false
             w.level = s.level; w.collectionBehavior = s.behavior; w.minSize = s.minSize
             buttons.forEach { $0.isHidden = false }
-            var f = s.frame                                     // the size it had, in the shape of the video playing now
-            f.size.height = (f.width * ar.height / ar.width).rounded()
-            w.setFrame(f, display: true, animate: animate)
+            if s.moved {
+                var f = s.frame                                 // the size it had, in the shape of the video playing now
+                f.size.height = (f.width * ar.height / ar.width).rounded()
+                w.setFrame(f, display: true, animate: animate)
+            } else { rememberSize() }                           // pinned in place: it stays where it is
             host.needsLayout = true
             updateMenuKeys()
             view.note(L("Unpinned"))
@@ -816,6 +848,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         guard !w.styleMask.contains(.fullScreen) else { view.note(L("Leave full screen to pin the window")); return }
+        let moves = PinPlace.last && !((NSApp.delegate as? AppDelegate)?.windows.contains { $0 !== self && $0.inPiP } ?? false)
         let screen = (w.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let width = min(480, (screen.width * 0.3).rounded()), height = (width * ar.height / ar.width).rounded()
         var r = NSRect(x: screen.maxX - width - 24, y: screen.minY + 24, width: width, height: height)
@@ -823,8 +856,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             let lw = min(max(last.width, 200), screen.width), lh = (lw * ar.height / ar.width).rounded()
             r = NSRect(x: min(max(last.minX, screen.minX), screen.maxX - lw), y: min(max(last.maxY - lh, screen.minY), screen.maxY - lh), width: lw, height: lh)
         }
-        if let place = Self.pipPlace { r = place(w, r) }
-        pipSaved = (w.frame, w.level, w.collectionBehavior, w.minSize, list.isHidden)
+        if !moves { r = w.frame } else if let place = Self.pipPlace { r = place(w, r) }
+        pipSaved = (w.frame, w.level, w.collectionBehavior, w.minSize, moves)
         w.level = .floating
         w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         w.minSize = NSSize(width: 200, height: (200 * ar.height / ar.width).rounded())
@@ -835,7 +868,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         c.onLock = { [weak self] in self?.togglePiPLock() }
         host.addSubview(c)
         pipChrome = c
-        w.setFrame(r, display: true, animate: animate)
+        if moves { w.setFrame(r, display: true, animate: animate) }
         host.needsLayout = true
         updateMenuKeys()
         view.note(L("Pinned"))
@@ -881,7 +914,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             updateMenuKeys()
         }
         // owner 2026-12-17: the video dragged out plays on its own, so the one here pauses (as when opening another), unless side by side is chosen
-        if st == nil, OpenAnother.choice != .together { view.pauseForAnother() }
+        if st == nil, !OpenAnother.choice.keepsPlaying { view.pauseForAnother() }
         onTearOff?(u, st, p)
     }
 
@@ -930,6 +963,22 @@ enum ZoomPan {
     static var twoFingers: Bool { get { UserDefaults.standard.bool(forKey: "zoomTwoFingerPan") } set { UserDefaults.standard.set(newValue, forKey: "zoomTwoFingerPan") } }
 }
 
+/// What a double-click on the picture does (a user, 2026-12-22, who never wants full screen). The strip beside the window buttons
+/// always follows the Mac's own title bar setting.
+enum DoubleClick: Int, CaseIterable {
+    case fullScreen = 0, maximize = 1, nothing = 2
+    static var choice: DoubleClick { get { DoubleClick(rawValue: UserDefaults.standard.integer(forKey: "doubleClickPicture")) ?? .fullScreen } set { UserDefaults.standard.set(newValue.rawValue, forKey: "doubleClickPicture") } }
+    var title: String {
+        switch self { case .fullScreen: L("Full screen"); case .maximize: L("Maximize"); case .nothing: L("Do nothing") }
+    }
+}
+
+/// Whether pinning moves the window to where, and as big as, the last pinned one was left (off since 2026-12-22, owner: several
+/// windows can be pinned, and with it on they landed on top of each other). Only while no other window is pinned.
+enum PinPlace {
+    static var last: Bool { get { UserDefaults.standard.bool(forKey: "pinToLastPlace") } set { UserDefaults.standard.set(newValue, forKey: "pinToLastPlace") } }
+}
+
 /// Where the HUD badge (volume, speed, messages) sits (a user, 2026-12-20).
 enum HUDPlace: Int, CaseIterable {
     case top = 0, topLeft = 1, topRight = 2, center = 3, bottomLeft = 4, bottomRight = 5
@@ -944,17 +993,20 @@ enum HUDPlace: Int, CaseIterable {
 }
 
 enum OpenAnother: Int, CaseIterable {
-    case newWindow = 0, replace = 1, playlist = 2, together = 3
+    case newWindow = 0, alongside = 4, replace = 1, playlist = 2, together = 3      // in the menu's order; the numbers are what is saved
+    /// The videos already playing go on.
+    var keepsPlaying: Bool { self == .alongside || self == .together }
     static var choice: OpenAnother {
         get { OpenAnother(rawValue: UserDefaults.standard.integer(forKey: "whenOpeningAnother")) ?? .newWindow }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "whenOpeningAnother") }
     }
     var title: String {
         switch self {
-        case .newWindow: L("Open in a new window and pause the other")
-        case .replace: L("Replace the open video")
-        case .playlist: L("Add to the playlist")
-        case .together: L("Open side by side, all playing")
+        case .newWindow: L("New window, pause others")
+        case .alongside: L("New window, keep playing")
+        case .replace: L("Replace current video")
+        case .playlist: L("Add to playlist")
+        case .together: L("One window per file")
         }
     }
 }
@@ -1119,6 +1171,18 @@ final class OpenBox: NSView {
         if inside { onPress?() }
     }
     override func accessibilityPerformPress() -> Bool { onPress?(); return true }
+}
+
+/// A double-click in the strip beside the window buttons goes straight to the player view: AppKit keeps some of them for its own
+/// (invisible) title bar, so what happened there was not FFWD's to decide (2026-12-22). Buttons and panels in the strip keep theirs.
+final class PlayerWindow: NSWindow {
+    override func sendEvent(_ e: NSEvent) {
+        if e.type == .leftMouseDown, e.clickCount == 2, let host = contentView,
+           let v = host.hitTest(host.superview?.convert(e.locationInWindow, from: nil) ?? e.locationInWindow) as? PlayerView, v.inTopStrip(e.locationInWindow) {
+            v.mouseDown(with: e); return
+        }
+        super.sendEvent(e)
+    }
 }
 
 /// The window's content: the player, the playlist over its right side, and the drop target for files.
@@ -3575,6 +3639,11 @@ final class PlayerView: NSView {
         case .faster: setRate(min(16, round2(rate + v)))
         case .rewind: skip(-sc.value)
         case .advance: skip(sc.value)
+        case .jumpToPercent:
+            guard pendingURL == nil, duration > 0 else { return }
+            let part = min(100, max(0, sc.value))
+            seek(seconds: duration * part / 100, settleAfter: 0.25)
+            flash(hud, String(format: "%g%%", part))
         case .resetSpeed:
             // like Video Speed Controller: 1× and back to where you were
             if rate != 1 { rateBeforeReset = rate; setRate(1) } else if let r = rateBeforeReset { setRate(r) }
@@ -3626,7 +3695,7 @@ final class PlayerView: NSView {
         case .nextVideo: onSwitch?(1)
         case .volumeUp: changeVolume(0.05)
         case .volumeDown: changeVolume(-0.05)
-        case .openFile, .openMostRecent, .showHelp, .newRecording, .checkForUpdates, .showLibrary: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
+        case .openFile, .openInNewWindow, .openMostRecent, .showHelp, .newRecording, .checkForUpdates, .showLibrary: (NSApp.delegate as? AppDelegate)?.performApp(sc.action)
         case .cycleAudioTrack: cycleAudio()
         case .audioDelayEarlier: changeAudioDelay(-sc.value)
         case .audioDelayLater: changeAudioDelay(sc.value)
@@ -3688,8 +3757,46 @@ final class PlayerView: NSView {
     /// (owner 2026-12-16, issue 11: playing or pausing on a single click had to wait out the double-click time, up to a second;
     /// right-click plays and pauses). Clicks on the control bar and other overlays never reach this view.
     override func mouseDown(with e: NSEvent) {
-        if e.clickCount == 2 { if gesturesLocked { return }; goFullScreen(); return }
+        if e.clickCount == 2 { if gesturesLocked { return }; doubleClicked(onTop: inTopStrip(e.locationInWindow)); return }
         super.mouseDown(with: e)
+    }
+    /// The strip the window buttons sit in: a title bar to the user, though FFWD draws none.
+    func inTopStrip(_ p: NSPoint) -> Bool {
+        guard let w = window, !w.styleMask.contains(.fullScreen), w.styleMask.contains(.titled) else { return false }
+        return p.y >= w.contentLayoutRect.maxY
+    }
+    /// Acts once the button is up, and only if neither the pointer nor the window moved: a three-finger drag that follows a tap
+    /// arrives as a second click held down, and used to go full screen instead of moving the window (a user, 2026-12-22). The
+    /// button is watched directly, as macOS moves the window itself and may keep the mouse-up.
+    private func doubleClicked(onTop: Bool) {
+        let at = NSEvent.mouseLocation, frame = window?.frame.origin ?? .zero
+        clickWatch?.invalidate()
+        let t = Timer(timeInterval: 0.01, repeats: true) { [weak self] t in
+            guard let self, let w = self.window else { t.invalidate(); return }
+            let p = NSEvent.mouseLocation
+            if hypot(p.x - at.x, p.y - at.y) > 4 || w.frame.origin != frame { t.invalidate(); return }
+            guard NSEvent.pressedMouseButtons & 1 == 0 else { return }
+            t.invalidate()
+            self.doubleClickAction(onTop: onTop)
+        }
+        clickWatch = t
+        RunLoop.main.add(t, forMode: .common)
+    }
+    private var clickWatch: Timer?
+    func doubleClickAction(onTop: Bool) {
+        if onTop {      // System Settings › Desktop & Dock: Zoom ("Maximize"), Fill, Minimize or No Action
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+            case "None": break
+            case "Minimize": window?.miniaturize(nil)
+            default: onMaximize?()
+            }
+            return
+        }
+        switch DoubleClick.choice {
+        case .fullScreen: goFullScreen()
+        case .maximize: if window?.styleMask.contains(.fullScreen) == true { goFullScreen() } else { onMaximize?() }
+        case .nothing: break
+        }
     }
     /// Full screen from Picture in Picture: back to the window first (the small floating window can't go full screen).
     private func goFullScreen() {

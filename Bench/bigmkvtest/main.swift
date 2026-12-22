@@ -72,6 +72,39 @@ func clockWatch(_ cur: () -> Double, _ secs: Double) -> (moved: Double, maxStep:
     return (last - first, maxStep, back, still)
 }
 
+// bigmkvtest table: the compact packet table against plain values: ordinary sound, large video frames, odd times, uneven durations, out of order
+if mode == "table" {
+    var g = SystemRandomNumberGenerator()
+    func check(_ name: String, _ n: Int, sort: Bool = false, _ make: (Int, inout Int64) -> MKVFile.Packet) {
+        var at: Int64 = 4096, plain: [MKVFile.Packet] = []
+        let t = PacketTable(), part = PacketTable()
+        for i in 0..<n { let p = make(i, &at); plain.append(p); if i < n / 3 { t.append(p) } else { part.append(p) } }
+        t.append(contentsOf: part)
+        if sort { t.sortByOffset(); plain.sort { $0.offset < $1.offset } }
+        func eq(_ a: MKVFile.Packet, _ b: MKVFile.Packet) -> Bool { a.pts == b.pts && a.offset == b.offset && a.size == b.size && a.keyframe == b.keyframe && a.discardable == b.discardable && a.duration == b.duration }
+        var ok = t.count == plain.count && !zip(t, plain).contains { !eq($0, $1) }
+        for _ in 0..<2000 where n > 0 {
+            let p = plain.randomElement(using: &g)!
+            let o = p.offset + Int64.random(in: -3...3)
+            if t.first(atOrAfter: o) != (plain.firstIndex { $0.offset >= o } ?? n) { ok = false; break }
+        }
+        if !ok { failures += 1 }
+        print("\(ok ? "ok  " : "FAIL") \(name): \(n) packets, \(String(format: "%.1f", Double(t.bytes) / Double(max(1, n)))) bytes each")
+    }
+    func pk(_ pts: Int64, _ at: inout Int64, _ size: Int32, key: Bool = true, disc: Bool = false, dur: Int32 = 0) -> MKVFile.Packet {
+        defer { at += Int64(size) + Int64.random(in: 4...900) }
+        return MKVFile.Packet(pts: pts, offset: at, size: size, keyframe: key, discardable: disc, duration: dur)
+    }
+    for n in [0, 1, 63, 64, 65, 128, 5000] { check("sound", n) { i, at in pk(Int64(i) * 5 / 6, &at, Int32.random(in: 0...4000), key: i % 128 == 0, disc: i % 7 == 0, dur: 1) } }
+    check("sound, large", 300_000) { i, at in pk(Int64(i) * 5 / 6, &at, Int32.random(in: 0...65535)) }
+    check("video", 9000) { i, at in pk(Int64(i) * 42 + [0, 126, 42, -84][i % 4], &at, Int32.random(in: 0...900_000), key: i % 240 == 0) }
+    check("odd times", 9000) { i, at in pk([Int64.min, Int64.max, 0, Int64(i)][Int.random(in: 0...3)], &at, 40) }
+    check("edges", 9000) { i, at in pk([0, 32767, -32768, 32768, -32769][i / 64 % 5] * Int64(i % 64 > 0 ? 1 : 0), &at, [65535, 65536, 0][i / 640 % 3]) }
+    check("uneven durations", 9000) { i, at in pk(Int64(i) * 21, &at, 300, dur: Int32(i % 500 < 90 ? i % 3 : 21)) }
+    check("out of order", 9000, sort: true) { i, at in var p = pk(Int64(i), &at, 300); if i % 50 == 0 { p.offset += 20_000 }; return p }
+    exit(failures == 0 ? 0 : 1)
+}
+
 for path in args.dropFirst() {
     let url = URL(fileURLWithPath: path)
     let name = url.lastPathComponent

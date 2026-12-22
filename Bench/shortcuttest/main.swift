@@ -56,6 +56,15 @@ if ProcessInfo.processInfo.environment["MAKE_V4_TABLE"] != nil {
     ud.set(5, forKey: "old-table-marker")
     exit(0)
 }
+if ProcessInfo.processInfo.environment["MAKE_V26_TABLE"] != nil {
+    // a 0.6.0 table whose owner has Mute on ⌥5 and Screenshot on ⌥⌘O: neither may be taken, for the "old-table-marker 6" run
+    var t = Shortcuts.complete(Shortcuts.defaults).filter { !$0.action.addedInPercent }
+    t.append(Shortcut(action: .mute, key: "5", modifiers: NSEvent.ModifierFlags.option.rawValue, value: 0))
+    t.append(Shortcut(action: .screenshot, key: "o", modifiers: NSEvent.ModifierFlags([.option, .command]).rawValue, value: 0))
+    Shortcuts.shared.items = t
+    ud.set(26, forKey: "shortcutsVersion"); ud.set(6, forKey: "old-table-marker")
+    exit(0)
+}
 let first = Shortcuts.shared.items
 print("rows:", first.count, "version:", ud.integer(forKey: "shortcutsVersion"))
 
@@ -127,6 +136,16 @@ if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 4 {
     check(first.filter { $0.action == .screenshot }.count == 1, "no duplicate rows")
 }
 
+if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 6 {
+    let opt = NSEvent.ModifierFlags.option.rawValue
+    check(ud.integer(forKey: "shortcutsVersion") == 27, "the 0.6.0 table moved to version 27")
+    check(first.filter { $0.key == "5" && $0.modifiers == opt }.map(\.action) == [.mute], "the user's own ⌥5 is kept")
+    check(first.contains { $0.action == .jumpToPercent && $0.value == 50 && $0.key.isEmpty }, "Jump to 50% came with no key")
+    check(first.contains { $0.action == .jumpToPercent && $0.value == 70 && $0.key == "7" && $0.modifiers == opt }, "Jump to 70% is on ⌥7")
+    check(first.filter { $0.action == .jumpToPercent }.count == 10, "ten jumps")
+    check(first.contains { $0.action == .openInNewWindow && $0.key.isEmpty } && first.contains { $0.action == .screenshot && $0.key == "o" }, "the user's own ⌥⌘O is kept")
+    exit(failed == 0 ? 0 : 1)
+}
 if let marker = ud.object(forKey: "old-table-marker") as? Int, marker == 5 {
     check(ud.integer(forKey: "shortcutsVersion") == 18, "the version-4 table moved to version 18")
     check(first.contains { $0.action == .toggleHDRMode }, "Vivid HDR was added")

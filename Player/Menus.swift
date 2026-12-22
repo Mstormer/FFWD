@@ -98,7 +98,7 @@ enum MainMenu {
         let file = submenu(main, L("File"))
         group(file, [
             { add(file, rows(.newRecording)) },
-            { add(file, rows(.openFile, .openURL))
+            { add(file, rows(.openFile, .openInNewWindow, .openURL))
               dynamic(file, "Open Recent")
               add(file, rows(.openMostRecent)) },
             { add(file, rows(.closeWindow)) },
@@ -159,6 +159,11 @@ enum MainMenu {
               if !more.isEmpty {
                   let item = NSMenuItem(title: L("Skip"), action: nil, keyEquivalent: ""), sub = NSMenu(title: "Skip")
                   item.submenu = sub; add(sub, more); pb.addItem(item)
+              }
+              let jumps = rows(.jumpToPercent) { $0.row.value < $1.row.value }
+              if !jumps.isEmpty {
+                  let item = NSMenuItem(title: L("Jump To"), action: nil, keyEquivalent: ""), sub = NSMenu(title: "Jump To")
+                  item.submenu = sub; add(sub, jumps); pb.addItem(item)
               } },
             { add(pb, rows(.nextFrame, .previousFrame)) },
             { if !speed.items.isEmpty { pb.addItem(speedItem) } },
@@ -251,7 +256,7 @@ enum MainMenu {
         case .closeWindow where windowOwn: sel = #selector(NSWindow.closeEvenFaded(_:))
         case .toggleFullScreen where windowOwn: sel = #selector(NSWindow.toggleFullScreen(_:))
         case .addSubtitleFile: sel = #selector(PlayerView.addSubtitleFile(_:))
-        case .openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates, .showLibrary, .lockAspect: sel = #selector(AppDelegate.performCommand(_:)); target = app
+        case .openFile, .openInNewWindow, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates, .showLibrary, .lockAspect: sel = #selector(AppDelegate.performCommand(_:)); target = app
         case .trimRecording: sel = #selector(RecorderWindowController.trim(_:))
         case .splitRecording: sel = #selector(RecorderWindowController.split(_:))
         case .exportAudio: sel = #selector(RecorderWindowController.exportAudio(_:))     // the player's for an audio file, the edit window's own
@@ -379,7 +384,7 @@ extension AppDelegate: NSMenuDelegate {
         if let u = s.representedObject as? URL { open(u) }
     }
 
-    @objc func clearRecents(_ s: Any?) { NSDocumentController.shared.clearRecentDocuments(s); RecentOpens.clear() }   // ⌥R forgets them too
+    @objc func clearRecents(_ s: Any?) { NSDocumentController.shared.clearRecentDocuments(s); RecentOpens.clear(); Self.recentWalk = nil }   // ⌥R forgets them too, also the list it was part-way through (owner, 2026-12-22)
 
     /// Open Most Recent (⌥R). With a video in front (or the Library's player, the Library in front) it replaces that
     /// video with the one opened before it, and each press goes one further back through Open Recent, in that same
@@ -439,6 +444,7 @@ extension AppDelegate: NSMenuDelegate {
     func performApp(_ a: ShortcutAction) {
         switch a {
         case .openFile: openDocument(nil)
+        case .openInNewWindow: openInNewWindow()
         case .openMostRecent: openMostRecent(nil)
         case .showHelp: showHelp(nil)
         case .newRecording: newRecording(start: false)
@@ -654,11 +660,13 @@ final class HelpWindow: NSWindowController {
         heading(L("Gestures"))
         for (g, d) in [(L("Swipe left or right with two fingers"), L("Seek (right goes forward)")),
                        (L("Swipe up or down with two fingers"), L("Volume (up is louder)")),
-                       (L("Double-click the video"), L("Full screen")),
+                       (L("Double-click the video"), DoubleClick.choice.title),
+                       (L("Double-click the top of the window"), L("Maximize")),
                        (L("Pinch in or spread out"), L("Window size")),
                        (L("Drop files or a folder on the window"), L("Playlist"))] {
             row(g, NSAttributedString(string: d, attributes: note))
         }
+        paragraph(NSAttributedString(string: L("Double-clicking the strip beside the window buttons does what title bars do on this Mac (System Settings › Desktop & Dock)."), attributes: b))
 
         heading(L("Playlists"))
         let up = shortcutLabel(.volumeUp), down = shortcutLabel(.volumeDown), prev = shortcutLabel(.previousVideo), next = shortcutLabel(.nextVideo)
@@ -679,7 +687,9 @@ final class HelpWindow: NSWindowController {
         paragraph(NSAttributedString(string: String(format: L("An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down).File › Edit Audio… (%1$@) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file (up to +12 dB, down to Off). File › Export Audio As… (%2$@) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it."), shortcutLabel(.editAudio), shortcutLabel(.exportAudio)), attributes: b))
 
         heading(L("Loop, Pinned and AirPlay"))
-        paragraph(NSAttributedString(string: L("Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Pinned makes the player window small and keeps it above everything, with all its gestures and controls (point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)."), attributes: b))
+        paragraph(NSAttributedString(string: L("Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar."), attributes: b))
+        paragraph(NSAttributedString(string: L("Pin Window (⌥P) keeps the player above every app, where it is and as big as it is, with all its gestures and controls. Any number of windows can be pinned at once, and each can still be moved and resized. The touch button beside the window buttons switches gestures and controls off, so nothing is set off by accident. Settings › General can move a pinned window to its last place instead."), attributes: b))
+        paragraph(NSAttributedString(string: L("AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)."), attributes: b))
 
         heading(L("Web Videos"))
         paragraph(NSAttributedString(string: L("File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box."), attributes: b))
@@ -689,6 +699,8 @@ final class HelpWindow: NSWindowController {
 
         heading(L("Seeking and Speed"))
         paragraph(NSAttributedString(string: L("exact frames, frame stepping, and a preview picture on the seek bar. The info panel (I) shows the frame number, \"Frame 53 of 247\", and follows each step; files played through FFmpeg show an estimate marked ≈. change it while playing with no pause or mute and pitch kept. The right-hand time can show the time left at the current speed."), attributes: b))
+
+        paragraph(NSAttributedString(string: L("⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys."), attributes: b))
 
         heading(L("Web Video Copies"))
         paragraph(NSAttributedString(string: L("File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it."), attributes: b))
@@ -701,6 +713,8 @@ final class HelpWindow: NSWindowController {
 
         heading(L("Opening, Closing and Undo"))
         paragraph(NSAttributedString(string: L("a blank player to drop a video or folder on, or click to choose one. A checkbox brings back the Open dialog at launch. every video reopens where you left it and starts playing. Settings › General turns either off: Play videos when they open, Resume where you left off. FFWD › Clear Playback Cache forgets every place. while a video is open, opening another (from Finder, File › Open or the browser extension) opens it in a new window and pauses the one playing. Settings › General › Opening another video can instead replace the open video, add the new one to its playlist, or open side by side with all playing: choosing several files at once then opens a window each, tiled across the screen, to compare them. Any number of windows can play at once; pressing play is never blocked. drag a video from the playlist out of the window and it opens in a window of its own where you let go. The video that was playing carries on from the same moment, and the window it left shows the next one, paused. Library rows drag out the same way (several at once open as one window's playlist); hold ⌥ as you start the drag to hand the file to Finder or another app instead. Right-click a row in either list for Open in New Window. File › Close (⌘W) in a playlist takes the video out of the list and plays the next one. On the last video it closes the window; an open Library stays open in its own window, right where it was. Closing the last window doesn't quit FFWD (⌘Q does): it waits in the Dock holding no video, and a click on its Dock icon brings up an empty player. Edit › Undo (⌘Z) and Redo (⇧⌘Z) take back opening, switching and closing videos: a closed window comes back where it was, with the same video at the same moment. ⌘W with only the Library open closes it. ⌥R (Open Most Recent) replaces the video in front with the one opened before it, web videos included (played again from the page, where you left off); File › Open Recent › Clear Menu clears that list too. a new video opens at the width you last sized the player to, in its own shape (never taller than the screen)."), attributes: b))
+
+        paragraph(NSAttributedString(string: L("File › Open in New Window… (⌥⌘O) always opens a new window, with several files as its playlist. Settings › General › Opening another video can do the same for everything you open, with the other videos still playing."), attributes: b))
 
         heading(L("File Info"))
         paragraph(NSAttributedString(string: L("container, codecs, resolution, frame rate, HDR and Dolby Vision profile, channels, bitrate, language and which decoder is playing. Click a line to show only that line, compact (the file name alone, other lines with their label); click a heading to show only that section; click again, or hide the info, to show everything. A pinned frame number keeps counting as you step."), attributes: b))
@@ -793,10 +807,13 @@ enum RecentOpens {
         l.insert(s, at: 0); UserDefaults.standard.set(Array(l.prefix(50)), forKey: k)
     }
     static func list() -> [URL] {
+        // macOS's own list only fills in files opened before FFWD kept one; once cleared, never again
+        let system = UserDefaults.standard.bool(forKey: cleared) ? [] : NSDocumentController.shared.recentDocumentURLs
         var seen = Set<String>(), out: [URL] = []
-        for u in (UserDefaults.standard.stringArray(forKey: k) ?? []).compactMap(URL.init(string:)) + NSDocumentController.shared.recentDocumentURLs where seen.insert(key(u)).inserted { out.append(u) }
+        for u in (UserDefaults.standard.stringArray(forKey: k) ?? []).compactMap(URL.init(string:)) + system where seen.insert(key(u)).inserted { out.append(u) }
         return out
     }
-    static func clear() { UserDefaults.standard.removeObject(forKey: k) }
+    private static let cleared = "recentOpensCleared"
+    static func clear() { UserDefaults.standard.removeObject(forKey: k); UserDefaults.standard.set(true, forKey: cleared) }
     static func there(_ u: URL) -> Bool { !u.isFileURL || FileManager.default.fileExists(atPath: u.path) }
 }

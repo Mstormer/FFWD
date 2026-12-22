@@ -46,7 +46,7 @@
 "Add the extension to %@" = "Añadir la extensión a %@";
 "Add to Firefox" = "Añadir a Firefox";
 "Add to Playlist" = "Añadir a la lista de reproducción";
-"Add to the playlist" = "Añadir a la lista de reproducción";
+"Add to playlist" = "Añadir a la lista";
 "Add-ons" = "Complementos";
 "Added %d videos to the playlist" = "Se han añadido %d vídeos a la lista de reproducción";
 "Added to the playlist" = "Añadido a la lista de reproducción";
@@ -54,6 +54,7 @@
 "Added. %d downloads left today." = "Añadido. Quedan %d descargas hoy.";
 "Afrikaans" = "Afrikáans";
 "AirPlay" = "AirPlay";
+"AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "AirPlay es el del propio reproductor de macOS: un archivo que FFWD reproduce por sí mismo (MP4, MOV, M4V) muestra un botón de AirPlay en la barra y se reabre a través de él en el mismo segundo cuando lo pides; los siguientes vídeos de una lista de reproducción permanecen en la pantalla AirPlay, donde se aplica el volumen del propio televisor; Matroska, AVI y otros formatos que FFWD decodifica por sí mismo no pueden usarlo (usa la Duplicación de pantalla del Mac).";
 "AirPlay…" = "AirPlay…";
 "Already in the playlist" = "Ya está en la lista de reproducción";
 "Always Start at the Last Position" = "Empezar siempre en la última posición";
@@ -71,7 +72,6 @@
 "An Ogg page came out too large." = "Una página Ogg resultó demasiado grande.";
 "An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down).File › Edit Audio… (%1$@) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file (up to +12 dB, down to Off). File › Export Audio As… (%2$@) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it." = "Un archivo de audio muestra su portada si la tiene. Al apuntar a la barra de búsqueda se muestra la forma de onda alrededor de ese momento en lugar de una imagen, y ⌥-clic en la barra de búsqueda (o Visualización › Barra de búsqueda con forma de onda) dibuja la propia barra como la forma de onda del archivo, rellenándose a medida que se reproduce; un vídeo con sonido obtiene la misma barra. Si mantienes ⌥ al apuntar a la barra de búsqueda de un vídeo, se muestra allí la forma de onda en lugar de la imagen.  Arrastrar hacia los lados sobre la cifra de velocidad cambia la velocidad; arrastrar sobre el botón de subtítulos mueve los subtítulos más abajo o más arriba (hacia los lados) o cambia su tamaño (arriba y abajo).Archivo › Editar audio… (%1$@) abre el archivo en el editor del grabador: recortar, dividir, eliminar y un regulador de Volumen para la selección, el clip bajo el cursor de reproducción o todo el archivo (hasta +12 dB, hasta Desactivado). Archivo › Exportar audio como… (%2$@) lo guarda como M4A, MP3, Ogg o WAV. Ambos trabajan sobre una copia: el archivo en sí nunca se modifica, y se rechaza guardar encima de él. El sonido con más de dos canales se mezcla a estéreo ahí, y las frecuencias superiores a 48 kHz se reducen a ella.";
 "Any language" = "Cualquier idioma";
-"Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen." = "Se aplica mientras hay un vídeo abierto. Con Lado a lado, varios archivos elegidos a la vez se abren cada uno en su propia ventana, en mosaico por la pantalla.";
 "Applying the volume change…" = "Aplicando el cambio de volumen…";
 "Arabic" = "Árabe";
 "As macOS shows it (Default)" = "Como lo muestra macOS (por omisión)";
@@ -215,6 +215,7 @@
 "Display size" = "Tamaño de visualización";
 "Distance from the first subtitles" = "Distancia respecto a los primeros subtítulos";
 "Distance:" = "Distancia:";
+"Do nothing" = "No hacer nada";
 "Dolby Vision" = "Dolby Vision";
 "Don't Save" = "No guardar";
 "Done" = "Hecho";
@@ -222,7 +223,10 @@
 "Done. FFWD now opens these." = "Hecho. FFWD ahora abre estos archivos.";
 "Done. The earlier apps are back." = "Hecho. Se han restaurado las apps anteriores.";
 "Double Size" = "Tamaño doble";
+"Double-click the picture:" = "Doble clic en la imagen:";
+"Double-click the top of the window" = "Doble clic en la parte superior de la ventana";
 "Double-click the video" = "Doble clic en el vídeo";
+"Double-clicking the strip beside the window buttons does what title bars do on this Mac (System Settings › Desktop & Dock)." = "El doble clic en la franja junto a los botones de la ventana hace lo mismo que las barras de título en este Mac (Ajustes del Sistema › Escritorio y Dock).";
 "Download web videos for smooth speeds above 2×" = "Descargar vídeos web para velocidades fluidas superiores a 2×";
 "Downloading…" = "Descargando…";
 "Downloads" = "Descargas";
@@ -281,7 +285,10 @@
 "File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "Archivo › Nueva grabación de audio (⇧⌘N) graba el micrófono, el sonido del Mac o de una app, o ambos en dos pistas con un nivel cada una. Recorta, divide y guarda como M4A, MP3, Ogg o WAV.";
 "File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it." = "Archivo › Abrir URL… (⌘U) reproduce una dirección http o https, HLS incluido. Con yt-dlp instalado, también se reproducen páginas como los enlaces de YouTube, como un flujo HLS; el botón de calidad junto al botón de subtítulos limita la resolución. Por encima de 2×, FFWD guarda una copia en segundo plano y cambia a ella; Ajustes › General › Vídeos web establece cuánto tiempo se conservan las copias y cuánto espacio pueden ocupar (un valor predefinido, u Otro… para cualquier tamaño de 1 a 1000 GB), las enumera, las muestra en el Finder y las borra. Un archivo de vídeo en un servidor que no puede emitir en flujo (ignora los rangos de bytes, como hacen algunos alojamientos estáticos) se descarga primero, mostrando su progreso, y se reproduce desde esa copia; para eso no hace falta yt-dlp.";
 "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box." = "Archivo › Abrir URL… reproduce una dirección http o https, incluidos flujos HLS, mediante el propio reproductor de macOS (así que sin avance fotograma a fotograma ni previsualizaciones). Una página web, como un enlace de YouTube, se reproduce si yt-dlp está instalado (brew install yt-dlp); la primera vez, FFWD te avisa de que la dirección va a tu propio yt-dlp y de ahí al sitio. ⌘V pega en el cuadro de Abrir URL.";
+"File › Open in New Window… (⌥⌘O) always opens a new window, with several files as its playlist. Settings › General › Opening another video can do the same for everything you open, with the other videos still playing." = "Archivo › Abrir en una ventana nueva… (⌥⌘O) siempre abre una ventana nueva, con varios archivos como su lista de reproducción. Ajustes › General › Al abrir otro vídeo puede hacer lo mismo con todo lo que abras, mientras los demás vídeos siguen reproduciéndose.";
 "File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles." = "Archivo › Guardar vídeo como… guarda el vídeo abierto donde elijas. Igual que el original saca la copia guardada de un vídeo web de la caché (un archivo tuyo se copia), sin conversión. H.265 MP4, rápido convierte con el codificador por hardware del propio Mac. H.265 MP4, más pequeño usa la herramienta de línea de comandos de HandBrake cuando está instalada (Ajustes › Complementos la instala con Homebrew; FFWD nunca la incluye): x265 con calidad 22, sin recorte, copiando la primera pista de sonido. Más opciones establece la calidad, la velocidad de HandBrake y un tamaño máximo (2160p, 1080p, 720p, 480p). Una ventana pequeña muestra el progreso, el tiempo restante y Cancelar. Ambas conversiones conservan una pista de sonido y ningún subtítulo.";
+"Files opened together become one playlist" = "Los archivos abiertos juntos comparten ventana y lista de reproducción";
+"Files opened together play side by side" = "Los archivos abiertos juntos se colocan en paralelo, todos en reproducción";
 "Finding the video…" = "Buscando el vídeo…";
 "Finnish" = "Finés";
 "Fit, Fill and Stretch don't apply on AirPlay" = "Ajustar, Rellenar y Estirar no se aplican en AirPlay";
@@ -362,6 +369,10 @@
 "It hasn't been saved. Delete moves it to the Trash." = "No se ha guardado. «Eliminar» la mueve a la Papelera.";
 "Italian" = "Italiano";
 "Japanese" = "Japonés";
+"Jump To" = "Saltar a";
+"Jump to %g%%" = "Saltar al %g%%";
+"Jump to a percentage" = "Saltar a un porcentaje";
+"Jump to the Start" = "Saltar al principio";
 "Keep downloads:" = "Conservar descargas:";
 "Keep only the selection (⌘T)" = "Conservar solo la selección (⌘T)";
 "Keep the Separate Window on Top" = "Mantener la ventana independiente encima";
@@ -392,7 +403,7 @@
 "Loop Off" = "Bucle desactivado";
 "Loop On" = "Bucle activado";
 "Loop end (B) must come after A" = "El final (B) debe ir después de A";
-"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Pinned makes the player window small and keeps it above everything, with all its gestures and controls (point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "Repetir repite el vídeo; Repetir A-B fija un inicio, luego un final, y luego lo borra; ambos se muestran como líneas rojas en la barra de búsqueda. Fijada hace pequeña la ventana del reproductor y la mantiene por encima de todo, con todos sus gestos y controles (apunta a ella para ver ✕, que la devuelve a su sitio igual que un doble clic, y el botón táctil, que desactiva los gestos y controles para que nada se active por accidente). AirPlay es el del propio reproductor de macOS: un archivo que FFWD reproduce por sí mismo (MP4, MOV, M4V) muestra un botón de AirPlay en la barra y se reabre a través de él en el mismo segundo cuando lo pides; los siguientes vídeos de una lista de reproducción permanecen en la pantalla AirPlay, donde se aplica el volumen del propio televisor; Matroska, AVI y otros formatos que FFWD decodifica por sí mismo no pueden usarlo (usa la Duplicación de pantalla del Mac).";
+"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar." = "Repetir repite el vídeo; Repetir A-B fija un inicio, luego un final, y luego lo borra; ambos se muestran como líneas rojas en la barra de búsqueda.";
 "Loop start (A) set at %@" = "Inicio (A) fijado en %@";
 "Loop, Pinned and AirPlay" = "Repetir, Fijada y AirPlay";
 "Looping %@" = "Repitiendo %@";
@@ -432,6 +443,8 @@
 "New Audio Recording" = "Nueva grabación de audio";
 "New Preset" = "Nuevo ajuste preestablecido";
 "New audio recording" = "Nueva grabación de audio";
+"New window, keep playing" = "Ventana nueva, las demás siguen";
+"New window, pause others" = "Ventana nueva, pausar las demás";
 "Next" = "Siguiente";
 "Next Aspect Ratio" = "Siguiente relación de aspecto";
 "Next Audio Track" = "Pista de audio siguiente";
@@ -486,6 +499,7 @@
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Desactivado: dos dedos siguen buscando y cambiando el volumen con el zoom aplicado. Hacer clic y arrastrar mueve la imagen en ambos casos.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg admite aquí uno o dos canales; esta grabación tiene %d.";
 "Onboarding" = "Introducción";
+"One window per file" = "Una ventana por archivo";
 "Online subtitles" = "Subtítulos en línea";
 "Online subtitles aren't available in this copy of FFWD." = "Los subtítulos en línea no están disponibles en esta copia de FFWD.";
 "Online subtitles: %@" = "Subtítulos en línea: %@";
@@ -509,11 +523,11 @@
 "Open in FFWD" = "Abrir en FFWD";
 "Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment." = "Abrir en FFWD para Firefox: envía aquí el vídeo en reproducción, lo pausa allí, y FFWD continúa desde el mismo momento.";
 "Open in New Window" = "Abrir en una ventana nueva";
-"Open in a new window and pause the other" = "Abrir en una ventana nueva y pausar la otra";
+"Open in New Window…" = "Abrir en una ventana nueva…";
+"Open in new window…" = "Abrir en una ventana nueva…";
 "Open most recent" = "Abrir el más reciente";
 "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up." = "Abre o suelta varios archivos o una carpeta y se reproducen en una sola ventana. L muestra la lista; Q y W van al vídeo anterior y al siguiente. I muestra los detalles del vídeo y ⇧I los mantiene a la vista.";
 "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. While the list shows, %1$@ %2$@ move through it and %3$@ %4$@ set the volume; while it's hidden, %5$@ %6$@ are volume and %7$@ %8$@ switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, switching shows only the name until you press Play. Every key here can be changed in Settings." = "Abre o suelta varios vídeos, o una carpeta (se busca con sus subcarpetas), para reproducirlos en una sola ventana. Mientras se muestra la lista, %1$@ %2$@ se mueven por ella y %3$@ %4$@ ajustan el volumen; mientras está oculta, %5$@ %6$@ son el volumen y %7$@ %8$@ cambian de vídeo. Durante la reproducción, la lista se desvanece con los controles. El siguiente vídeo empieza cuando termina uno. En pausa, al cambiar solo se muestra el nombre hasta que pulsas Reproducir. Todas las teclas de aquí se pueden cambiar en Ajustes.";
-"Open side by side, all playing" = "Abrir en paralelo, todos reproduciéndose";
 "Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "¿Abrir en FFWD los archivos de vídeo y audio habituales que abría Flick (%d tipos)? macOS te pedirá confirmar cada tipo. Los demás tipos se configuran en Ajustes › General.";
 "Open with FFWD" = "Abrir con FFWD";
 "Open-Source Licenses" = "Licencias de código abierto";
@@ -553,10 +567,12 @@
 "Pin Info" = "Fijar información";
 "Pin Playlist" = "Fijar lista";
 "Pin Window" = "Fijar ventana";
+"Pin Window (⌥P) keeps the player above every app, where it is and as big as it is, with all its gestures and controls. Any number of windows can be pinned at once, and each can still be moved and resized. The touch button beside the window buttons switches gestures and controls off, so nothing is set off by accident. Settings › General can move a pinned window to its last place instead." = "Fijar ventana (⌥P) mantiene el reproductor por encima de todas las apps, en su sitio y con su tamaño, con todos sus gestos y controles. Se pueden fijar varias ventanas a la vez, y cada una se puede seguir moviendo y cambiando de tamaño. El botón táctil junto a los botones de la ventana desactiva los gestos y controles, para que nada se active por accidente. En Ajustes › General puedes hacer que una ventana fijada vaya a su último lugar.";
 "Pin controls" = "Fijar controles";
 "Pin info" = "Fijar información";
 "Pin playlist" = "Fijar lista";
 "Pin window" = "Fijar ventana";
+"Pin windows in the last pinned spot" = "Fijar las ventanas en el último lugar usado";
 "Pinch in or spread out" = "Pellizcar hacia dentro o abrir hacia fuera";
 "Pinned" = "Fijada";
 "Place:" = "Lugar:";
@@ -634,7 +650,7 @@
 "Repeat: All" = "Repetir: todo";
 "Repeat: Off" = "Repetir: no";
 "Repeat: One" = "Repetir: uno";
-"Replace the open video" = "Sustituir el vídeo abierto";
+"Replace current video" = "Sustituir el vídeo actual";
 "Reset Audio Delay" = "Restablecer retraso de audio";
 "Reset Sliders" = "Restablecer reguladores";
 "Reset Speed" = "Restablecer velocidad";
@@ -932,6 +948,7 @@
 "Use FFWD" = "Usar FFWD";
 "Use FFWD for Checked" = "Usar FFWD para los marcados";
 "Use the TV's volume on AirPlay" = "Usa el volumen del televisor en AirPlay";
+"Uses the last pinned window's place and size, unless another window is pinned" = "Usa el lugar y el tamaño de la última ventana fijada, salvo que ya haya otra fijada";
 "Video" = "Vídeo";
 "View" = "Visualización";
 "View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the pinned one), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is pinned. The Library comes back at launch if it was open when FFWD quit." = "Visualización › Biblioteca (⌘L) desliza una lista guardada de archivos desde el borde izquierdo, derecho o inferior del reproductor, o la muestra en una pequeña ventana propia (el botón ⋯ o Visualización › Opciones de la biblioteca lo elige; un botón más la saca y la devuelve). Se conserva entre aperturas. Añade archivos con +, soltándolos, o con Añadir el vídeo actual; busca por nombre; quita uno (Suprimir) o Borrar todo. Haz clic derecho en el título de una columna para elegir lo que se muestra: Nombre, Ruta, Tipo, Duración, Última posición, Fecha de adición. Doble clic o Retorno reproduce el archivo en lugar del vídeo en la ventana frontal del reproductor (o la fijada), por sí solo y no como lista de reproducción; con Reproducir todo en orden, los archivos que van detrás, según la lista, siguen uno a uno. Un archivo dejado a medias pregunta si reanudar o empezar desde el principio (marca \"Hacer esto siempre\", o elige en las opciones, para que deje de preguntar). Un archivo movido o renombrado se vuelve a encontrar; uno que falta aparece atenuado. Mantener encima sostiene la ventana independiente sobre las ventanas de FFWD, y sobre todas las apps mientras un vídeo está fijado. La biblioteca vuelve al abrir la app si estaba abierta cuando se cerró FFWD.";
@@ -972,6 +989,7 @@
 "Window Aspect Ratio: Locked" = "Proporción de la ventana: bloqueada";
 "Window size" = "Tamaño de la ventana";
 "Window size (× the video)" = "Tamaño de la ventana (× el vídeo)";
+"Windows" = "Ventanas";
 "Windows Media" = "Windows Media";
 "Working" = "Trabajando…";
 "Yes" = "Sí";
@@ -997,4 +1015,5 @@
 "“%@” is already in that folder. Choose another name or folder." = "«%@» ya está en esa carpeta. Elige otro nombre u otra carpeta.";
 "“%@” itself is unchanged. Without saving, the edits are lost." = "“%@” en sí no ha cambiado. Si no se guarda, se pierden las ediciones.";
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L despliega una lista de los vídeos y audios a los que vuelves. Añade archivos con + o soltándolos y busca por nombre. FFWD recuerda dónde lo dejaste en cada uno.";
-"⌥P shrinks the player to a small window that stays above every app. Point at it for ✕ to return, or double-click it. ⌥A sends the video to an AirPlay screen." = "⌥P reduce el reproductor a una ventana pequeña que queda por encima de todas las apps. Señálala y pulsa ✕ para volver, o haz doble clic en ella. ⌥A envía el vídeo a una pantalla AirPlay.";
+"⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 a ⌥9 saltan del 10 al 90 por ciento del vídeo, y ⌥0 al principio. En Ajustes › Atajos puedes asignarlos a otras teclas.";
+"⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P mantiene el reproductor por encima de todas las apps, justo donde está. Fija tantas ventanas como quieras. ⌥A envía el vídeo a una pantalla AirPlay.";

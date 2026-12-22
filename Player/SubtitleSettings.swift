@@ -44,7 +44,7 @@ enum SubtitleStyle {
 
 /// Settings › Subtitles: when they come on, which kind first, and how they look, with a preview.
 final class SubtitlesPane: NSViewController {
-    private let onCheck = NSButton(), prefer = NSPopUpButton(), size = NSPopUpButton()
+    private let onCheck = NSSwitch(), prefer = NSPopUpButton(), size = NSPopUpButton()
     private let textWell = NSColorWell(), systemText = NSButton(), width = NSPopUpButton(), outlineWell = NSColorWell()
     private let resetButton = NSButton(title: L("Restore Defaults"), target: nil, action: nil)
     private let preview = NSTextField(labelWithString: L("The quick brown fox jumps over the lazy dog"))
@@ -78,7 +78,6 @@ final class SubtitlesPane: NSViewController {
     override func loadView() {
         view = NSView()
         typealias S = SettingsStyle
-        onCheck.setButtonType(.switch); onCheck.title = L("Turn on subtitles when a video has them")
         prefer.addItems(withTitles: [L("Subtitle files beside the video"), L("The video's own subtitles")])
         size.addItems(withTitles: SubtitleSize.steps.map { "\(Int($0 * 100))%" })
         systemText.setButtonType(.switch); systemText.title = L("System colour")
@@ -146,7 +145,7 @@ final class SubtitlesPane: NSViewController {
         }
         var sections: [S.Section] = [
             .init(title: L("When a video opens"), card: S.card([
-                S.check(onCheck),
+                S.toggle(L("Turn on subtitles when a video has them"), onCheck),
                 S.option(L("Prefer:"), hint: L("A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order."), control: prefer)])),
             // the preview sits the same distance from the card's edges on every side (owner 2026-12-21)
             .init(title: L("Look"), card: S.card([

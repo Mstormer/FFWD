@@ -16,7 +16,7 @@ final class Tour: NSView {
         TourStep(title: L("Change speed while it plays"), text: L("Click the speed, or press [ and ]. Nothing pauses and voices keep their pitch. 1 to 4 jump to 1× to 4×."), target: .speed),
         TourStep(title: L("Subtitles"), text: L("Press C to show them. FFWD finds subtitle files beside the video, or drop one on the picture to use it at once."), target: .captions),
         TourStep(title: L("Playlist and info"), text: L("Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up."), target: nil),
-        TourStep(title: L("Pinned"), text: L("⌥P shrinks the player to a small window that stays above every app. Point at it for ✕ to return, or double-click it. ⌥A sends the video to an AirPlay screen."), target: nil),
+        TourStep(title: L("Pinned"), text: L("⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen."), target: nil),
         TourStep(title: L("Your Library"), text: L("⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one."), target: nil),
         TourStep(title: L("Your keys"), text: L("Every key can be changed in Settings (⌘,) under Shortcuts. Press ? at any time to see the whole list."), target: nil),
         TourStep(title: L("Record sound"), text: L("File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV."), target: nil),

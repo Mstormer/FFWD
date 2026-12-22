@@ -46,7 +46,7 @@
 "Add the extension to %@" = "Uzantıyı %@ uygulamasına ekle";
 "Add to Firefox" = "Firefox'a Ekle";
 "Add to Playlist" = "Çalma Listesine Ekle";
-"Add to the playlist" = "Çalma listesine ekle";
+"Add to playlist" = "Çalma listesine ekle";
 "Add-ons" = "Eklentiler";
 "Added %d videos to the playlist" = "%d video çalma listesine eklendi";
 "Added to the playlist" = "Çalma listesine eklendi";
@@ -54,6 +54,7 @@
 "Added. %d downloads left today." = "Eklendi. Bugün %d indirme hakkı kaldı.";
 "Afrikaans" = "Afrikaanca";
 "AirPlay" = "AirPlay";
+"AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "AirPlay macOS'un kendi oynatıcısına aittir: FFWD'nin kendisinin oynattığı bir dosya (MP4, MOV, M4V) çubukta bir AirPlay düğmesi gösterir ve siz isteyince aynı saniyede onunla yeniden açılır; çalma listesindeki sonraki videolar, TV'nin kendi ses düzeyinin geçerli olduğu AirPlay ekranında kalır; Matroska, AVI ve FFWD'nin kendisinin çözdüğü diğer biçimler bunu kullanamaz (Mac'in Ekran Yansıtma özelliğini kullanın).";
 "AirPlay…" = "AirPlay…";
 "Already in the playlist" = "Zaten çalma listesinde";
 "Always Start at the Last Position" = "Her Zaman Son Konumdan Başla";
@@ -71,7 +72,6 @@
 "An Ogg page came out too large." = "Bir Ogg sayfası çok büyük çıktı.";
 "An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down).File › Edit Audio… (%1$@) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file (up to +12 dB, down to Off). File › Export Audio As… (%2$@) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it." = "Bir ses dosyası, varsa kapağını gösterir. İlerleme çubuğunun üzerine gelmek, o andaki dalga biçimini resmin yerine gösterir; ilerleme çubuğuna ⌥-tıklamak (veya Görünüm › Dalga Biçimli İlerleme Çubuğu) çubuğun kendisini dosyanın dalga biçimi olarak çizer, oynatıldıkça dolar; sesli bir video da aynı çubuğu alır. Bir videonun ilerleme çubuğunun üzerine ⌥ basılı tutarak gelmek, dalga biçimini resmin yerine orada gösterir.  Hız göstergesinde yana sürüklemek hızı değiştirir; altyazı düğmesinde sürüklemek altyazıları daha aşağı veya yukarı (yana) taşır ya da boyutunu (yukarı ve aşağı) değiştirir.Dosya › Sesi Düzenle… (%1$@) dosyayı kaydedicinin düzenleyicisinde açar: kırpma, bölme, silme ve seçim, oynatma kafasının altındaki klip veya tüm dosya için bir Ses Düzeyi ayarı (en çok +12 dB, en aza Kapalı). Dosya › Sesi Farklı Dışa Aktar… (%2$@) onu M4A, MP3, Ogg veya WAV olarak kaydeder. İkisi de bir kopya üzerinde çalışır: dosyanın kendisi asla değişmez ve üzerine kaydetme reddedilir. İkiden fazla kanallı ses orada stereoya karıştırılır ve 48 kHz üzerindeki örnekleme hızları ona düşürülür.";
 "Any language" = "Herhangi bir dil";
-"Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen." = "Bir video açıkken geçerlidir. Yan yana ile, aynı anda seçilen birkaç dosyanın her biri ekrana döşenmiş kendi penceresinde açılır.";
 "Applying the volume change…" = "Ses düzeyi değişikliği uygulanıyor…";
 "Arabic" = "Arapça";
 "As macOS shows it (Default)" = "macOS'un gösterdiği gibi (Varsayılan)";
@@ -215,6 +215,7 @@
 "Display size" = "Görüntü boyutu";
 "Distance from the first subtitles" = "İlk altyazılardan uzaklık";
 "Distance:" = "Uzaklık:";
+"Do nothing" = "Hiçbir şey yapma";
 "Dolby Vision" = "Dolby Vision";
 "Don't Save" = "Kaydetme";
 "Done" = "Bitti";
@@ -222,7 +223,10 @@
 "Done. FFWD now opens these." = "Bitti. FFWD artık bunları açıyor.";
 "Done. The earlier apps are back." = "Bitti. Önceki uygulamalar geri geldi.";
 "Double Size" = "Çift Boyut";
+"Double-click the picture:" = "Görüntüye çift tıklama:";
+"Double-click the top of the window" = "Pencerenin üstüne çift tıklayın";
 "Double-click the video" = "Videoya çift tıklayın";
+"Double-clicking the strip beside the window buttons does what title bars do on this Mac (System Settings › Desktop & Dock)." = "Pencere düğmelerinin yanındaki şeride çift tıklamak, bu Mac'te başlık çubuklarının yaptığını yapar (Sistem Ayarları › Masaüstü ve Dock).";
 "Download web videos for smooth speeds above 2×" = "2×'in üzerindeki akıcı hızlar için web videolarını indir";
 "Downloading…" = "İndiriliyor…";
 "Downloads" = "İndirilenler";
@@ -281,7 +285,10 @@
 "File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "Dosya › Yeni Ses Kaydı (⇧⌘N) mikrofonu, Mac'in sesini veya bir uygulamayı ya da ikisini, her biri kendi seviyesiyle iki parça olarak kaydeder. Kırpın, bölün ve M4A, MP3, Ogg veya WAV olarak kaydedin.";
 "File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it." = "Dosya › URL Aç… (⌘U) bir http veya https adresini oynatır, HLS dahil. yt-dlp yüklüyse YouTube bağlantıları gibi sayfalar da HLS akışı olarak oynatılır; altyazı düğmesinin yanındaki kalite düğmesi çözünürlüğü sınırlar. 2×'in üzerinde FFWD arka planda bir kopya kaydeder ve ona geçer; Ayarlar › Genel › Web videoları, kopyaların ne kadar süre saklanacağını ve ne kadar yer kaplayabileceğini (hazır bir değer veya 1 ile 1000 GB arası herhangi bir boyut için Diğer…) belirler, onları listeler, Finder'da gösterir ve temizler. Akış yapamayan bir sunucudaki video dosyası (bazı statik sunucuların yaptığı gibi bayt aralıklarını yok sayar) önce indirilir, ilerlemesi gösterilir ve o kopyadan oynatılır; bunun için yt-dlp gerekmez.";
 "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box." = "Dosya › URL Aç… bir http veya https adresini, HLS akışları dahil, macOS'un kendi oynatıcısıyla oynatır (bu yüzden kare kare ilerleme veya önizleme yoktur). YouTube bağlantısı gibi bir web sayfası, yt-dlp yüklüyse oynatılır (brew install yt-dlp); ilk seferde FFWD adresin kendi yt-dlp'nize ve oradan siteye gittiğini söyler. ⌘V, URL Aç kutusuna yapıştırır.";
+"File › Open in New Window… (⌥⌘O) always opens a new window, with several files as its playlist. Settings › General › Opening another video can do the same for everything you open, with the other videos still playing." = "Dosya › Yeni Pencerede Aç… (⌥⌘O) her zaman yeni bir pencere açar; birden çok dosya onun çalma listesi olur. Ayarlar › Genel › Başka bir video açılırken seçeneği, diğer videolar oynamayı sürdürürken açtığınız her şey için aynısını yapabilir.";
 "File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles." = "Dosya › Videoyu Farklı Kaydet… açık videoyu seçtiğiniz yere kaydeder. Aynısı, bir web videosunun kaydedilmiş kopyasını önbellekten taşır (kendi dosyanız kopyalanır), dönüştürme olmadan. H.265 MP4, hızlı, Mac'in kendi donanım kodlayıcısıyla dönüştürür. H.265 MP4, en küçük, yüklüyse HandBrake'in komut satırı aracını kullanır (Ayarlar › Eklentiler onu Homebrew ile yükler; FFWD onu asla paketlemez): kalite 22'de x265, kırpma yok, ilk ses parçası kopyalanır. Daha Fazla Seçenek kaliteyi, HandBrake'in hızını ve en büyük boyutu (2160p, 1080p, 720p, 480p) belirler. Küçük bir pencere ilerlemeyi, kalan süreyi ve İptal'i gösterir. Her iki dönüştürme de tek ses parçası tutar ve altyazı tutmaz.";
+"Files opened together become one playlist" = "Birlikte açılan dosyalar tek pencereyi ve çalma listesini paylaşır";
+"Files opened together play side by side" = "Birlikte açılan dosyalar yan yana yerleşir ve hepsi oynatılır";
 "Finding the video…" = "Video bulunuyor…";
 "Finnish" = "Fince";
 "Fit, Fill and Stretch don't apply on AirPlay" = "Sığdır, Doldur ve Uzat AirPlay'de geçerli değildir";
@@ -362,6 +369,10 @@
 "It hasn't been saved. Delete moves it to the Trash." = "Kaydedilmedi. Sil, onu Çöp Sepeti'ne taşır.";
 "Italian" = "İtalyanca";
 "Japanese" = "Japonca";
+"Jump To" = "Şuraya Git";
+"Jump to %g%%" = "%%%g konumuna git";
+"Jump to a percentage" = "Bir yüzdeye git";
+"Jump to the Start" = "Başa Git";
 "Keep downloads:" = "İndirmeleri sakla:";
 "Keep only the selection (⌘T)" = "Yalnızca seçimi tut (⌘T)";
 "Keep the Separate Window on Top" = "Ayrı Pencereyi Üstte Tut";
@@ -392,7 +403,7 @@
 "Loop Off" = "Döngü Kapalı";
 "Loop On" = "Döngü Açık";
 "Loop end (B) must come after A" = "Döngü sonu (B), A'dan sonra gelmelidir";
-"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Pinned makes the player window small and keeps it above everything, with all its gestures and controls (point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "Döngü videoyu tekrarlar; A-B Döngüsü önce bir başlangıç, sonra bir bitiş belirler, sonra temizler; ikisi de ilerleme çubuğunda kırmızı çizgiler olarak görünür. Sabitli oynatıcı penceresini küçültür ve her şeyin üstünde tutar, tüm hareketleri ve denetimleriyle (✕ için üzerine gelin, o da çift tıklama gibi onu geri koyar; ayrıca yanlışlıkla hiçbir şeyin tetiklenmemesi için hareketleri ve denetimleri kapatan dokunma düğmesi için). AirPlay macOS'un kendi oynatıcısına aittir: FFWD'nin kendisinin oynattığı bir dosya (MP4, MOV, M4V) çubukta bir AirPlay düğmesi gösterir ve siz isteyince aynı saniyede onunla yeniden açılır; çalma listesindeki sonraki videolar, TV'nin kendi ses düzeyinin geçerli olduğu AirPlay ekranında kalır; Matroska, AVI ve FFWD'nin kendisinin çözdüğü diğer biçimler bunu kullanamaz (Mac'in Ekran Yansıtma özelliğini kullanın).";
+"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar." = "Döngü videoyu tekrarlar; A-B Döngüsü önce bir başlangıç, sonra bir bitiş belirler, sonra temizler; ikisi de ilerleme çubuğunda kırmızı çizgiler olarak görünür.";
 "Loop start (A) set at %@" = "Döngü başlangıcı (A) %@ konumunda ayarlandı";
 "Loop, Pinned and AirPlay" = "Döngü, Sabitli ve AirPlay";
 "Looping %@" = "%@ döngüde";
@@ -432,6 +443,8 @@
 "New Audio Recording" = "Yeni Ses Kaydı";
 "New Preset" = "Yeni Ön Ayar";
 "New audio recording" = "Yeni ses kaydı";
+"New window, keep playing" = "Yeni pencere, diğerleri oynasın";
+"New window, pause others" = "Yeni pencere, diğerlerini duraklat";
 "Next" = "Sonraki";
 "Next Aspect Ratio" = "Sonraki En Boy Oranı";
 "Next Audio Track" = "Sonraki Ses Parçası";
@@ -486,6 +499,7 @@
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Kapalı: yakınlaştırılmışken iki parmak yine de ileri geri sarar ve ses düzeyini değiştirir. Tıklayıp sürüklemek her iki durumda da resmi taşır.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg burada bir veya iki kanal tutabilir; bu kayıtta %d var.";
 "Onboarding" = "Karşılama";
+"One window per file" = "Dosya başına bir pencere";
 "Online subtitles" = "Çevrimiçi altyazılar";
 "Online subtitles aren't available in this copy of FFWD." = "Çevrimiçi altyazılar FFWD'nin bu kopyasında kullanılamıyor.";
 "Online subtitles: %@" = "Çevrimiçi altyazılar: %@";
@@ -509,11 +523,11 @@
 "Open in FFWD" = "FFWD'de Aç";
 "Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment." = "Firefox için FFWD'de Aç: oynayan videoyu buraya gönderir, orada duraklatır ve FFWD aynı andan devam eder.";
 "Open in New Window" = "Yeni Pencerede Aç";
-"Open in a new window and pause the other" = "Yeni pencerede aç ve diğerini duraklat";
+"Open in New Window…" = "Yeni Pencerede Aç…";
+"Open in new window…" = "Yeni Pencerede Aç…";
 "Open most recent" = "En sonuncuyu aç";
 "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up." = "Birkaç dosyayı veya bir klasörü açın ya da bırakın; hepsi tek pencerede oynatılır. L listeyi gösterir; Q ve W önceki ve sonraki videoya gider. I videoyla ilgili ayrıntıları gösterir, ⇧I onları açık tutar.";
 "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. While the list shows, %1$@ %2$@ move through it and %3$@ %4$@ set the volume; while it's hidden, %5$@ %6$@ are volume and %7$@ %8$@ switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, switching shows only the name until you press Play. Every key here can be changed in Settings." = "Birkaç videoyu veya bir klasörü (alt klasörleriyle taranır) açın ya da bırakın; hepsi tek pencerede oynatılır. Liste görünürken %1$@ %2$@ içinde gezinir ve %3$@ %4$@ ses düzeyini ayarlar; gizliyken %5$@ %6$@ ses düzeyidir ve %7$@ %8$@ videolar arasında geçiş yapar. Oynatılırken liste denetimlerle birlikte solar. Biri bitince sonraki video başlar. Duraklatılmışken geçiş, Oynat'a basana kadar yalnızca adı gösterir. Buradaki her tuş Ayarlar'da değiştirilebilir.";
-"Open side by side, all playing" = "Yan yana aç, hepsi oynatılsın";
 "Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "Flick'in açtığı yaygın video ve ses dosyaları (%d tür) FFWD'de açılsın mı? macOS her türü onaylamanızı ister. Diğer türler Ayarlar › Genel'de ayarlanabilir.";
 "Open with FFWD" = "FFWD ile aç";
 "Open-Source Licenses" = "Açık Kaynak Lisansları";
@@ -553,10 +567,12 @@
 "Pin Info" = "Bilgiyi Sabitle";
 "Pin Playlist" = "Listeyi sabitle";
 "Pin Window" = "Pencereyi Sabitle";
+"Pin Window (⌥P) keeps the player above every app, where it is and as big as it is, with all its gestures and controls. Any number of windows can be pinned at once, and each can still be moved and resized. The touch button beside the window buttons switches gestures and controls off, so nothing is set off by accident. Settings › General can move a pinned window to its last place instead." = "Pencereyi Sabitle (⌥P), oynatıcıyı olduğu yerde ve boyutta, tüm hareketleri ve denetimleriyle her uygulamanın üstünde tutar. Aynı anda istediğiniz kadar pencere sabitlenebilir; her biri yine taşınabilir ve yeniden boyutlandırılabilir. Pencere düğmelerinin yanındaki dokunma düğmesi, yanlışlıkla hiçbir şey tetiklenmesin diye hareketleri ve denetimleri kapatır. Ayarlar › Genel, sabitlenen pencereyi bunun yerine son yerine taşıyabilir.";
 "Pin controls" = "Denetimleri sabitle";
 "Pin info" = "Bilgiyi sabitle";
 "Pin playlist" = "Listeyi sabitle";
 "Pin window" = "Pencereyi sabitle";
+"Pin windows in the last pinned spot" = "Pencereleri son sabitlenen yere sabitle";
 "Pinch in or spread out" = "Parmaklarınızı yaklaştırın veya açın";
 "Pinned" = "Sabitli";
 "Place:" = "Yer:";
@@ -634,7 +650,7 @@
 "Repeat: All" = "Tekrarla: tümü";
 "Repeat: Off" = "Tekrarla: kapalı";
 "Repeat: One" = "Tekrarla: bir";
-"Replace the open video" = "Açık videonun yerine koy";
+"Replace current video" = "Geçerli videonun yerine koy";
 "Reset Audio Delay" = "Ses Gecikmesini Sıfırla";
 "Reset Sliders" = "Kaydırıcıları Sıfırla";
 "Reset Speed" = "Hızı Sıfırla";
@@ -932,6 +948,7 @@
 "Use FFWD" = "FFWD'yi Kullan";
 "Use FFWD for Checked" = "İşaretliler için FFWD'yi Kullan";
 "Use the TV's volume on AirPlay" = "AirPlay'de TV'nin ses düzeyini kullan";
+"Uses the last pinned window's place and size, unless another window is pinned" = "Başka bir pencere sabitli değilse son sabitlenen pencerenin yerini ve boyutunu kullanır";
 "Video" = "Video";
 "View" = "Görünüm";
 "View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the pinned one), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is pinned. The Library comes back at launch if it was open when FFWD quit." = "Görünüm › Kitaplık (⌘L), kayıtlı bir dosya listesini oynatıcının solundan, sağından veya altından kaydırarak getirir ya da kendi küçük penceresinde gösterir (⋯ düğmesi veya Görünüm › Kitaplık Seçenekleri seçer; bir düğme daha onu dışarı ve geri taşır). Açılışlar arasında kalır. Dosyaları + ile, bırakarak veya Geçerli Videoyu Ekle ile ekleyin; ada göre arayın; birini kaldırın (Sil) veya Tümünü Temizle. Nelerin görüneceğini seçmek için bir sütun başlığına sağ tıklayın: Ad, Yol, Tür, Süre, Son Konum, Eklenme Tarihi. Çift tıklamak veya Return, dosyayı öndeki oynatıcı penceresinde (veya sabitli olan) videonun yerine, çalma listesi olarak değil tek başına oynatır; Hepsini Sırayla Oynat ile, listelendiği gibi sonrasındaki dosyalar tek tek devam eder. Yarıda bırakılmış bir dosya devam mı edeceğini yoksa baştan mı başlayacağını sorar (sormayı bırakmak için \"Her zaman bunu yap\"ı işaretleyin veya seçenekten seçin). Taşınmış veya yeniden adlandırılmış bir dosya yeniden bulunur; eksik olan soluk gösterilir. Üstte Tut, ayrı pencereyi FFWD'nin pencerelerinin üstünde ve bir video sabitliyken her uygulamanın üstünde tutar. Kitaplık, FFWD kapatıldığında açıksa açılışta geri gelir.";
@@ -972,6 +989,7 @@
 "Window Aspect Ratio: Locked" = "Pencere En Boy Oranı: Kilitli";
 "Window size" = "Pencere boyutu";
 "Window size (× the video)" = "Pencere boyutu (× video)";
+"Windows" = "Pencereler";
 "Windows Media" = "Windows Media";
 "Working" = "Çalışıyor";
 "Yes" = "Evet";
@@ -997,4 +1015,5 @@
 "“%@” is already in that folder. Choose another name or folder." = "“%@” zaten o klasörde. Başka bir ad veya klasör seçin.";
 "“%@” itself is unchanged. Without saving, the edits are lost." = "“%@” kendisi değişmedi. Kaydetmezseniz düzenlemeler kaybolur.";
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L, geri döndüğünüz videoların ve seslerin bir listesini kaydırarak getirir. Dosyaları + ile veya bırakarak ekleyin ve ada göre arayın. FFWD her birinde kaldığınız yeri hatırlar.";
-"⌥P shrinks the player to a small window that stays above every app. Point at it for ✕ to return, or double-click it. ⌥A sends the video to an AirPlay screen." = "⌥P oynatıcıyı her uygulamanın üstünde kalan küçük bir pencereye küçültür. Dönmek için ✕'e gelin veya çift tıklayın. ⌥A videoyu bir AirPlay ekranına gönderir.";
+"⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 ile ⌥9 videonun yüzde 10 ile 90'ına, ⌥0 başına gider. Ayarlar › Kısayollar'da başka tuşlara atanabilirler.";
+"⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P oynatıcıyı olduğu yerde her uygulamanın üstünde tutar. İstediğiniz kadar pencere sabitleyin. ⌥A videoyu bir AirPlay ekranına gönderir.";

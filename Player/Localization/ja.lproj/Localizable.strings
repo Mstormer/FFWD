@@ -46,7 +46,7 @@
 "Add the extension to %@" = "機能拡張を%@に追加";
 "Add to Firefox" = "Firefoxに追加";
 "Add to Playlist" = "プレイリストに追加";
-"Add to the playlist" = "プレイリストに追加";
+"Add to playlist" = "プレイリストに追加";
 "Add-ons" = "アドオン";
 "Added %d videos to the playlist" = "%d本のビデオをプレイリストに追加しました";
 "Added to the playlist" = "プレイリストに追加しました";
@@ -54,6 +54,7 @@
 "Added. %d downloads left today." = "追加しました。今日の残り %d 件。";
 "Afrikaans" = "アフリカーンス語";
 "AirPlay" = "AirPlay";
+"AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "AirPlayはmacOS標準のプレーヤーの機能です。FFWD自身が再生するファイル(MP4、MOV、M4V)ではバーにAirPlayボタンが表示され、操作すると同じ秒数からAirPlay経由で開き直されます。プレイリスト内の次のビデオもAirPlayの画面に残り、テレビ自身の音量が適用されます。Matroska、AVIなど、FFWD自身がデコードする形式では使えません(Macのスクリーンミラーリングをお使いください)。";
 "AirPlay…" = "AirPlay…";
 "Already in the playlist" = "すでにプレイリストにあります";
 "Always Start at the Last Position" = "常に前回の位置から開始";
@@ -71,7 +72,6 @@
 "An Ogg page came out too large." = "Oggページが大きくなりすぎました。";
 "An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down).File › Edit Audio… (%1$@) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file (up to +12 dB, down to Off). File › Export Audio As… (%2$@) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it." = "オーディオファイルにカバーがある場合は、それが表示されます。シークバーにポインタを合わせると、ピクチャの代わりにその位置付近の波形が表示されます。シークバーを⌥クリックする(または表示 › 波形シークバー)と、シークバー自体がファイルの波形になり、再生に合わせて塗りつぶされます。音声付きのビデオでも同じバーを使えます。ビデオのシークバーにポインタを合わせて⌥を押し続けると、ピクチャの代わりにそこに波形が表示されます。  速度の数値を横にドラッグすると速度が変わり、字幕ボタンをドラッグすると、字幕が下または上に移動(横方向)したり、サイズが変わったり(上下方向)します。ファイル › オーディオを編集…(%1$@)は、レコーダーのエディタでファイルを開きます。トリム、分割、削除ができ、選択範囲、再生ヘッド位置のクリップ、またはファイル全体に対して「音量」スライダを使えます(最大+12 dB、最小はオフ)。ファイル › オーディオを別名で書き出す…(%2$@)は、M4A、MP3、Ogg、またはWAVで保存します。どちらもコピーに対して作業するため、ファイル自体は変更されず、元のファイルへの上書き保存は拒否されます。3チャンネル以上の音声はここでステレオにミックスされ、48 kHzを超えるサンプルレートは48 kHzに変換されます。";
 "Any language" = "すべての言語";
-"Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen." = "ビデオが開いている間に適用されます。「並べて開く」では、一度に選んだ複数のファイルがそれぞれ別のウインドウで開き、画面全体に並べて表示されます。";
 "Applying the volume change…" = "音量の変更を適用中…";
 "Arabic" = "アラビア語";
 "As macOS shows it (Default)" = "macOSでの表示のまま(初期設定)";
@@ -215,6 +215,7 @@
 "Display size" = "表示サイズ";
 "Distance from the first subtitles" = "1つ目の字幕からの距離";
 "Distance:" = "距離:";
+"Do nothing" = "何もしない";
 "Dolby Vision" = "Dolby Vision";
 "Don't Save" = "保存しない";
 "Done" = "完了";
@@ -222,7 +223,10 @@
 "Done. FFWD now opens these." = "完了しました。これらをFFWDで開くようになりました。";
 "Done. The earlier apps are back." = "完了しました。以前のAppに戻しました。";
 "Double Size" = "2倍のサイズ";
+"Double-click the picture:" = "映像をダブルクリック:";
+"Double-click the top of the window" = "ウインドウの上端をダブルクリック";
 "Double-click the video" = "ビデオをダブルクリック";
+"Double-clicking the strip beside the window buttons does what title bars do on this Mac (System Settings › Desktop & Dock)." = "ウインドウボタンの横の帯をダブルクリックすると、このMacのタイトルバーと同じ動作をします(システム設定 › デスクトップとDock)。";
 "Download web videos for smooth speeds above 2×" = "2×を超えるなめらかな速度のためにWebビデオをダウンロード";
 "Downloading…" = "ダウンロード中…";
 "Downloads" = "ダウンロード";
@@ -281,7 +285,10 @@
 "File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "ファイル › 新規オーディオ録音 (⇧⌘N) でマイク、Mac の音、または 1 つのアプリの音を録音します。両方を別々のトラックに録音し、それぞれの音量を調整することもできます。トリム、分割して M4A、MP3、Ogg、WAV で保存できます。";
 "File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it." = "ファイル › URLを開く…(⌘U)で、httpまたはhttpsのアドレス(HLSを含む)を再生します。yt-dlpがインストールされていれば、YouTubeのリンクなどのページもHLSストリームとして再生されます。字幕ボタンの横にある画質ボタンで解像度の上限を設定できます。2×を超えると、FFWDはバックグラウンドでコピーを保存し、そちらに切り替えます。設定 › 一般 › Webビデオで、コピーを保持する期間と使用できる容量(プリセット、または「その他…」で1〜1000 GBの任意のサイズ)を設定したり、コピーを一覧表示、Finderで表示、消去したりできます。ストリーミングできないサーバ上のビデオファイル(一部の静的ホストのようにバイト範囲を無視するもの)は、進捗を表示しながら先にダウンロードされ、そのコピーから再生されます。この場合yt-dlpは不要です。";
 "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box." = "ファイル › URLを開く…は、macOS標準のプレーヤーを通して、HLSストリームを含むhttpまたはhttpsのアドレスを再生します(そのため、コマ送りやプレビューは使えません)。YouTubeのリンクなどのWebページは、yt-dlpがインストールされていれば再生されます(brew install yt-dlp)。初回は、アドレスがご自身のyt-dlpに送られ、そこからサイトに送られることをFFWDがお知らせします。⌘Vで「URLを開く」ボックスにペーストできます。";
+"File › Open in New Window… (⌥⌘O) always opens a new window, with several files as its playlist. Settings › General › Opening another video can do the same for everything you open, with the other videos still playing." = "ファイル › 新規ウインドウで開く…(⌥⌘O)は、常に新しいウインドウを開き、複数のファイルはそのプレイリストになります。設定 › 一般 › 別のビデオを開くときで、ほかのビデオの再生を続けたまま、開くものすべてに同じ動作をさせることもできます。";
 "File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles." = "ファイル › ビデオを別名で保存…は、開いているビデオを選んだ場所に保存します。「元と同じ」は、Webビデオの保存済みコピーをキャッシュから移動し(ご自身のファイルの場合はコピー)、変換は行いません。「H.265 MP4、高速」は、Mac内蔵のハードウェアエンコーダで変換します。「H.265 MP4、最小」は、インストールされていればHandBrakeのコマンドラインツールを使います(設定 › アドオンからHomebrewでインストールできます。FFWDには同梱されません)。x265、品質22、クロップなし、最初のサウンドトラックをコピーします。「その他のオプション」では、品質、HandBrakeの速度、最大サイズ(2160p、1080p、720p、480p)を設定できます。小さなウインドウに進捗、残り時間、「キャンセル」が表示されます。どちらの変換でも、サウンドトラックは1つだけ残り、字幕は含まれません。";
+"Files opened together become one playlist" = "一緒に開いたファイルは1つのウインドウとプレイリストにまとまります";
+"Files opened together play side by side" = "一緒に開いたファイルは並べて表示され、すべて再生されます";
 "Finding the video…" = "ビデオを検索中…";
 "Finnish" = "フィンランド語";
 "Fit, Fill and Stretch don't apply on AirPlay" = "フィット、フィル、引き伸ばしはAirPlayでは使えません";
@@ -362,6 +369,10 @@
 "It hasn't been saved. Delete moves it to the Trash." = "保存されていません。「削除」するとゴミ箱に移動します。";
 "Italian" = "イタリア語";
 "Japanese" = "日本語";
+"Jump To" = "移動";
+"Jump to %g%%" = "%g%%に移動";
+"Jump to a percentage" = "指定の割合に移動";
+"Jump to the Start" = "先頭に移動";
 "Keep downloads:" = "ダウンロードの保持:";
 "Keep only the selection (⌘T)" = "選択範囲だけを残します(⌘T)";
 "Keep the Separate Window on Top" = "別ウインドウを常に手前に表示";
@@ -392,7 +403,7 @@
 "Loop Off" = "リピートオフ";
 "Loop On" = "リピートオン";
 "Loop end (B) must come after A" = "終了点(B)は開始点(A)より後にしてください";
-"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Pinned makes the player window small and keeps it above everything, with all its gestures and controls (point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "ループはビデオを繰り返します。A-Bループは開始点、終了点の順に設定し、もう一度で解除します。どちらもシークバー上に赤い線で表示されます。「固定」はプレイヤーウインドウを小さくして常にすべての手前に保ち、ジェスチャとコントロールもすべて使えます(ポインタを合わせると、✕でウインドウを元に戻せます。ダブルクリックでも同じです。また、タッチボタンでジェスチャとコントロールをオフにして、誤操作を防げます)。AirPlayはmacOS標準のプレーヤーの機能です。FFWD自身が再生するファイル(MP4、MOV、M4V)ではバーにAirPlayボタンが表示され、操作すると同じ秒数からAirPlay経由で開き直されます。プレイリスト内の次のビデオもAirPlayの画面に残り、テレビ自身の音量が適用されます。Matroska、AVIなど、FFWD自身がデコードする形式では使えません(Macのスクリーンミラーリングをお使いください)。";
+"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar." = "ループはビデオを繰り返します。";
 "Loop start (A) set at %@" = "開始点(A)を%@に設定しました";
 "Loop, Pinned and AirPlay" = "ループ、固定、AirPlay";
 "Looping %@" = "%@をリピート中";
@@ -432,6 +443,8 @@
 "New Audio Recording" = "新規オーディオ録音";
 "New Preset" = "新規プリセット";
 "New audio recording" = "新規オーディオ録音";
+"New window, keep playing" = "新規ウインドウ、ほかも再生を続ける";
+"New window, pause others" = "新規ウインドウ、ほかは一時停止";
 "Next" = "次へ";
 "Next Aspect Ratio" = "次のアスペクト比";
 "Next Audio Track" = "次のオーディオトラック";
@@ -486,6 +499,7 @@
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "オフ: ズーム中でも、2本指でシークや音量変更ができます。クリックしてドラッグすると、どちらの場合も映像が動きます。";
 "Ogg can hold one or two channels here; this recording has %d." = "ここでOggは1または2チャンネルに対応しています。この録音は%dチャンネルです。";
 "Onboarding" = "はじめに";
+"One window per file" = "ファイルごとに1ウインドウ";
 "Online subtitles" = "オンライン字幕";
 "Online subtitles aren't available in this copy of FFWD." = "このFFWDではオンライン字幕を使えません。";
 "Online subtitles: %@" = "オンライン字幕: %@";
@@ -509,11 +523,11 @@
 "Open in FFWD" = "FFWD で開く";
 "Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment." = "Firefox用のFFWDで開く: 再生中のビデオをここに送り、Firefox側では一時停止して、FFWDが同じ位置から再生を続けます。";
 "Open in New Window" = "新規ウインドウで開く";
-"Open in a new window and pause the other" = "新規ウインドウで開き、もう一方を一時停止";
+"Open in New Window…" = "新規ウインドウで開く…";
+"Open in new window…" = "新規ウインドウで開く…";
 "Open most recent" = "最近のものを開く";
 "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up." = "複数のファイルやフォルダを開くかドロップすると、1 つのウインドウで再生されます。L でリストを表示、Q と W で前後のビデオへ。I でビデオの詳細を表示、⇧I で表示したままにします。";
 "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. While the list shows, %1$@ %2$@ move through it and %3$@ %4$@ set the volume; while it's hidden, %5$@ %6$@ are volume and %7$@ %8$@ switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, switching shows only the name until you press Play. Every key here can be changed in Settings." = "複数のビデオ、またはフォルダ(サブフォルダも検索されます)を開くかドロップすると、1つのウインドウで再生できます。リストが表示されている間は、%1$@ %2$@で移動し、%3$@ %4$@で音量を設定します。非表示のときは、%5$@ %6$@が音量、%7$@ %8$@がビデオの切り替えです。再生中は、コントロールと一緒にリストもフェードアウトします。1本が終わると次のビデオが始まります。一時停止中に切り替えると、再生を押すまで名前だけが表示されます。ここにあるキーはすべて設定で変更できます。";
-"Open side by side, all playing" = "並べて開き、すべて再生";
 "Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "Flick が開いていた一般的なビデオとオーディオのファイル（%d 種類）を FFWD で開きますか？ 種類ごとに macOS が確認を求めます。その他の種類は「設定」›「一般」で設定できます。";
 "Open with FFWD" = "FFWDで開く";
 "Open-Source Licenses" = "オープンソースライセンス";
@@ -553,10 +567,12 @@
 "Pin Info" = "情報を固定";
 "Pin Playlist" = "プレイリストを固定";
 "Pin Window" = "ウインドウを固定";
+"Pin Window (⌥P) keeps the player above every app, where it is and as big as it is, with all its gestures and controls. Any number of windows can be pinned at once, and each can still be moved and resized. The touch button beside the window buttons switches gestures and controls off, so nothing is set off by accident. Settings › General can move a pinned window to its last place instead." = "「ウインドウを固定」(⌥P)は、プレーヤーを位置もサイズもそのままで、すべてのアプリの手前に保ちます。ジェスチャとコントロールもすべて使えます。いくつでも同時に固定でき、それぞれ移動やサイズ変更もできます。ウインドウボタンの横のタッチボタンでジェスチャとコントロールをオフにすると、誤操作を防げます。設定 › 一般で、固定したウインドウを前回の位置に移動するようにもできます。";
 "Pin controls" = "コントロールを固定";
 "Pin info" = "情報を固定";
 "Pin playlist" = "プレイリストを固定";
 "Pin window" = "ウインドウを固定";
+"Pin windows in the last pinned spot" = "前回固定した位置にウインドウを固定";
 "Pinch in or spread out" = "ピンチイン/ピンチアウト";
 "Pinned" = "固定";
 "Place:" = "位置:";
@@ -634,7 +650,7 @@
 "Repeat: All" = "リピート：すべて";
 "Repeat: Off" = "リピート：オフ";
 "Repeat: One" = "リピート：1曲";
-"Replace the open video" = "開いているビデオを置き換え";
+"Replace current video" = "現在のビデオを置き換え";
 "Reset Audio Delay" = "オーディオの遅延をリセット";
 "Reset Sliders" = "スライダをリセット";
 "Reset Speed" = "速度をリセット";
@@ -932,6 +948,7 @@
 "Use FFWD" = "FFWDを使用";
 "Use FFWD for Checked" = "チェックした項目に FFWD を使用";
 "Use the TV's volume on AirPlay" = "AirPlayではテレビの音量を使ってください";
+"Uses the last pinned window's place and size, unless another window is pinned" = "前回固定したウインドウの位置とサイズを使います(ほかのウインドウを固定しているときを除く)";
 "Video" = "ビデオ";
 "View" = "表示";
 "View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the pinned one), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is pinned. The Library comes back at launch if it was open when FFWD quit." = "表示 › ライブラリ(⌘L)は、保存したファイルのリストをプレイヤーの左、右、または下の端からスライドして表示するか、専用の小さなウインドウに表示します(⋯ボタンまたは表示 › ライブラリのオプションで選択し、もう1つのボタンで出し入れします)。リストは起動後も保持されます。ファイルは+、ドロップ、または「現在のビデオを追加」で追加でき、名前で検索したり、1つ削除(Delete)したり、「すべて消去」したりできます。列の見出しを右クリックすると、名前、パス、種類、長さ、前回の位置、追加日から表示する項目を選べます。ダブルクリックまたはReturnキーで、最前面のプレイヤーウインドウ(または固定したウインドウ)のビデオの代わりに、プレイリストとしてではなく単独でそのファイルを再生します。「すべてを順番に再生」を使うと、そのファイルに続くリスト内のファイルが1つずつ再生されます。途中まで再生したファイルでは、再開するか最初から始めるかを確認されます(確認を止めるには\"常にこうする\"にチェックを入れるか、オプションで選択します)。移動または名称変更されたファイルは再び見つかり、見つからないファイルは薄く表示されます。「手前に表示」を使うと、別ウインドウがFFWDのウインドウより手前に保たれ、ビデオが固定されているときはすべてのアプリケーションより手前に保たれます。FFWDの終了時にライブラリが開いていた場合は、起動時に再び開きます。";
@@ -972,6 +989,7 @@
 "Window Aspect Ratio: Locked" = "ウインドウの縦横比：固定";
 "Window size" = "ウインドウのサイズ";
 "Window size (× the video)" = "ウインドウサイズ(ビデオの×倍)";
+"Windows" = "ウインドウ";
 "Windows Media" = "Windows Media";
 "Working" = "処理中…";
 "Yes" = "はい";
@@ -997,4 +1015,5 @@
 "“%@” is already in that folder. Choose another name or folder." = "“%@”はすでにそのフォルダにあります。別の名前またはフォルダを選んでください。";
 "“%@” itself is unchanged. Without saving, the edits are lost." = "“%@”自体は変更されていません。保存しないと、編集内容は失われます。";
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L で、何度も開くビデオやオーディオのリストがスライドして現れます。+ かドロップでファイルを追加し、名前で検索できます。FFWD はそれぞれの中断した位置を覚えています。";
-"⌥P shrinks the player to a small window that stays above every app. Point at it for ✕ to return, or double-click it. ⌥A sends the video to an AirPlay screen." = "⌥P でプレーヤーが小さなウインドウになり、すべてのアプリの手前に表示されます。ポインタを合わせて ✕ を押すか、ダブルクリックで元に戻ります。⌥A でビデオを AirPlay の画面に送ります。";
+"⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1から⌥9でビデオの10〜90パーセントの位置に、⌥0で先頭に移動します。設定のショートカットでほかのキーに変更できます。";
+"⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥Pでプレーヤーをその場所のまま、すべてのアプリの手前に保ちます。ウインドウはいくつでも固定できます。⌥AでビデオをAirPlayの画面に送ります。";

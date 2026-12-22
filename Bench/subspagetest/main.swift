@@ -7,6 +7,7 @@ import ScreenCaptureKit
 guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], !home.isEmpty else { print("subspagetest: run with CFFIXED_USER_HOME=<scratch folder>"); exit(2) }
 NSApplication.shared.setActivationPolicy(.prohibited)
 PlayerView.startMuted = true
+Library.testFile = FileManager.default.temporaryDirectory.appendingPathComponent("libtest-\(getpid()).json")   // never the owner's
 let out = URL(fileURLWithPath: CommandLine.arguments[1])
 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 let clip = URL(fileURLWithPath: home).appendingPathComponent("Night.Ferry.2019.1080p.mp4")

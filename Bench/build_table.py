@@ -66,7 +66,7 @@ for p in PLAYERS:
 LOW = {"click_first_ms", "click_missed", "drag_freeze_ms", "play1_cpu_pct", "play4_cpu_pct",
        "play4_dropped_pct", "mem_none_mb", "mem_drag_mb"} | ({"play1_power_w", "play4_power_w"} if power else {"play1_joules", "play4_joules"})
 HIGH = {"drag_pps", "play4_speed"}
-tally = {"FFWD": 0, "IINA": 0, "VLC": 0, "even": 0}
+tally = {**{p: 0 for p in PLAYERS}, "even": 0}
 for c in list(T) + ["avg"]:
     src = A if c == "avg" else T[c]
     for k in LOW | HIGH:

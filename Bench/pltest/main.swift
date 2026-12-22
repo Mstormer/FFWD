@@ -7,6 +7,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "test")
 PlayerView.startMuted = true
+Library.testFile = FileManager.default.temporaryDirectory.appendingPathComponent("libtest-\(getpid()).json")   // never the owner's
 let c = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $0) }
 guard c.count >= 4 else { print("usage: pltest a b c d"); exit(2) }
 var fails = 0

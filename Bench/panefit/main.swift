@@ -6,6 +6,10 @@ NSApplication.shared.setActivationPolicy(.prohibited)
 let out = CommandLine.arguments[1]
 try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
 func save(_ w: NSWindow, _ name: String) {
+    // PANEFIT_DRAW: the window draws itself (screen capture can hang when macOS doesn't answer)
+    if ProcessInfo.processInfo.environment["PANEFIT_DRAW"] != nil, let v = w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+        v.cacheDisplay(in: v.bounds, to: r); try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(name).png")); return
+    }
     let cfg = SCStreamConfiguration(); cfg.width = Int(w.frame.width * 2); cfg.height = Int(w.frame.height * 2)
     guard let img = capture(w, cfg) else { print("FAIL no capture \(name)"); return }
     try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(name).png"))
@@ -36,6 +40,7 @@ for (t, n) in [(0, "general"), (2, "subtitles"), (3, "addons"), (4, "appearance"
     if !ok { bad += 1 }
     print("\(n): page \(Int(h)) pt, last control ends at \(Int(end)), visible \(Int(view)), scrolls \(h > view + 1) \(ok ? "ok" : "FAIL: \(Int(h - end)) pt empty")")
     save(sw.window!, n)
+    if h > view * 2 { doc.scroll(NSPoint(x: 0, y: view * 0.6)); spin(0.4); save(sw.window!, n + "-mid"); doc.scroll(.zero) }
     if h > view + 1 { doc.scroll(NSPoint(x: 0, y: h - view)); spin(0.4); save(sw.window!, n + "-bottom"); doc.scroll(.zero) }
 }
 // ← and → switch pages when nothing in the page takes them, and stop at the ends; a text field keeps its arrows
@@ -57,6 +62,26 @@ let okArrows = atStart == 0 && seen == [1, 2, 3, 4, 4] && back == 3 && (field ==
 print("arrow keys: ← at the first page stays \(atStart == 0), → five times \(seen), ← then \(back), in the search field stays on Shortcuts \(field == nil ? "no field found" : String(inField == 1))  \(okArrows && field != nil ? "ok" : "FAIL")")
 if !(okArrows && field != nil) { bad += 1 }
 sw.window!.makeFirstResponder(nil)
+// ↑ ↓ (and Page Up/Down, Home, End) scroll the page shown and stop at its ends; in the Shortcuts search field ↑ ↓ scroll the list
+func press(_ code: UInt16, _ wait: Double = 0.35) {
+    let chars = code == 125 ? "\u{F701}" : code == 126 ? "\u{F700}" : ""          // the text system reads the character, not the code
+    sw.window!.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: sw.window!.windowNumber, context: nil,
+                                          characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)!); spin(wait)
+}
+for t in [0, 1] {
+    sw.select(tab: t); spin(1.5); sw.window!.makeFirstResponder(nil); press(115)
+    let top = sw.scrollYForTest; press(126); let stays = sw.scrollYForTest
+    press(125); let one = sw.scrollYForTest
+    press(125, 0.02); press(125, 0.02); press(125); let held = sw.scrollYForTest       // quick repeats add up
+    press(126); let up = sw.scrollYForTest
+    press(119); let end = sw.scrollYForTest; press(125); let past = sw.scrollYForTest
+    press(116); let pageUp = sw.scrollYForTest; press(115); let home = sw.scrollYForTest
+    var viaField = true
+    if t == 1, let field { sw.window!.makeFirstResponder(field); press(125); viaField = sw.scrollYForTest > home; sw.window!.makeFirstResponder(nil); press(115) }
+    let ok = top == stays && one == top + 48 && held == top + 192 && up == top + 144 && end > held && past == end && pageUp < end && home == top && sw.pageForTest == t && viaField
+    print("up/down keys on page \(t): top \(top), one \(one), held \(held), up \(up), end \(end), past \(past), page up \(pageUp), home \(home), search field \(viaField)  \(ok ? "ok" : "FAIL")")
+    if !ok { bad += 1 }
+}
 // the cache limit: a typed size is listed and chosen, out-of-range sizes are pulled in, and the old limit is put back
 WebCache.rootOverride = FileManager.default.temporaryDirectory.appendingPathComponent("ffwd-panefit-cache")
 let g = GeneralPane(); _ = g.view

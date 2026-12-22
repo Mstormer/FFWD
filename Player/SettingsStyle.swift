@@ -8,7 +8,6 @@ enum SettingsStyle {
     static let side: CGFloat = 12
     static let inner: CGFloat = width - 2 * side    // what a row's content may take
     static let radius: CGFloat = 10
-    static let checkIndent: CGFloat = 22            // a checkbox's hint lines up with its title
 
     /// A card stands a little off the window: white in light, a thin white wash in dark (the control background is the window's
     /// own colour there, so a card in it would not show).
@@ -91,8 +90,9 @@ enum SettingsStyle {
     }
 
     /// Title (and hint under it) on the left, control on the right. When the control leaves the text too little room
-    /// (longer languages), the text takes the card's width and the control goes under it, at the right.
-    static func option(_ title: String, hint text: String? = nil, control: NSView, controlWidth: CGFloat? = nil, label: NSTextField? = nil) -> NSView {
+    /// (longer languages), the text takes the card's width and the control goes under it, at the right. `hintLabel`: a hint the page
+    /// changes itself, between `hint` and `orHint`.
+    static func option(_ title: String, hint text: String? = nil, control: NSView, controlWidth: CGFloat? = nil, label: NSTextField? = nil, hintLabel: NSTextField? = nil, orHint other: String? = nil) -> NSView {
         let l = label ?? NSTextField(labelWithString: "")
         l.stringValue = bare(title); l.font = .systemFont(ofSize: 13)
         let cw = ceil(controlWidth ?? control.fittingSize.width), tw = inner - cw - side
@@ -104,7 +104,13 @@ enum SettingsStyle {
             l.preferredMaxLayoutWidth = w; l.widthAnchor.constraint(equalToConstant: w).isActive = true
         }
         var words: [NSView] = [l]
-        if let text { words.append(hint(text, width: w)) }
+        if let text, let h = hintLabel {                       // a hint that changes with the choice: as tall as the longer of its two texts
+            let tall = [text, other ?? text].map { ceil(hint($0, width: w).fittingSize.height) }.max()!
+            h.stringValue = text; h.font = .systemFont(ofSize: 11.5); h.textColor = .secondaryLabelColor; h.isSelectable = false
+            h.maximumNumberOfLines = 0; h.lineBreakMode = .byWordWrapping; h.cell?.wraps = true; h.preferredMaxLayoutWidth = w
+            h.widthAnchor.constraint(equalToConstant: w).isActive = true; h.heightAnchor.constraint(equalToConstant: tall).isActive = true
+            words.append(h)
+        } else if let text { words.append(hint(text, width: w)) }
         let column = vertical(words, spacing: 2)
         if stacked { return row(vertical([column, spread([], [control])], spacing: 6)) }
         column.widthAnchor.constraint(equalToConstant: w).isActive = true
@@ -112,23 +118,15 @@ enum SettingsStyle {
         return row(spread([column], [control]))
     }
 
-    /// A checkbox row, its hint under the title.
-    static func check(_ button: NSButton, hint text: String? = nil) -> NSView {
-        if button.fittingSize.width > inner {                  // a title too long for the card wraps
-            button.cell?.wraps = true; button.cell?.lineBreakMode = .byWordWrapping
-            button.widthAnchor.constraint(equalToConstant: inner).isActive = true
-        }
-        var views: [NSView] = [button]
-        if let text {
-            let h = hint(text, width: inner - checkIndent)
-            if !button.isEnabled { h.textColor = .tertiaryLabelColor }
-            let box = NSStackView(views: [h]); box.edgeInsets = NSEdgeInsets(top: 0, left: checkIndent, bottom: 0, right: 0)
-            views.append(box)
-        }
-        let s = vertical(views, spacing: 2)
-        s.widthAnchor.constraint(equalToConstant: inner).isActive = true
-        return row(s)
+    /// An on/off row: title (and hint) on the left, a small switch at the right, in line with the menus (owner, 2026-12-22; it
+    /// was a checkbox). Checkboxes stay where things are ticked in a list, or beside another control in one line.
+    static func toggle(_ title: String, _ sw: NSSwitch, hint text: String? = nil) -> NSView {
+        name(sw, title)
+        let l = NSTextField(labelWithString: "")
+        if !sw.isEnabled { l.textColor = .disabledControlTextColor }
+        return option(title, hint: text, control: sw, label: l)
     }
+    static func name(_ sw: NSSwitch, _ title: String) { sw.controlSize = .mini; sw.setAccessibilityLabel(title) }
 
     /// The rounded box with its rows, a hairline between each two.
     static func card(_ rows: [NSView]) -> NSView {

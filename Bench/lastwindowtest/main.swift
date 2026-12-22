@@ -5,6 +5,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "test")
 PlayerView.startMuted = true
+Library.testFile = FileManager.default.temporaryDirectory.appendingPathComponent("libtest-\(getpid()).json")   // never the owner's
 var observers: [NSObjectProtocol] = []
 AppDelegate.beforeShowing = { w in observers += adopt(w) }
 let clips = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $0) }

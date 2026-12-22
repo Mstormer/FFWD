@@ -74,7 +74,8 @@ To build it yourself:
 - **Save Video As… (⇧⌘S):** keep a copy as is, or convert to H.265 MP4 with the Mac's hardware encoder or with HandBrake.
 - **Loop and A-B loop:** Loop (⌥L) repeats the video; A-B Loop (⇧A) sets A, sets B, then clears.
 - **Quick Look:** press Space on a video or sound file in Finder to play it in FFWD’s own player, in every format FFWD opens.
-- **Pinned:** ⌥P shrinks the player above every app and Space, where and as big as you last left it.
+- **Pinned:** ⌥P keeps a window above every app and Space, where and as big as it is. Pin as many as you like.
+- **Several windows:** File › Open in New Window… (⌥⌘O) gives files a window and playlist of their own.
 - **AirPlay:** ⌥A sends files macOS plays itself, and a playlist stays on the screen.
 - **Media keys:** play/pause, skip and Now Playing control the video, with the file's cover or a frame as artwork.
 - **Screen stays on:** the display doesn't sleep while a visible video plays.
@@ -132,6 +133,7 @@ Settings › Shortcuts (⌘,) lists every command by kind (Playback, Speed, Soun
 | `,` / `.` | Step one frame back / forward |
 | `[` / `]` | Slower / faster by one step; 1–4 set 1×–4×; ⌫ is normal speed |
 | ↑ / ↓ | Volume, up to 200%; M mutes |
+| ⌥1–⌥9, ⌥0 | Jump to 10–90% of the video; to the start |
 | F or ⌘F | Full screen (or double-click the video) |
 | ⌘= / ⌘− | Bigger / smaller: the window grows until it fills the screen, then the picture zooms in (and back) |
 | ⌘0 | Maximize: a zoomed picture back to whole, else the window to the largest size on the screen (again: back) |
@@ -144,7 +146,7 @@ Settings › Shortcuts (⌘,) lists every command by kind (Playback, Speed, Soun
 | C | Show / hide subtitles |
 | ⇧C | Show / hide the second subtitles |
 | V, ⇧V | Show / hide the controls; pin them so they stay up |
-| ⌘O, ⇧⌘O, ⌥R | Open, add a subtitle file, open the most recent video |
+| ⌘O, ⌥⌘O, ⇧⌘O, ⌥R | Open, open in a new window, add a subtitle file, open the most recent video |
 | ⇧⌘N, ⌘T, ⌘Y | New audio recording; trim and split it |
 | B | Next audio track |
 | J / K, ⇧J | Audio earlier / later by 0.1 s; reset |

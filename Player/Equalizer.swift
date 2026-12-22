@@ -131,9 +131,9 @@ final class EQFilters {
 /// Settings › Audio/Visual › Sound: on/off, presets, and ten sliders.
 final class EqualizerSection: NSObject {
     let view: NSView, note: NSView      // the card, and its caption
-    private let toggle = NSButton(checkboxWithTitle: L("Equalizer"), target: nil, action: nil)
+    private let toggle = NSSwitch()
     private let preset = NSPopUpButton(), save = NSButton(), remove = NSButton()
-    private let spatialCheck = NSButton(checkboxWithTitle: L("Spatial audio with head tracking"), target: nil, action: nil)
+    private let spatialCheck = NSSwitch()
     private var sliders: [NSSlider] = [], figures: [NSTextField] = []
     private var observer: NSObjectProtocol?
 
@@ -158,8 +158,9 @@ final class EqualizerSection: NSObject {
         }
         note = S.note(L("Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it."))
         // the control row, the strip under it, then spatial audio
-        view = S.card([S.row(S.ends([toggle], [preset, save, remove])), S.row(row, vertical: 12),
-                       S.check(spatialCheck, hint: L("Puts the sound around you on AirPods and other headphones, and with head tracking it stays put as you turn your head. Stereo and surround both work. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center instead."))])
+        S.name(toggle, L("Equalizer"))
+        view = S.card([S.row(S.ends([NSTextField(labelWithString: L("Equalizer"))], [preset, save, remove, toggle])), S.row(row, vertical: 12),
+                       S.toggle(L("Spatial audio with head tracking"), spatialCheck, hint: L("Puts the sound around you on AirPods and other headphones, and with head tracking it stays put as you turn your head. Stereo and surround both work. Files macOS plays itself (web videos, AirPlay, files with built-in captions) follow the Spatial Audio choice in Control Center instead."))])
         super.init()
         toggle.target = self; toggle.action = #selector(toggled)
         spatialCheck.target = self; spatialCheck.action = #selector(spatialToggled)

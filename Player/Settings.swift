@@ -32,6 +32,8 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case toggleSecondSubtitles                  // ⇧C: the second subtitle track on and off, as C the first (owner 2026-12-19)
     case flipHorizontal, flipVertical
     case lockAspect                             // View › Lock Window Aspect Ratio (issue 23, owner 2026-12-21): off lets the window take any shape, black bars filling the rest
+    case jumpToPercent                          // value: ⌥1…⌥9 to 10–90 %, ⌥0 to the start (a user, 2026-12-22)
+    case openInNewWindow                        // File › Open in New Window… (a user, 2026-12-22)
     case toggleShuffle                          // Playback › Shuffle: the playlist in a shuffled order (owner 2026-12-20)
     case togglePlaylistSide                     // View › Move Playlist to the Right/Left (owner 2026-12-20)
     case pinPlaylist                            // ⇧L: the playlist stays up while playing, as ⇧I the info (owner 2026-12-20; Loop gave up ⇧L)           // Video › Flip: the picture mirrored (owner 2026-12-20)
@@ -49,6 +51,8 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .mute: return L("Mute")
         case .toggleSubtitles: return L("Show/hide subtitles")
         case .openFile: return L("Open…")
+        case .openInNewWindow: return L("Open in new window…")
+        case .jumpToPercent: return L("Jump to a percentage")
         case .openMostRecent: return L("Open most recent")
         case .addSubtitleFile: return L("Add subtitle file…")
         case .closeWindow: return L("Close window")
@@ -122,7 +126,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     }
 
     /// Whether the value column means something for this action (greyed out otherwise).
-    var takesValue: Bool { [.slower, .faster, .rewind, .advance, .preferredSpeed, .setSpeed, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater, .setAspect, .windowScale].contains(self) }
+    var takesValue: Bool { [.slower, .faster, .rewind, .advance, .jumpToPercent, .preferredSpeed, .setSpeed, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater, .setAspect, .windowScale].contains(self) }
 
     /// Value shown for actions that don't take one, and the starting value for those that do.
     var defaultValue: Double {
@@ -133,6 +137,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .resetSpeed, .setSpeed, .windowScale: return 1
         case .setAspect: return 16.0 / 9
         case .preferredSpeed: return 2
+        case .jumpToPercent: return 50
         case .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater: return 0.1
         default: return 0
         }
@@ -143,12 +148,13 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .rewind, .advance, .audioDelayEarlier, .audioDelayLater, .subtitleDelayEarlier, .subtitleDelayLater: return "s"
         case .slower, .faster, .preferredSpeed, .resetSpeed, .setSpeed, .windowScale: return "×"
         case .setAspect: return ":1"
+        case .jumpToPercent: return "%"
         default: return ""
         }
     }
 
     /// The commands that act on the app, not on a player window: they work with no video open.
-    var isAppLevel: Bool { [.openFile, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates, .showLibrary].contains(self) }
+    var isAppLevel: Bool { [.openFile, .openInNewWindow, .openMostRecent, .showHelp, .newRecording, .openURL, .checkForUpdates, .showLibrary].contains(self) }
 
     /// The commands that came with 0.4.0 (the saved-table migration to version 4 adds exactly these).
     var addedIn040: Bool { [.cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay, .subtitleDelayEarlier, .subtitleDelayLater, .resetSubtitleDelay, .nextChapter, .previousChapter, .screenshot, .openURL, .searchSubtitles, .toggleLoop, .toggleABLoop, .pictureInPicture, .airPlay, .pinInfo, .pinControlBar].contains(self) }
@@ -180,6 +186,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     var addedInRotate: Bool { self == .rotateRight || self == .rotateLeft }
     var addedInPinPlaylist: Bool { self == .pinPlaylist }
     var addedInShuffle: Bool { self == .toggleShuffle || self == .togglePlaylistSide }
+    var addedInPercent: Bool { self == .jumpToPercent || self == .openInNewWindow }
     var addedInLockAspect: Bool { self == .lockAspect }
     var addedInFlip: Bool { self == .flipHorizontal || self == .flipVertical }
     /// Subtitles › Search Online Subtitles… again (the migration to version 18 adds it; 0.4.10 to 0.5.5 dropped its rows).
@@ -195,7 +202,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     /// The Shortcuts page's headings and the commands under each, in order (owner 2026-12-17: every command listed once, by category,
     /// no adding or removing). A command missing here would show under File.
     static let groups: [(String, [ShortcutAction])] = [
-        ("Playback", [.playPause, .rewind, .advance, .nextFrame, .previousFrame, .previousChapter, .nextChapter, .previousVideo, .nextVideo, .toggleShuffle, .toggleLoop, .toggleABLoop]),
+        ("Playback", [.playPause, .rewind, .advance, .jumpToPercent, .nextFrame, .previousFrame, .previousChapter, .nextChapter, .previousVideo, .nextVideo, .toggleShuffle, .toggleLoop, .toggleABLoop]),
         ("Speed", [.faster, .slower, .stepFaster, .stepSlower, .resetSpeed, .preferredSpeed, .setSpeed]),
         ("Sound", [.volumeUp, .volumeDown, .mute, .cycleAudioTrack, .audioDelayEarlier, .audioDelayLater, .resetAudioDelay]),
         ("Subtitles", [.toggleSubtitles, .toggleSecondSubtitles, .cycleSubtitles, .addSubtitleFile, .searchSubtitles, .subtitlesLarger, .subtitlesSmaller, .resetSubtitleSize,
@@ -203,7 +210,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         ("Picture and window", [.toggleFullScreen, .toggleAmbient, .toggleAmbientAll, .windowScale, .zoomIn, .zoomOut, .zoomReset, .lockAspect, .videoFit, .cycleAspect, .setAspect, .customAspect, .resetAspect,
                                 .rotateRight, .rotateLeft, .flipHorizontal, .flipVertical, .toggleHDRMode, .togglePictureControls, .pictureInPicture, .airPlay]),
         ("Panels", [.toggleController, .pinControlBar, .toggleInfo, .pinInfo, .togglePlaylist, .pinPlaylist, .togglePlaylistSide, .showLibrary, .toggleSeekWave]),
-        ("File", [.openFile, .openMostRecent, .openURL, .closeWindow, .screenshot, .saveWebVideo, .editAudio, .exportAudio, .newRecording, .checkForUpdates, .showHelp]),
+        ("File", [.openFile, .openInNewWindow, .openMostRecent, .openURL, .closeWindow, .screenshot, .saveWebVideo, .editAudio, .exportAudio, .newRecording, .checkForUpdates, .showHelp]),
         ("Audio recorder", [.trimRecording, .splitRecording]),
     ]
     static var categories: [String] { groups.map(\.0) }
@@ -294,7 +301,7 @@ final class Shortcuts {
         return [
             row(.toggleController, "v"), row(.slower, "a"), row(.faster, "s"), row(.rewind, "z"), row(.advance, "x"),
             row(.resetSpeed, "d"), row(.preferredSpeed, "r"), row(.toggleSubtitles, "c"),
-            row(.openFile, "o", cmd), row(.openMostRecent, "r", opt), row(.addSubtitleFile, "o", cmd | shift), row(.closeWindow, "w", cmd),
+            row(.openFile, "o", cmd), row(.openInNewWindow, "o", cmd | opt), row(.openMostRecent, "r", opt), row(.addSubtitleFile, "o", cmd | shift), row(.closeWindow, "w", cmd),
             row(.toggleFullScreen, "f", cmd), row(.toggleFullScreen, "f"),   // owner 2026-12-12: F or ⌘F, not ⌃⌘F
             row(.togglePlaylist, "\\"), row(.togglePlaylist, "l"), row(.toggleInfo, "i"),
             row(.playPause, " "),
@@ -323,6 +330,7 @@ final class Shortcuts {
             row(.checkForUpdates, ""),                 // no default key: the row only puts the command in the table, where a key can be added
             row(.showLibrary, "l", cmd),
             row(.rotateRight, "r", cmd | shift), row(.rotateLeft, "l", cmd | shift), row(.flipHorizontal, ""), row(.flipVertical, ""), row(.toggleShuffle, ""), row(.lockAspect, ""), row(.togglePlaylistSide, ""),       // QuickTime Player's keys
+            row(.jumpToPercent, "0", opt, 0)] + (1...9).map { row(.jumpToPercent, String($0), opt, Double($0) * 10) } + [      // a user, 2026-12-22
             row(.windowScale, "1", cmd, 1), row(.windowScale, "2", cmd, 2), row(.windowScale, "3", cmd, 0.5),    // owner 2026-12-17
             row(.toggleAmbient, "`"), row(.toggleAmbientAll, "~"),                                                                         // owner 2026-12-17, as in the browser extension
         ]
@@ -347,7 +355,7 @@ final class Shortcuts {
     /// The keys the table had of its own before 0.2.10 (plus C and ?, new then). Every other default key was built
     /// into the player until the table took them over.
     /// The table version the last migration step brings a saved table to; a fresh table starts there.
-    private static let currentVersion = 26
+    private static let currentVersion = 27
 
     private static let tableOnlyKeys: Set<String> = ["v", "a", "s", "z", "x", "d", "r", "c", "?"]
 
@@ -461,6 +469,8 @@ final class Shortcuts {
             }
             // Version 26 (issue 23, owner 2026-12-21): Lock Window Aspect Ratio, added once with no key
             step(26) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInLockAspect } }
+            // Version 27 (a user, 2026-12-22): ⌥0 to ⌥9 jump to a percentage, ⌥⌘O opens in a new window, each where its key is free
+            step(27) { merged in Shortcuts.addNewCommands(to: &merged) { $0.addedInPercent } }
         } else {
             items = Shortcuts.defaults
             ud.set(Self.currentVersion, forKey: "shortcutsVersion")
@@ -530,6 +540,8 @@ final class Shortcuts {
         case .playPause: return L("Play")
         case .mute: return L("Mute")
         case .openFile: return L("Open…")
+        case .openInNewWindow: return L("Open in New Window…")
+        case .jumpToPercent: return v == 0 ? L("Jump to the Start") : String(format: L("Jump to %g%%"), v)
         case .openMostRecent: return L("Open Most Recent")
         case .addSubtitleFile: return L("Add Subtitle File…")
         case .closeWindow: return L("Close")
@@ -726,6 +738,41 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         let n = tabs.selectedTabViewItemIndex + by
         if n >= 0, n < tabs.tabViewItems.count { select(tab: n) }
     }
+    /// ↑ ↓, Page Up and Down, Home and End scroll the page shown (owner, 2026-12-22), as ← → switch pages.
+    enum Move: UInt16 { case up = 126, down = 125, pageUp = 116, pageDown = 121, home = 115, end = 119 }
+    private var scrollGoal: (view: NSScrollView, y: CGFloat, until: CFTimeInterval)?
+    private var pageScroll: NSScrollView? {
+        let page = tabs.selectedTabViewItemIndex
+        if page == 1 { return scroll }
+        guard tabs.tabViewItems.indices.contains(page) else { return nil }
+        return tabs.tabViewItems[page].viewController?.view.subviews.lazy.compactMap { $0 as? NSScrollView }.first
+    }
+    func scroll(_ m: Move) {
+        guard let sv = pageScroll, let doc = sv.documentView else { return }
+        let clip = sv.contentView, now = CACurrentMediaTime(), page = clip.bounds.height
+        // a held key goes on from where the last step is heading, not from where the picture is
+        let from = scrollGoal.flatMap { $0.view === sv && now < $0.until ? $0.y : nil } ?? clip.bounds.minY
+        var to = clip.bounds
+        switch m {
+        case .up: to.origin.y = from - 48
+        case .down: to.origin.y = from + 48
+        case .pageUp: to.origin.y = from - (page - 48)
+        case .pageDown: to.origin.y = from + (page - 48)
+        case .home: to.origin.y = -10_000
+        case .end: to.origin.y = doc.frame.height
+        }
+        let y = clip.constrainBoundsRect(to).minY, t = 0.12
+        guard y != clip.bounds.minY || y != from else { return }
+        scrollGoal = (sv, y, now + t)
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y)); sv.reflectScrolledClipView(clip); return
+        }
+        NSAnimationContext.runAnimationGroup({ c in
+            c.duration = t; c.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            clip.animator().setBoundsOrigin(NSPoint(x: clip.bounds.minX, y: y)); sv.reflectScrolledClipView(clip)
+        })
+    }
+    var scrollYForTest: CGFloat { pageScroll?.contentView.bounds.minY ?? -1 }
     var pageForTest: Int { tabs.selectedTabViewItemIndex }
     var showsAppearance: Bool { let i = tabs.selectedTabViewItemIndex; return tabs.tabViewItems.indices.contains(i) && tabs.tabViewItems[i].viewController === appearanceVC }
     func select(tab: Int) { tabs.selectedTabViewItemIndex = tab; pages.selectedSegment = tab; pageChanged() }
@@ -809,6 +856,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
         search.placeholderString = L("Search shortcuts"); search.target = self; search.action = #selector(filterChanged)
         search.sendsSearchStringImmediately = true; search.widthAnchor.constraint(equalToConstant: 530).isActive = true
+        search.delegate = self
         let stack = NSStackView(views: [hint, search, scroll, buttons])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -1034,7 +1082,8 @@ private final class ShortcutRow: NSStackView {
     @objc private func valueChanged() {
         // also called when the field stops editing, which can come after its row was removed
         guard Shortcuts.shared.items.indices.contains(index), Shortcuts.shared.items[index].action.takesValue else { return }
-        let v = max(0.01, valueField.doubleValue)
+        let jump = Shortcuts.shared.items[index].action == .jumpToPercent
+        let v = jump ? min(100, max(0, valueField.doubleValue)) : max(0.01, valueField.doubleValue)
         if Shortcuts.shared.items[index].value != v { Shortcuts.shared.items[index].value = v }
     }
 
@@ -1044,11 +1093,24 @@ extension ShortcutRow: NSTextFieldDelegate {
     func controlTextDidEndEditing(_ obj: Notification) { valueChanged() }
 }
 
-/// The Settings window: an arrow key nothing else took switches pages.
+/// ↑ and ↓ in the Shortcuts search field scroll the list under it (they have nothing to do in a one-line field).
+extension SettingsWindowController: NSSearchFieldDelegate {
+    func control(_ c: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        switch sel {
+        case #selector(NSResponder.moveUp(_:)): scroll(.up)
+        case #selector(NSResponder.moveDown(_:)): scroll(.down)
+        default: return false
+        }
+        return true
+    }
+}
+
+/// The Settings window: an arrow key nothing else took switches pages (← →) or scrolls the page (↑ ↓).
 private final class SettingsWindow: NSWindow {
     override func keyDown(with e: NSEvent) {
         let plain = e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
         if plain, e.keyCode == 123 || e.keyCode == 124 { (windowController as? SettingsWindowController)?.step(page: e.keyCode == 123 ? -1 : 1) }
+        else if plain, let m = SettingsWindowController.Move(rawValue: e.keyCode) { (windowController as? SettingsWindowController)?.scroll(m) }
         // Next Picture Mode's key (⇧H unless changed) also works on the Appearance page, where its menu and sliders follow (owner, 2026-12-13)
         else if (windowController as? SettingsWindowController)?.showsAppearance == true, Shortcuts.shared.match(e)?.action == .toggleHDRMode { Picture.next() }
         else { super.keyDown(with: e) }

@@ -365,3 +365,16 @@ final class MKVFileOld {
     }
 }
 
+
+/// What the old tables could do, for the comparison only.
+extension MappedTable where Element == MKVFile.Packet {
+    func sort(by less: (Element, Element) -> Bool) {
+        guard zip(self, dropFirst()).contains(where: { less($1, $0) }) else { return }
+        let all = Array(self).sorted(by: less); removeAll(); for p in all { append(p) }
+    }
+    func first(atOrAfter offset: Int64) -> Int {
+        var lo = 0, hi = count
+        while lo < hi { let m = (lo + hi) / 2; if self[m].offset < offset { lo = m + 1 } else { hi = m } }
+        return lo
+    }
+}

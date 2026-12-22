@@ -265,6 +265,7 @@ final class PlaylistPanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
     // the frosted backing under the header moved the whole window on a press (owner 2026-12-20): the header is the panel's own
     override var mouseDownCanMoveWindow: Bool { false }
     override func hitTest(_ p: NSPoint) -> NSView? {
+        guard !isHidden else { return nil }              // hidden, its header still took clicks and drags from the picture (2026-12-22)
         let q = convert(p, from: superview)
         if bounds.contains(q), q.y > bounds.height - 32 { return self }
         return super.hitTest(p)

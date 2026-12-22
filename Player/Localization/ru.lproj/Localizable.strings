@@ -46,7 +46,7 @@
 "Add the extension to %@" = "Добавить расширение в %@";
 "Add to Firefox" = "Добавить в Firefox";
 "Add to Playlist" = "Добавить в плейлист";
-"Add to the playlist" = "Добавить в плейлист";
+"Add to playlist" = "Добавить в плейлист";
 "Add-ons" = "Дополнения";
 "Added %d videos to the playlist" = "В плейлист добавлено видео: %d";
 "Added to the playlist" = "Добавлено в плейлист";
@@ -54,6 +54,7 @@
 "Added. %d downloads left today." = "Добавлено. Осталось загрузок на сегодня: %d.";
 "Afrikaans" = "Африкаанс";
 "AirPlay" = "AirPlay";
+"AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "AirPlay — это возможность собственного проигрывателя macOS: файл, который FFWD воспроизводит сам (MP4, MOV, M4V), показывает на полосе кнопку AirPlay и по вашему запросу заново открывается через него в той же секунде; следующие видео плейлиста остаются на экране AirPlay, где действует собственная громкость телевизора; Matroska, AVI и другие форматы, которые FFWD декодирует сам, этим пользоваться не могут (используйте «Повтор экрана» на Mac).";
 "AirPlay…" = "AirPlay…";
 "Already in the playlist" = "Уже в плейлисте";
 "Always Start at the Last Position" = "Всегда начинать с последней позиции";
@@ -71,7 +72,6 @@
 "An Ogg page came out too large." = "Страница Ogg получилась слишком большой.";
 "An audio file shows its cover when it has one. Pointing at the seek bar shows the waveform around that moment in place of a picture, and ⌥-click on the seek bar (or View › Waveform Seek Bar) draws the bar itself as the file's waveform, filled as it plays; a video with sound gets the same bar. Holding ⌥ while pointing at a video's seek bar shows the waveform there in place of the picture.  Dragging sideways on the speed figure changes the speed; dragging on the subtitles button moves subtitles lower or higher (sideways) or changes their size (up and down).File › Edit Audio… (%1$@) opens the file in the recorder's editor: trim, split, delete, and a Volume slider for the selection, the clip under the playhead or the whole file (up to +12 dB, down to Off). File › Export Audio As… (%2$@) saves it as M4A, MP3, Ogg or WAV. Both work on a copy: the file itself is never changed, and a save over it is refused. Sound with more than two channels is mixed to stereo there, and rates above 48 kHz are brought down to it." = "У аудиофайла показывается обложка, если она есть. Если навести указатель на полосу перемотки, вместо картинки показывается звуковая волна вокруг этого момента, а щелчок по полосе с нажатым ⌥ (или Вид › Полоса перемотки со звуковой волной) рисует саму полосу как звуковую волну файла, заполняющуюся по ходу воспроизведения; у видео со звуком такая же полоса. Если навести указатель на полосу перемотки видео с нажатым ⌥, волна показывается там вместо картинки. Перетаскивание вбок по значению скорости меняет скорость; перетаскивание по кнопке субтитров сдвигает субтитры ниже или выше (вбок) или меняет их размер (вверх и вниз). Файл › Править звук… (%1$@) открывает файл в редакторе рекордера: обрезка, разделение, удаление и ползунок «Громкость» для выделенной части, фрагмента под указателем воспроизведения или всего файла (до +12 дБ, вплоть до «Выкл.»). Файл › Экспортировать звук как… (%2$@) сохраняет его как M4A, MP3, Ogg или WAV. Оба действия работают с копией: сам файл никогда не меняется, а сохранение поверх него отклоняется. Звук с более чем двумя каналами при этом сводится в стерео, а частоты выше 48 кГц понижаются до неё.";
 "Any language" = "Любой язык";
-"Applies while a video is open. With Side by side, several files chosen at once each open in a window of their own, tiled across the screen." = "Действует, пока открыто видео. В режиме «Рядом» несколько файлов, выбранных одновременно, открываются каждый в своём окне, расположенном мозаикой по экрану.";
 "Applying the volume change…" = "Применение изменения громкости…";
 "Arabic" = "Арабский";
 "As macOS shows it (Default)" = "Как показывает macOS (по умолчанию)";
@@ -215,6 +215,7 @@
 "Display size" = "Размер отображения";
 "Distance from the first subtitles" = "Расстояние до первых субтитров";
 "Distance:" = "Расстояние:";
+"Do nothing" = "Ничего не делать";
 "Dolby Vision" = "Dolby Vision";
 "Don't Save" = "Не сохранять";
 "Done" = "Готово";
@@ -222,7 +223,10 @@
 "Done. FFWD now opens these." = "Готово. Теперь их открывает FFWD.";
 "Done. The earlier apps are back." = "Готово. Прежние приложения возвращены.";
 "Double Size" = "Удвоенный размер";
+"Double-click the picture:" = "Двойной щелчок по картинке:";
+"Double-click the top of the window" = "Двойной щелчок по верху окна";
 "Double-click the video" = "Двойной щелчок по видео";
+"Double-clicking the strip beside the window buttons does what title bars do on this Mac (System Settings › Desktop & Dock)." = "Двойной щелчок по полосе рядом с кнопками окна делает то же, что и заголовки окон на этом Mac (Системные настройки › Рабочий стол и Dock).";
 "Download web videos for smooth speeds above 2×" = "Загружать веб-видео для плавного воспроизведения на скоростях выше 2×";
 "Downloading…" = "Загрузка…";
 "Downloads" = "Загрузки";
@@ -281,7 +285,10 @@
 "File › New Audio Recording (⇧⌘N) records the microphone, the Mac's sound or one app, or both as two tracks with a level each. Trim, split and save as M4A, MP3, Ogg or WAV." = "Файл › Новая аудиозапись (⇧⌘N) записывает микрофон, звук Mac или одного приложения либо и то и другое как две дорожки с отдельным уровнем. Обрезайте, разделяйте и сохраняйте в M4A, MP3, Ogg или WAV.";
 "File › Open URL… (⌘U) plays an http or https address, HLS included. With yt-dlp installed, pages such as YouTube links play too, as an HLS stream; the quality button beside the subtitles button caps the resolution. Above 2× FFWD saves a copy in the background and switches to it; Settings › General › Web videos sets how long copies are kept and how much space they may take (a preset, or Other… for any size from 1 to 1000 GB), lists them, shows them in Finder and clears them. A video file on a server that can't stream (it ignores byte ranges, as some static hosts do) is downloaded first, with its progress shown, and plays from that copy; yt-dlp isn't needed for it." = "Файл › Открыть URL… (⌘U) воспроизводит адрес http или https, включая HLS. Если установлен yt-dlp, воспроизводятся и страницы вроде ссылок YouTube — как поток HLS; кнопка качества рядом с кнопкой субтитров ограничивает разрешение. При скорости выше 2× FFWD сохраняет копию в фоновом режиме и переключается на неё; Настройки › Основные › Веб-видео задаёт, как долго хранятся копии и сколько места они могут занимать (пресет или «Другое…» для любого размера от 1 до 1000 ГБ), показывает их список, открывает их в Finder и очищает. Видеофайл на сервере, который не поддерживает потоковую передачу (игнорирует диапазоны байтов, как некоторые статические хосты), сначала загружается с показом хода загрузки и воспроизводится из этой копии; для него yt-dlp не нужен.";
 "File › Open URL… plays an http or https address, including HLS streams, through macOS's own player (so no frame stepping or previews). A web page such as a YouTube link plays if yt-dlp is installed (brew install yt-dlp); the first time, FFWD tells you the address goes to your own yt-dlp and from there to the site. ⌘V pastes into the Open URL box." = "Файл › Открыть URL… воспроизводит адрес http или https, включая потоки HLS, через собственный проигрыватель macOS (поэтому без покадрового просмотра и предпросмотра). Веб-страница, например ссылка YouTube, воспроизводится, если установлен yt-dlp (brew install yt-dlp); при первом использовании FFWD сообщает, что адрес передаётся вашему yt-dlp, а от него — сайту. ⌘V вставляет текст в поле «Открыть URL».";
+"File › Open in New Window… (⌥⌘O) always opens a new window, with several files as its playlist. Settings › General › Opening another video can do the same for everything you open, with the other videos still playing." = "«Файл › Открыть в новом окне…» (⌥⌘O) всегда открывает новое окно, а несколько файлов становятся его плейлистом. «Настройки › Основные › При открытии другого видео» может делать то же для всего, что вы открываете, пока остальные видео продолжают играть.";
 "File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles." = "Файл › Сохранить видео как… сохраняет открытое видео там, где вы укажете. «Как оригинал» переносит сохранённую копию веб-видео из кэша (собственный файл копируется) без преобразования. «H.265 MP4, быстро» преобразует аппаратным кодировщиком вашего Mac. «H.265 MP4, наименьший размер» использует программу командной строки HandBrake, если она установлена (Настройки › Дополнения устанавливает её через Homebrew; FFWD её не включает в поставку): x265 с качеством 22, без обрезки, первая звуковая дорожка копируется. Кнопка «Больше параметров» задаёт качество, скорость HandBrake и наибольший размер (2160p, 1080p, 720p, 480p). Небольшое окно показывает ход выполнения, оставшееся время и кнопку «Отменить». Оба преобразования сохраняют одну звуковую дорожку и не сохраняют субтитры.";
+"Files opened together become one playlist" = "Файлы, открытые вместе, получают одно окно и общий плейлист";
+"Files opened together play side by side" = "Файлы, открытые вместе, располагаются рядом и все воспроизводятся";
 "Finding the video…" = "Поиск видео…";
 "Finnish" = "Финский";
 "Fit, Fill and Stretch don't apply on AirPlay" = "«Вписать», «Заполнить» и «Растянуть» не действуют в AirPlay";
@@ -362,6 +369,10 @@
 "It hasn't been saved. Delete moves it to the Trash." = "Она не сохранена. «Удалить» перемещает её в Корзину.";
 "Italian" = "Итальянский";
 "Japanese" = "Японский";
+"Jump To" = "Перейти к";
+"Jump to %g%%" = "Перейти к %g%%";
+"Jump to a percentage" = "Перейти к проценту";
+"Jump to the Start" = "Перейти к началу";
 "Keep downloads:" = "Хранить загрузки:";
 "Keep only the selection (⌘T)" = "Оставить только выделенное (⌘T)";
 "Keep the Separate Window on Top" = "Держать отдельное окно поверх остальных";
@@ -392,7 +403,7 @@
 "Loop Off" = "Повтор выключен";
 "Loop On" = "Повтор включён";
 "Loop end (B) must come after A" = "Конец цикла (B) должен быть после A";
-"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar. Pinned makes the player window small and keeps it above everything, with all its gestures and controls (point at it for ✕, which puts it back as does a double-click, and for the touch button, which switches gestures and controls off so nothing is set off by accident). AirPlay is macOS's own player's: a file FFWD plays itself (MP4, MOV, M4V) shows an AirPlay button on the bar and is reopened through it at the same second when you ask; the next videos in a playlist stay on the AirPlay screen, where the TV's own volume applies; Matroska, AVI and other formats FFWD decodes itself can't use it (use the Mac's Screen Mirroring)." = "«Повтор» повторяет видео; «Цикл A–B» задаёт начало, затем конец, затем сбрасывает; оба показываются красными линиями на полосе перемотки. «Закреплено» делает окно плеера маленьким и держит его поверх всего, сохраняя все его жесты и элементы управления (наведите указатель на ✕, который возвращает окно на место, как и двойной щелчок, и на кнопку касания, которая отключает жесты и элементы управления, чтобы ничего не сработало случайно). AirPlay — это возможность собственного проигрывателя macOS: файл, который FFWD воспроизводит сам (MP4, MOV, M4V), показывает на полосе кнопку AirPlay и по вашему запросу заново открывается через него в той же секунде; следующие видео плейлиста остаются на экране AirPlay, где действует собственная громкость телевизора; Matroska, AVI и другие форматы, которые FFWD декодирует сам, этим пользоваться не могут (используйте «Повтор экрана» на Mac).";
+"Loop repeats the video; A-B Loop sets a start, then an end, then clears; both show as red lines on the seek bar." = "«Повтор» повторяет видео; «Цикл A–B» задаёт начало, затем конец, затем сбрасывает; оба показываются красными линиями на полосе перемотки.";
 "Loop start (A) set at %@" = "Начало цикла (A) задано на %@";
 "Loop, Pinned and AirPlay" = "Повтор, «Закреплено» и AirPlay";
 "Looping %@" = "Повтор: %@";
@@ -432,6 +443,8 @@
 "New Audio Recording" = "Новая аудиозапись";
 "New Preset" = "Новый пресет";
 "New audio recording" = "Новая аудиозапись";
+"New window, keep playing" = "Новое окно, другие играют дальше";
+"New window, pause others" = "Новое окно, другие на паузу";
 "Next" = "Далее";
 "Next Aspect Ratio" = "Следующее соотношение сторон";
 "Next Audio Track" = "Следующая звуковая дорожка";
@@ -486,6 +499,7 @@
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Выкл.: двумя пальцами по-прежнему можно перематывать и менять громкость при увеличении. Щелчок с перетаскиванием в любом случае двигает изображение.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg здесь поддерживает один или два канала; в этой записи их %d.";
 "Onboarding" = "Знакомство";
+"One window per file" = "Отдельное окно для файла";
 "Online subtitles" = "Субтитры из интернета";
 "Online subtitles aren't available in this copy of FFWD." = "Субтитры из интернета недоступны в этой копии FFWD.";
 "Online subtitles: %@" = "Субтитры из интернета: %@";
@@ -509,11 +523,11 @@
 "Open in FFWD" = "Открыть в FFWD";
 "Open in FFWD for Firefox: sends the playing video here, pauses it there, and FFWD carries on from the same moment." = "«Открыть в FFWD» для Firefox: отправляет воспроизводимое видео сюда, ставит его там на паузу, и FFWD продолжает с того же момента.";
 "Open in New Window" = "Открыть в новом окне";
-"Open in a new window and pause the other" = "Открыть в новом окне и поставить другое на паузу";
+"Open in New Window…" = "Открыть в новом окне…";
+"Open in new window…" = "Открыть в новом окне…";
 "Open most recent" = "Открыть самое недавнее";
 "Open or drop several files or a folder and they play in one window. L shows the list; Q and W go to the previous and next video. I shows details about the video, and ⇧I keeps them up." = "Откройте или перетащите несколько файлов или папку, и они воспроизводятся в одном окне. L показывает список; Q и W переходят к предыдущему и следующему видео. I показывает сведения о видео, а ⇧I оставляет их на экране.";
 "Open or drop several videos, or a folder (searched with its subfolders), to play them in one window. While the list shows, %1$@ %2$@ move through it and %3$@ %4$@ set the volume; while it's hidden, %5$@ %6$@ are volume and %7$@ %8$@ switch videos. While playing, the list fades with the controls. The next video starts when one ends. While paused, switching shows only the name until you press Play. Every key here can be changed in Settings." = "Откройте или перетащите несколько видео или папку (она просматривается вместе с вложенными папками), чтобы воспроизвести их в одном окне. Пока список показан, %1$@ %2$@ перемещаются по нему, а %3$@ %4$@ задают громкость; пока он скрыт, %5$@ %6$@ — громкость, а %7$@ %8$@ переключают видео. Во время воспроизведения список исчезает вместе с элементами управления. Следующее видео начинается, когда заканчивается предыдущее. На паузе при переключении показывается только имя, пока вы не нажмёте «Воспроизвести». Любую клавишу здесь можно изменить в Настройках.";
-"Open side by side, all playing" = "Открыть рядом, все воспроизводятся";
 "Open the common video and audio files Flick opened (%d kinds) in FFWD? macOS asks you to confirm each kind. Other kinds can be set in Settings › General." = "Открывать в FFWD распространённые видео- и аудиофайлы, которые открывал Flick (типов: %d)? macOS попросит подтвердить каждый тип. Другие типы можно настроить в Настройки › Основные.";
 "Open with FFWD" = "Открыть с помощью FFWD";
 "Open-Source Licenses" = "Лицензии открытого ПО";
@@ -553,10 +567,12 @@
 "Pin Info" = "Закрепить информацию";
 "Pin Playlist" = "Закрепить плейлист";
 "Pin Window" = "Закрепить окно";
+"Pin Window (⌥P) keeps the player above every app, where it is and as big as it is, with all its gestures and controls. Any number of windows can be pinned at once, and each can still be moved and resized. The touch button beside the window buttons switches gestures and controls off, so nothing is set off by accident. Settings › General can move a pinned window to its last place instead." = "«Закрепить окно» (⌥P) держит плеер поверх всех приложений, на своём месте и в своём размере, со всеми жестами и элементами управления. Можно закрепить сколько угодно окон сразу, и каждое по-прежнему можно перемещать и менять в размере. Кнопка касания рядом с кнопками окна отключает жесты и элементы управления, чтобы ничего не сработало случайно. В «Настройки › Основные» можно вместо этого перемещать закреплённое окно на последнее место.";
 "Pin controls" = "Закрепить элементы управления";
 "Pin info" = "Закрепить информацию";
 "Pin playlist" = "Закрепить плейлист";
 "Pin window" = "Закрепить окно";
+"Pin windows in the last pinned spot" = "Закреплять окна на последнем месте";
 "Pinch in or spread out" = "Сведите или разведите пальцы";
 "Pinned" = "Закреплено";
 "Place:" = "Место:";
@@ -634,7 +650,7 @@
 "Repeat: All" = "Повтор: все";
 "Repeat: Off" = "Повтор: выкл.";
 "Repeat: One" = "Повтор: одно";
-"Replace the open video" = "Заменить открытое видео";
+"Replace current video" = "Заменить текущее видео";
 "Reset Audio Delay" = "Сбросить задержку звука";
 "Reset Sliders" = "Сбросить ползунки";
 "Reset Speed" = "Сбросить скорость";
@@ -932,6 +948,7 @@
 "Use FFWD" = "Использовать FFWD";
 "Use FFWD for Checked" = "Использовать FFWD для отмеченных";
 "Use the TV's volume on AirPlay" = "Использовать громкость телевизора в AirPlay";
+"Uses the last pinned window's place and size, unless another window is pinned" = "Занимает место и размер последнего закреплённого окна, если не закреплено другое";
 "Video" = "Видео";
 "View" = "Вид";
 "View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the pinned one), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is pinned. The Library comes back at launch if it was open when FFWD quit." = "Вид › Медиатека (⌘L) выдвигает сохранённый список файлов из левого, правого или нижнего края плеера или показывает его в небольшом отдельном окне (выбор делается кнопкой ⋯ или Вид › Параметры медиатеки; ещё одна кнопка выводит его наружу и возвращает обратно). Он сохраняется между запусками. Добавляйте файлы кнопкой +, перетаскиванием или командой «Добавить текущее видео»; ищите по имени; удаляйте один файл (Delete) или нажмите «Очистить все». Щёлкните правой кнопкой по заголовку столбца, чтобы выбрать, что показывать: Имя, Путь, Тип, Длительность, Последняя позиция, Дата добавления. Двойной щелчок или Return воспроизводит файл вместо видео в переднем окне плеера (или в закреплённом) сам по себе, а не как плейлист; при включённом «Воспроизвести всё по порядку» следом по очереди воспроизводятся файлы после него в том порядке, как в списке. Файл, оставленный на середине, спрашивает, продолжить или начать сначала (отметьте \"Всегда так делать\" или выберите в параметрах, чтобы больше не спрашивать). Перемещённый или переименованный файл находится снова; отсутствующий затемняется. «Держать отдельное окно поверх остальных» удерживает отдельное окно выше окон FFWD, а когда видео закреплено — выше всех приложений. Медиатека возвращается при запуске, если была открыта при завершении работы FFWD.";
@@ -972,6 +989,7 @@
 "Window Aspect Ratio: Locked" = "Пропорции окна: закреплены";
 "Window size" = "Размер окна";
 "Window size (× the video)" = "Размер окна (× видео)";
+"Windows" = "Окна";
 "Windows Media" = "Windows Media";
 "Working" = "Выполняется";
 "Yes" = "Да";
@@ -997,4 +1015,5 @@
 "“%@” is already in that folder. Choose another name or folder." = "«%@» уже есть в этой папке. Выберите другое имя или папку.";
 "“%@” itself is unchanged. Without saving, the edits are lost." = "Сам файл «%@» не изменён. Без сохранения правки будут потеряны.";
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L выдвигает список видео и аудио, к которым вы возвращаетесь. Добавляйте файлы кнопкой + или перетаскиванием и ищите по имени. FFWD запоминает, где вы остановились в каждом из них.";
-"⌥P shrinks the player to a small window that stays above every app. Point at it for ✕ to return, or double-click it. ⌥A sends the video to an AirPlay screen." = "⌥P уменьшает плеер до небольшого окна, которое остаётся поверх всех приложений. Наведите указатель, чтобы появился ✕ для возврата, или дважды щёлкните окно. ⌥A отправляет видео на экран AirPlay.";
+"⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1–⌥9 переходят к 10–90 процентам видео, а ⌥0 — к началу. В «Настройки › Сочетания клавиш» им можно назначить другие клавиши.";
+"⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P держит плеер поверх всех приложений, прямо там, где он есть. Закрепляйте сколько угодно окон. ⌥A отправляет видео на экран AirPlay.";

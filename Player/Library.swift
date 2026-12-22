@@ -65,8 +65,10 @@ final class Library: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMen
         get { Self.ud.bool(forKey: Self.openKey) }
         set { Self.ud.set(newValue, forKey: Self.openKey) }
     }
+    /// `testFile`: a harness keeps its own list (Bench/anothertest wrote its clips into the owner's, 2026-12-22).
+    static var testFile: URL?
     private static var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("FFWD/Library.json")
+        testFile ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("FFWD/Library.json")
     }
 
     private var items: [Item] = []
