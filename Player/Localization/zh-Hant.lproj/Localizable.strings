@@ -11,6 +11,7 @@
 "%d clips. Drag to select a part, click to move the playhead." = "%d 個片段。拖移以選取一部分，點按以移動播放磁頭。";
 "%d days" = "%d 天";
 "%d found." = "找到 %d 個。";
+"%d kbps" = "%d kbps";
 "%d of %d" = "%d / %d";
 "%d of %d videos" = "%d / %d 部影片";
 "%d subtitle downloads left today" = "今天還能下載 %d 次字幕";
@@ -106,6 +107,7 @@
 "Bigger (window, then zoom)" = "更大（先放大視窗，再縮放畫面）";
 "Bit depth" = "位元深度";
 "Bitrate" = "位元率";
+"Bitrate:" = "位元率：";
 "Both subtitles' position %d%%" = "兩個字幕的位置 %d%%";
 "Bottom left" = "左下";
 "Bottom right" = "右下";
@@ -306,7 +308,9 @@
 "Flip vertically" = "垂直翻轉";
 "Flipped Horizontally" = "已水平翻轉";
 "Flipped Vertically" = "已垂直翻轉";
+"For older TVs, browsers and apps; a larger file than H.265 at the same quality" = "適用於較舊的電視、瀏覽器和 App；相同品質下檔案比 H.265 大";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "適用於透過喇叭錄製的內容：刪除 Mac 音軌的某一部分時，該聲音也會盡可能從麥克風軌中移除。這可能會讓同時說話的人聲變得稀薄。使用耳機時不需要。";
+"For sound only, More Options sets the bitrate, from 32 to 320 kbps. M4A starts at Original AAC, which copies AAC sound with no loss and makes any other sound 192 kbps." = "僅儲存聲音時，可在更多選項中設定位元率，範圍為 32 至 320 kbps。M4A 預設為「原始 AAC」：AAC 聲音會無損拷貝，其他聲音則為 192 kbps。";
 "Format" = "格式";
 "Format:" = "格式：";
 "Frame" = "影格";
@@ -322,6 +326,9 @@
 "Gestures and Controls On" = "手勢與控制項已開啟";
 "Get new versions from where you got FFWD: github.com/Mstormer/FFWD/releases, or brew upgrade --cask mstormer/tap/ffwd." = "請從取得 FFWD 的地方取得新版本：github.com/Mstormer/FFWD/releases，或執行 brew upgrade --cask mstormer/tap/ffwd。";
 "Greek" = "希臘語";
+"H.264 MP4 (not for this kind of file)" = "H.264 MP4（不適用於此類檔案）";
+"H.264 MP4 is for older TVs, browsers and apps that don't play H.265; HDR video becomes standard colour in it. Sound only, M4A or MP3, saves the sound track you are listening to, in stereo, without the picture; AAC sound goes into an M4A unchanged when macOS can read the file." = "H.264 MP4 適用於無法播放 H.265 的較舊電視、瀏覽器和 App；HDR 影片會轉為標準色彩。「僅聲音」（M4A 或 MP3）以立體聲儲存您正在聽的音軌，不含畫面；當 macOS 能讀取該檔案時，AAC 聲音會原封不動放入 M4A。";
+"H.264 MP4, plays almost anywhere (this Mac's encoder)" = "H.264 MP4，幾乎到處都能播放（此 Mac 的編碼器）";
 "H.265 MP4, fast (not for this kind of file)" = "H.265 MP4，快速（不適用於此類檔案）";
 "H.265 MP4, fast (this Mac's encoder)" = "H.265 MP4，快速（此 Mac 的編碼器）";
 "H.265 MP4, smallest (HandBrake)" = "H.265 MP4，最小（HandBrake）";
@@ -541,6 +548,7 @@
 "Opening…" = "正在打開…";
 "Opening… a file on another drive can take a while" = "正在打開…其他磁碟機上的檔案可能需要一些時間";
 "Open…" = "打開…";
+"Original AAC, else %d kbps" = "原始 AAC，否則 %d kbps";
 "Other Projects" = "其他專案";
 "Other audio" = "其他音訊";
 "Other video" = "其他影片";
@@ -786,6 +794,8 @@
 "Sound" = "聲音";
 "Sound Output" = "聲音輸出";
 "Sound from One App" = "單一 App 的聲音";
+"Sound only, M4A" = "僅聲音，M4A";
+"Sound only, MP3" = "僅聲音，MP3";
 "Sound: %@" = "聲音：%@";
 "Sound: This Mac’s Output" = "聲音：此 Mac 的輸出";
 "Source code:" = "原始碼：";
@@ -871,6 +881,7 @@
 "The same for Google Chrome." = "Google Chrome 也一樣。";
 "The same for Safari, as a Safari extension." = "Safari 也一樣，以 Safari 延伸功能的形式。";
 "The settings couldn't be saved." = "無法儲存設定。";
+"The sound you are listening to, without the picture" = "您正在聽的聲音，不含畫面";
 "The video's own subtitles" = "影片本身的字幕";
 "The waveform seek bar needs a file with sound" = "波形進度列需要有聲音的檔案";
 "The web address of a video or stream (http or https, including HLS), or a web page yt-dlp can play." = "影片或串流的網址（http 或 https，包含 HLS），或 yt-dlp 能播放的網頁。";
@@ -882,6 +893,7 @@
 "Third-party source" = "第三方來源";
 "This Mac has no Homebrew. HandBrake’s site has the command-line version to download; put HandBrakeCLI in /usr/local/bin and FFWD finds it." = "這部 Mac 沒有 Homebrew。HandBrake 網站提供可下載的命令列版本；將 HandBrakeCLI 放在 /usr/local/bin，FFWD 就會找到它。";
 "This Mac's Opus encoder couldn't be set up." = "無法設定這部 Mac 的 Opus 編碼器。";
+"This Mac's encoder can't make H.264 from this video." = "這部 Mac 的編碼器無法從此影片製作 H.264。";
 "This Mac's encoder can't make H.265 from this video." = "這部 Mac 的編碼器無法從此影片製作 H.265。";
 "This Mac’s Output" = "此 Mac 的輸出";
 "This copy has no update feed set up. Get new versions from where you got FFWD." = "此拷貝未設定更新來源。請從取得 FFWD 的地方取得新版本。";
@@ -897,6 +909,7 @@
 "This recording hasn't been saved. Starting over moves it to the Trash." = "此錄音尚未儲存。重新開始會將它移到垃圾桶。";
 "This site doesn't allow streaming; downloading…" = "此網站不允許串流；正在下載…";
 "This video can't be saved: it plays straight from its address" = "無法儲存此影片：它直接從網址播放";
+"This video has no sound to save." = "這部影片沒有可儲存的聲音。";
 "This video is too big to download (%@; the limit is %@)" = "此影片太大，無法下載（%@；上限為 %@）";
 "This video is too big to download (the limit is %@)" = "此影片太大，無法下載（上限為 %@）";
 "Tick two or more to play on all of them" = "勾選兩個以上即可同時在這些裝置上播放";

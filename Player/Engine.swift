@@ -106,9 +106,12 @@ final class MediaIndex {
         // them the playback renderer mis-orders B-frames right after a seek.
         let sortedPTS = order.map { pk[$0].pts }
         let delay = pk.indices.map { sortedPTS[$0] - pk[$0].pts }.max().map { max(0, $0) } ?? 0
+        // mkvmerge marks every B picture discardable, also the ones others are built from: skipping those on the way to a seek's
+        // target smeared the picture until the next keyframe (issue 21, the reporter's file). For H.264 and HEVC the picture itself says (isDroppable).
+        let checked = mkv.nals != nil
         var out = pk.indices.map { i in
             Sample(pts: pk[i].pts, dts: sortedPTS[i] - delay, dur: dur[i], offset: pk[i].offset, size: pk[i].size,
-                   sync: pk[i].keyframe, droppable: pk[i].discardable)
+                   sync: pk[i].keyframe, droppable: !checked && pk[i].discardable)
         }
         // A marked whole picture that isn't a clean start (later pictures may reach behind it) gives way to a clean one up to
         // `reach` before it; without one near, the file's mark stands (issue 21).

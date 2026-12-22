@@ -460,6 +460,9 @@ final class InfoPanel: NSView {
         text.onClick = { [weak self] in self?.clicked($0) }
         scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay; scroll.verticalScrollElasticity = .allowed
+        // macOS insets a scroll view under the title bar by its height: the pill, flush at the top, had its line pushed 32 pt down, out
+        // of sight, when the window took a new video's shape (owner 2026-12-22: "a blank compact info panel")
+        scroll.automaticallyAdjustsContentInsets = false
         doc.addSubview(text); scroll.documentView = doc
         addSubview(scroll)
         isHidden = true
@@ -501,6 +504,18 @@ final class InfoPanel: NSView {
         frameLine = line
         if let info { show(info) }
     }
+    /// Until the file has been read: its name, when that is among the pinned rows; else nothing at all, rather than an empty pill.
+    func opening(_ name: String) {
+        guard info == nil else { return }
+        let file = L("File"), key = L("Name")
+        if rows.contains(where: { $0.section == file && $0.key == key }) || rows.isEmpty && pin?.section == file && pin?.key == key {
+            let all = rows
+            show(MediaInfo(sections: [MediaInfo.Section(title: file, rows: [(key, name)])]))
+            rows = all; info = nil                        // the file's own rows, and the frame, come with `show`
+        } else { effect.isHidden = true }
+    }
+    /// Nothing to show yet, and nothing drawn.
+    var blankForTest: Bool { effect.isHidden }
     /// Everything shows again (the info was hidden).
     func unpin() {
         endPicking()
@@ -602,6 +617,7 @@ final class InfoPanel: NSView {
 
     func show(_ info: MediaInfo) {
         self.info = info
+        effect.isHidden = false
         var info = info
         if let f = frameLine { info.sections.insert(MediaInfo.Section(title: L("Position"), rows: [(L("Frame"), f)]), at: 0) }
         if !rows.isEmpty {                                // several rows: those of them this file has, in the info's order

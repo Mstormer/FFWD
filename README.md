@@ -71,7 +71,7 @@ To build it yourself:
 - **Delays:** move the sound or the subtitles earlier or later, 0.1 s a press, remembered per file.
 - **Screenshots:** P saves the exact frame at full size as a PNG in Pictures/FFWD.
 - **Web videos:** File › Open URL… (⌘U) plays web addresses and HLS; with yt-dlp, YouTube and other pages too. Copies are cached for speeds above 2×.
-- **Save Video As… (⇧⌘S):** keep a copy as is, or convert to H.265 MP4 with the Mac's hardware encoder or with HandBrake.
+- **Save Video As… (⇧⌘S):** keep a copy, convert to H.265 or H.264 MP4, or save only the sound as M4A or MP3.
 - **Loop and A-B loop:** Loop (⌥L) repeats the video; A-B Loop (⇧A) sets A, sets B, then clears.
 - **Quick Look:** press Space on a video or sound file in Finder to play it in FFWD’s own player, in every format FFWD opens.
 - **Pinned:** ⌥P keeps a window above every app and Space, where and as big as it is. Pin as many as you like.
@@ -154,7 +154,7 @@ Settings › Shortcuts (⌘,) lists every command by kind (Playback, Speed, Soun
 | = / −, 0 | Subtitles larger / smaller; default size |
 | ⌘→ / ⌘← | Next / previous chapter |
 | P | Save a screenshot |
-| ⇧⌘S | Save the video as… (a copy, or converted to H.265) |
+| ⇧⌘S | Save the video as… (a copy, H.265, H.264, or only its sound) |
 | ⌘E, ⇧⌘E | Edit an audio file; export it as M4A, MP3, Ogg or WAV |
 | ⇧L | Pin the playlist (stays up while playing) |
 | ⇧A | A-B loop (set A, set B, clear; A and B show as red lines on the seek bar) |

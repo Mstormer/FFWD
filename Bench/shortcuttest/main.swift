@@ -268,6 +268,19 @@ HelpWindow.shared.window?.orderOut(nil)
 // hand-written one only shows the item exists. It needs a real key press.)
 HelpWindow.shared.window?.orderOut(nil)
 
+// ⌥` and ⌃` are window switchers' keys: Cocoa matches them to the plain ` item, FFWD's menu bar must not (a plain NSMenu is the control)
+for (what, f) in [("⌥`", CGEventFlags.maskAlternate), ("⌃`", .maskControl), ("⌥⇧`", [.maskAlternate, .maskShift]), ("⌥⌘`", [.maskAlternate, .maskCommand])] as [(String, CGEventFlags)] {
+    let c = CGEvent(keyboardEventSource: nil, virtualKey: 50, keyDown: true)!; c.flags = f
+    let e = NSEvent(cgEvent: c)!
+    check(Shortcuts.shared.match(e) == nil && !NSApp.mainMenu!.performKeyEquivalent(with: e), "\(what) does nothing in FFWD")
+}
+do {
+    let c = CGEvent(keyboardEventSource: nil, virtualKey: 50, keyDown: true)!
+    check(Shortcuts.shared.match(NSEvent(cgEvent: c)!)?.action == .toggleAmbient, "` alone is still Ambient Mode")
+    c.flags = .maskShift
+    check(Shortcuts.shared.match(NSEvent(cgEvent: c)!)?.action == .toggleAmbientAll, "⇧` is still Ambient Mode on all screens")
+}
+
 // 5. a rebound key works, its old key is dead (through a real player window, parked)
 let args = CommandLine.arguments
 if args.count > 1 {

@@ -614,6 +614,7 @@ final class FFDemux: PacketFeed {
 extension FFDemux {
     /// Whether FFmpeg finds a video stream it can read (opened and closed again).
     static func hasVideo(_ url: URL) -> Bool { FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO) != nil }
+    static func hasSound(_ url: URL) -> Bool { FFDemux(url: url, type: AVMEDIA_TYPE_AUDIO) != nil }
 }
 
 final class FFVideo {

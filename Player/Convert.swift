@@ -29,7 +29,16 @@ enum HandBrake {
 
 /// What Save Video As… makes, remembered between saves.
 enum ConvertPrefs {
-    enum Kind: Int { case original, fast, handBrake }
+    enum Kind: Int {
+        case original, fast, handBrake, h264, m4a, mp3              // the numbers are saved: new ones go at the end
+        var isSound: Bool { self == .m4a || self == .mp3 }
+        /// The Mac's own video encoder makes it.
+        var isMac: Bool { self == .fast || self == .h264 }
+        /// The new file's extension, `source` being the video's own.
+        func ext(_ source: String) -> String { self == .original ? source : self == .m4a ? "m4a" : self == .mp3 ? "mp3" : "mp4" }
+        /// Added to a name beside the user's own file, so it can't be taken for the original.
+        var suffix: String { self == .original ? " copy" : self == .h264 ? "-h264" : isSound ? "" : "-h265" }
+    }
     private static let ud = UserDefaults.standard
     static var kind: Kind {
         get { Kind(rawValue: ud.integer(forKey: "saveVideoFormat")) ?? .original }
@@ -49,6 +58,13 @@ enum ConvertPrefs {
         get { (ud.object(forKey: "saveVideoFastQuality") as? Int).map { min(100, max(1, $0)) } ?? 68 }
         set { ud.set(min(100, max(1, newValue)), forKey: "saveVideoFastQuality") }
     }
+    /// Sound only, in kbit/s for the whole track; for M4A also 0: AAC goes in as it is (any other sound at `soundRate`).
+    static let soundRates = [32, 48, 64, 96, 128, 192, 256, 320], soundRate = 192
+    static func soundRate(_ k: Kind) -> Int {
+        let r = ud.object(forKey: k == .mp3 ? "saveVideoMP3Rate" : "saveVideoM4ARate") as? Int
+        return r.flatMap { soundRates.contains($0) || ($0 == 0 && k == .m4a) ? $0 : nil } ?? (k == .m4a ? 0 : soundRate)
+    }
+    static func setSoundRate(_ r: Int, _ k: Kind) { ud.set(r, forKey: k == .mp3 ? "saveVideoMP3Rate" : "saveVideoM4ARate") }
     /// 0 = the video's own size.
     static let heights = [0, 2160, 1080, 720, 480]
     static var maxHeight: Int {
@@ -61,30 +77,35 @@ enum ConvertPrefs {
 /// never leaves a half file under the chosen name.
 final class ConvertJob {
     struct Options { var kind: ConvertPrefs.Kind; var handBrakeQuality: Double; var handBrakePreset: String; var fastQuality: Int; var maxHeight: Int
-        static var saved: Options { Options(kind: ConvertPrefs.kind, handBrakeQuality: ConvertPrefs.handBrakeQuality, handBrakePreset: ConvertPrefs.handBrakePreset, fastQuality: ConvertPrefs.fastQuality, maxHeight: ConvertPrefs.maxHeight) }
+        /// Sound only: the track to take from a file with several, as the player counts them (nil: its only or best one).
+        var audioIndex: Int? = nil
+        /// Sound only: `ConvertPrefs.soundRate(_:)`.
+        var soundRate = 0
+        static var saved: Options { Options(kind: ConvertPrefs.kind, handBrakeQuality: ConvertPrefs.handBrakeQuality, handBrakePreset: ConvertPrefs.handBrakePreset, fastQuality: ConvertPrefs.fastQuality, maxHeight: ConvertPrefs.maxHeight, soundRate: ConvertPrefs.soundRate(ConvertPrefs.kind)) }
     }
     enum Failure: LocalizedError {
-        case noHandBrake, handBrake(Int32, String), noVideo, cancelled, writer(String)
+        case noHandBrake, handBrake(Int32, String), noVideo, noSound, cancelled, writer(String)
         var errorDescription: String? {
             switch self {
             case .noHandBrake: return L("HandBrake isn't installed. Settings › Add-ons can install it.")
             case .handBrake(let code, let tail): return String(format: L("HandBrake stopped with an error (%d)."), code) + (tail.isEmpty ? "" : "\n\n" + tail)
             case .noVideo: return L("This file has no video the Mac's own encoder can read. HandBrake can convert it.")
+            case .noSound: return L("This video has no sound to save.")
             case .cancelled: return L("Cancelled")
             case .writer(let s): return s
             }
         }
     }
     let source: URL, destination: URL, options: Options
-    private let temp: URL
-    private let lock = NSLock()                          // guards the three below: Cancel comes from the main thread mid-start
-    private var stop = false, process: Process?, reader: AVAssetReader?
+    fileprivate let temp: URL
+    fileprivate let lock = NSLock()                          // guards the three below: Cancel comes from the main thread mid-start
+    fileprivate var stop = false, process: Process?, reader: AVAssetReader?
     private var placing = false             // the finished file is being moved into place (under `lock`)
     private static let running = Locked([ConvertJob]())
 
     init(source: URL, destination: URL, options: Options) {
         self.source = source; self.destination = destination; self.options = options
-        temp = destination.deletingLastPathComponent().appendingPathComponent(".ffwd-\(UUID().uuidString).mp4")
+        temp = destination.deletingLastPathComponent().appendingPathComponent(".ffwd-\(UUID().uuidString).\(options.kind.ext("mp4"))")
     }
     /// Stops every conversion (FFWD is quitting): no encoder is left running, no half file is left behind.
     /// The temp files go here, not in start()'s later cleanup, which the quit would outrun.
@@ -102,7 +123,7 @@ final class ConvertJob {
         if let p, p.isRunning { p.terminate() }
         r?.cancelReading()
     }
-    private var cancelled: Bool { lock.withLock { stop } }
+    fileprivate var cancelled: Bool { lock.withLock { stop } }
 
     /// `progress` (0…1) and `done` come on the main thread.
     func start(progress: @escaping (Double) -> Void, done: @escaping (Error?) -> Void) {
@@ -123,6 +144,7 @@ final class ConvertJob {
             var failure: Error?
             do {
                 if options.kind == .handBrake { try await runHandBrake(report) }
+                else if options.kind.isSound { try await runSound(report) }
                 else { try await runFast(report) }
                 if lock.withLock({ if stop { return true }; placing = true; return false }) { throw Failure.cancelled }   // from here quitting leaves the file alone
                 let fm = FileManager.default
@@ -182,8 +204,9 @@ final class ConvertJob {
 
     // MARK: the Mac's own encoder
 
-    /// H.265 through VideoToolbox's hardware encoder at a constant quality; the first sound track is copied when it is AAC,
-    /// else made AAC. HDR video stays 10-bit with its colour tags.
+    /// H.265 or H.264 through VideoToolbox's hardware encoder at a constant quality; the first sound track is copied when it is AAC,
+    /// else made AAC. HDR video stays 10-bit with its colour tags in H.265; H.264 is for players that know no HDR, so there
+    /// macOS maps it to standard colour first.
     private func runFast(_ progress: @escaping (Double) -> Void) async throws {
         let asset = AVURLAsset(url: source)
         guard let vt = (try? await asset.loadTracks(withMediaType: .video))?.first else { throw Failure.noVideo }   // AVFoundation's own error here says nothing useful
@@ -192,17 +215,25 @@ final class ConvertJob {
         guard natural.width >= 2, natural.height >= 2 else { throw Failure.noVideo }
         // the height as shown (a turned phone video's width): the limit is on that
         let shown = natural.applying(tf), shownH = abs(shown.height)
-        let scale = options.maxHeight > 0 && shownH > CGFloat(options.maxHeight) ? CGFloat(options.maxHeight) / shownH : 1
+        let avc = options.kind == .h264
+        var scale = options.maxHeight > 0 && shownH > CGFloat(options.maxHeight) ? CGFloat(options.maxHeight) / shownH : 1
+        if avc { scale = min(scale, 4096 / max(natural.width, natural.height)) }       // the widest H.264 players and the encoder take
         let w = max(2, Int((natural.width * scale / 2).rounded()) * 2), h = max(2, Int((natural.height * scale / 2).rounded()) * 2)
         func ext(_ k: CFString) -> String? { fd.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: k) as? String } }
         let transfer = ext(kCMFormatDescriptionExtension_TransferFunction), primaries = ext(kCMFormatDescriptionExtension_ColorPrimaries), matrix = ext(kCMFormatDescriptionExtension_YCbCrMatrix)
         let depth = fd.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: kCMFormatDescriptionExtension_BitsPerComponent) as? Int } ?? 8
         let hdr = transfer == (kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ as String) || transfer == (kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG as String)
-        let ten = hdr || depth > 8
+        let ten = !avc && (hdr || depth > 8)
 
         let reader = try AVAssetReader(asset: asset)
-        let vout = AVAssetReaderTrackOutput(track: vt, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String:
-            ten ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+        let pixels = [kCVPixelBufferPixelFormatTypeKey as String: ten ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        let vout: AVAssetReaderOutput, mapped = avc && hdr
+        if mapped {                                                // a composition in standard colour: macOS tone-maps into it, and turns the picture upright
+            let c = try await AVMutableVideoComposition.videoComposition(withPropertiesOf: asset)
+            c.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2; c.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2; c.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+            let o = AVAssetReaderVideoCompositionOutput(videoTracks: [vt], videoSettings: pixels); o.videoComposition = c
+            vout = o
+        } else { vout = AVAssetReaderTrackOutput(track: vt, outputSettings: pixels) }
         vout.alwaysCopiesSampleData = false
         guard reader.canAdd(vout) else { throw Failure.noVideo }
         reader.add(vout)
@@ -210,13 +241,17 @@ final class ConvertJob {
         writer.shouldOptimizeForNetworkUse = true
         var comp: [String: Any] = [AVVideoQualityKey: Double(options.fastQuality) / 100]
         if ten { comp[AVVideoProfileLevelKey] = kVTProfileLevel_HEVC_Main10_AutoLevel as String }
-        var vs: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoCompressionPropertiesKey: comp]
-        if let primaries, let transfer, let matrix {
+        if avc { comp[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel }
+        let turned = mapped && abs(tf.b) > 0.5                     // the composition's picture is already upright
+        var vs: [String: Any] = [AVVideoCodecKey: avc ? AVVideoCodecType.h264 : .hevc, AVVideoWidthKey: turned ? h : w, AVVideoHeightKey: turned ? w : h, AVVideoCompressionPropertiesKey: comp]
+        if mapped {
+            vs[AVVideoColorPropertiesKey] = [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
+        } else if let primaries, let transfer, let matrix {
             vs[AVVideoColorPropertiesKey] = [AVVideoColorPrimariesKey: primaries, AVVideoTransferFunctionKey: transfer, AVVideoYCbCrMatrixKey: matrix]
         }
-        guard writer.canApply(outputSettings: vs, forMediaType: .video) else { throw Failure.writer(L("This Mac's encoder can't make H.265 from this video.")) }
+        guard writer.canApply(outputSettings: vs, forMediaType: .video) else { throw Failure.writer(avc ? L("This Mac's encoder can't make H.264 from this video.") : L("This Mac's encoder can't make H.265 from this video.")) }
         let vin = AVAssetWriterInput(mediaType: .video, outputSettings: vs)
-        vin.transform = tf; vin.expectsMediaDataInRealTime = false
+        vin.transform = mapped ? .identity : tf; vin.expectsMediaDataInRealTime = false
         writer.add(vin)
 
         var pairs: [(AVAssetReaderOutput, AVAssetWriterInput, Bool)] = [(vout, vin, true)]
@@ -261,6 +296,85 @@ final class ConvertJob {
         await writer.finishWriting()
         if writer.status != .completed { throw writer.error ?? Failure.writer(L("The file couldn't be finished.")) }
         progress(1)
+    }
+}
+
+extension ConvertJob {
+    /// The sound track alone. AAC macOS can read goes into an M4A as it is, nothing lost; any other sound is decoded by FFmpeg (every
+    /// file FFWD plays), mixed to stereo as Edit Audio does, and made AAC or MP3 at the chosen rate.
+    private func runSound(_ progress: @escaping (Double) -> Void) async throws {
+        if options.kind == .m4a, options.soundRate == 0, try await copyAAC(progress) { return }
+        guard let (d, a) = FFAudioPlayback.open(source, audioIndex: options.audioIndex), let dec = AudioDecoder(a) else { throw Failure.noSound }
+        let input = dec.output, length = d.duration, format: ExportFormat = options.kind == .mp3 ? .mp3 : .m4a
+        let ch = min(2, Int(input.channelCount)), wanted = options.soundRate > 0 ? options.soundRate : ConvertPrefs.soundRate
+        // below 32 kbit/s a channel AAC needs a lower sample rate: at 48 kHz macOS's encoder refused and wrote 128 instead
+        let top = format == .m4a && wanted < 32 * ch ? 24000.0 : 48000
+        guard input.sampleRate >= 4000, let out = AVAudioFormat(standardFormatWithSampleRate: min(top, input.sampleRate), channels: AVAudioChannelCount(ch)) else { throw Failure.noSound }
+        // AAC takes at most 160 kbit/s a channel, and two bits a sample at the lower rates; LAME moves MP3's to the nearest there is
+        let kbps = format == .m4a ? min(wanted, ch * min(160, out.sampleRate < 44100 ? max(8, Int(out.sampleRate) * 2 / 1000) : 160)) : wanted
+        let write: (AVAudioPCMBuffer) throws -> Void, close: () throws -> Void
+        if format == .mp3 {
+            let enc = try MP3Writer(to: temp, from: out, kbps: kbps)
+            write = { try enc.write($0) }; close = { try enc.finish() }
+        } else {
+            var s: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: out.sampleRate, AVNumberOfChannelsKey: ch, AVEncoderBitRateKey: kbps * 1000]
+            var f: AVAudioFile?
+            do { f = try AVAudioFile(forWriting: temp, settings: s, commonFormat: .pcmFormatFloat32, interleaved: false) } catch {
+                s[AVEncoderBitRateKey] = nil                       // an unusual rate: the encoder's own choice
+                try? FileManager.default.removeItem(at: temp)
+                f = try AVAudioFile(forWriting: temp, settings: s, commonFormat: .pcmFormatFloat32, interleaved: false)
+            }
+            write = { try f?.write(from: $0) }; close = { f = nil }
+        }
+        let refit = Resampler()
+        dec.reset(at: d.startSeconds)
+        var frames: Int64 = 0, seconds = 0.0
+        while let b = dec.read(16384) {
+            if cancelled { throw Failure.cancelled }
+            guard let two = AudioImport.stereo(b), let c = refit.convert(two, to: out), c.frameLength > 0 else { continue }
+            try write(c)
+            frames += Int64(c.frameLength); seconds += Double(b.frameLength) / input.sampleRate
+            if length > 0 { progress(min(0.99, seconds / length)) }
+        }
+        try close()
+        guard frames > 0 else { throw Failure.noSound }
+        progress(1)
+    }
+
+    /// True when the track was AAC and now stands in the M4A untouched; false leaves it to be encoded.
+    private func copyAAC(_ progress: @escaping (Double) -> Void) async throws -> Bool {
+        let asset = AVURLAsset(url: source)
+        guard let tracks = try? await asset.loadTracks(withMediaType: .audio), !tracks.isEmpty, tracks.count == 1 || options.audioIndex != nil else { return false }
+        let i = options.audioIndex ?? 0
+        guard tracks.indices.contains(i), let fd = try await tracks[i].load(.formatDescriptions).first,
+              CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee.mFormatID == kAudioFormatMPEG4AAC else { return false }
+        let total = try await asset.load(.duration).seconds
+        let reader = try AVAssetReader(asset: asset), output = AVAssetReaderTrackOutput(track: tracks[i], outputSettings: nil)
+        let writer = try AVAssetWriter(outputURL: temp, fileType: .m4a), input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: fd)
+        input.expectsMediaDataInRealTime = false
+        guard reader.canAdd(output), writer.canAdd(input) else { return false }
+        reader.add(output); writer.add(input)
+        if lock.withLock({ self.reader = reader; return stop }) { throw Failure.cancelled }
+        func giveUp() -> Bool { writer.cancelWriting(); try? FileManager.default.removeItem(at: temp); return false }
+        guard reader.startReading(), writer.startWriting() else { return giveUp() }
+        writer.startSession(atSourceTime: .zero)
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            var finished = false
+            input.requestMediaDataWhenReady(on: DispatchQueue(label: "ffwd.convert.sound")) {
+                while input.isReadyForMoreMediaData, !finished {
+                    if !self.cancelled, reader.status == .reading, let b = output.copyNextSampleBuffer() {
+                        if !input.append(b) { reader.cancelReading() }
+                        else if total > 0 { progress(min(0.99, max(0, CMSampleBufferGetPresentationTimeStamp(b).seconds / total))) }
+                    } else { finished = true; input.markAsFinished(); cont.resume() }
+                }
+            }
+        }
+        if cancelled { writer.cancelWriting(); throw Failure.cancelled }
+        guard reader.status == .completed, writer.status == .writing else { return giveUp() }
+        await writer.finishWriting()
+        guard writer.status == .completed else { return giveUp() }
+        progress(1)
+        return true
     }
 }
 
@@ -340,7 +454,7 @@ final class ConvertWindowController: NSWindowController, NSWindowDelegate {
 /// The strip under the Save panel's name field: what to make, and (More Options) how.
 final class SaveFormatView: NSView {
     private let format = NSPopUpButton(), more = NSButton(), options = NSStackView()
-    private let qualityLabel = NSTextField(labelWithString: ""), quality = NSTextField(), stepper = NSStepper(), speed = NSPopUpButton(), speedLabel = NSTextField(labelWithString: ""), size = NSPopUpButton()
+    private let qualityLabel = NSTextField(labelWithString: ""), quality = NSTextField(), stepper = NSStepper(), speed = NSPopUpButton(), speedLabel = NSTextField(labelWithString: ""), size = NSPopUpButton(), rate = NSPopUpButton()
     private let hint = NSTextField(labelWithString: "")
     /// The format changed: the panel sets the name's extension.
     var onKind: ((ConvertPrefs.Kind) -> Void)?
@@ -348,6 +462,7 @@ final class SaveFormatView: NSView {
     var fastPossible = true { didSet { rebuild() } }
     var sourceExtension = "mp4" { didSet { rebuild() } }
     /// A sound-only file has nothing to make H.265 from: it is saved as it is (other sound formats: Export Audio As…).
+    var hasSound = true { didSet { if hasSound != oldValue { rebuild() } } }
     var hasPicture = true { didSet { if hasPicture != oldValue { rebuild() } } }
 
     init() {
@@ -361,10 +476,11 @@ final class SaveFormatView: NSView {
         speed.addItems(withTitles: HandBrake.presets.map { $0 == "medium" ? L("medium (HandBrake's own)") : $0 }); speed.target = self; speed.action = #selector(changed)
         speedLabel.stringValue = L("Speed:")
         size.addItems(withTitles: ConvertPrefs.heights.map { $0 == 0 ? L("Same size") : String(format: L("Up to %dp"), $0) }); size.target = self; size.action = #selector(changed)
-        for c in [speed, size] { c.controlSize = .small; c.font = .systemFont(ofSize: 11) }
+        rate.target = self; rate.action = #selector(changed)
+        for c in [speed, size, rate] { c.controlSize = .small; c.font = .systemFont(ofSize: 11) }
         for l in [qualityLabel, speedLabel] { l.font = .systemFont(ofSize: 11) }
         quality.controlSize = .small; quality.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular); stepper.controlSize = .small
-        options.setViews([qualityLabel, quality, stepper, speedLabel, speed, size], in: .leading); options.spacing = 6
+        options.setViews([qualityLabel, quality, stepper, speedLabel, speed, size, rate], in: .leading); options.spacing = 6
         options.setCustomSpacing(2, after: quality); options.setCustomSpacing(14, after: stepper); options.setCustomSpacing(14, after: speed)
         hint.font = .systemFont(ofSize: 11); hint.textColor = .secondaryLabelColor; hint.lineBreakMode = .byTruncatingTail
         let top = NSStackView(views: [NSTextField(labelWithString: L("Format:")), format, more]); top.spacing = 8; top.setCustomSpacing(12, after: format)
@@ -391,21 +507,36 @@ final class SaveFormatView: NSView {
         guard hasPicture else { kind = .original; format.selectItem(at: 0); show(); return }
         format.addItem(withTitle: fastPossible ? L("H.265 MP4, fast (this Mac's encoder)") : L("H.265 MP4, fast (not for this kind of file)"))
         format.lastItem?.tag = ConvertPrefs.Kind.fast.rawValue; format.lastItem?.isEnabled = fastPossible
+        format.addItem(withTitle: fastPossible ? L("H.264 MP4, plays almost anywhere (this Mac's encoder)") : L("H.264 MP4 (not for this kind of file)"))
+        format.lastItem?.tag = ConvertPrefs.Kind.h264.rawValue; format.lastItem?.isEnabled = fastPossible
         format.addItem(withTitle: hb ? L("H.265 MP4, smallest (HandBrake)") : L("H.265 MP4, smallest (HandBrake: install in Settings › Add-ons)"))
         format.lastItem?.tag = ConvertPrefs.Kind.handBrake.rawValue; format.lastItem?.isEnabled = hb
+        format.menu?.addItem(.separator())
+        for (title, k) in [(L("Sound only, M4A"), ConvertPrefs.Kind.m4a), (L("Sound only, MP3"), .mp3)] {
+            format.addItem(withTitle: title); format.lastItem?.tag = k.rawValue; format.lastItem?.isEnabled = hasSound
+        }
         var k = ConvertPrefs.kind
-        if (k == .handBrake && !hb) || (k == .fast && !fastPossible) { k = .original }
+        if (k == .handBrake && !hb) || (k.isMac && !fastPossible) || (k.isSound && !hasSound) { k = .original }
         kind = k; format.selectItem(withTag: k.rawValue)
         speed.selectItem(at: HandBrake.presets.firstIndex(of: ConvertPrefs.handBrakePreset) ?? 5)
         size.selectItem(at: ConvertPrefs.heights.firstIndex(of: ConvertPrefs.maxHeight) ?? 0)
         show()
     }
     private func show() {
-        let on = open && kind != .original
-        more.isEnabled = kind != .original; more.title = on ? L("Fewer Options") : L("More Options")
+        let choices = kind != .original                            // a plain copy has nothing to set
+        let on = open && choices
+        more.isEnabled = choices; more.title = on ? L("Fewer Options") : L("More Options")
         options.isHidden = !on
         speed.isHidden = kind != .handBrake; speedLabel.isHidden = kind != .handBrake
-        if kind == .handBrake {
+        for v in [quality, stepper, size] as [NSView] { v.isHidden = kind.isSound }
+        rate.isHidden = !kind.isSound
+        if kind.isSound {
+            qualityLabel.stringValue = L("Bitrate:")
+            rate.removeAllItems()
+            if kind == .m4a { rate.addItem(withTitle: String(format: L("Original AAC, else %d kbps"), ConvertPrefs.soundRate)); rate.lastItem?.tag = 0 }
+            for r in ConvertPrefs.soundRates { rate.addItem(withTitle: String(format: L("%d kbps"), r)); rate.lastItem?.tag = r }
+            rate.selectItem(withTag: ConvertPrefs.soundRate(kind))
+        } else if kind == .handBrake {
             qualityLabel.stringValue = L("Quality (0–51, lower is better):"); stepper.minValue = 0; stepper.maxValue = 51; stepper.increment = 1
             stepper.doubleValue = ConvertPrefs.handBrakeQuality; quality.stringValue = String(format: "%g", ConvertPrefs.handBrakeQuality)
         } else {
@@ -415,13 +546,16 @@ final class SaveFormatView: NSView {
         switch kind {
         case .original: hint.stringValue = L("The file as it is: nothing is converted")
         case .fast: hint.stringValue = L("Quick, on the graphics chip; a larger file than HandBrake makes at the same quality")
+        case .h264: hint.stringValue = L("For older TVs, browsers and apps; a larger file than H.265 at the same quality")
+        case .m4a, .mp3: hint.stringValue = L("The sound you are listening to, without the picture")
         case .handBrake: hint.stringValue = L("x265: slower, the smallest file for the quality; the first sound track is copied")
         }
     }
     private func commit() {
         ConvertPrefs.kind = kind
         let v = Double(quality.stringValue.replacingOccurrences(of: ",", with: "."))
-        if kind == .handBrake { if let v { ConvertPrefs.handBrakeQuality = v } } else if kind == .fast { if let v { ConvertPrefs.fastQuality = Int(v.rounded()) } }
+        if kind == .handBrake { if let v { ConvertPrefs.handBrakeQuality = v } } else if kind.isMac { if let v { ConvertPrefs.fastQuality = Int(v.rounded()) } }
+        if kind.isSound, let r = rate.selectedItem { ConvertPrefs.setSoundRate(r.tag, kind) }
         if speed.indexOfSelectedItem >= 0 { ConvertPrefs.handBrakePreset = HandBrake.presets[speed.indexOfSelectedItem] }
         if size.indexOfSelectedItem >= 0 { ConvertPrefs.maxHeight = ConvertPrefs.heights[size.indexOfSelectedItem] }
     }
@@ -436,6 +570,7 @@ final class SaveFormatView: NSView {
     @objc private func toggleMore() { open.toggle(); UserDefaults.standard.set(open, forKey: "saveVideoMoreOptions"); show() }
     /// A test's way in.
     func choose(_ k: ConvertPrefs.Kind) { format.selectItem(withTag: k.rawValue); changed() }
+    func chooseRate(_ r: Int) { rate.selectItem(withTag: r); changed() }
 }
 
 /// The hidden working files FFWD writes beside a file it is saving (".ffwd-<id>.<ext>": a conversion, an audio export, a

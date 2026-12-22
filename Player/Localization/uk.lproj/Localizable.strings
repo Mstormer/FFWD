@@ -11,6 +11,7 @@
 "%d clips. Drag to select a part, click to move the playhead." = "Кліпів: %d. Перетягніть, щоб вибрати частину, або клацніть, щоб перемістити позначку відтворення.";
 "%d days" = "Днів: %d";
 "%d found." = "Знайдено: %d.";
+"%d kbps" = "%d кбіт/с";
 "%d of %d" = "%d з %d";
 "%d of %d videos" = "%d з %d відео";
 "%d subtitle downloads left today" = "Сьогодні залишилося завантажень субтитрів: %d";
@@ -106,6 +107,7 @@
 "Bigger (window, then zoom)" = "Більше (вікно, потім масштаб)";
 "Bit depth" = "Бітова глибина";
 "Bitrate" = "Бітрейт";
+"Bitrate:" = "Бітрейт:";
 "Both subtitles' position %d%%" = "Положення обох субтитрів: %d%%";
 "Bottom left" = "Внизу ліворуч";
 "Bottom right" = "Внизу праворуч";
@@ -306,7 +308,9 @@
 "Flip vertically" = "Віддзеркалити вертикально";
 "Flipped Horizontally" = "Віддзеркалено горизонтально";
 "Flipped Vertically" = "Віддзеркалено вертикально";
+"For older TVs, browsers and apps; a larger file than H.265 at the same quality" = "Для старіших телевізорів, браузерів і програм; файл більший, ніж H.265, за тієї самої якості";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "Для записів, зроблених через динаміки: коли ви видаляєте частину доріжки Mac, цей звук також, наскільки можливо, видаляється з доріжки мікрофона. Це може послабити голос, що лунає поверх нього. З навушниками не потрібно.";
+"For sound only, More Options sets the bitrate, from 32 to 320 kbps. M4A starts at Original AAC, which copies AAC sound with no loss and makes any other sound 192 kbps." = "Для збереження лише звуку в додаткових параметрах задається бітрейт від 32 до 320 кбіт/с. Для M4A спочатку вибрано оригінальний AAC: звук AAC копіюється без втрат, а будь-який інший отримує 192 кбіт/с.";
 "Format" = "Формат";
 "Format:" = "Формат:";
 "Frame" = "Кадр";
@@ -322,6 +326,9 @@
 "Gestures and Controls On" = "Жести й елементи керування увімкнено";
 "Get new versions from where you got FFWD: github.com/Mstormer/FFWD/releases, or brew upgrade --cask mstormer/tap/ffwd." = "Нові версії отримуйте там, де ви взяли FFWD: github.com/Mstormer/FFWD/releases або brew upgrade --cask mstormer/tap/ffwd.";
 "Greek" = "грецька";
+"H.264 MP4 (not for this kind of file)" = "H.264 MP4 (не для цього типу файлів)";
+"H.264 MP4 is for older TVs, browsers and apps that don't play H.265; HDR video becomes standard colour in it. Sound only, M4A or MP3, saves the sound track you are listening to, in stereo, without the picture; AAC sound goes into an M4A unchanged when macOS can read the file." = "H.264 MP4 призначено для старіших телевізорів, браузерів і програм, які не відтворюють H.265; HDR-відео отримує в ньому стандартні кольори. «Лише звук» (M4A або MP3) зберігає доріжку, яку ви зараз чуєте, у стерео й без зображення; звук AAC потрапляє в M4A без змін, якщо macOS може прочитати файл.";
+"H.264 MP4, plays almost anywhere (this Mac's encoder)" = "H.264 MP4, працює майже всюди (кодувальник цього Mac)";
 "H.265 MP4, fast (not for this kind of file)" = "H.265 MP4, швидко (не для цього типу файлів)";
 "H.265 MP4, fast (this Mac's encoder)" = "H.265 MP4, швидко (кодувальник цього Mac)";
 "H.265 MP4, smallest (HandBrake)" = "H.265 MP4, найменший розмір (HandBrake)";
@@ -541,6 +548,7 @@
 "Opening…" = "Відкриття…";
 "Opening… a file on another drive can take a while" = "Відкриття… файл на іншому диску може відкриватися довго";
 "Open…" = "Відкрити…";
+"Original AAC, else %d kbps" = "Оригінальний AAC, інакше %d кбіт/с";
 "Other Projects" = "Інші проєкти";
 "Other audio" = "Інше аудіо";
 "Other video" = "Інше відео";
@@ -786,6 +794,8 @@
 "Sound" = "Звук";
 "Sound Output" = "Вихід звуку";
 "Sound from One App" = "Звук з однієї програми";
+"Sound only, M4A" = "Лише звук, M4A";
+"Sound only, MP3" = "Лише звук, MP3";
 "Sound: %@" = "Звук: %@";
 "Sound: This Mac’s Output" = "Звук: вихід цього Mac";
 "Source code:" = "Вихідний код:";
@@ -871,6 +881,7 @@
 "The same for Google Chrome." = "Те саме для Google Chrome.";
 "The same for Safari, as a Safari extension." = "Те саме для Safari, як розширення Safari.";
 "The settings couldn't be saved." = "Не вдалося зберегти налаштування.";
+"The sound you are listening to, without the picture" = "Звук, який ви зараз чуєте, без зображення";
 "The video's own subtitles" = "Власні субтитри відео";
 "The waveform seek bar needs a file with sound" = "Для смуги перемотування з хвилею потрібен файл зі звуком";
 "The web address of a video or stream (http or https, including HLS), or a web page yt-dlp can play." = "Вебадреса відео чи потоку (http або https, зокрема HLS) або вебсторінка, яку може відтворити yt-dlp.";
@@ -882,6 +893,7 @@
 "Third-party source" = "Стороннє джерело";
 "This Mac has no Homebrew. HandBrake’s site has the command-line version to download; put HandBrakeCLI in /usr/local/bin and FFWD finds it." = "На цьому Mac немає Homebrew. На сайті HandBrake можна завантажити версію для командного рядка; покладіть HandBrakeCLI у /usr/local/bin, і FFWD її знайде.";
 "This Mac's Opus encoder couldn't be set up." = "Не вдалося налаштувати кодувальник Opus цього Mac.";
+"This Mac's encoder can't make H.264 from this video." = "Кодувальник цього Mac не може створити H.264 із цього відео.";
 "This Mac's encoder can't make H.265 from this video." = "Кодувальник цього Mac не може створити H.265 із цього відео.";
 "This Mac’s Output" = "Вихід цього Mac";
 "This copy has no update feed set up. Get new versions from where you got FFWD." = "У цій копії не налаштовано канал оновлень. Нові версії отримуйте там, де ви взяли FFWD.";
@@ -897,6 +909,7 @@
 "This recording hasn't been saved. Starting over moves it to the Trash." = "Цей запис не збережено. «Почати спочатку» переміщує його до Кошика.";
 "This site doesn't allow streaming; downloading…" = "Цей сайт не дозволяє потокове відтворення; завантаження…";
 "This video can't be saved: it plays straight from its address" = "Це відео не можна зберегти: воно відтворюється безпосередньо з адреси";
+"This video has no sound to save." = "У цьому відео немає звуку для зберігання.";
 "This video is too big to download (%@; the limit is %@)" = "Це відео завелике для завантаження (%@; обмеження — %@)";
 "This video is too big to download (the limit is %@)" = "Це відео завелике для завантаження (обмеження — %@)";
 "Tick two or more to play on all of them" = "Позначте два або більше, щоб відтворювати на всіх";

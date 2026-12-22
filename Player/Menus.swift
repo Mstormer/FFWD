@@ -1,5 +1,15 @@
 import AppKit
 
+/// The menu bar. Cocoa takes ` with ⌥ or ⌃ held for a plain ` item (only that key), so ⌥`, which window switchers use, turned
+/// Ambient Mode on (owner, 2026-12-22). A key someone puts on ⌥` or ⌃` themself still reaches the player's own key handling.
+final class MenuBar: NSMenu {
+    override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        if e.type == .keyDown, !e.modifierFlags.intersection([.option, .control]).isEmpty, ["`", "~"].contains(e.charactersIgnoringModifiers),
+           !e.modifierFlags.contains(.command) || Shortcuts.shared.match(e) == nil { return false }
+        return super.performKeyEquivalent(with: e)
+    }
+}
+
 /// Menu bar, following the HIG order: FFWD, File, Edit (the audio recorder's edits), View, Playback, Window, Help.
 /// Every player command lives here, so each one has a visible shortcut and works with Full Keyboard Access.
 /// The FFWD and Window menus are the system's and keep their keys. Every other command is a row of the
@@ -44,7 +54,7 @@ enum MainMenu {
         _ = followsTable
         _ = followsHDR
         let all = entries
-        let main = NSMenu()
+        let main = MenuBar()
         /// The rows for these commands, in the order given (ties keep table order).
         func rows(_ actions: ShortcutAction..., sorted: ((Entry, Entry) -> Bool)? = nil) -> [Entry] {
             let r = all.filter { actions.contains($0.action) && !($0.row.action.isPlaylistOnly && !playlist) }
@@ -707,6 +717,8 @@ final class HelpWindow: NSWindowController {
 
         heading(L("Save Video As"))
         paragraph(NSAttributedString(string: L("File › Save Video As… saves the open video where you choose. Same as original moves a web video's saved copy out of the cache (a file of your own is copied), with no conversion. H.265 MP4, fast converts with the Mac's own hardware encoder. H.265 MP4, smallest uses HandBrake's command-line tool when it is installed (Settings › Add-ons installs it with Homebrew; FFWD never bundles it): x265 at quality 22, no cropping, the first sound track copied. More Options sets the quality, HandBrake's speed and a largest size (2160p, 1080p, 720p, 480p). A small window shows progress, the time left and Cancel. Both conversions keep one sound track and no subtitles."), attributes: b))
+        paragraph(NSAttributedString(string: L("H.264 MP4 is for older TVs, browsers and apps that don't play H.265; HDR video becomes standard colour in it. Sound only, M4A or MP3, saves the sound track you are listening to, in stereo, without the picture; AAC sound goes into an M4A unchanged when macOS can read the file."), attributes: b))
+        paragraph(NSAttributedString(string: L("For sound only, More Options sets the bitrate, from 32 to 320 kbps. M4A starts at Original AAC, which copies AAC sound with no loss and makes any other sound 192 kbps."), attributes: b))
 
         heading(L("The Library"))
         paragraph(NSAttributedString(string: L("View › Library (⌘L) slides a saved list of files out of the player's left, right or bottom edge, or shows it in a small window of its own (the ⋯ button or View › Library Options chooses; one more button moves it out and back). It stays between launches. Add files with +, by dropping them, or with Add the Current Video; search by name; remove one (Delete) or Clear All. Right-click a column title to choose what shows: Name, Path, Kind, Duration, Last Position, Date Added. Double-click or Return plays the file in place of the video in the front player window (or the pinned one), on its own rather than as a playlist; with Play All in Order the files after it, as listed, follow one by one. A file left partway through asks whether to resume or start from the beginning (tick \"Always do this\", or choose in the options, to stop asking). A moved or renamed file is found again; a missing one is dimmed. Keep on Top holds the separate window above FFWD's windows, and above every app while a video is pinned. The Library comes back at launch if it was open when FFWD quit."), attributes: b))

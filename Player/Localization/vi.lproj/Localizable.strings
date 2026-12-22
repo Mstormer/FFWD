@@ -11,6 +11,7 @@
 "%d clips. Drag to select a part, click to move the playhead." = "%d đoạn. Kéo để chọn một phần, nhấp để di chuyển đầu phát.";
 "%d days" = "%d ngày";
 "%d found." = "Tìm thấy %d.";
+"%d kbps" = "%d kbps";
 "%d of %d" = "%d trên %d";
 "%d of %d videos" = "%d trên %d video";
 "%d subtitle downloads left today" = "Hôm nay còn %d lượt tải phụ đề";
@@ -106,6 +107,7 @@
 "Bigger (window, then zoom)" = "Lớn hơn (cửa sổ, rồi thu phóng)";
 "Bit depth" = "Độ sâu bit";
 "Bitrate" = "Tốc độ bit";
+"Bitrate:" = "Tốc độ bit:";
 "Both subtitles' position %d%%" = "Vị trí của cả hai phụ đề %d%%";
 "Bottom left" = "Dưới cùng bên trái";
 "Bottom right" = "Dưới cùng bên phải";
@@ -306,7 +308,9 @@
 "Flip vertically" = "Lật dọc";
 "Flipped Horizontally" = "Đã lật ngang";
 "Flipped Vertically" = "Đã lật dọc";
+"For older TVs, browsers and apps; a larger file than H.265 at the same quality" = "Dành cho TV, trình duyệt và ứng dụng cũ; tệp lớn hơn H.265 ở cùng chất lượng";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "Dành cho bản ghi thực hiện qua loa: nơi bạn xóa một phần rãnh của máy Mac, âm thanh đó cũng được loại khỏi rãnh micrô trong chừng mực có thể. Việc này có thể làm giọng nói chen lên trên bị mỏng đi. Không cần dùng với tai nghe.";
+"For sound only, More Options sets the bitrate, from 32 to 320 kbps. M4A starts at Original AAC, which copies AAC sound with no loss and makes any other sound 192 kbps." = "Với chỉ âm thanh, Tùy chọn khác đặt tốc độ bit, từ 32 đến 320 kbps. M4A bắt đầu với AAC gốc: âm thanh AAC được sao chép không mất chất lượng, còn âm thanh khác thành 192 kbps.";
 "Format" = "Định dạng";
 "Format:" = "Định dạng:";
 "Frame" = "Khung hình";
@@ -322,6 +326,9 @@
 "Gestures and Controls On" = "Đã bật cử chỉ và điều khiển";
 "Get new versions from where you got FFWD: github.com/Mstormer/FFWD/releases, or brew upgrade --cask mstormer/tap/ffwd." = "Tải phiên bản mới từ nơi bạn đã lấy FFWD: github.com/Mstormer/FFWD/releases, hoặc brew upgrade --cask mstormer/tap/ffwd.";
 "Greek" = "Tiếng Hy Lạp";
+"H.264 MP4 (not for this kind of file)" = "H.264 MP4 (không dùng cho loại tệp này)";
+"H.264 MP4 is for older TVs, browsers and apps that don't play H.265; HDR video becomes standard colour in it. Sound only, M4A or MP3, saves the sound track you are listening to, in stereo, without the picture; AAC sound goes into an M4A unchanged when macOS can read the file." = "H.264 MP4 dành cho TV, trình duyệt và ứng dụng cũ không phát được H.265; video HDR sẽ chuyển sang màu tiêu chuẩn. Chỉ âm thanh (M4A hoặc MP3) lưu bản âm thanh bạn đang nghe, ở dạng stereo, không có hình; âm thanh AAC được đưa nguyên vẹn vào M4A khi macOS đọc được tệp.";
+"H.264 MP4, plays almost anywhere (this Mac's encoder)" = "H.264 MP4, phát được hầu như mọi nơi (bộ mã hóa của máy Mac này)";
 "H.265 MP4, fast (not for this kind of file)" = "H.265 MP4, nhanh (không dùng cho loại tệp này)";
 "H.265 MP4, fast (this Mac's encoder)" = "H.265 MP4, nhanh (bộ mã hóa của máy Mac này)";
 "H.265 MP4, smallest (HandBrake)" = "H.265 MP4, nhỏ nhất (HandBrake)";
@@ -541,6 +548,7 @@
 "Opening…" = "Đang mở…";
 "Opening… a file on another drive can take a while" = "Đang mở… tệp trên ổ khác có thể mất một lúc";
 "Open…" = "Mở…";
+"Original AAC, else %d kbps" = "AAC gốc, nếu không thì %d kbps";
 "Other Projects" = "Các dự án khác";
 "Other audio" = "Âm thanh khác";
 "Other video" = "Video khác";
@@ -786,6 +794,8 @@
 "Sound" = "Âm thanh";
 "Sound Output" = "Đầu ra âm thanh";
 "Sound from One App" = "Âm thanh từ một app";
+"Sound only, M4A" = "Chỉ âm thanh, M4A";
+"Sound only, MP3" = "Chỉ âm thanh, MP3";
 "Sound: %@" = "Âm thanh: %@";
 "Sound: This Mac’s Output" = "Âm thanh: đầu ra của máy Mac này";
 "Source code:" = "Mã nguồn:";
@@ -871,6 +881,7 @@
 "The same for Google Chrome." = "Tương tự cho Google Chrome.";
 "The same for Safari, as a Safari extension." = "Tương tự cho Safari, dưới dạng tiện ích mở rộng Safari.";
 "The settings couldn't be saved." = "Không thể lưu cài đặt.";
+"The sound you are listening to, without the picture" = "Âm thanh bạn đang nghe, không có hình";
 "The video's own subtitles" = "Phụ đề riêng của video";
 "The waveform seek bar needs a file with sound" = "Thanh tua dạng sóng cần một tệp có âm thanh";
 "The web address of a video or stream (http or https, including HLS), or a web page yt-dlp can play." = "Địa chỉ web của một video hoặc luồng (http hoặc https, kể cả HLS), hoặc một trang web mà yt-dlp có thể phát.";
@@ -882,6 +893,7 @@
 "Third-party source" = "Nguồn của bên thứ ba";
 "This Mac has no Homebrew. HandBrake’s site has the command-line version to download; put HandBrakeCLI in /usr/local/bin and FFWD finds it." = "Máy Mac này chưa có Homebrew. Trang web của HandBrake có phiên bản dòng lệnh để tải; hãy đặt HandBrakeCLI vào /usr/local/bin và FFWD sẽ tìm thấy nó.";
 "This Mac's Opus encoder couldn't be set up." = "Không thể thiết lập bộ mã hóa Opus của máy Mac này.";
+"This Mac's encoder can't make H.264 from this video." = "Bộ mã hóa của máy Mac này không thể tạo H.264 từ video này.";
 "This Mac's encoder can't make H.265 from this video." = "Bộ mã hóa của máy Mac này không thể tạo H.265 từ video này.";
 "This Mac’s Output" = "Đầu ra của máy Mac này";
 "This copy has no update feed set up. Get new versions from where you got FFWD." = "Bản này chưa thiết lập nguồn cập nhật. Hãy tải phiên bản mới từ nơi bạn đã lấy FFWD.";
@@ -897,6 +909,7 @@
 "This recording hasn't been saved. Starting over moves it to the Trash." = "Bản ghi này chưa được lưu. Bắt đầu lại sẽ chuyển nó vào Thùng rác.";
 "This site doesn't allow streaming; downloading…" = "Trang web này không cho phép phát trực tuyến; đang tải xuống…";
 "This video can't be saved: it plays straight from its address" = "Không thể lưu video này: nó phát thẳng từ địa chỉ của nó";
+"This video has no sound to save." = "Video này không có âm thanh để lưu.";
 "This video is too big to download (%@; the limit is %@)" = "Video này quá lớn để tải xuống (%@; giới hạn là %@)";
 "This video is too big to download (the limit is %@)" = "Video này quá lớn để tải xuống (giới hạn là %@)";
 "Tick two or more to play on all of them" = "Đánh dấu hai mục trở lên để phát trên tất cả";

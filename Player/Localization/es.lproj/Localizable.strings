@@ -11,6 +11,7 @@
 "%d clips. Drag to select a part, click to move the playhead." = "%d clips. Arrastra para seleccionar una parte; haz clic para mover el cabezal de reproducción.";
 "%d days" = "%d días";
 "%d found." = "%d encontrados.";
+"%d kbps" = "%d kbps";
 "%d of %d" = "%d de %d";
 "%d of %d videos" = "%d de %d vídeos";
 "%d subtitle downloads left today" = "Quedan %d descargas de subtítulos hoy";
@@ -106,6 +107,7 @@
 "Bigger (window, then zoom)" = "Más grande (ventana y después zoom)";
 "Bit depth" = "Profundidad de bits";
 "Bitrate" = "Tasa de bits";
+"Bitrate:" = "Tasa de bits:";
 "Both subtitles' position %d%%" = "Posición de ambos subtítulos: %d %%";
 "Bottom left" = "Abajo a la izquierda";
 "Bottom right" = "Abajo a la derecha";
@@ -306,7 +308,9 @@
 "Flip vertically" = "Voltear verticalmente";
 "Flipped Horizontally" = "Volteado horizontalmente";
 "Flipped Vertically" = "Volteado verticalmente";
+"For older TVs, browsers and apps; a larger file than H.265 at the same quality" = "Para televisores, navegadores y apps antiguos; un archivo mayor que H.265 con la misma calidad";
 "For recordings made over the speakers: where you delete part of the Mac's track, that sound is also taken out of the microphone track, as far as it can be. It can thin a voice that talks over it. Not needed with headphones." = "Para grabaciones hechas con los altavoces: donde eliminas parte de la pista del Mac, ese sonido también se quita de la pista del micrófono, en lo posible. Puede adelgazar una voz que hable por encima. No hace falta con auriculares.";
+"For sound only, More Options sets the bitrate, from 32 to 320 kbps. M4A starts at Original AAC, which copies AAC sound with no loss and makes any other sound 192 kbps." = "Para solo sonido, Más opciones ajusta la tasa de bits, de 32 a 320 kbps. M4A empieza con AAC original, que copia el sonido AAC sin pérdidas y convierte cualquier otro sonido a 192 kbps.";
 "Format" = "Formato";
 "Format:" = "Formato:";
 "Frame" = "Fotograma";
@@ -322,6 +326,9 @@
 "Gestures and Controls On" = "Gestos y controles activados";
 "Get new versions from where you got FFWD: github.com/Mstormer/FFWD/releases, or brew upgrade --cask mstormer/tap/ffwd." = "Consigue las versiones nuevas donde obtuviste FFWD: github.com/Mstormer/FFWD/releases, o brew upgrade --cask mstormer/tap/ffwd.";
 "Greek" = "Griego";
+"H.264 MP4 (not for this kind of file)" = "H.264 MP4 (no disponible para este tipo de archivo)";
+"H.264 MP4 is for older TVs, browsers and apps that don't play H.265; HDR video becomes standard colour in it. Sound only, M4A or MP3, saves the sound track you are listening to, in stereo, without the picture; AAC sound goes into an M4A unchanged when macOS can read the file." = "H.264 MP4 es para televisores, navegadores y apps antiguos que no reproducen H.265; el vídeo HDR pasa a color estándar. Solo sonido (M4A o MP3) guarda la pista de sonido que estás escuchando, en estéreo y sin la imagen; el sonido AAC pasa a un M4A sin cambios cuando macOS puede leer el archivo.";
+"H.264 MP4, plays almost anywhere (this Mac's encoder)" = "H.264 MP4, compatible con casi todo (codificador de este Mac)";
 "H.265 MP4, fast (not for this kind of file)" = "H.265 MP4, rápido (no disponible para este tipo de archivo)";
 "H.265 MP4, fast (this Mac's encoder)" = "H.265 MP4, rápido (codificador de este Mac)";
 "H.265 MP4, smallest (HandBrake)" = "H.265 MP4, más pequeño (HandBrake)";
@@ -541,6 +548,7 @@
 "Opening…" = "Abriendo…";
 "Opening… a file on another drive can take a while" = "Abriendo… un archivo en otra unidad puede tardar un poco";
 "Open…" = "Abrir…";
+"Original AAC, else %d kbps" = "AAC original; si no, %d kbps";
 "Other Projects" = "Otros proyectos";
 "Other audio" = "Otros audios";
 "Other video" = "Otros vídeos";
@@ -786,6 +794,8 @@
 "Sound" = "Sonido";
 "Sound Output" = "Salida de sonido";
 "Sound from One App" = "Sonido de una sola app";
+"Sound only, M4A" = "Solo sonido, M4A";
+"Sound only, MP3" = "Solo sonido, MP3";
 "Sound: %@" = "Sonido: %@";
 "Sound: This Mac’s Output" = "Sonido: salida de este Mac";
 "Source code:" = "Código fuente:";
@@ -871,6 +881,7 @@
 "The same for Google Chrome." = "Lo mismo para Google Chrome.";
 "The same for Safari, as a Safari extension." = "Lo mismo para Safari, como extensión de Safari.";
 "The settings couldn't be saved." = "No se pudieron guardar los ajustes.";
+"The sound you are listening to, without the picture" = "El sonido que estás escuchando, sin la imagen";
 "The video's own subtitles" = "Los subtítulos del propio vídeo";
 "The waveform seek bar needs a file with sound" = "La barra de búsqueda con forma de onda necesita un archivo con sonido";
 "The web address of a video or stream (http or https, including HLS), or a web page yt-dlp can play." = "La dirección web de un vídeo o una emisión (http o https, incluido HLS) o de una página web que yt-dlp pueda reproducir.";
@@ -882,6 +893,7 @@
 "Third-party source" = "Código de terceros";
 "This Mac has no Homebrew. HandBrake’s site has the command-line version to download; put HandBrakeCLI in /usr/local/bin and FFWD finds it." = "Este Mac no tiene Homebrew. El sitio de HandBrake ofrece la versión de línea de comandos para descargar; pon HandBrakeCLI en /usr/local/bin y FFWD lo encontrará.";
 "This Mac's Opus encoder couldn't be set up." = "No se pudo configurar el codificador Opus de este Mac.";
+"This Mac's encoder can't make H.264 from this video." = "El codificador de este Mac no puede crear H.264 a partir de este vídeo.";
 "This Mac's encoder can't make H.265 from this video." = "El codificador de este Mac no puede crear H.265 a partir de este vídeo.";
 "This Mac’s Output" = "Salida de este Mac";
 "This copy has no update feed set up. Get new versions from where you got FFWD." = "Esta copia no tiene configurado ningún canal de actualizaciones. Consigue las versiones nuevas donde obtuviste FFWD.";
@@ -897,6 +909,7 @@
 "This recording hasn't been saved. Starting over moves it to the Trash." = "Esta grabación no se ha guardado. Al empezar de nuevo se moverá a la Papelera.";
 "This site doesn't allow streaming; downloading…" = "Este sitio no permite la emisión en flujo; descargando…";
 "This video can't be saved: it plays straight from its address" = "Este vídeo no se puede guardar: se reproduce directamente desde su dirección";
+"This video has no sound to save." = "Este vídeo no tiene sonido que guardar.";
 "This video is too big to download (%@; the limit is %@)" = "Este vídeo es demasiado grande para descargarlo (%@; el límite es %@)";
 "This video is too big to download (the limit is %@)" = "Este vídeo es demasiado grande para descargarlo (el límite es %@)";
 "Tick two or more to play on all of them" = "Marca dos o más para reproducir en todos ellos";

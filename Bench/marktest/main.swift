@@ -5,10 +5,11 @@ import VideoToolbox
 setenv("FFWD_MKV_LAZY", "1", 1)
 var fails = 0
 let ci = CIContext()
-func decode(_ ix: MediaIndex, from: Int, to d: Int) -> [UInt8]? {
+func decode(_ ix: MediaIndex, from: Int, to d: Int, skip: (Int) -> Bool = { _ in false }) -> [UInt8]? {
     guard let s = ix.makeSession(realTime: false) else { return nil }
     var out: [UInt8]?
     for i in from...d {
+        if i != d, skip(i) { continue }
         guard let sb = ix.sampleBuffer(i) else { return nil }
         VTDecompressionSessionDecodeFrame(s, sampleBuffer: sb, flags: [], infoFlagsOut: nil) { st, _, img, _, _ in
             guard i == d, st == noErr, let img else { return }
@@ -24,6 +25,22 @@ func decode(_ ix: MediaIndex, from: Int, to d: Int) -> [UInt8]? {
 }
 func diff(_ a: [UInt8]?, _ b: [UInt8]?) -> Double { guard let a, let b, a.count == b.count else { return 999 }; return zip(a, b).reduce(0.0) { $0 + abs(Double($1.0) - Double($1.1)) } / Double(a.count) }
 let files = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $0) }
+// SKIP=1: as a seek really gets there, leaving out the pictures nothing needs; and the control, by the file's own discardable marks
+if ProcessInfo.processInfo.environment["SKIP"] != nil {
+    for f in files {
+        let m = MKVFile(url: f)!, ix = MediaIndex(mkv: m)!, pk = m.packets[m.video!.number]!
+        var worst = 0.0, marked = 0.0, smeared = 0, n = 0, left = 0
+        for t in stride(from: 0.7, to: ix.duration, by: ix.duration / 40) {
+            let d = ix.frame(at: t), g = ix.gopStart(for: d), ref = decode(ix, from: g, to: d)
+            worst = max(worst, diff(decode(ix, from: g, to: d, skip: ix.isDroppable), ref)); left += (g...d).filter { ix.isDroppable($0) }.count
+            let c = diff(decode(ix, from: g, to: d, skip: { pk[$0].discardable }), ref); if c > 0.5 { smeared += 1 }; if c < 900 { marked = max(marked, c) }
+            n += 1
+        }
+        if worst > 0.01 { fails += 1 }
+        print("\(worst <= 0.01 ? "ok  " : "FAIL") \(f.lastPathComponent): \(n) seeks, off by \(worst) at most, \(left) pictures skipped; by the file's marks \(smeared) would be wrong (up to \(marked))")
+    }
+    print(fails == 0 ? "ALL PASS" : "\(fails) FAILED"); exit(fails == 0 ? 0 : 1)
+}
 let good = MediaIndex(mkv: MKVFile(url: files[0])!)!
 let times = [0.5, 7.3, 14.9, 21.2, 33.33, 41.0, 48.7, 55.5]
 let truth = times.map { t -> [UInt8]? in decode(good, from: 0, to: good.frame(at: t)) }

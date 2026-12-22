@@ -1619,6 +1619,9 @@ final class PlayerView: NSView {
     var statusTextForTest: String { status.alphaValue > 0 ? status.stringValue : "" }
     var volumeForTest: Float { backend?.volume ?? -1 }
     var volumeBadgeFrameForTest: NSRect { volumeBadge.frame }
+    /// A click on the bar at `f`, as the mouse does it.
+    func clickBarForTest(_ f: Double) { controls.scrubber.onBegin?(); controls.scrubber.onMove?(f); controls.scrubber.onEnd?() }
+    var clockForTest: (at: Double, of: Double, up: Bool) { (shownSeconds, duration, began) }
     func setInfoForTest(_ on: Bool) { setInfo(on) }
     func changeVolumeForTest(_ by: Float) { changeVolume(by) }
     func setVolumeForTest(_ v: Float) { setVolume(v) }
@@ -1628,7 +1631,7 @@ final class PlayerView: NSView {
     /// Playing, or about to (still opening, or mid-seek with play to resume).
     var isPlayingNow: Bool {
         guard pendingURL == nil else { return false }
-        guard backend != nil else { return loadedURL != nil && !openFailed }
+        guard backend != nil else { return loadedURL != nil && !openFailed && !startPaused }
         return playingOrResuming
     }
 
@@ -2175,6 +2178,12 @@ final class PlayerView: NSView {
             controls.setRate(rate)
             backend.setRate(rate)
             if startAt == nil, let h = PlayerView.handoffStart.removeValue(forKey: page) { startAt = h }   // continues where the browser paused
+            began = true
+            if let e = wantedJump, duration > 0 {                    // the user already said where
+                let from = e.part.map { $0 * duration } ?? startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: duration) : nil) ?? 0
+                startAt = max(0, min(duration - 0.05, from + e.plus))
+            }
+            wantedJump = nil
             if let t = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: duration) : nil) {
                 // where it was left last time (or where the video was when it was reopened for another audio track)
                 let resuming = startAt == nil
@@ -2594,6 +2603,18 @@ final class PlayerView: NSView {
         }
     }
 
+    /// A jump made before the video is up (chosen from the playlist while paused, or still opening), done as soon as it is: the place
+    /// on the bar (nil: where it would have started) and seconds from there (owner 2026-12-22: "let me jump where I need to").
+    private var wantedJump: (part: Double?, plus: Double)?
+    private var began = false                              // the opening video has been sent to its first position
+    /// Takes the jump when the video isn't up yet; false: it is, seek as usual. A video waiting for Play opens now, and stays paused.
+    private func jumpEarly(to part: Double? = nil, by seconds: Double = 0) -> Bool {
+        guard pendingURL != nil || (!began && loadedURL != nil && !openFailed && !tornDown) else { return false }
+        wantedJump = part.map { ($0, 0) } ?? (wantedJump?.part, (wantedJump?.plus ?? 0) + seconds)
+        if let u = pendingURL { pendingURL = nil; startPaused = true; status.alphaValue = 0; load(u) }
+        return true
+    }
+
     private func seek(seconds s: Double, settleAfter delay: Double?) {
         let s = duration > 0 ? max(0, min(duration - 0.001, s)) : max(0, s)
         wakeClock()
@@ -2636,7 +2657,8 @@ final class PlayerView: NSView {
     }
 
     private func swipe(_ by: Double) {
-        guard pendingURL == nil, duration > 0 else { return }
+        if jumpEarly(by: by) { return }
+        guard duration > 0 else { return }
         let now = CACurrentMediaTime()
         let from = swipeTarget.flatMap { now - $0.at < 0.4 ? $0.seconds : nil }
             ?? shownSeconds
@@ -2682,7 +2704,7 @@ final class PlayerView: NSView {
     }
 
     private func skip(_ by: Double) {
-        guard pendingURL == nil else { return }
+        if jumpEarly(by: by) { return }
         seek(seconds: shownSeconds + by, settleAfter: 0.25)
     }
 
@@ -2701,6 +2723,7 @@ final class PlayerView: NSView {
     }
 
     private func seek(fraction f: Double) {
+        if jumpEarly(to: f) { return }
         // no frame index: pictures from the player's own decoder (FFPlayback.scrub), the exact frame when let go
         if index == nil, dragging, let ff = backend as? FFPlayback, pendingURL == nil {
             ffScrub(ff, duration > 0 ? max(0, min(duration - 0.001, f * duration)) : 0)
@@ -2774,6 +2797,11 @@ final class PlayerView: NSView {
             pendingURL = nil
             status.alphaValue = 0
             load(u)                                     // opens and plays
+            return
+        }
+        if !began, loadedURL != nil, !openFailed {              // still opening: Play and Pause decide how it starts
+            startPaused.toggle()
+            controls.setTime(controls.time, playing: !startPaused)
             return
         }
         if ffDrag != nil {
@@ -3344,30 +3372,32 @@ final class PlayerView: NSView {
         Task { @MainActor [weak self] in
             // the Mac's own encoder reads what AVFoundation reads (a saved web video is always an MP4)
             let fast = local == nil ? true : ((try? await AVURLAsset(url: url).load(.isPlayable)) == true)
+            let sound = local == nil && have == nil ? true : await Task.detached { FFDemux.hasSound(have?.file ?? url) }.value
             guard let self, !self.tornDown || page != nil else { return }
             let p = Self.videoSavePanel, f = Self.saveFormat
-            f.hasPicture = !self.isSoundFile; f.sourceExtension = srcExt; f.fastPossible = fast
+            f.hasPicture = !self.isSoundFile; f.sourceExtension = srcExt; f.fastPossible = fast; f.hasSound = sound
             let base = WebCache.fileName(title)
             func name(_ k: ConvertPrefs.Kind) {
-                let ext = k == .original ? srcExt : "mp4"
+                let ext = k.ext(srcExt)
                 let stem = (p.nameFieldStringValue as NSString).deletingPathExtension
                 p.allowedContentTypes = UTType(filenameExtension: ext).map { [$0] } ?? []
                 p.nameFieldStringValue = (stem.isEmpty ? base : stem) + "." + ext
             }
             p.canCreateDirectories = true; p.accessoryView = f; p.isExtensionHidden = false
             // a file of the user's own: a name that can't be mistaken for the original's
-            p.nameFieldStringValue = base + (local != nil && f.kind != .original ? "-h265" : local != nil ? " copy" : "")
+            p.nameFieldStringValue = base + (local != nil ? f.kind.suffix : "")
             name(f.kind)
             f.onKind = { k in
-                if local != nil { p.nameFieldStringValue = base + (k == .original ? " copy" : "-h265") }
+                if local != nil { p.nameFieldStringValue = base + k.suffix }
                 name(k)
             }
             p.beginSheetModal(for: w) { [weak self] r in
                 f.onKind = nil
                 guard r == .OK, let dest = p.url else { return }
-                let opts = f.chosen, win = self?.window
+                var opts = f.chosen; let win = self?.window
+                if local != nil, let self, self.audioNames.count > 1 { opts.audioIndex = self.audioChoice }
                 if let local, dest.standardizedFileURL == local.standardizedFileURL { self?.saveNote(L("Choose another name: that is the video itself"), in: win); NSSound.beep(); return }
-                let run: (URL) -> Void = { src in
+                let run: (URL) -> Void = { [opts] src in
                     if opts.kind == .original {
                         do {
                             if let page {
@@ -3640,9 +3670,11 @@ final class PlayerView: NSView {
         case .rewind: skip(-sc.value)
         case .advance: skip(sc.value)
         case .jumpToPercent:
-            guard pendingURL == nil, duration > 0 else { return }
             let part = min(100, max(0, sc.value))
-            seek(seconds: duration * part / 100, settleAfter: 0.25)
+            if !jumpEarly(to: part / 100) {
+                guard duration > 0 else { return }
+                seek(seconds: duration * part / 100, settleAfter: 0.25)
+            }
             flash(hud, String(format: "%g%%", part))
         case .resetSpeed:
             // like Video Speed Controller: 1× and back to where you were
@@ -4385,6 +4417,7 @@ final class PlayerView: NSView {
         guard on, infoTask == nil, let url = loadedURL else { return }
         // a web video: read what plays (its saved file or stream), named by its title rather than the page's address
         let src = mediaURL ?? url, name = url.isFileURL ? nil : title
+        infoPanel.opening(name ?? url.lastPathComponent); needsLayout = true
         infoTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let info = await MediaInfo.load(src, mkv: self.mkv, decoder: self.decoderName, name: name)
