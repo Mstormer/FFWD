@@ -1107,6 +1107,18 @@ extension SettingsWindowController: NSSearchFieldDelegate {
 
 /// The Settings window: an arrow key nothing else took switches pages (← →) or scrolls the page (↑ ↓).
 private final class SettingsWindow: NSWindow {
+    /// Esc closes Settings (owner 2026-12-22), as ⌘, does. A key box being recorded takes Esc before this; a search with something in it is
+    /// cleared first, and another field being typed in is left first.
+    override func sendEvent(_ e: NSEvent) {
+        if e.type == .keyDown, e.keyCode == 53, attachedSheet == nil, e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
+            guard let ed = firstResponder as? NSTextView, ed.isFieldEditor else { close(); return }
+            if ed.hasMarkedText() { super.sendEvent(e); return }
+            if let f = ed.delegate as? NSSearchField { if ed.string.isEmpty { close() } else { f.stringValue = ""; ed.string = ""; f.sendAction(f.action, to: f.target) }; return }
+            if let f = ed.delegate as? NSControl { f.abortEditing() }
+            makeFirstResponder(nil); return
+        }
+        super.sendEvent(e)
+    }
     override func keyDown(with e: NSEvent) {
         let plain = e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
         if plain, e.keyCode == 123 || e.keyCode == 124 { (windowController as? SettingsWindowController)?.step(page: e.keyCode == 123 ? -1 : 1) }
