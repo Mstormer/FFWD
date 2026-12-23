@@ -7,6 +7,33 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.6.4</title>
+      <pubDate>Wed, 23 Dec 2026 19:52:25 +0000</pubDate>
+      <sparkle:version>54</sparkle:version>
+      <sparkle:shortVersionString>0.6.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>AirPlay</h3>
+<ul>
+<li>Many more formats play on your TV, including MKV, WebM, AVI and TS. The picture is sent untouched when the TV can play it, and converted as it plays when it can't.</li>
+<li>Text subtitles show on the TV, with your delay and second subtitle track.</li>
+<li>Pick your TV by name from a simple menu on the AirPlay button.</li>
+</ul>
+<h3>Web videos and browser extensions 0.6.4</h3>
+<p>Vimeo and Loom links play, whether you paste them into FFWD or send them from your browser. Loom needs yt-dlp. Copy-protected and private Vimeo videos may not play.</p>
+<h3>Fixes and improvements</h3>
+<ul>
+<li>4K video from a web address uses far less processor, and closing no longer freezes the window when the connection stalls.</li>
+<li>Big films on network drives open faster and no longer freeze the window on closing.</li>
+<li>A damaged video you're resuming no longer stays paused.</li>
+<li>Sound that starts several seconds into a TS file is no longer missing.</li>
+<li>Pinch to zoom no longer stops responding partway.</li>
+<li>The speed badge is sized correctly.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.6.4-update.zip" type="application/zip" sparkle:edSignature="leAPHbQas0cSJQk86cEkZK8LSBC1GfC9lX4jTtOTja+x1jU4s/HL8NltCDNvkNbD6lPL21DyX6bC6uIi3MieBA==" length="22357084"/>
+    </item>
+    <item>
       <title>Version 0.6.3</title>
       <pubDate>Tue, 22 Dec 2026 22:02:57 +0000</pubDate>
       <sparkle:version>53</sparkle:version>
