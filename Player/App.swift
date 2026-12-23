@@ -2849,7 +2849,7 @@ final class PlayerView: NSView {
             if audioDelay != 0, ff.supportsAudioDelay { ff.setAudioDelay(audioDelay) }          // the delay is per file: it goes with the sound
             infoTask?.cancel(); infoTask = nil             // the info panel names the decoder: read again
             if !infoPanel.isHidden { setInfo(true) }
-            Trace.log(String(format: "damaged frames at %.2f: now FFmpeg", at))
+            PlaybackProblems.add(String(format: "damaged frames at %.2f s: now FFmpeg", at))
         }
     }
 
@@ -4962,8 +4962,16 @@ final class PlayerView: NSView {
 
     /// This video for Help › Submit Bug Report: what the info panel lists (without the file's name), how it is being played, how
     /// evenly its pictures are timed, and the screen it is on. A report of judder had nothing to go on (a user, 2026-12-13).
-    func reportText() async -> String {
+    func reportText(check: Bool = true) async -> String {
         guard let url = loadedURL else { return "  (nothing open)\n" }
+        // what the person sees, before anything decodes again: only a paused picture can be read back
+        let screen = playingOrResuming ? nil : shownPicture()
+        var noScreen = "not readable"
+        if #unavailable(macOS 14.4) { noScreen = "not readable before macOS 14.4" }
+        // FFWD's own picture changes are not faults
+        let adjusted = Picture.active != nil || HDRMode.current == .vivid && screen.map { VividRenderer.isHDR($0) } == true
+        if adjusted { noScreen = "not compared, picture adjustments are on" }
+        let at = shownSeconds, layer = scrubLayer.isHidden ? "the player" : "the exact-frame layer"
         var out = url.isFileURL ? "  File type: .\(url.pathExtension.lowercased())\n" : "  A web video (\(webPage != nil ? "page through yt-dlp" : "direct address"))\n"
         if url.isFileURL || webPage == nil {
             let info = await MediaInfo.load(url, mkv: mkv, decoder: decoderName)
@@ -4985,12 +4993,30 @@ final class PlayerView: NSView {
             out += String(format: "    Frame times: %d pictures, %.3f per second on average; gap between pictures median %.2f ms, shortest %.2f, longest %.2f; %d gaps (%.1f%%) more than 10%% off the median\n",
                           ix.byPTS.count, Double(gaps.count) / max(0.001, gaps.reduce(0, +) / 1000), mid, sorted.first!, sorted.last!, off, Double(off) * 100 / Double(gaps.count))
         } else { out += "    Frame times: not read for this player\n" }
+        out += "    Picture from: \(layer)\n"
+        if !check { out += "  Picture check: only for the window in front\n" }
+        else if url.isFileURL, let ix = index {
+            out += await Task.detached(priority: .userInitiated) { BlockCheck.text(url: url, index: ix, at: at, screen: adjusted ? nil : screen, noScreen: noScreen) }.value
+        } else if (backend as? NativePlayback)?.stretches != nil {
+            out += "  Picture check: still reading this large file, make the report again in a moment\n"
+        } else { out += "  Picture check: only for MP4, MOV and Matroska files on FFWD's own player\n" }
+        guard !tornDown else { return out }
         if let sc = window?.screen {
             let hz = sc.maximumFramesPerSecond, lo = sc.maximumRefreshInterval > 0 ? 1 / sc.maximumRefreshInterval : 0
             out += String(format: "    Screen: up to %d Hz%@, %d×%d pt at %.0f×, extra brightness now %.1f×\n", hz, lo > 0 && Int(lo.rounded()) != hz ? String(format: " (variable, down to %.0f Hz)", lo) : "",
                           Int(sc.frame.width), Int(sc.frame.height), sc.backingScaleFactor, sc.maximumExtendedDynamicRangeColorComponentValue)
         }
         return out
+    }
+
+    private func shownPicture() -> CVPixelBuffer? {
+        func find(_ l: CALayer) -> AVSampleBufferDisplayLayer? {
+            if let d = l as? AVSampleBufferDisplayLayer, !d.isHidden { return d }
+            return l.sublayers?.reversed().lazy.compactMap(find).first
+        }
+        let layer = scrubLayer.isHidden ? find(videoHost) : scrubLayer
+        if #available(macOS 14.4, *) { return layer?.sampleBufferRenderer.displayedPixelBuffer() }
+        return nil
     }
 
     /// The info panel's Frame row: the frame on screen, counted from 1, of how many. Exact where there is a frame table

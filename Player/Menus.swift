@@ -439,6 +439,8 @@ extension AppDelegate: NSMenuDelegate {
     /// file (`Diagnostics.makeReport`: the open videos, the sound devices, FFWD's hang and quit records, macOS's crash reports for FFWD) shown in Finder for the user
     /// to read and drag into the issue. Nothing leaves the Mac until they attach it and submit in the browser.
     @objc func submitBugReport(_ s: Any?) {
+        // paused, so the picture that was showing is the one compared
+        ((NSApp.mainWindow ?? NSApp.keyWindow)?.windowController as? PlayerWindowController)?.view.pauseForAnother()
         Task { @MainActor in self.submitBugReport(video: await VideoReport.text()) }
     }
     private func submitBugReport(video: String) {

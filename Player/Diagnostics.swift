@@ -87,7 +87,7 @@ enum Diagnostics {
     }
     private static func header() -> String { let v = versions(); return "\(v.app), \(v.os), \(v.model)\n\(Date())\n\n" }
 
-    /// One file with the versions, FFWD's hang and quit records, macOS's crash and hang reports for FFWD (last 30 days),
+    /// One file with the versions, what went wrong while playing, FFWD's hang and quit records, macOS's crash and hang reports for FFWD (last 30 days),
     /// and the trace log if one is switched on. Only FFWD's own records: no file names beyond what those records hold.
     static func makeReport(video: String = "") -> URL? {
         let fm = FileManager.default
@@ -102,7 +102,7 @@ enum Diagnostics {
             text += "\n===== \(title): \(url.lastPathComponent) =====\n" + s + "\n"
         }
         let own = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !$0.hasPrefix("report-") }.sorted(by: >)
-        text += video + AudioReport.text()
+        text += video + PlaybackProblems.text() + AudioReport.text()
         own.forEach { add("FFWD record", folder.appendingPathComponent($0)) }
         let since = Date().addingTimeInterval(-30 * 86400)
         let reports = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/DiagnosticReports")
@@ -125,8 +125,9 @@ enum VideoReport {
     @MainActor static func text() async -> String {
         var out = "===== Videos open =====\n"
         let views = NSApp.windows.filter { $0.isVisible || $0.isMiniaturized }.compactMap { ($0.windowController as? PlayerWindowController)?.view }   // not closed ones still in memory
+            .sorted { a, _ in a.window?.isMainWindow == true }       // the one in front first: only it gets the picture check
         if views.isEmpty { out += "  none\n" }
-        for (i, v) in views.enumerated() { out += "Window \(i + 1)\(v.window?.isMainWindow == true ? " (in front)" : "")\n" + (await v.reportText()) }
+        for (i, v) in views.enumerated() { out += "Window \(i + 1)\(v.window?.isMainWindow == true ? " (in front)" : "")\n" + (await v.reportText(check: i == 0)) }
         let c = FrameStats.counts.value
         out += FrameStats.on ? "Pictures handed to the screen since FFWD opened: \(c.queued), of them late: \(c.late)\n\n" : "\n"
         return out

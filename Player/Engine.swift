@@ -339,6 +339,27 @@ enum Trace {
     }
 }
 
+/// What went wrong while playing, kept in memory for Help › Submit Bug Report… (owner 2026-12-23): nothing is written until a
+/// report is made. No file names or addresses belong in these lines.
+enum PlaybackProblems {
+    private static let lock = NSLock()
+    private static var total = 0, recent: [String] = []
+    static func add(_ s: String) {
+        Trace.log(s)
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH:mm:ss"
+        let line = f.string(from: Date()) + " " + s
+        lock.withLock {
+            total += 1
+            recent.append(line)
+            if recent.count > 200 { recent.removeFirst() }          // a damaged file can fail on every frame
+        }
+    }
+    static func text() -> String {
+        let (n, lines) = lock.withLock { (total, recent) }
+        return "\n===== Playback problems since FFWD opened =====\n" + (n == 0 ? "None recorded.\n" : "\(n) in all, the last \(lines.count):\n" + lines.joined(separator: "\n") + "\n")
+    }
+}
+
 /// Small LRU of decoded frames, bounded by bytes.
 final class FrameCache {
     private var map: [Int: (CVPixelBuffer, UInt64)] = [:]
@@ -613,7 +634,7 @@ final class ScrubEngine {
             if status == kVTVideoDecoderReferenceMissingErr {
                 Trace.log("reference missing at \(d)")
             } else if status != noErr {
-                Trace.log("decode error \(status) at \(d)")
+                PlaybackProblems.add("decode error \(status) at \(d) (scrubbing)")
                 self.outLock.lock(); lane?.broken = true; self.outLock.unlock()
             }
             guard status == noErr, let image else { return }
@@ -624,7 +645,7 @@ final class ScrubEngine {
             self.outLock.unlock()
         }
         if st != noErr {
-            Trace.log("decode refused \(st) at \(d)")
+            PlaybackProblems.add("decode refused \(st) at \(d) (scrubbing)")
             outLock.lock(); lane.broken = true; outLock.unlock()
         }
     }

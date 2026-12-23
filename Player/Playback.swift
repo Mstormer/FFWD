@@ -78,6 +78,7 @@ final class AVPlayerPlayback: Playback {
         let log = player.currentItem?.errorLog()?.events.suffix(3).map { "\($0.errorStatusCode) \($0.errorComment ?? "")" } ?? []
         // an error can name the address, and with it the token that opens the film to the network
         let token = session?.master.deletingLastPathComponent().lastPathComponent ?? ""
+        PlaybackProblems.add("airplay item failed: \(why)".replacingOccurrences(of: token.isEmpty ? "?" : token, with: "?"))
         Trace.log("airplay item failed: \(why) \(log)".replacingOccurrences(of: token.isEmpty ? "?" : token, with: "?"))
         onFail?()
     }
@@ -750,6 +751,8 @@ final class NativePlayback: Playback {
     private var packetHolder: MKVPacketHolder? { audioSource as? MKVPacketHolder ?? (audioSource as? FFAudio)?.feed as? MKVPacketHolder }
 
     /// The whole table has been read: play on from it. Video and sound go on from the packet next in line.
+    /// Harnesses: pictures the decoder is never given, so there is a fault on screen to find.
+    static var harnessSkip: Range<Int>?
     func useWhole(_ whole: MediaIndex, mkv: MKVFile) {
         let tables = mkv.packets                         // taken now: the caller drops them from `mkv` next
         q.async { [self] in
@@ -1101,7 +1104,7 @@ final class NativePlayback: Playback {
             let smp = index.samples[d]
             if let ahead, !ahead.ready(index.range(d), { [weak self] in self?.q.async { self?.pump(g) } }) { starved = true; break }
             vNext += 1
-            if smp.pts < hideBefore && index.isDroppable(d) { continue }
+            if smp.pts < hideBefore && index.isDroppable(d) || Self.harnessSkip?.contains(d) == true { continue }
             guard let sb = index.sampleBuffer(d, .here) else { continue }
             inflight += 1
             let fed = smp.pts
@@ -1110,7 +1113,7 @@ final class NativePlayback: Playback {
                                                        infoFlagsOut: nil) { [weak self] status, _, image, t, _ in
                 self?.q.async { self?.decoded(g, fed, status, image, t) }
             }
-            if st != noErr { inflight -= 1; sessionBroken = true; outstanding.removeLast(); Trace.log("submit error \(st) at \(fed)") }
+            if st != noErr { inflight -= 1; sessionBroken = true; outstanding.removeLast(); PlaybackProblems.add("submit error \(st) at \(fed)") }
         }
         if vNext >= index.samples.count && reach.to == .max { VTDecompressionSessionFinishDelayedFrames(s) }
         extendIfNeeded()
@@ -1138,7 +1141,7 @@ final class NativePlayback: Playback {
         if let i = outstanding.firstIndex(of: fed) { outstanding.remove(at: i) }
         if status != noErr {
             sessionBroken = true
-            Trace.log("decode error \(status) at \(fed)")
+            PlaybackProblems.add("decode error \(status) at \(fed)")
             // frames before a seek target can fail for want of references (open-GOP leading pictures): not damage
             if fed >= hideBefore { badFrames += 1 }
             if badFrames == 3, let f = onDamaged { DispatchQueue.main.async(execute: f) }

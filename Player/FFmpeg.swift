@@ -691,11 +691,14 @@ final class FFVideo {
     private var gap = 0.0                            // seconds between its pictures, measured: H.264 in a TS can state twice its rate
     private var lone = 0                             // keyframes in a row that gave no picture on their own (dragging)
 
-    init?(url: URL, threads: Bool = true, forTV: Bool = false) {
+    /// Where the file's own clock starts: `next` gives times on it.
+    var startSeconds: Double { demux.startSeconds }
+
+    init?(url: URL, threads: Bool = true, forTV: Bool = false, software: Bool = false) {
         guard let d = FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO) else { return nil }
         let par = d.parameters
         guard par.pointee.width > 0, par.pointee.height > 0,
-              let dc = Self.suits(par) ? Self.decoder(d, hardware: true, threads: threads) ?? Self.decoder(d, hardware: false, threads: threads)
+              let dc = !software && Self.suits(par) ? Self.decoder(d, hardware: true, threads: threads) ?? Self.decoder(d, hardware: false, threads: threads)
                                        : Self.decoder(d, hardware: false, threads: threads) else { return nil }
         demux = d
         dec = dc
@@ -780,7 +783,7 @@ final class FFVideo {
         let again = retry && run >= 120
         gap = 0
         guard let d = (again ? Self.decoder(demux, hardware: true, threads: threads) : nil) ?? Self.decoder(demux, hardware: false, threads: threads) else { return false }
-        Trace.log(String(format: "hardware decoding stopped at %.2f after %d pictures: %@", max(lastPts, resumeAfter), run, d.hardware ? "again" : "software"))
+        PlaybackProblems.add(String(format: "hardware decoding stopped at %.2f after %d pictures: %@", max(lastPts, resumeAfter), run, d.hardware ? "again" : "software"))
         dec = d; run = 0; unshowable = 0
         onHardware.value = d.hardware
         resumeAfter = max(resumeAfter, lastPts)
