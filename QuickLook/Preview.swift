@@ -17,7 +17,7 @@ final class PreviewController: NSViewController, QLPreviewingController {
     func preparePreviewOfFile(at url: URL, completionHandler handler: @escaping (Error?) -> Void) {
         // MP4 and MOV on a network drive: macOS's own player, which reads only what it shows. FFWD's reads the file's index and
         // keeps a second reader ready for seeking, all across the network (a user's lag on a share, 2026-12-22; not reproduced here).
-        if ["mp4", "m4v", "mov"].contains(url.pathExtension.lowercased()), MKVFile.onNetwork(url) {
+        if ["mp4", "m4v", "mov"].contains(url.pathExtension.lowercased()), (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == false {
             let asset = AVURLAsset(url: url)
             loading = Task { @MainActor [weak self] in
                 let ok = (try? await asset.load(.isPlayable)) == true

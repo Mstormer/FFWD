@@ -32,8 +32,10 @@ final class MediaIndex {
     let format: CMVideoFormatDescription
     let duration: Double
     let frameDuration: Double
-    private let base: UnsafeMutableRawPointer
-    private let mappedLength: Int
+    /// The file: a Matroska table's own mapping, or one made here.
+    let map: MKVFile.Mapping
+    private var base: UnsafeMutableRawPointer { map.raw }
+    private var mappedLength: Int { map.length }
     private let codec: CMVideoCodecType
     private let nalLen: Int
     /// HEVC: how many temporal sub-layers the stream says it has (hvcC), 0 when it doesn't say.
@@ -124,20 +126,16 @@ final class MediaIndex {
             }
             out[0].sync = true                         // so "none marked" isn't taken for "all whole pictures" below
         }
-        self.init(url: mkv.url, samples: out, timescale: ts, format: fmt, origin: origin, duration: duration)
+        self.init(url: mkv.url, samples: out, timescale: ts, format: fmt, origin: origin, duration: duration, map: mkv.map)
         if mkv.nals != nil { cleanStarts = clean }
     }
 
-    init?(url: URL, samples out: [Sample], timescale ts: Int32, format fmt: CMVideoFormatDescription, origin: Int64? = nil, duration given: Double? = nil) {
+    init?(url: URL, samples out: [Sample], timescale ts: Int32, format fmt: CMVideoFormatDescription, origin: Int64? = nil, duration given: Double? = nil, map shared: MKVFile.Mapping? = nil) {
         var out = out
-        let fd = open(url.path, O_RDONLY)
-        guard fd >= 0 else { return nil }
-        defer { close(fd) }
-        var st = stat()
-        fstat(fd, &st)
+        guard let map = shared ?? MKVFile.Mapping(url: url) else { return nil }
         // a file cut short (an interrupted copy or download) lists frames past its end: reading them from the
         // mapping would crash, so the index stops where the data does (and so does the timeline)
-        let size = Int64(st.st_size)
+        let size = Int64(map.length)
         if let cut = out.firstIndex(where: { $0.offset < 0 || $0.offset + Int64($0.size) > size }) { out.removeSubrange(cut...) }
         guard !out.isEmpty else { return nil }
         if !out.contains(where: { $0.sync }) { for i in out.indices { out[i].sync = true } }
@@ -147,8 +145,7 @@ final class MediaIndex {
         var last: Int32 = 0
         for i in out.indices { if out[i].sync { last = Int32(i) }; sync[i] = last }
 
-        guard let p = mmap(nil, Int(st.st_size), PROT_READ, MAP_PRIVATE, fd, 0), p != MAP_FAILED else { return nil }
-
+        let p = map.raw
         // Container rarely flags non-reference frames; the first slice NAL header says. It's read lazily
         // (isDroppable): scanning every sample up front reads pages across the whole file, 0.5-2 s for 4K.
         // HEVC / Dolby Vision whose parameter sets sit only in the stream (an empty hvcC): VideoToolbox can't make a session from that
@@ -174,8 +171,7 @@ final class MediaIndex {
         syncOf = sync
         timescale = ts
         format = DisplayTone.format(fmt)          // so the decoded pictures aren't washed out (see DisplayTone)
-        base = p
-        mappedLength = Int(st.st_size)
+        self.map = map
         let lastS = out[Int(byPTS.last!)]
         let first = origin ?? out[Int(byPTS[0])].pts
         startPTS = first
@@ -183,7 +179,7 @@ final class MediaIndex {
         frameDuration = Double(out.map(\.dur).max() ?? 1) / Double(ts)
     }
 
-    deinit { munmap(base, mappedLength); dropState.deallocate() }
+    deinit { dropState.deallocate() }
 
     /// Nothing references this frame: skip it unless it's the one to show. Byte-sized entries, so the
     /// chase thread and the playback queue can both fill them in.
@@ -303,8 +299,18 @@ final class MediaIndex {
         return s
     }
 
-    func sampleBuffer(_ d: Int) -> CMSampleBuffer? {
+    func range(_ d: Int) -> Range<Int> { let o = max(0, Int(samples[d].offset)); return o..<o + max(0, Int(samples[d].size)) }
+
+    /// How a frame of a file on a share gets here before the decoder touches it: `here` (the player's feed made sure), `now`, or
+    /// `polite` (hover pictures: after the player's own reads, waiting for them 2 s at most). On a volume of this Mac all are one.
+    enum Fetch { case here, now, polite }
+    func sampleBuffer(_ d: Int, _ fetch: Fetch = .polite) -> CMSampleBuffer? {
         let s = samples[d]
+        if let ahead = map.ahead, fetch != .here {
+            let until = CACurrentMediaTime() + 2
+            while fetch == .polite, ahead.hungry, CACurrentMediaTime() < until { usleep(20_000) }
+            guard ahead.load(range(d)) else { return nil }          // the share is away: no picture, rather than a crash on the page
+        }
         guard let block = mappedBlock(base + Int(s.offset), Int(s.size)) else { return nil }
         var timing = CMSampleTimingInfo(duration: CMTime(value: s.dur, timescale: timescale),
                                         presentationTimeStamp: CMTime(value: s.pts, timescale: timescale),
@@ -570,7 +576,7 @@ final class ScrubEngine {
     private func run() {
         while true {
             let (t, g, alive) = current()
-            if !alive { return }
+            if !alive { releaseLanes(); return }                 // here, not where the last reference goes (the main thread, closing)
             lock.lock(); let warmNow = warmAsked; warmAsked = false; lock.unlock()
             if warmNow { ensureLanes(1) }
             if t < 0 {                                   // nothing asked for yet: don't decode on spec
@@ -595,7 +601,7 @@ final class ScrubEngine {
     }
 
     private func feed(_ lane: Lane, _ d: Int) {
-        guard let sb = index.sampleBuffer(d) else { return }
+        guard let sb = index.sampleBuffer(d, .now) else { return }
         let keep = index.samples[d].sync
         Trace.log("feed \(d)")
         let st = VTDecompressionSessionDecodeFrame(lane.session, sampleBuffer: sb, flags: [._EnableAsynchronousDecompression],

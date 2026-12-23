@@ -17,6 +17,7 @@ final class StayAwake {
     var players: () -> [(playing: Bool, onScreen: Bool)] = {
         NSApp.windows.compactMap { w -> (Bool, Bool)? in
             guard let v = (w.windowController as? PlayerWindowController)?.view else { return nil }
+            if v.pausedOnTV { return (true, false) }                      // the Mac serves the film: asleep, Play on the TV's remote would find nothing
             return (v.isPlayingNow, w.isVisible && !w.isMiniaturized && w.occlusionState.contains(.visible))
         }
     }

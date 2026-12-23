@@ -167,10 +167,61 @@ enum CaptionParser {
         return cues.sorted { $0.start < $1.start }
     }
 
+    static func mkvTitle(_ t: MKVFile.Track) -> String {
+        [t.name, Locale.current.localizedString(forLanguageCode: t.language) ?? t.language].filter { !$0.isEmpty }.first ?? String(format: L("Track %d"), t.number)
+    }
+
+    // MARK: for a TV (`AirSubtitles`)
+
+    /// The language of a listed track, as a tag ("en", "pt-BR"): a Matroska track's own, or the one in a file's name.
+    static func language(title: String, mkv: MKVFile?) -> String? {
+        if let t = mkv?.tracks.first(where: { $0.type == 17 && mkvTitle($0) == title }) { return t.language }
+        let parts = title.split(separator: ".")
+        guard parts.count > 2, sidecarExtensions.contains(parts[parts.count - 1].lowercased()) else { return nil }
+        let tag = String(parts[parts.count - 2])
+        guard languageName(tag) != nil else { return nil }
+        guard tag.split(separator: "-")[0].count > 3 else { return tag }
+        return Locale.LanguageCode.isoLanguageCodes.first { Locale.current.localizedString(forLanguageCode: $0.identifier)?.caseInsensitiveCompare(tag) == .orderedSame }?.identifier
+    }
+    /// A track as text for a TV; nil for a picture subtitle and for one AVPlayer draws itself.
+    static func airText(_ s: CaptionSource, mkv: MKVFile?) -> AirText? {
+        guard case .cues(let title, let cues) = s, let first = cues.first, first.pic == nil else { return nil }
+        return AirText(title: title, language: language(title: title, mkv: mkv), cues: cues)
+    }
+    /// The text tracks inside an MP4 or MOV (3GPP timed text), under the names AVPlayer gives them: at home it draws them itself.
+    static func ownTexts(_ url: URL) async -> [CaptionSource] {
+        guard url.isFileURL, MediaIndex.readsSamplesDirectly(url) else { return [] }
+        let a = AVURLAsset(url: url), names = (try? await a.loadMediaSelectionGroup(for: .legible))?.embeddedCaptions.map(\.displayName) ?? []
+        let tracks = ((try? await a.loadTracks(withMediaType: .subtitle)) ?? []) + ((try? await a.loadTracks(withMediaType: .text)) ?? [])
+        guard !names.isEmpty, tracks.count == names.count else { return [] }
+        return await Task.detached {
+            zip(names, tracks).compactMap { name, t -> CaptionSource? in
+                guard let r = try? AVAssetReader(asset: a) else { return nil }
+                let o = AVAssetReaderTrackOutput(track: t, outputSettings: nil)
+                guard r.canAdd(o) else { return nil }
+                r.add(o)
+                guard r.startReading() else { return nil }
+                var cues: [Cue] = []
+                while cues.count < AirSubtitles.Most.cues, let s = o.copyNextSampleBuffer() {
+                    // two bytes of length, the text, then boxes of style
+                    guard let d = CMSampleBufferGetDataBuffer(s).flatMap({ try? $0.dataBytes() }), d.count > 2 else { continue }
+                    let at = CMSampleBufferGetPresentationTimeStamp(s).seconds, n = min(d.count - 2, Int(d[0]) << 8 | Int(d[1])), long = CMSampleBufferGetDuration(s).seconds
+                    let body = clean(String(decoding: d[2..<2 + n], as: UTF8.self))
+                    if !body.isEmpty, at.isFinite, long.isFinite, long > 0 { cues.append(Cue(start: at, end: at + long, text: body)) }
+                }
+                return cues.isEmpty ? nil : .cues(title: name, cues: cues)
+            }
+        }.value
+    }
+    /// The texts a video opens with: its own tracks and the files beside it. Not on the main thread.
+    static func airTexts(mkv: MKVFile?, video: URL) -> [AirText] {
+        let own = mkv.map { m in m.tracks.filter { $0.type == 17 && $0.codecID.hasPrefix("S_TEXT") }.map { mkvTrack(m, $0) } } ?? []
+        return (own + (video.isFileURL ? sidecars(for: video).compactMap(load) : [])).compactMap { airText($0, mkv: mkv) }
+    }
+
     /// Matroska text tracks: each block is one cue (S_TEXT/UTF8 = SRT text, S_TEXT/ASS = a Dialogue line without the timing).
     static func mkvTrack(_ mkv: MKVFile, _ t: MKVFile.Track) -> CaptionSource {
-        let name = [t.name, Locale.current.localizedString(forLanguageCode: t.language) ?? t.language]
-            .filter { !$0.isEmpty }.first ?? String(format: L("Track %d"), t.number)
+        let name = mkvTitle(t)
         let kind = t.codecID.hasPrefix("S_TEXT") ? nil : t.codecID
         if kind != nil {
             let v = mkv.tracks.first { $0.type == 1 }

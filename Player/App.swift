@@ -1,6 +1,8 @@
 import AppKit
+import Network
 import AVFoundation
 import AVKit
+import CFFmpeg
 import MediaAccessibility
 import UniformTypeIdentifiers
 
@@ -65,11 +67,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: w)
     }
 
-    /// The address in `ffwd://open?url=…&t=…` (Chrome, Edge and Firefox through the native host's `open -b`, Safari through
+    /// The address in `ffwd://open?url=…&t=…&page=…` (Chrome, Edge and Firefox through the native host's `open -b`, Safari through
     /// NSWorkspace: the same two forms), noting its time in `PlayerView.handoffStart` for the view that loads it (after a download too).
+    /// `page`: `url` is only the stream that page is playing now, and stops working in a few hours (Vimeo). The video is then
+    /// known by its page (recent files, the place it was left), and the stream is what gets played.
     static func handoff(_ u: URL) -> URL? {
         let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        guard let w = q.first(where: { $0.name == "url" })?.value.flatMap(AppDelegate.webURL) else { return nil }
+        guard let sent = q.first(where: { $0.name == "url" })?.value.flatMap(AppDelegate.webURL) else { return nil }
+        let w = q.first(where: { $0.name == "page" })?.value.flatMap(AppDelegate.webURL) ?? sent
+        PlayerView.handoffStream[w] = w == sent ? nil : sent
         if let t = q.first(where: { $0.name == "t" })?.value.flatMap(Double.init), t.isFinite, t > 1 { PlayerView.handoffStart[w] = t }
         // the speed the browser played at (owner 2026-12-21), FFWD's own range
         if let n = q.first(where: { $0.name == "title" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty { PlayerView.handoffTitle[w] = String(n.prefix(300)) }
@@ -263,9 +269,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
     func applicationWillTerminate(_ n: Notification) {
+        FFOpen.abortAll()                                   // no read from a slow server holds the way out
         ConvertJob.cancelAll()                              // no encoder outlives FFWD, no half file is left
         Diagnostics.quitting()
-        windows.forEach { $0.view.savePosition() }
+        windows.forEach { $0.view.savePosition(); $0.view.endAirPlaySession() }
         PlaybackMemory.flush(wait: true)
         if Library.made { Library.shared.flush() }        // a file added a moment before ⌘Q is on disk
         RecorderWindowController.all.forEach { $0.removeWorkingFileIfDone() }
@@ -588,7 +595,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         v.onToggleShuffle = { [weak self] in self?.toggleShuffle() }
         v.shuffleOn = { Shuffle.on }
         v.onReopen = { [weak self] i in self?.reopen(audio: i) }
-        v.onReopenAV = { [weak self] then in self?.reopenAV(then) }
+        v.onReopenAV = { [weak self] then, session in self?.reopenAV(then, session) }
+        v.onStreamAudio = { [weak self] i, session in self?.reopen(audio: i, session: session) }
+        v.onHome = { [weak self] at, playing, note in self?.reopen(audio: nil, home: (at, playing, note)) }
         v.playlistCount = { [weak self] in self?.items.count ?? 1 }
         v.playlistVisible = { [weak self] in self?.list.isHidden == false }
         v.libraryInsideRight = { [weak self] in self?.host.libraryInsideRight == true }
@@ -644,12 +653,13 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
         let sound = old.soundState
         let external = old.handOverExternalPlayer()          // on an AirPlay screen: the next video keeps the connection
         let picker = external != nil ? old.takeAirPlayPicker() : nil
+        let session = external != nil ? old.takeAirPlaySession() : nil     // its stream runs until the player has the next item
         old.unturnWindow()                                   // a turned video's window shape does not pass to the next video
         old.teardown()
         old.removeFromSuperview()
         current = i
         let v = PlayerView(frame: host.bounds)
-        if let external { v.forceAVPlayer = true; v.inheritedPlayer = external; if let picker { v.adoptAirPlayPicker(picker) } }
+        if let external { v.forceAVPlayer = true; v.inheritedPlayer = external; v.inheritedSession = session; if let picker { v.adoptAirPlayPicker(picker) } }
         v.startSound = sound
         v.startInfo = infoShown
         v.carry(from: old, loop: false)
@@ -670,23 +680,38 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
 
     /// The same video again, from where it is, on another audio track (every backend but AVPlayer picks its sound
     /// when it opens); volume, speed and the chosen subtitles carry over, and a paused video stays paused.
-    func reopenAV(_ then: PlayerView.AVThen) { reopen(audio: nil, av: then) }
+    func reopenAV(_ then: PlayerView.AVThen, _ session: AirPlaySession? = nil) { reopen(audio: nil, av: then, session: session) }
 
-    func reopen(audio i: Int?, av: PlayerView.AVThen? = nil) {
-        guard let url else { return }
+    /// `session`: the file as a stream, ready to be sent (AirPlay for Matroska). `home`: back from the TV to FFWD's own player, there.
+    func reopen(audio i: Int?, av: PlayerView.AVThen? = nil, session: AirPlaySession? = nil, home: (at: Double, playing: Bool, note: String?)? = nil) {
+        guard let url else { session?.end(); return }
         let old = view
         let st = old.reopenState
         let sound = old.soundState
+        let track = i ?? (session != nil || home != nil ? old.chosenAudio : nil)      // the track heard stays the track heard
+        var external = home == nil && session != nil ? old.handOverExternalPlayer() : nil      // another track while on the TV
+        var picker = external != nil ? old.takeAirPlayPicker() : nil
+        // This Mac, or another TV: the player that holds the connection is kept aside, empty, for the way back
+        var leaving = home != nil && home?.note == nil && old.onAirPlayScreen ? old.handOverExternalPlayer() : nil
+        var back: AirPlayReturn.Kept?
+        if case .back(let name)? = av { back = AirPlayReturn.take(name); if back != nil { leaving = external ?? (old.onAirPlayScreen ? old.handOverExternalPlayer() : nil); external = nil } }
+        let leavingPicker = leaving != nil ? picker ?? old.takeAirPlayPicker() : nil, leavingSession = leaving != nil ? old.takeAirPlaySession() : nil
+        if let back { external = back.player; picker = back.picker }
+        let before = external != nil ? old.takeAirPlaySession() : nil
         old.teardown()
         old.removeFromSuperview()
+        if let leaving { AirPlayReturn.keep(leaving, leavingPicker); leavingSession?.end() }
         let v = PlayerView(frame: host.bounds)
         v.startSound = sound
         v.startInfo = infoShown
         v.carry(from: old, loop: true)
-        v.startAudio = i
+        v.startAudio = track
         if let av { v.forceAVPlayer = true; v.startAV = av }
-        v.startAt = st.at
-        v.startPaused = !st.playing
+        if let session { v.forceAVPlayer = true; v.startSession = session }
+        if let external { v.inheritedPlayer = external; v.inheritedSession = before; if let picker { v.adoptAirPlayPicker(picker) } }
+        v.startAt = home?.at ?? st.at
+        v.startPaused = !(home?.playing ?? st.playing)
+        v.startNote = home?.note
         v.startCaption = st.caption
         v.startCaption2 = old.reopenCaption2
         view = v
@@ -1181,6 +1206,7 @@ final class PlayerWindow: NSWindow {
            let v = host.hitTest(host.superview?.convert(e.locationInWindow, from: nil) ?? e.locationInWindow) as? PlayerView, v.inTopStrip(e.locationInWindow) {
             v.mouseDown(with: e); return
         }
+        if e.type == .magnify { Trace.log("magnify to the window, phase \(e.phase.rawValue) by \(e.magnification) at \(e.locationInWindow)") }
         super.sendEvent(e)
     }
 }
@@ -1325,6 +1351,7 @@ final class PlayerHost: NSView {
         var height = max(width / aspect, w.minSize.height)
         if height > screen.height { height = screen.height; width = max(height * aspect, PlayerSize.blankMinimum.width) }
         var r = NSRect(x: (f.midX - width / 2).rounded(), y: (f.midY - height / 2).rounded(), width: width.rounded(), height: height.rounded())
+        r = PlayerView.underPointer(r, from: f)
         r.origin.x = min(max(r.minX, screen.minX), screen.maxX - r.width)
         r.origin.y = min(max(r.minY, screen.minY), screen.maxY - r.height)
         w.setFrame(r, display: true)
@@ -1380,7 +1407,7 @@ final class PlayerView: NSView {
     private let soundArt = CALayer()           // a waveform symbol in place of the picture, for sound-only files
     private let scrubLayer = AVSampleBufferDisplayLayer()
     private let controls = ControlBar()
-    private let hud = BadgeLabel()
+    let hud = BadgeLabel()
     private let volumeBadge = VolumeBadge()
     private let previewBubble = PreviewBubble()
     private var previewSource: PreviewSource?
@@ -1413,6 +1440,8 @@ final class PlayerView: NSView {
     static var handoffStart: [URL: Double] = [:]
     /// The browser's speed for an address handed over, taken by the view that loads it (as `handoffStart`).
     static var handoffRate: [URL: Float] = [:]
+    /// The stream a browser handed over for a page, kept until quit (or until it stops working).
+    static var handoffStream: [URL: URL] = [:]
     /// The browser tab's title for an address handed over (a name until yt-dlp's title or the cache's is known).
     static var handoffTitle: [URL: String] = [:]
     var startPaused = false
@@ -1470,16 +1499,337 @@ final class PlayerView: NSView {
         }
     }
     /// Reopen through AVPlayer (AirPlay needs it), then show the AirPlay menu.
-    var onReopenAV: ((_ then: AVThen) -> Void)?
-    enum AVThen { case airPlay }
+    var onReopenAV: ((_ then: AVThen, _ session: AirPlaySession?) -> Void)?
+    enum AVThen: Equatable { case airPlay, back(String) }   // the macOS list; straight back to a TV used before
     var startAV: AVThen?                                    // set on the new view by that reopen
     var forceAVPlayer = false
     /// The previous video's AVPlayer while it plays on an AirPlay screen: used for this video so the screen stays connected.
-    var inheritedPlayer: AVPlayer?
+    var inheritedPlayer: AVPlayer? { didSet { if inheritedPlayer != nil { tookOver = true } } }
+    private var tookOver = false                            // this video plays on a player another one had
     /// Test harnesses set this to try the hand-over without an AirPlay screen.
     static var treatAsExternal = false
+    // MARK: AirPlay for files AVPlayer can't open: they go to it, and on to the TV, as a stream this Mac makes (`AirStream`)
+
+    /// The video's identity stays the file: only the address AVPlayer opens is the stream's.
+    var startSession: AirPlaySession?                       // set on the new view: this file, ready to be sent
+    var inheritedSession: AirPlaySession?                   // the previous video's, until its player has this one's item
+    var startNote: String?                                  // said once this view plays (back from the TV, and why)
+    /// Another audio track of a file on the TV: the window reopens it with the player, and so the TV, kept.
+    var onStreamAudio: ((_ audio: Int, _ session: AirPlaySession) -> Void)?
+    /// Back to FFWD's own player, at that place.
+    var onHome: ((_ at: Double, _ playing: Bool, _ note: String?) -> Void)?
+    private var airPlan: AirPlayPlan?                       // nil: not known yet
+    private var planning: Task<AirPlayPlan, Never>?
+    /// How this file has to be made into a stream after its first try went wrong; the same file reopened keeps it, so each is tried once.
+    private(set) var airConvert = false, airSmall = false
+    private var mending = false, mendAt: (at: Double, playing: Bool)?      // another stream is being made for the one on the TV
+    /// What the stream is made from: the file, or the address FFmpeg reads.
+    private var airURL: URL? { isRemote ? (ffAddress || mediaURL?.isFileURL == true ? mediaURL : nil) : loadedURL }
+    private var ffAddress = false                           // a web address FFmpeg plays, not AVPlayer
+    private let prepStop = Locked(false)
+    private var nextPrep: (audio: Int?, failed: ((String?) -> Void)?, done: (AirPlaySession) -> Void)?
+    private var preparing = false, homeWork: DispatchWorkItem?, wasOnScreen = false, toldSubtitles = false
+    private var heldStart: Double?                          // where the first seek is going: until it lands the player says 0
+    private var servedPlayer: AVPlayerPlayback? { (backend as? AVPlayerPlayback).flatMap { $0.served ? $0 : nil } }
+    /// The audio track chosen or heard, by its place in the menu; nil with one track.
+    var chosenAudio: Int? { audioNames.count > 1 ? audioChoice : nil }
+    func takeAirPlaySession() -> AirPlaySession? { (backend as? AVPlayerPlayback)?.takeSession() ?? { defer { inheritedSession = nil }; return inheritedSession }() }
+    func endAirPlaySession() {
+        prepStop.value = true
+        for s in [startSession, inheritedSession, (backend as? AVPlayerPlayback)?.takeSession()] { s?.end() }
+        startSession = nil; inheritedSession = nil
+    }
+    /// Reads the file for sending while it plays on here, then hands over.
+    private func prepareStream(audio: Int?, failed: ((String?) -> Void)? = nil, _ done: @escaping (AirPlaySession) -> Void) {
+        guard let url = airURL else { failed?(nil); return }
+        let page = loadedURL
+        flash(status, L("Preparing for AirPlay…"), hold: true, width: 420)
+        guard !preparing else { nextPrep = (audio, failed, done); return }
+        preparing = true
+        Task { @MainActor in
+            let r = await AirPlaySession.make(url, AirOptions(audio: audio, texts: airTexts(), from: heldStart ?? shownSeconds, convert: airConvert, small: airSmall), stop: prepStop)
+            preparing = false
+            let next = nextPrep; nextPrep = nil
+            if case .success(let s) = r, tornDown || loadedURL != page || next != nil { s.end() }
+            guard !tornDown, loadedURL == page else { return }
+            if let next { prepareStream(audio: next.audio, failed: next.failed, next.done); return }      // another track was chosen meanwhile: that one
+            status.alphaValue = 0
+            switch r {
+            case .success(let s): done(s)
+            case .failure(let f):
+                let why = Self.words(f)
+                if let failed { failed(why); return }
+                if let why { flash(status, why, width: 460) }
+                if mending, let av = servedPlayer { mend(av) }      // this took the place of the stream that is still needed
+            }
+        }
+    }
+    private static func words(_ f: AirPlaySession.Failure) -> String? {
+        switch f {
+        case .noNetwork: return L("Connect this Mac to the TV's network to use AirPlay")
+        case .message(let why): return why
+        case .unreadable: return L("This file can't be sent with AirPlay")
+        case .cancelled: return nil
+        }
+    }
+
+    /// How a file FFWD plays gets to a TV. Reads headers and a few pictures, so not on the main thread. `ff`: an address FFmpeg reads.
+    static func airPlan(of url: URL, ff: Bool) async -> AirPlayPlan {
+        await Task.detached(priority: .utility) {
+            if !ff, let h = MKVFile(url: url, headerOnly: true) { return AirPlayPlan.plan(tracks: h.tracks, timecodeScale: h.timecodeScale) }
+            var plays = false
+            if !ff {
+                // what macOS opens itself goes as it is: sound, and the video an Apple TV has a decoder for
+                let a = AVURLAsset(url: url), video = (try? await a.loadTracks(withMediaType: .video)) ?? []
+                plays = (try? await a.load(.isPlayable)) == true
+                if plays, let v = video.first, MediaIndex.readsSamplesDirectly(url) {
+                    let f = (try? await v.load(.formatDescriptions))?.first
+                    if !(f.map(AirFiles.foreign) ?? false) { return .system }
+                }
+            }
+            if let v = AirFiles.describe(url) { return AirPlayPlan.plan(v, container: url.pathExtension.lowercased(), remote: ff) }
+            return plays ? .system : .no(ff ? L("AirPlay can't send this kind of video from the web yet") : L("This file can't be sent with AirPlay"))
+        }.value
+    }
+    private func findPlan(_ then: @escaping (AirPlayPlan) -> Void) {
+        if let p = airPlan { then(p); return }
+        guard let url = airURL else { then(.no(L("This file can't be sent with AirPlay"))); return }
+        let t = planning ?? Task { [ffAddress] in await Self.airPlan(of: url, ff: ffAddress) }
+        planning = t
+        Task { @MainActor [weak self] in
+            let p = await t.value
+            guard let self, !self.tornDown, self.airURL == url else { return }
+            self.airPlan = p
+            then(p)
+        }
+    }
+
+    /// The stream says it can't go on as it is made: once more, another way, at the same place and on the same TV. A second time it comes home.
+    private func streamTrouble(_ av: AVPlayerPlayback, _ r: AirStream.Remedy) {
+        guard servedPlayer === av, !tornDown, !mending else { return }
+        switch r {
+        case .fail(let why): streamFailed(av, why); return
+        case .convert:
+            guard !airConvert, AirPlayPlan.canConvert else { streamFailed(av, L("This file can't be sent with AirPlay")); return }
+            airConvert = true
+        case .smaller:
+            guard !airSmall else { streamFailed(av, L("This Mac can't convert this video fast enough for AirPlay")); return }
+            airSmall = true
+        }
+        Trace.log("airplay: another stream, converted \(airConvert) small \(airSmall)")
+        mending = true; mendAt = nil
+        mend(av)
+    }
+    private var pickedAudio: Int?                           // the track of a stream being made, chosen in the menu
+    /// Another stream for the one on the TV, with the track chosen last. Asked for again, the newest counts.
+    private func mend(_ av: AVPlayerPlayback) {
+        prepareStream(audio: pickedAudio ?? chosenAudio, failed: { [weak self, weak av] why in
+            guard let self, let av else { return }
+            self.mending = false; self.pickedAudio = nil
+            self.streamFailed(av, why)
+        }) { [weak self, weak av] s in
+            guard let self, let av, self.servedPlayer === av else { s.end(); return }
+            self.mending = false
+            if let i = self.pickedAudio { self.flash(self.hud, s.stream.chosen == i ? self.audioNames[i] : L("AirPlay can't send this audio track")) }
+            self.pickedAudio = nil
+            if let i = s.stream.chosen { self.audioChoice = i }
+            self.listen(to: s, av)
+            // its texts are its own: what is on, the delay and the second track have to be there before the player reads it
+            let texts = s.stream.subtitles, slot = self.onAirPlayScreen && self.tvText != .never ? self.tvSlot(self.captionChoice, texts) : nil
+            _ = texts.set(self.tvLook(texts))
+            av.reloadStream(text: slot, with: s, at: self.mendAt?.at)
+        }
+    }
+    private func listen(to s: AirPlaySession, _ av: AVPlayerPlayback) {
+        s.stream.onTrouble = { [weak self, weak av] r in DispatchQueue.main.async { if let self, let av { self.streamTrouble(av, r) } } }
+    }
+
+    // MARK: subtitles on the TV
+
+    /// How a TV takes a changed text, learnt as it goes and kept until FFWD quits: it asks again after a reselect, only with a fresh item, or never.
+    enum TVText { case asks, fresh, never }
+    static var tvTexts: [String: TVText] = [:]              // by the TV's name
+    static var tvPatience = (settle: 1.5, ask: 5.0)         // a harness shortens them
+    /// FFWD's height and width go along only once a TV has been seen to place text rightly.
+    static var tvPlacesText = false
+    private var tvWork: DispatchWorkItem?, tvFresh: DispatchWorkItem?, tvWatch: Timer?, tvAsked: Set<String> = []
+    private var tvKey: String { airPlayName ?? "" }
+    private var tvText: TVText { get { Self.tvTexts[tvKey] ?? .asks } set { Self.tvTexts[tvKey] = newValue } }
+    /// Every text FFWD has for this video, for the stream.
+    private func airTexts() -> [AirText] { captionSources.compactMap { CaptionParser.airText($0, mkv: mkv) } }
+    private func tvSlot(_ i: Int?, _ s: AirSubtitles) -> Int? {
+        guard let i, captionSources.indices.contains(i), let t = CaptionParser.airText(captionSources[i], mkv: mkv) else { return nil }
+        if let n = s.slot(of: t) { return n }
+        _ = s.update([t])
+        return s.slot(of: t)
+    }
+    /// The one way a choice of subtitles reaches the TV: which track, the second one, the delay, the place. FFWD's own text stays on the Mac
+    /// all the while; the player draws none here (the text is only on while the video is on a screen), so nothing shows twice.
+    /// `after`: delay presses come in a row.
+    func syncTVSubtitles(after wait: Double = 0) {
+        guard servedPlayer != nil else { return }
+        tvWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.sendTVSubtitles() }
+        tvWork = w
+        if wait > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: w) } else { w.perform() }
+    }
+    private func sendTVSubtitles() {
+        tvWork = nil
+        guard let av = servedPlayer, let s = av.session?.stream.subtitles, !tornDown, !mending else { return }
+        let changed = s.set(tvLook(s))                          // also with none on: one picked in the TV's own menu comes with FFWD's delay
+        guard onAirPlayScreen, tvText != .never, let slot = tvSlot(captionChoice, s) else {
+            tvFresh?.cancel(); tvFresh = nil; tvWatch?.invalidate(); tvWatch = nil
+            if av.streamText != nil { av.showStreamText(nil) }
+            return
+        }
+        guard changed || av.streamText != slot else { return }  // asked twice for the same: what is under way goes on
+        tvFresh?.cancel(); tvFresh = nil; tvWatch?.invalidate(); tvWatch = nil
+        // a text the player's list hasn't, or a TV that keeps what it has: a fresh item, once the user has settled
+        if slot >= av.textsKnown || tvText == .fresh && av.streamText != nil { freshTVSubtitles(slot); return }
+        av.showStreamText(slot)
+        watchTVText(slot, "\(slot) \(tvLook(s))")
+    }
+    private func tvLook(_ s: AirSubtitles) -> AirLook {
+        var look = AirLook(delay: subtitleDelay)
+        if let j = tvSlot(captionChoice2, s) {
+            switch SecondSubtitle.place { case .above: look.second = .above(j); case .below: look.second = .below(j); case .top: look.second = .top(j) }
+        }
+        if Self.tvPlacesText {
+            if SubtitlePosition.percent != SubtitlePosition.standard { look.height = Double(SubtitlePosition.percent) }
+            if SecondSubtitle.width != SecondSubtitle.standardWidth { look.width = Double(SecondSubtitle.width) }
+        }
+        return look
+    }
+    private func freshTVSubtitles(_ slot: Int) {
+        tvFresh?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, let av = self.servedPlayer, self.onAirPlayScreen, !self.tornDown else { return }
+            self.tvFresh = nil; self.tvAsked = []
+            av.reloadStream(text: slot)
+            self.watchTVText(slot, nil)
+        }
+        tvFresh = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.tvPatience.settle, execute: w)
+    }
+    /// Whether the TV came for the text. `key`: this text in this look, which a TV that has it already needn't ask for again; nil: after a fresh item.
+    private func watchTVText(_ slot: Int, _ key: String?) {
+        tvWatch?.invalidate()
+        if let key, tvAsked.contains(key) { return }
+        let since = CACurrentMediaTime(), step = Self.tvPatience.ask / 10
+        var waited = 0.0
+        let t = Timer(timeInterval: step, repeats: true) { [weak self] t in
+            guard let self, let av = self.servedPlayer, !self.tornDown, self.onAirPlayScreen, av.streamText == slot, let s = av.session?.stream.subtitles else { t.invalidate(); return }
+            if s.fetchedElsewhere(since: since) { t.invalidate(); if let key { self.tvAsked.insert(key) }; return }
+            // only time in which it could have asked counts, not a slow start or a seek
+            if av.player.currentItem?.status == .readyToPlay, av.player.timeControlStatus == .playing, self.heldStart == nil, self.target == nil { waited += step }
+            guard waited >= (key == nil ? 2 : 1) * Self.tvPatience.ask else { return }
+            t.invalidate()
+            if key != nil, self.tvText == .asks { Trace.log("airplay: the TV didn't ask for the text again"); self.tvText = .fresh; self.freshTVSubtitles(slot); return }
+            Trace.log("airplay: the TV never asks for text")
+            self.tvText = .never
+            av.showStreamText(nil)
+            self.flash(self.status, L("Subtitles show on the Mac, not on the TV"), width: 440)
+        }
+        t.tolerance = step / 5
+        RunLoop.main.add(t, forMode: .common); tvWatch = t
+    }
+    /// Someone picked in the TV's own menu: FFWD's choice follows, so that a later change here doesn't undo it.
+    private func tvChoseText(_ slot: Int?) {
+        guard let av = servedPlayer, let s = av.session?.stream.subtitles, onAirPlayScreen, !tornDown else { return }
+        captionIntent += 1
+        tvFollows = true; defer { tvFollows = false }
+        selectCaption(slot.flatMap { n in captionSources.indices.first { i in CaptionParser.airText(captionSources[i], mkv: mkv).flatMap(s.slot) == n } })
+    }
+    private var tvFollows = false
+    /// Said once a video, when what is on can't go to the TV.
+    private func tellSubtitlesStay() {
+        guard onAirPlayScreen, !toldSubtitles, let i = captionChoice ?? captionChoice2, captionSources.indices.contains(i), case .cues(_, let cues) = captionSources[i] else { return }
+        let picture = cues.first?.pic != nil
+        guard picture || servedPlayer == nil || tvText == .never else { return }
+        toldSubtitles = true
+        flash(status, picture ? L("Picture subtitles show on the Mac, not on the TV") : L("Subtitles show on the Mac, not on the TV"), width: 460)
+    }
+
+    /// The player went onto or came off a screen (also for a harness, which has none).
+    func airPlayChanged() {
+        syncAirPlayButton()
+        guard let av = servedPlayer else { return }
+        homeWork?.cancel(); homeWork = nil
+        stuckTimer?.invalidate(); stuckTimer = nil
+        if onAirPlayScreen {
+            wasOnScreen = true
+            watchForStuck(av)
+            syncTVSubtitles()
+            tellSubtitlesStay()
+            return
+        }
+        syncTVSubtitles()                                       // the text goes off here at once: FFWD draws its own
+        // Off the screen in the middle: FFWD's own player goes on from there. Not at once: changing from one TV to another, and going
+        // from one video to the next, drop the screen for a moment too.
+        guard wasOnScreen || av.wasExternal else { return }
+        let w = DispatchWorkItem { [weak self, weak av] in self?.comeHome(av) }
+        homeWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(Self.homeDelay, inheritedAtOpen ? 15 - av.playerAge : 0), execute: w)
+    }
+    static var homeDelay = 3.0                              // a harness shortens it
+    private var inheritedAtOpen = false
+    private func comeHome(_ av: AVPlayerPlayback?) {
+        guard let av, servedPlayer === av, !tornDown, !onAirPlayScreen else { return }
+        let (at, playing) = homeState(av)
+        guard duration <= 0 || at < duration - 2 else { return }          // it ended there: the playlist, or nothing, comes next
+        Trace.log(String(format: "airplay left at %.1f s, playing %@", at, "\(playing)"))
+        onHome?(at, playing, nil)
+    }
+    private func streamFailed(_ av: AVPlayerPlayback, _ note: String? = nil) {
+        guard servedPlayer === av, !tornDown else { return }
+        if mending { mendAt = mendAt ?? homeState(av); return }     // it broke while another is being made: that one goes on from here
+        let (at, playing) = mendAt ?? homeState(av)
+        mendAt = nil
+        onHome?(at, playing, note ?? L("The TV couldn't play this video, so it plays here"))
+    }
+    /// Where FFWD's own player goes on, and whether it plays: a seek still on its way counts as done (the player is paused for it).
+    /// The place a screen was left at counts only just after: the player may have jumped since.
+    private func homeState(_ av: AVPlayerPlayback) -> (at: Double, playing: Bool) {
+        if target != nil { return (shownSeconds, resumeAfterSeek) }
+        if let h = heldStart { return (h, !startPaused) }
+        let left = av.leftScreen.flatMap { $0.at.isFinite && $0.at > 0 && CACurrentMediaTime() - $0.when < 20 ? $0.at : nil }
+        return (left ?? shownSeconds, av.wantsPlay)
+    }
+    /// A TV that can't reach this Mac (another network, a firewall) may wait for ever without an error.
+    private var stuckTimer: Timer?
+    static var stuckAfter = 30.0                            // a harness shortens it
+    private func watchForStuck(_ av: AVPlayerPlayback) {
+        var at = -1.0, since = CACurrentMediaTime()
+        let t = Timer(timeInterval: Self.stuckAfter / 10, repeats: true) { [weak self, weak av] t in
+            guard let self, let av, self.servedPlayer === av, !self.tornDown else { t.invalidate(); return }
+            let now = av.player.currentTime().seconds
+            if self.mending { since = CACurrentMediaTime(); return }
+            let waits = av.player.timeControlStatus == .waitingToPlayAtSpecifiedRate || self.heldStart != nil || self.target != nil
+            if !waits || now != at { at = now; since = CACurrentMediaTime(); return }
+            guard CACurrentMediaTime() - since >= Self.stuckAfter else { return }
+            t.invalidate()
+            Trace.log("airplay: nothing moved for \(Int(Self.stuckAfter)) s")
+            self.streamFailed(av, L("The TV can't get the video from this Mac, so it plays here. Check the network and the firewall."))
+        }
+        t.tolerance = Self.stuckAfter / 50
+        RunLoop.main.add(t, forMode: .common); stuckTimer = t
+    }
+    /// Paused on a TV: the Mac stays awake for an hour, so the TV's remote can play on (`StayAwake`).
+    var pausedOnTV: Bool {
+        guard servedPlayer != nil, onAirPlayScreen, !isPlayingNow else { tvPausedAt = nil; return false }
+        let t = tvPausedAt ?? CACurrentMediaTime()
+        tvPausedAt = t
+        return CACurrentMediaTime() - t < 3600
+    }
+    private var tvPausedAt: Double?
+
     func handOverExternalPlayer() -> AVPlayer? {
+        // moving on while the next video is still being prepared: the TV's player goes on to the one after it
+        if backend == nil, let p = inheritedPlayer { inheritedPlayer = nil; return p }
         guard let av = backend as? AVPlayerPlayback, av.player.isExternalPlaybackActive || av.wasExternal || Self.treatAsExternal else { return nil }
+        // Left in the middle of this video: the next one opens here at once. `wasExternal` waits 15 s to say so, for a player taken
+        // over, which drops its screen for a moment between videos; one that opened with this video doesn't.
+        if !av.player.isExternalPlaybackActive, !Self.treatAsExternal, !tookOver, let l = av.leftScreen, duration > 0, l.at < duration - 2 { return nil }
         Trace.log("airplay hand-over: external=\(av.player.isExternalPlaybackActive) was=\(av.wasExternal)")
         av.handedOver = true
         av.player.pause()
@@ -1546,8 +1896,8 @@ final class PlayerView: NSView {
     var title: String { resolvedTitle ?? loadedURL.map { $0.isFileURL ? $0.deletingPathExtension().lastPathComponent : $0.shownName } ?? "" }
     var nowDuration: Double { duration }
     var nowURL: URL? { tornDown ? nil : loadedURL }
-    var nowTime: Double { shownSeconds }
-    var nowRate: Float { playingOrResuming ? rate : 0 }
+    var nowTime: Double { target == nil ? heldStart ?? shownSeconds : shownSeconds }
+    var nowRate: Float { playingOrResuming ? (servedPlayer != nil ? min(rate, 2) : rate) : 0 }
     /// A media key or the Now Playing widget.
     func remote(_ c: NowPlaying.Command) {
         switch c {
@@ -1592,6 +1942,7 @@ final class PlayerView: NSView {
     /// Test harnesses set this so Picture in Picture and the AirPlay picker are prepared but never put on screen.
     static var noSystemUI = false
     var systemUIState: (airPlayShown: Bool, airPlayHasPlayer: Bool) { (controls.airPlayIsShown, controls.airPlayHasPlayer) }
+    var controlsForTest: ControlBar { controls }
     var airPlayOfferShown: Bool { controls.airPlayOfferIsShown }
     var barFrames: [NSRect] { controls.shownFrames }
     var volumeGreyedForTest: Bool { controls.volumeOnAirPlay }
@@ -1627,7 +1978,7 @@ final class PlayerView: NSView {
     func setVolumeForTest(_ v: Float) { setVolume(v) }
     func doubleClickVolumeForTest() { controls.volumeSliderForTest.resetTo100() }
     var startInfo = false
-    var soundState: (volume: Float, muted: Bool)? { backend.map { ($0.volume, $0.isMuted) } ?? startSound }
+    var soundState: (volume: Float, muted: Bool)? { backend.map { (($0 as? AVPlayerPlayback)?.askedVolume ?? $0.volume, $0.isMuted) } ?? startSound }
     /// Playing, or about to (still opening, or mid-seek with play to resume).
     var isPlayingNow: Bool {
         guard pendingURL == nil else { return false }
@@ -1699,7 +2050,7 @@ final class PlayerView: NSView {
         captionOverlay2.autoresizingMask = [.width, .height]; captionOverlay2.secondary = true
         captionOverlay2.first = captionOverlay; captionOverlay.follower = captionOverlay2
         addSubview(captionOverlay2)
-        NotificationCenter.default.addObserver(forName: SubtitleSize.changed, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.needsLayout = true } }   // the badge's place follows the second's
+        NotificationCenter.default.addObserver(forName: SubtitleSize.changed, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.needsLayout = true; self?.syncTVSubtitles(after: 0.25) } }   // the badge's place follows the second's
         NotificationCenter.default.addObserver(forName: HUDPlace.changed, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.needsLayout = true; self?.flashMessage(HUDPlace.choice.title) } }
         // the overlay stays upright over a turned picture: `pictureRect` is in the picture's own turned space, so its
         // sides are swapped back about the view's centre (picture subtitles sat in the wrong box at 90° and 270°)
@@ -1959,7 +2310,8 @@ final class PlayerView: NSView {
         let page = url
         let direct = url.isFileURL ? nil : directFile; directFile = nil
         let cached = url.isFileURL ? nil : direct ?? WebCache.hit(page)
-        let url = cached?.file ?? page
+        let stream = cached == nil ? PlayerView.handoffStream[page] : nil
+        let url = cached?.file ?? stream ?? page
         mediaURL = url
         if let cached { resolvedTitle = cached.title; webPage = page; window?.title = cached.title }
         // the browser's page title for a hand-off, until (or unless) yt-dlp or the cache has a better one (owner 2026-12-21)
@@ -1976,7 +2328,7 @@ final class PlayerView: NSView {
             let opened = CACurrentMediaTime()
             var size = CGSize.zero
             var pixelHeight: CGFloat = 0                     // where `size` is only a shape (Matroska's display size can be 16×9)
-            var asset = AVURLAsset(url: url)
+            var asset = SignedHLS.asset(url)
             var newIndex: MediaIndex?
             var playAsset: AVURLAsset?
             var turn: CGImagePropertyOrientation?            // a rotated file (iPhone portrait): AVPlayer turns it; the frame index's pictures aren't
@@ -1985,13 +2337,14 @@ final class PlayerView: NSView {
             let remote = !url.isFileURL                        // http(s) and HLS: AVFoundation only
             let t0 = CACurrentMediaTime()
             // a server that ignores Range: AVFoundation would stall ~19 s and fail, so a file there is downloaded at once (no yt-dlp needed)
-            var probe = remote ? await WebCache.probe(url) : .other
-            if remote { Trace.log(String(format: "web: range probe %@ in %.2f s", "\(probe)", CACurrentMediaTime() - t0)) }
+            let looks = remote && startSession == nil          // ready to be sent: which way this address is read was settled before
+            var probe = looks ? await WebCache.probe(url) : .other
+            if looks { Trace.log(String(format: "web: range probe %@ in %.2f s", "\(probe)", CACurrentMediaTime() - t0)) }
             if tornDown || loadedURL != page { return }
             if WebCache.keepable(probe, url), case .whole(_, let n) = probe { playDownloaded(url, page: page, title: nil, expected: n); return }
             // a direct file AVFoundation can't play (MKV, DTS, AVI… on a server that answers ranges): FFmpeg reads it from the address
-            var ffRemote = false
-            if remote, (try? await asset.load(.isPlayable)) != true, probe == .ranged, WebCache.canFetch(url),
+            var ffRemote = remote && !looks
+            if looks, (try? await asset.load(.isPlayable)) != true, probe == .ranged, WebCache.canFetch(url),
                await Task.detached(operation: { FFOpen.probes(url) }).value {
                 Trace.log(String(format: "web: FFmpeg reads the address after %.1f s", CACurrentMediaTime() - t0))
                 ffRemote = true
@@ -1999,6 +2352,13 @@ final class PlayerView: NSView {
             }
             if remote, !ffRemote, (try? await asset.load(.isPlayable)) != true {
                 Trace.log(String(format: "web: isPlayable no after %.1f s", CACurrentMediaTime() - t0))
+                // Vimeo refuses yt-dlp without a login: its player page is asked instead
+                let typed = stream == nil ? url : page
+                if Vimeo.player(for: typed) != nil, let found = await Vimeo.resolve(typed) {
+                    if tornDown { return }
+                    Trace.log("web: Vimeo's player gave a stream")
+                    asset = AVURLAsset(url: found.url); mediaURL = found.url; resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0
+                } else {
                 // a web page (YouTube…): the user's own yt-dlp finds the stream behind it, if they have one
                 guard YTDLP.executable != nil else {
                     openFailed = true; flash(status, L("This is a web page, not a video file. Install yt-dlp (brew install yt-dlp) to play YouTube links."), hold: true, width: 480); return
@@ -2013,7 +2373,9 @@ final class PlayerView: NSView {
                 }
                 flash(status, L("Finding the video…"), hold: true)
                 let t1 = CACurrentMediaTime(); defer { Trace.log(String(format: "web: yt-dlp %.1f s", CACurrentMediaTime() - t1)) }
-                if let found = await YTDLP.resolve(url) {
+                // (a handed-over stream that no longer plays: forgotten, and the page is asked for afresh)
+                if stream != nil { PlayerView.handoffStream[page] = nil }
+                if let found = await YTDLP.resolve(stream == nil ? url : page) {
                     if tornDown { return }
                     // the address itself is the file and AVFoundation already said no: download it instead of asking again
                     // (with ranges answered there is nothing a download would change: say so now rather than after a second wait)
@@ -2024,19 +2386,67 @@ final class PlayerView: NSView {
                     probe = await WebCache.probe(found.url)
                     if tornDown { return }
                     if WebCache.keepable(probe, found.url), case .whole(_, let n) = probe { playDownloaded(found.url, page: page, title: found.title, expected: n); return }
-                    asset = AVURLAsset(url: found.url); mediaURL = found.url; resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0; webPage = page; cacheTitle = found.title
+                    asset = SignedHLS.asset(found.url); mediaURL = found.url; resolvedTitle = found.title; window?.title = found.title; status.alphaValue = 0; webPage = page; cacheTitle = found.title
                 }
                 else if !tornDown { openFailed = true; flash(status, L("yt-dlp couldn't find a video at this address"), hold: true, width: 420); return }
+                }
             }
-            let hasVideo = ffRemote ? false : (try? await asset.loadTracks(withMediaType: .video))?.isEmpty == false
+            ffAddress = ffRemote
+            // For a TV: AVPlayer gets the stream made from it. Everything else about the video stays the file's.
+            var sent: AirPlaySession?, note = startNote
+            startNote = nil
+            if let s = startSession { sent = s; startSession = nil }
+            else if !remote || ffRemote, forceAVPlayer {
+                let plan = await Self.airPlan(of: url, ff: ffRemote)
+                if tornDown || loadedURL != page { return }
+                airPlan = plan
+                switch plan {
+                case .system: break
+                case .no(let why): note = why; forceAVPlayer = false        // plays here
+                case .copy, .convert:
+                    openingNotice = true; flash(status, L("Preparing for AirPlay…"), hold: true, width: 420)
+                    let from = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: 0) : nil) ?? 0
+                    switch await AirPlaySession.make(url, AirOptions(audio: startAudio, from: from, convert: airConvert, small: airSmall), stop: prepStop) {
+                    case .success(let s): sent = s
+                    case .failure(let f): note = Self.words(f) ?? note; forceAVPlayer = false
+                    }
+                }
+            }
+            // the texts it opens with are in the master before the player reads it
+            if let s = sent?.stream, s.subtitles.count == 0 {
+                let own = await CaptionParser.ownTexts(url).compactMap { CaptionParser.airText($0, mkv: nil) }
+                let texts = await Task.detached { CaptionParser.airTexts(mkv: s.source.mkv, video: url) }.value + own
+                _ = s.subtitles.update(texts)
+            }
+            if tornDown || loadedURL != page { sent?.end(); return }
+            let hasVideo = ffRemote || sent != nil ? false : (try? await asset.loadTracks(withMediaType: .video))?.isEmpty == false
             // AVFoundation lists no video for HEVC in MPEG-TS (only the sound), which left those files black: FFmpeg decides there
             let mpegFamily = ["ts", "m2ts", "mts", "m2t", "tp", "trp", "mpg", "mpeg", "vob", "m2v"].contains(url.pathExtension.lowercased())
             let ffVideo = !remote && !hasVideo && mpegFamily ? await Task.detached { FFDemux.hasVideo(url) }.value : false
             let streamVideo = !remote && (hasVideo && !MediaIndex.readsSamplesDirectly(url) || ffVideo)
-            let playable = ffRemote ? false : try? await asset.load(.isPlayable)
+            let playable = ffRemote || sent != nil ? false : try? await asset.load(.isPlayable)
             // AVFoundation calls some files unplayable that VideoToolbox decodes fine ('hev1'-tagged 4K HDR MP4s): FFWD's own player takes them
             let early = !streamVideo && playable != true && hasVideo && !remote && !forceAVPlayer ? await NativePlayback.make(asset: asset, audioIndex: startAudio) : nil
-            if !streamVideo, playable == true || early != nil {
+            if let sent {
+                inheritedAtOpen = inheritedPlayer != nil
+                let av = AVPlayerPlayback(asset: AVURLAsset(url: sent.master), player: inheritedPlayer, session: sent)
+                adopt(av)
+                inheritedSession?.end(); inheritedSession = nil                  // the player has this item now
+                av.onRateChange = { [weak self] in self?.wakeClock(); self?.nowPlayingChanged() }
+                av.onExternalChange = { [weak self] in self?.airPlayChanged() }
+                av.onFail = { [weak self, weak av] in if let av { self?.streamFailed(av) } }
+                listen(to: sent, av)
+                av.onTextChange = { [weak self] in self?.tvChoseText($0) }
+                let from = sent.stream.source, m = from.mkv, v = m?.video
+                mkv = m; newIndex = from.index
+                duration = sent.stream.film(sent.stream.duration)
+                chapters = from.chapters
+                audioNames = m.map { $0.audioTracks.count > 1 ? MKVCodecs.audioNames($0) : [] } ?? (from.sounds.count > 1 ? sent.stream.audioNames : [])
+                if from.index == nil { previewSource = FFThumbnailer(url: remote ? FFOpen.cachedOnly(url) : url) }
+                audioChoice = sent.stream.chosen ?? 0
+                size = v.map { CGSize(width: $0.displayWidth > 0 ? $0.displayWidth : $0.width, height: $0.displayHeight > 0 ? $0.displayHeight : $0.height) } ?? from.video.display
+                pixelHeight = v.map { CGFloat($0.height) } ?? CGFloat(from.video.coded.height)
+            } else if !streamVideo, playable == true || early != nil {
                 playAsset = asset
                 // sound only (MP3, M4A, FLAC, Opus…): FFWD's own output changes speed without a gap; AVPlayer drops the sound for a moment.
                 // AirPlay still hands the file to AVPlayer (forceAVPlayer), and AVPlayer plays what FFmpeg here can't decode.
@@ -2057,10 +2467,10 @@ final class PlayerView: NSView {
                     newIndex = idx
                 } else {
                     Trace.log("airplay open on \(inheritedPlayer == nil ? "a new" : "the handed-over") player")
-                    let av = AVPlayerPlayback(asset: asset, player: inheritedPlayer, retone: !remote && !forceAVPlayer)
+                    let av = AVPlayerPlayback(asset: asset, player: forceAVPlayer ? inheritedPlayer : nil, retone: !remote && !forceAVPlayer)
                     adopt(av)
                     av.onRateChange = { [weak self] in self?.wakeClock() }
-                    av.onExternalChange = { [weak self] in self?.syncAirPlayButton() }
+                    av.onExternalChange = { [weak self] in self?.syncAirPlayButton(); self?.tellSubtitlesStay() }
                     if remote { controls.setQuality(StreamQuality.name(av.maxHeight)) }     // a stream: the quality button
                     let d = (try? await asset.load(.duration).seconds) ?? 0
                     duration = d.isFinite ? d : 0              // a live stream has no length
@@ -2173,7 +2583,7 @@ final class PlayerView: NSView {
             tick()
             // a hand-off from the browser plays on at the browser's speed, and it stays FFWD's speed as any speed change does
             if let r = PlayerView.handoffRate.removeValue(forKey: page), r != rate {
-                rate = r; UserDefaults.standard.set(r, forKey: "rate"); flash(hud, PlayerView.label(r), width: speedBadgeWidth)
+                rate = r; UserDefaults.standard.set(r, forKey: "rate"); flash(hud, PlayerView.label(r), width: speedBadgeWidth(r))
             }
             controls.setRate(rate)
             backend.setRate(rate)
@@ -2185,11 +2595,15 @@ final class PlayerView: NSView {
             }
             wantedJump = nil
             if let t = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: duration) : nil) {
+                heldStart = t
                 // where it was left last time (or where the video was when it was reopened for another audio track)
                 let resuming = startAt == nil
                 controls.setTime(t, playing: !startPaused)
                 if resuming { flash(status, String(format: L("Resuming at %@"), ControlBar.fmt(t))) }
-                backend.seek(to: t) { [weak self, weak backend] _ in
+                backend.seek(to: t) { [weak self, weak backend] ok in
+                    // a failed AirPlay item never gets there: the place is kept for the way back (`streamFailed`)
+                    guard self?.heldStart != nil else { return }          // the user has gone elsewhere meanwhile: that seek plays on
+                    if ok || self?.servedPlayer?.player.currentItem?.status != .failed { self?.heldStart = nil }
                     guard let self, let backend, self.backend === backend, !self.startPaused else { return }
                     backend.play(rate: self.rate); self.wakeClock(); self.nowPlayingChanged()     // playing only now: Now Playing and StayAwake
                 }
@@ -2206,8 +2620,16 @@ final class PlayerView: NSView {
                 inheritedPlayer = nil
                 if (backend as? AVPlayerPlayback)?.player !== p { p.replaceCurrentItem(with: nil) }
             }
+            inheritedSession?.end(); inheritedSession = nil         // the player that needed it has let go
+            if let note { flash(status, note, width: 480) }
+            if let mkv { airPlan = AirPlayPlan.plan(tracks: mkv.tracks, timecodeScale: mkv.timecodeScale) }
             syncAirPlayButton()
-            if let then = startAV { startAV = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.runAV(then) } }
+            // any other file: a look at its video, after the opening, then the button
+            if airPlan == nil, airURL != nil, !(backend is AVPlayerPlayback) || airURL?.isFileURL == true { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self, !self.tornDown, self.airPlan == nil else { return }
+                self.findPlan { _ in self.syncAirPlayButton() }
+            } }
+            if let then = startAV { startAV = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.runAV(then) } }
             if let playAsset { Task { await loadAssetChapters(playAsset) } }
             screenshotAsset = playAsset
             syncAirPlayButton()                                 // the AirPlay button, now that the file is known to be one macOS can play
@@ -2224,6 +2646,7 @@ final class PlayerView: NSView {
             await loadCaptions(from: url, asset: playAsset)
             if let c = startCaption, !tornDown { selectCaption(c.flatMap { t in captionSources.firstIndex { $0.title == t } }); startCaption = nil
                 if let t = startCaption2 { selectCaption2(captionSources.firstIndex { $0.title == t }) }; startCaption2 = nil }
+            syncTVSubtitles()
             if newIndex == nil, let playAsset, !remote { newIndex = await MediaIndex(asset: playAsset) }
             if tornDown || (ProcessInfo.processInfo.environment["FFWD_NO_ENGINE"] ?? ProcessInfo.processInfo.environment["FLICK_NO_ENGINE"]) != nil { return }   // (the variable: diagnostics only)
             // issue 22: the scrub engine's pictures are the file's own, unturned (they flashed sideways during a drag); a turned file
@@ -2325,6 +2748,7 @@ final class PlayerView: NSView {
     /// no reader until it names the new one (`tick` tries again).
     private var waveHold: Int32?
     private func makeVideoPeaks(_ u: URL) -> AudioPeaks? {
+        if servedPlayer != nil { return AudioPeaks(url: u, audioIndex: chosenAudio) }          // the stream's track numbers aren't the file's
         guard let av = backend as? AVPlayerPlayback, audioNames.count > 1 else { return AudioPeaks(url: u, audioIndex: startAudio) }
         guard let id = av.audibleTrackID, id != waveHold else { return nil }
         waveHold = nil
@@ -2403,7 +2827,9 @@ final class PlayerView: NSView {
             guard let (v, a, _) = await Task.detached(operation: { [audioChoice] in FFPlayback.open(url, audioIndex: audioChoice) }).value,
                   backend === native, !tornDown else { return }
             // read now, not before the open: the sound kept playing, and the user may have paused meanwhile
-            let at = native.currentSeconds, playing = native.isPlaying
+            // still on its way to where it was left (the damage is right there): that place, and it plays as it would have
+            let at = heldStart ?? native.currentSeconds, playing = native.isPlaying || heldStart != nil && !startPaused
+            heldStart = nil
             let ff = FFPlayback(video: v, audio: a)
             ff.volume = native.volume; ff.isMuted = native.isMuted
             ff.setRate(rate)
@@ -2416,7 +2842,7 @@ final class PlayerView: NSView {
                 guard let self, let ff, let native else { return }
                 native.teardown()
                 native.layer.removeFromSuperlayer()
-                if playing && self.backend === ff { ff.play(rate: self.rate); self.wakeClock() }
+                if playing && self.backend === ff { ff.play(rate: self.rate); self.wakeClock(); self.nowPlayingChanged() }
             }
             native.pause()
             adopt(ff)
@@ -2445,7 +2871,7 @@ final class PlayerView: NSView {
     func savePosition(now: Bool = true) {
         guard pendingURL == nil, let url = loadedURL, let b = backend, duration > 0 else { return }
         lastSaved = CACurrentMediaTime()
-        PlaybackMemory.save(url, at: currentFrame.flatMap { index?.seconds($0) } ?? b.currentSeconds, duration: duration, now: now)
+        PlaybackMemory.save(url, at: heldStart ?? currentFrame.flatMap { index?.seconds($0) } ?? b.currentSeconds, duration: duration, now: now)
     }
     private var lastSaved = 0.0
 
@@ -2458,8 +2884,12 @@ final class PlayerView: NSView {
         engine?.stop()
         (previewSource as? AudioPeaks)?.stop(); videoPeaks?.stop()
         clock?.invalidate(); clock = nil
+        prepStop.value = true; homeWork?.cancel(); homeWork = nil; stuckTimer?.invalidate(); stuckTimer = nil
+        tvWork?.cancel(); tvWork = nil; tvFresh?.cancel(); tvFresh = nil; tvWatch?.invalidate(); tvWatch = nil
+        if backend == nil, isRemote, let u = loadedURL { FFOpen.abort(u) }      // closed while still opening: its reader stops now
         backend?.teardown()
         if let p = inheritedPlayer { inheritedPlayer = nil; p.replaceCurrentItem(with: nil) }   // chosen while paused and never played
+        startSession?.end(); startSession = nil; inheritedSession?.end(); inheritedSession = nil
         // a closed player holds nothing (owner, 2026-12-14: no memory, CPU or GPU with every window closed). AppKit may keep the
         // emptied view a while (the window's first responder, its key-view table), so let go of the file, decoders and pictures now.
         backend = nil; engine = nil; index = nil; mkv = nil; previewSource = nil; videoPeaks = nil; screenshotAsset = nil
@@ -2503,7 +2933,8 @@ final class PlayerView: NSView {
         settleWork?.cancel()
         trimWork?.cancel(); pendingTrim = nil; trimmed = false
         if target == nil {
-            resumeAfterSeek = backend?.isPlaying ?? false
+            resumeAfterSeek = playingOrResuming
+            heldStart = nil                               // this seek replaces the first one
             backend?.pause()
             engine.setIdle(true)
         }
@@ -2626,7 +3057,8 @@ final class PlayerView: NSView {
             // clicks on a big MKV still being read made the bar run back to the old place and forward again (a user, 2026-12-21)
             seekGen &+= 1; let g = seekGen
             seekShown = s; seekShownAt = CACurrentMediaTime()
-            backend?.seek(to: s) { [weak self] _ in DispatchQueue.main.async { guard let self else { return }; if g == self.seekGen { self.seekShown = nil }; self.wakeClock() } }   // the clock may have stopped: paint the caption once the seek has landed
+            if heldStart != nil { heldStart = s }             // the first seek hadn't landed: this one plays on in its place
+            backend?.seek(to: s) { [weak self] _ in DispatchQueue.main.async { guard let self else { return }; if g == self.seekGen { self.seekShown = nil; if self.heldStart != nil { self.heldStart = nil; if !self.startPaused { self.backend?.play(rate: self.rate) } } }; self.wakeClock() } }   // the clock may have stopped: paint the caption once the seek has landed
             controls.setTime(s, playing: backend?.isPlaying ?? false)
         }
     }
@@ -2644,7 +3076,8 @@ final class PlayerView: NSView {
     private var seekHeld: Double?, seekShownAt = 0.0
     private var seekGen = 0
     /// Playing, or mid-seek with play to resume.
-    private var playingOrResuming: Bool { ffDrag.map(\.resume) ?? (target != nil ? resumeAfterSeek : backend?.isPlaying ?? false) }
+    /// Or on its way to where it starts, to play once there: a pause or a switch at that moment (AirPlay, the next video) counts too.
+    private var playingOrResuming: Bool { ffDrag.map(\.resume) ?? (target != nil ? resumeAfterSeek : backend?.isPlaying == true || heldStart != nil && !startPaused) }
     private func setScrubVisible(_ on: Bool) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         scrubLayer.isHidden = !on
@@ -2810,6 +3243,9 @@ final class PlayerView: NSView {
             resumeAfterSeek.toggle()
             settleWork?.cancel()
             settle()
+        } else if heldStart != nil {                             // the first seek is on its way: how it goes on once there
+            startPaused = playingOrResuming
+            if startPaused { backend?.pause() }
         } else if backend?.isPlaying == true {
             backend?.pause()
             engine?.setIdle(true)
@@ -2833,13 +3269,18 @@ final class PlayerView: NSView {
         controls.setRate(r)
         nowPlayingChanged()
         volumeBadge.hide()
-        flash(hud, PlayerView.label(r), width: speedBadgeWidth)
-        if r > 2, let av = backend as? AVPlayerPlayback, av.maxRate > 0 { flash(status, L("Plays at 2× until the video is downloaded for faster speeds…"), width: 460) }
+        flash(hud, PlayerView.label(r), width: speedBadgeWidth(r))
+        // AirPlay was opened but no TV chosen: FFWD's own player has every speed
+        if r > 2, let av = servedPlayer, !onAirPlayScreen, !wasOnScreen, !av.wasExternal, let onHome { let s = homeState(av); onHome(s.at, s.playing, nil); return }
+        if r > 2, let av = backend as? AVPlayerPlayback, av.maxRate > 0 { flash(status, av.served ? L("AirPlay plays at up to 2×") : L("Plays at 2× until the video is downloaded for faster speeds…"), width: 460) }
     }
 
-    /// The speed badge keeps one width, just wider than its longest label ("0.25×"), so it doesn't jump.
-    private lazy var speedBadgeWidth: CGFloat =
-        ceil(NSAttributedString(string: "0.00×", attributes: [.font: hud.font!]).size().width) + 14
+    /// The speed badge keeps one width up to "0.25×", so it doesn't jump, and grows for longer ones: 10× and up were cut to "1…×"
+    /// (owner 2026-12-22). 26 pt: the label's 8 pt sides, the text cell's own margins and room to spare.
+    func speedBadgeWidth(_ r: Float) -> CGFloat {
+        func w(_ t: String) -> CGFloat { ceil(NSAttributedString(string: t, attributes: [.font: hud.font!]).size().width) }
+        return max(w("0.00×") + 14, w(Self.label(r)) + 26)
+    }
 
     static func label(_ r: Float) -> String {
         r == r.rounded() ? String(format: "%.0f×", r) : String(format: "%g×", r)
@@ -2930,7 +3371,7 @@ final class PlayerView: NSView {
         }
         if let mkv {
             sources += mkv.tracks.filter { $0.type == 17 }.map { CaptionParser.mkvTrack(mkv, $0) }
-        }
+        } else if servedPlayer != nil { sources += await CaptionParser.ownTexts(url) }      // an MP4's, which AVPlayer shows itself at home
         let sidecars: [(URL, CaptionSource)] = url.isFileURL == false ? [] : await Task.detached { CaptionParser.sidecars(for: url).compactMap { u in CaptionParser.load(u).map { (u, $0) } } }.value
         guard !tornDown else { return }
         // A file dropped (or found by C) while this was loading is already listed and may be showing: it keeps its
@@ -2985,6 +3426,7 @@ final class PlayerView: NSView {
 
     /// The second subtitle track (nil: none). Never the same track as the first.
     private func selectCaption2(_ i: Int?) {
+        defer { if !tvFollows { syncTVSubtitles() } }
         captionOverlay2.set([])
         guard let i, captionSources.indices.contains(i), canBeSecond(i), i != captionChoice, case .cues(_, let cues) = captionSources[i] else { captionChoice2 = nil; needsLayout = true; refreshCaptionButton(); return }
         captionChoice2 = i; lastCaptionChoice2 = i; needsLayout = true
@@ -3023,6 +3465,7 @@ final class PlayerView: NSView {
     }
 
     private func selectFirstCaption(_ i: Int?) {
+        defer { if !tvFollows { syncTVSubtitles() }; tellSubtitlesStay() }
         let item = (backend as? AVPlayerPlayback)?.player.currentItem
         let group = legibleGroup
         captionChoice = i
@@ -3076,7 +3519,10 @@ final class PlayerView: NSView {
         menu.addItem(withTitle: L("Default Subtitle Size"), action: #selector(defaultSubtitleSize(_:)), keyEquivalent: "").isEnabled = SubtitleSize.scale != 1
     }
 
-    private func announceSubtitleSize() { flash(hud, String(format: L("Subtitle size %d%%"), Int((SubtitleSize.scale * 100).rounded()))) }
+    private func announceSubtitleSize() {
+        if onAirPlayScreen, servedPlayer?.streamText != nil { flash(status, L("The TV sets the size of its subtitles"), width: 440) }
+        flash(hud, String(format: L("Subtitle size %d%%"), Int((SubtitleSize.scale * 100).rounded())))
+    }
     @objc func searchOnlineSubtitles(_ s: Any?) { searchOnline() }
     @objc func largerSubtitles(_ s: Any?) { if SubtitleSize.step(1) { announceSubtitleSize() } else { flash(hud, L("Subtitles are at their largest")) } }
     @objc func smallerSubtitles(_ s: Any?) { if SubtitleSize.step(-1) { announceSubtitleSize() } else { flash(hud, L("Subtitles are at their smallest")) } }
@@ -3190,7 +3636,20 @@ final class PlayerView: NSView {
 
     /// A track of the audio menu. AVPlayer switches live; every other backend reopens the video where it is.
     func selectAudioTrack(_ i: Int) {
-        guard audioNames.indices.contains(i), i != audioChoice, let b = backend else { return }
+        guard audioNames.indices.contains(i), i != pickedAudio ?? audioChoice, let b = backend else { return }
+        if let av = servedPlayer {                          // the stream again with that track, the TV kept
+            pickedAudio = i
+            if mending { mend(av); return }
+            prepareStream(audio: i, failed: { [weak self] why in
+                self?.pickedAudio = nil
+                if let self, let why { self.flash(self.status, why, width: 460) }
+            }) { [weak self] s in
+                self?.pickedAudio = nil
+                guard s.stream.chosen == i else { s.end(); self?.flash(self!.hud, L("AirPlay can't send this audio track")); return }
+                self?.onStreamAudio?(i, s)
+            }
+            return
+        }
         if let av = b as? AVPlayerPlayback, let g = av.audibleGroup, g.options.indices.contains(i) {
             let before = av.audibleTrackID
             av.selectAudible(g.options[i])
@@ -3217,12 +3676,13 @@ final class PlayerView: NSView {
 
     /// For the reopen: where the video is and whether it plays.
     var reopenCaption2: String? { captionChoice2.flatMap { captionSources.indices.contains($0) ? captionSources[$0].title : nil } }
-    var reopenState: (at: Double, playing: Bool, caption: String?) { (shownSeconds, isPlayingNow, captionChoice.flatMap { captionSources.indices.contains($0) ? captionSources[$0].title : nil }) }
+    var reopenState: (at: Double, playing: Bool, caption: String?) { (heldStart ?? shownSeconds, isPlayingNow, captionChoice.flatMap { captionSources.indices.contains($0) ? captionSources[$0].title : nil }) }
     /// What a new view for the same window keeps: the pins stay until the user unpins, hides or closes (CLAUDE.md), and the A-B
     /// loop stays when it is the same file again (an audio-track change), not for another video.
     func carry(from old: PlayerView, loop: Bool) {
         controlsPinned = old.controlsPinned; infoPinned = old.infoPinned
         infoPanel.rows = old.infoPanel.rows; infoPanel.pin = old.infoPanel.pin                   // a pinned section or row stays as it was on the next video (owner 2026-12-20)
+        if loop { airConvert = old.airConvert; airSmall = old.airSmall }
         if loop { abA = old.abA; abB = old.abB; aspect = old.aspect; quarter = old.quarter; turnBase = old.turnBase; flipH = old.flipH; flipV = old.flipV }      // reopened: the same video, so the same picture shape
     }
 
@@ -3309,26 +3769,136 @@ final class PlayerView: NSView {
     }
     func note(_ text: String) { flash(hud, text) }
 
+    /// The button, the menu bar and the key: a menu of names, one click each (owner, 2026-12-22: no checkboxes, no added layers).
+    /// macOS makes the first connection to a TV only from its own list, which another process draws, so an app can't restyle it, read
+    /// it or pick in it. After that the player that connected is kept (`AirPlayReturn`) and a name is enough.
+    /// ⌥: the macOS list, for a Mac or a speaker.
     func showAirPlay() {
         guard backend != nil else { return }
-        goAV(.airPlay)
+        if isRemote && !ffAddress || NSApp.currentEvent?.modifierFlags.contains(.option) == true && NSApp.currentEvent?.type != .keyDown { goAV(.airPlay); return }
+        if Self.noSystemUI, AirPlayScreens.forTest == nil { goAV(.airPlay); return }
+        guard !lookingForTV else { return }
+        lookingForTV = true
+        let slow = DispatchWorkItem { [weak self] in self.map { $0.flash($0.status, L("Looking for a TV…"), hold: true) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: slow)      // most answer sooner: no flicker
+        let known = onAirPlayScreen || !AirPlayReturn.names.isEmpty
+        AirPlayScreens.look(atMost: known ? 0.6 : 2) { [weak self] found in
+            guard let self else { return }
+            slow.cancel(); self.lookingForTV = false
+            guard !self.tornDown, self.backend != nil else { return }
+            self.status.alphaValue = 0
+            // nil: not allowed to look. One TV, never used: its name is in the macOS list, so that opens at once
+            guard found != nil || known else { self.goAV(.airPlay); return }
+            if !known, found!.count == 1 { self.airPlayTo(found![0]); return }
+            let items = self.airPlayItems(found ?? [])
+            self.popAirPlay(items.isEmpty ? self.noTVItems() : items)
+        }
     }
+    /// Where the video can go from here; where it is now, the button says.
+    func airPlayItems(_ found: [String]) -> [NSMenuItem] {
+        let now = airPlayName
+        var items: [NSMenuItem] = []
+        if onAirPlayScreen { items.append(NSMenuItem(title: L("This Mac"), action: #selector(airPlayHome), keyEquivalent: "")) }
+        for n in Set(found + AirPlayReturn.names).subtracting([now ?? ""]).sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
+            let i = NSMenuItem(title: n, action: #selector(airPlayPick(_:)), keyEquivalent: "")
+            i.representedObject = n; items.append(i)
+        }
+        items.forEach { $0.target = self }
+        return items
+    }
+    @objc private func airPlayPick(_ i: NSMenuItem) { if let n = i.representedObject as? String { airPlayTo(n) } }
+    private func airPlayTo(_ name: String) {
+        if AirPlayReturn.names.contains(name) { goAV(.back(name)) } else { AirPlayReturn.expected = name; goAV(.airPlay) }
+    }
+    /// The TV this video is on, as far as FFWD can know: the name picked, or the only one around.
+    var airPlayName: String? { onAirPlayScreen ? (backend as? AVPlayerPlayback).flatMap { AirPlayReturn.name(of: $0.player) } : nil }
+    private func popAirPlay(_ items: [NSMenuItem]) {
+        showControls()
+        let m = NSMenu()
+        m.autoenablesItems = false
+        items.forEach { m.addItem($0) }
+        guard !Self.noSystemUI else { return }
+        let v = controls.airPlayAnchor
+        m.popUp(positioning: nil, at: NSPoint(x: 0, y: v.bounds.maxY + 4), in: v)
+        scheduleHide()
+    }
+    @objc private func airPlayHome() {
+        guard let av = backend as? AVPlayerPlayback, onAirPlayScreen else { return }
+        let s = homeState(av)
+        onHome?(s.at, s.playing, nil)
+    }
+    private var lookingForTV = false
+    func noTVItems() -> [NSMenuItem] {
+        let none = NSMenuItem(title: L("No TV Found on This Network"), action: nil, keyEquivalent: "")
+        none.isEnabled = false
+        let again = NSMenuItem(title: L("Look Again"), action: #selector(airPlayLook), keyEquivalent: "")
+        let all = NSMenuItem(title: L("Show All AirPlay Devices…"), action: #selector(airPlayList), keyEquivalent: "")
+        again.target = self; all.target = self
+        return [none, .separator(), again, all]
+    }
+    @objc private func airPlayLook() { showAirPlay() }
+    @objc private func airPlayList() { AirPlayReturn.expected = nil; goAV(.airPlay) }
     private func goAV(_ then: AVThen) {
-        if backend is AVPlayerPlayback { runAV(then); return }
-        guard avCapable(), !isRemote else { flash(hud, L("This needs a file macOS can play itself (MP4, MOV, M4V…)")); return }
+        // back to the TV needs the player that was there, so a video AVPlayer has already is reopened on it
+        if let av = backend as? AVPlayerPlayback, then == .airPlay || onReopenAV == nil {
+            // AVPlayer plays more on the Mac than a TV does (AV1 or ProRes with subtitles in the file, a turned video)
+            guard onReopenAV != nil, !av.served, !onAirPlayScreen, airURL?.isFileURL == true else { runAV(.airPlay); return }
+            findPlan { [weak self] plan in
+                guard let self, self.backend === av else { return }
+                self.syncAirPlayButton()
+                switch plan {
+                case .no(let why): self.flash(self.status, why, width: 480)
+                case .copy, .convert: self.prepareStream(audio: self.chosenAudio) { [weak self] s in self?.onReopenAV?(then, s) }
+                case .system: self.runAV(.airPlay)
+                }
+            }
+            return
+        }
+        if onReopenAV != nil, airURL != nil, !(backend is AVPlayerPlayback) || airPlan != nil {
+            findPlan { [weak self] plan in
+                guard let self else { return }
+                self.syncAirPlayButton()
+                switch plan {
+                case .no(let why): self.flash(self.status, why, width: 480)
+                case .copy, .convert: self.prepareStream(audio: self.chosenAudio) { [weak self] s in self?.onReopenAV?(then, s) }
+                case .system: self.handOver(then)
+                }
+            }
+            return
+        }
+        handOver(then)
+    }
+    private func handOver(_ then: AVThen) {
+        guard avCapable() || backend is AVPlayerPlayback, !isRemote else { flash(hud, L("This file can't be sent with AirPlay")); return }
         flash(hud, L("Switching to the system player…"))
-        onReopenAV?(then)
+        onReopenAV?(then, nil)
     }
     private func runAV(_ then: AVThen) {
-        guard backend is AVPlayerPlayback, !tornDown else { return }
+        guard let av = backend as? AVPlayerPlayback, !tornDown else { return }
         showControls()
-        if !Self.noSystemUI { controls.airPlay.clickButton() }
+        guard case .back(let name) = then else { if !Self.noSystemUI { controls.airPlay.clickButton() }; return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + AirPlayReturn.patience) { [weak self, weak av] in
+            guard let self, let av, self.backend as? AVPlayerPlayback === av, !self.tornDown else { return }
+            Trace.log("airplay straight back: \(self.onAirPlayScreen ? "worked" : "no screen")")
+            guard !self.onAirPlayScreen else { return }
+            AirPlayReturn.expected = name                   // connects anew, through the macOS list
+            self.homeWork?.cancel(); self.homeWork = nil    // not while someone chooses in it
+            if !Self.noSystemUI { self.controls.airPlay.clickButton() }
+        }
     }
     /// The route picker belongs on the bar only while AVPlayer plays the file.
     /// Any other file macOS can play shows a plain AirPlay button that hands the file over first.
     func syncAirPlayButton() {
         controls.setVolumeOnAirPlay(onAirPlayScreen)
-        controls.setAirPlay(player: (backend as? AVPlayerPlayback)?.player, available: backend != nil && avCapable() && !isRemote)
+        if onAirPlayScreen, let p = (backend as? AVPlayerPlayback)?.player { AirPlayReturn.on(p) }
+        controls.setAirPlay(onTV: onAirPlayScreen, name: airPlayName, player: (backend as? AVPlayerPlayback)?.player, available: backend != nil && canAirPlay)
+    }
+    private var canAirPlay: Bool {
+        switch airPlan {
+        case .copy, .convert: return onReopenAV != nil && airURL != nil
+        case .no: return false
+        case .system, nil: return avCapable() && !isRemote
+        }
     }
 
     private static func delayText(_ d: Double) -> String { d == 0 ? "0 s" : String(format: "%+.1f s", d) }
@@ -3351,6 +3921,7 @@ final class PlayerView: NSView {
         subtitleDelay = by.map { (max(-60, min(60, subtitleDelay + $0)) * 1000).rounded() / 1000 } ?? 0
         captionOverlay.delay = subtitleDelay; captionOverlay2.delay = subtitleDelay
         updateCaptions(shownSeconds)
+        syncTVSubtitles(after: 0.25)
         if let u = loadedURL { PlaybackMemory.saveDelays(u, audio: audioDelay, subtitle: subtitleDelay) }
         flash(hud, String(format: L("Subtitle delay %@"), Self.delayText(subtitleDelay)))
     }
@@ -3434,7 +4005,7 @@ final class PlayerView: NSView {
     func takeScreenshot() {
         guard let b = backend, let url = loadedURL, !tornDown, duration > 0 || screenshotAsset != nil else { return }
         let t = shownSeconds
-        let asset = screenshotAsset
+        let asset = screenshotAsset, served = servedPlayer != nil
         let dv = index.flatMap { FFStill.isDolbyVision($0.format) ? $0 : nil }    // FFmpeg would tint it green and purple
         flash(hud, L("Saving screenshot…"))
         Task { @MainActor in
@@ -3460,7 +4031,7 @@ final class PlayerView: NSView {
                 g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
                 image = try? await g.image(at: CMTime(seconds: t, preferredTimescale: 90000)).image
                 if image == nil, url.isFileURL { image = await Task.detached { FFStill.frame(url: url, at: t) }.value }   // a codec AVFoundation can't decode
-            } else if b is FFPlayback || b is NativePlayback {
+            } else if b is FFPlayback || b is NativePlayback || served {
                 image = await Task.detached { FFStill.frame(url: url, at: t) }.value
             } else { image = nil }
             guard let image, !tornDown else { flash(hud, L("Can't save a screenshot of this")); return }
@@ -3474,6 +4045,8 @@ final class PlayerView: NSView {
     /// backend drop its video decoder. Play or seek rebuilds it through the normal hand-off.
     private func scheduleTrim() {
         trimWork?.cancel()
+        // a player on a TV keeps its item (`suspend` refuses): trimming here only froze FFWD's clock when the TV's remote played on
+        if let av = backend as? AVPlayerPlayback, av.served || av.wasExternal || onAirPlayScreen { return }
         guard engine != nil else { return }
         let w = DispatchWorkItem { [weak self] in self?.trimIdle() }
         trimWork = w
@@ -3873,20 +4446,28 @@ final class PlayerView: NSView {
         changeVolume(e.hasPreciseScrollingDeltas ? up * 0.003 : (up > 0 ? 0.05 : -0.05))
     }
 
-    /// Pinch in / spread out: the window shrinks or grows around its centre, keeping the video's shape,
+    /// Pinch in / spread out: the window shrinks or grows around its centre (moving over where it would leave the pointer), keeping the video's shape,
     /// from 320 pt wide up to the full width (or height) of the screen.
     /// The first pinch sizes the window, up to the screen. A pinch that starts with the window already as big as it gets (or in
     /// full screen, or with the picture already zoomed) zooms into the picture instead, around the fingers, up to 8×; pinching in
     /// brings it back to the whole picture, and the next pinch sizes the window again (owner 2026-12-12).
     override func magnify(with e: NSEvent) {
         if gesturesLocked { return }
-        if e.phase == .began || e.phase == .mayBegin { pinchZoomsPicture = backend != nil && (pictureZoom > 1.001 || windowAtMax); pinchBeganZoomed = pictureZoom > 1.001 }
+        // a new gesture: it says so, or (its first event went missing) the last one ended or is a while ago
+        let now = CACurrentMediaTime(), m = e.magnification
+        if e.phase.contains(.began) || e.phase.contains(.mayBegin) || !pinching || now - pinchAt > 0.5 {
+            pinchZoomsPicture = backend != nil && (pictureZoom > 1.001 || windowNearMax); pinchBeganZoomed = pictureZoom > Self.pinchSlack
+        }
+        pinchAt = now; pinching = !(e.phase.contains(.ended) || e.phase.contains(.cancelled))
         // One gesture, one stage (owner, 2026-12-13): a spread that grows the window to the screen stops there and the next
         // spread zooms the picture; a pinch that brings a zoomed picture back to whole stops there and the next shrinks the window.
+        // Not where the stage has next to nothing left (under 6 %): such a pinch seemed to do nothing at all (owner 2026-12-22), so it goes on.
         // A pinch that starts with the picture whole on a window at the screen's size shrinks the window (2026-12-12: it could not).
-        if pinchZoomsPicture, !pinchBeganZoomed, e.magnification < 0, pictureZoom <= 1.001 { pinchZoomsPicture = false }
-        if pinchZoomsPicture { zoomPicture(by: e.magnification, at: convert(e.locationInWindow, from: nil)); if pictureZoom > 1.001 { pinchBeganZoomed = true } }
-        else { zoomWindow(by: e.magnification) }
+        if pinchZoomsPicture, !pinchBeganZoomed, m < 0, pictureZoom <= 1.001 { pinchZoomsPicture = false }
+        if pinchZoomsPicture, pictureZoom > 1.001 || windowAtMax {
+            zoomPicture(by: m, at: convert(e.locationInWindow, from: nil)); if pictureZoom > Self.pinchSlack { pinchBeganZoomed = true }
+        } else { zoomWindow(by: m, pinched: true) }
+        Trace.log("pinch phase \(e.phase.rawValue) by \(m) picture \(pinchZoomsPicture) window \(window?.frame.size ?? .zero) zoom \(pictureZoom)")
     }
     /// ⌘= / ⌘-: what a pinch does, a step at a time. Bigger grows the window until it fills the screen, then zooms into the
     /// picture; smaller zooms out first, then shrinks the window (owner 2026-12-12).
@@ -3935,6 +4516,9 @@ final class PlayerView: NSView {
 
     private var pinchZoomsPicture = false
     private var pinchBeganZoomed = false
+    private var pinching = false, pinchAt = 0.0
+    /// Less than this left to grow, or to zoom out: not a stage of its own (see `magnify`).
+    private static let pinchSlack: CGFloat = 1.06
     private(set) var pictureZoom: CGFloat = 1
     /// ⌘0 on a zoomed picture eases back to whole over 0.3 s, as Maximize grows the window (owner 2026-12-20).
     private var zoomOutTimer: Timer?
@@ -3959,8 +4543,17 @@ final class PlayerView: NSView {
         guard let s = w.screen?.visibleFrame else { return false }
         return w.frame.width >= s.width - 4 || w.frame.height >= s.height - 4
     }
+    private var windowNearMax: Bool {
+        if windowAtMax { return true }
+        guard let f = window?.frame, let s = window?.screen?.visibleFrame, f.width > 0, f.height > 0 else { return false }
+        return min(s.width / f.width, s.height / f.height) < Self.pinchSlack
+    }
+    /// The zoom a slow spread has asked for while it is still too small to show (`setPictureZoom` takes up to 1.001 as whole): kept from
+    /// event to event as `zoomCarry` is, or a slow spread on a full window never began to zoom (2026-12-22).
+    private var pictureCarry: CGFloat = 1
     private func zoomPicture(by m: CGFloat, at p: NSPoint) {
-        let s0 = pictureZoom, s1 = min(max(s0 * (1 + m), 1), 8)
+        let s0 = pictureZoom == 1 && pictureCarry <= 1.001 ? pictureCarry : pictureZoom, s1 = min(max(s0 * (1 + m), 1), 8)
+        pictureCarry = s1
         guard s1 != s0 else { return }
         // keep the spot under the fingers where it is
         let d = CGPoint(x: p.x - bounds.midX, y: p.y - bounds.midY)
@@ -4014,8 +4607,25 @@ final class PlayerView: NSView {
         flash(hud, shrink < 1 ? L("Largest size") : grow > 1 ? L("Smallest size") : name)
     }
 
+    /// A harness's pointer (nil: the real one).
+    static var pointerForTest: NSPoint?
+    /// A window sized by a pinch stays under the pointer: shrunk round its middle it slipped out from under the fingers, and the next
+    /// pinches went to whatever lay behind (owner 2026-12-22: "pinch might work once, then … stop working for a bit"). `r` is moved
+    /// only as far as that takes, with room at the edges, more at the top, where window managers take a pinch on a title bar.
+    static func underPointer(_ r: NSRect, from old: NSRect) -> NSRect {
+        let p = pointerForTest ?? NSEvent.mouseLocation
+        guard old.contains(p) else { return r }
+        let side = min(20, r.width / 4), top = min(40, r.height / 4)
+        // never more room than the pointer had: a pinch near an edge must not make the window jump
+        let l = min(side, p.x - old.minX), rt = min(side, old.maxX - p.x), b = min(side, p.y - old.minY), t = min(top, old.maxY - p.y)
+        var o = r
+        o.origin.x = min(max(o.minX, p.x + rt - o.width), p.x - l)
+        o.origin.y = min(max(o.minY, p.y + t - o.height), p.y - b)
+        o.origin.x = min(o.minX.rounded(.down), p.x); o.origin.y = min(o.minY.rounded(.down), p.y)
+        return o
+    }
     private var zoomCarry: CGFloat?
-    func zoomWindow(by m: CGFloat) {
+    func zoomWindow(by m: CGFloat, pinched: Bool = false) {
         guard let w = window, !w.styleMask.contains(.fullScreen), let screen = w.screen?.visibleFrame, m != 0 else { return }
         let f = w.frame
         let aspect = f.width / max(1, f.height)
@@ -4028,6 +4638,7 @@ final class PlayerView: NSView {
         zoomCarry = width
         width = width.rounded(); height = height.rounded()
         var r = NSRect(x: (f.midX - width / 2).rounded(), y: (f.midY - height / 2).rounded(), width: width, height: height)
+        if pinched { r = Self.underPointer(r, from: f) }
         r.origin.x = min(max(r.minX, screen.minX), screen.maxX - r.width)
         r.origin.y = min(max(r.minY, screen.minY), screen.maxY - r.height)
         w.setFrame(r, display: true)
@@ -4590,22 +5201,21 @@ final class ControlBar: NSView {
         let v = AVRoutePickerView()
         v.isRoutePickerButtonBordered = false
         v.isHidden = true
-        v.setRoutePickerButtonColor(.white, for: .normal)
-        v.setRoutePickerButtonColor(.systemBlue, for: .active)
-        v.toolTip = L("AirPlay")
-        v.setAccessibilityLabel(L("AirPlay"))
-        addSubview(v)
+        v.alphaValue = 0                                // never seen: it lies under FFWD's button and only opens the macOS list from there
+        v.setAccessibilityElement(false); v.setAccessibilityHidden(true)
+        addSubview(v, positioned: .below, relativeTo: airPlayOffer)
         airPlayView = v
         return v
     }
     private var airPlayShown = false
-    /// The same symbol for a file macOS can play that FFWD's own player has: a click hands it over, then opens the picker.
+    /// FFWD's own button (`showAirPlay`): the symbol, and on a TV "On TV" on coral. Apple's says neither, and its click only opens the list.
     var onAirPlay: (() -> Void)?
     private var airPlayOfferView: NSButton?
     private var airPlayOffer: NSButton {
         if let b = airPlayOfferView { return b }
         let b = NSButton()
         b.isBordered = false; b.contentTintColor = .white; b.isHidden = true
+        b.wantsLayer = true; b.layer?.cornerRadius = 8; b.imageHugsTitle = true; b.imagePosition = .imageOnly
         b.image = NSImage(systemSymbolName: "airplayvideo", accessibilityDescription: "AirPlay")?.withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
         b.target = self; b.action = #selector(tapAirPlay)
         b.toolTip = L("AirPlay"); b.setAccessibilityLabel(L("AirPlay"))
@@ -4613,7 +5223,15 @@ final class ControlBar: NSView {
         airPlayOfferView = b
         return b
     }
-    private var airPlayOfferShown = false
+    private var airPlayOfferShown = false, airPlayOnTV = false
+    /// Where the menu opens: the button, or the last one on the bar when a narrow window has dropped it.
+    var airPlayAnchor: NSView { airPlayOfferShown && !airPlayOffer.isHidden ? airPlayOffer : fullButton }
+    var airPlaySaysOnTV: Bool { airPlayOnTV && airPlayOffer.imagePosition == .imageLeading }
+    private var airPlayTV: String?
+    private var onTVTitle: NSAttributedString {
+        let n = airPlayTV ?? L("On TV")
+        return NSAttributedString(string: " " + (n.count > 18 ? n.prefix(17).trimmingCharacters(in: .whitespaces) + "…" : n), attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor(srgbRed: 0.17, green: 0.06, blue: 0.04, alpha: 1)])
+    }
     @objc private func tapAirPlay() { onAirPlay?() }
     var airPlayOfferIsShown: Bool { airPlayOfferShown }      // not isHidden: a narrow bar hides it for lack of room
     private let fullButton = NSButton()
@@ -4757,13 +5375,15 @@ final class ControlBar: NSView {
         // A narrow window: controls leave one at a time, least needed first, so what stays keeps its size and spacing and the
         // seek bar keeps some length (before, everything stayed and overlapped). Their keys and menu items still work.
         let qualW = ceil(qualityButton.attributedTitle.size().width)
-        var on = (volume: true, dur: true, air: airPlayShown || airPlayOfferShown, captions: true, mute: true, time: true, rate: true, quality: qualityShown)
+        var on = (volume: true, dur: true, air: airPlayOfferShown, onTV: airPlayOnTV, captions: true, mute: true, time: true, rate: true, quality: qualityShown)
+        let tvW = airPlayOnTV ? ceil((airPlayOffer.image?.size.width ?? 18) + onTVTitle.size().width) + 16 : 24      // 8 pt inside each end
+        func airW() -> CGFloat { on.onTV ? tvW : 24 }
         func room() -> CGFloat {
             var used = edge + playW + gap + edge + fullW + gap
             if on.time { used += labelW - 4 + gap }
             if on.captions { used += capW + gap }
             if on.quality { used += qualW + gap }
-            if on.air { used += 24 + gap }
+            if on.air { used += airW() + gap }
             if on.volume { used += 72 + gap }
             if on.mute { used += muteW + gap }
             if on.rate { used += rateW + gap }
@@ -4773,6 +5393,7 @@ final class ControlBar: NSView {
         let least: CGFloat = 56
         if room() < least { on.volume = false }
         if room() < least { on.dur = false }
+        if room() < least { on.onTV = false }                   // the words first, then the button
         if room() < least { on.air = false }
         if room() < least { on.quality = false }
         if room() < least { on.captions = false }
@@ -4781,7 +5402,7 @@ final class ControlBar: NSView {
         if room() < least { on.rate = false }
         volume.isHidden = !on.volume; durLabel.isHidden = !on.dur; captionsButton.isHidden = !on.captions; qualityButton.isHidden = !on.quality
         muteButton.isHidden = !on.mute; timeLabel.isHidden = !on.time; rateButton.isHidden = !on.rate
-        if airPlayShown { airPlay.isHidden = !on.air } else if airPlayOfferShown { airPlayOffer.isHidden = !on.air }
+        if airPlayOfferShown { airPlayOffer.isHidden = !on.air; airPlayOffer.imagePosition = on.onTV ? .imageLeading : .imageOnly }
         var x = edge
         place(play, x, playW, 28); x += playW + gap
         if on.time { place(timeLabel, x - 2, labelW, 16); x += labelW - 4 + gap }
@@ -4789,7 +5410,8 @@ final class ControlBar: NSView {
         place(fullButton, r - fullW, fullW, 24); r -= fullW + gap
         if on.captions { place(captionsButton, r - capW, capW, 24); r -= capW + gap }
         if on.quality { place(qualityButton, r - qualW, qualW, 24); r -= qualW + gap }
-        if on.air { if airPlayShown { place(airPlay, r - 24, 24, 24) } else { place(airPlayOffer, r - 24, 24, 24) }; r -= 24 + gap }
+        if airPlayShown { place(airPlay, (on.air ? r : bounds.width - edge) - 24, 24, 24) }      // unseen: where the macOS list points
+        if on.air { place(airPlayOffer, r - airW(), airW(), 24); r -= airW() + gap }
         if on.volume { place(volume, r - 74, 76, 20); r -= 72 + gap }          // the slider draws its knob 2 pt inside its frame
         if on.mute { place(muteButton, r - muteW, muteW, 24); r -= muteW + gap }
         if on.rate { place(rateButton, r - rateW, rateW, 24); r -= rateW + gap }
@@ -4852,18 +5474,28 @@ final class ControlBar: NSView {
     }
     func adoptAirPlayView(_ v: AVRoutePickerView) {
         airPlayView?.removeFromSuperview()
-        addSubview(v)                                   // moves it from the old bar
+        addSubview(v, positioned: .below, relativeTo: airPlayOffer)      // moves it from the old bar
         v.isHidden = true
         airPlayView = v; airPlayShown = false
     }
     var airPlayHasPlayer: Bool { airPlayView?.player != nil }
     /// The frames of the controls on the bar now (a harness checks that none overlap at any width).
-    var shownFrames: [NSRect] { layoutSubtreeIfNeeded(); return subviews.filter { !$0.isHidden }.map(\.frame) }
-    func setAirPlay(player: AVPlayer?, available: Bool = false) {
-        let on = player != nil, offer = !on && available
+    var shownFrames: [NSRect] { layoutSubtreeIfNeeded(); return subviews.filter { !$0.isHidden && $0.alphaValue > 0 }.map(\.frame) }
+    func setAirPlay(onTV: Bool = false, name: String? = nil, player: AVPlayer?, available: Bool = false) {
+        let on = player != nil, offer = on || available
         if offer != airPlayOfferShown, offer || airPlayOfferView != nil {
             airPlayOfferShown = offer
             airPlayOffer.isHidden = !offer
+            needsLayout = true
+        }
+        if onTV != airPlayOnTV || name != airPlayTV {
+            airPlayOnTV = onTV; airPlayTV = name
+            let b = airPlayOffer
+            b.attributedTitle = onTV ? onTVTitle : NSAttributedString()
+            b.contentTintColor = onTV ? NSColor(srgbRed: 0.17, green: 0.06, blue: 0.04, alpha: 1) : .white
+            b.layer?.backgroundColor = onTV ? PlayerStyle.coral.cgColor : nil
+            b.setAccessibilityLabel(onTV ? L("AirPlay") + ", " + (name ?? L("On TV")) : L("AirPlay"))
+            b.toolTip = onTV ? name ?? L("AirPlay") : L("AirPlay")
             needsLayout = true
         }
         guard on || airPlayView != nil else { return }               // nothing to show and nothing made yet
@@ -4922,6 +5554,81 @@ final class ControlBar: NSView {
         let t = Int(max(0, s))
         return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
     }
+}
+
+/// What the plan needs to know of files AVPlayer or FFmpeg opens.
+enum AirFiles {
+    /// Headers and a few pictures of a file FFmpeg reads. Harnesses put their own here.
+    static var describe: (URL) -> AirVideo? = { AirFFSource.describe($0) }
+    /// Video macOS opens in an MP4 or MOV but a TV can't play as it is: all but MPEG-4 and the H.264 and HEVC every Apple TV decodes.
+    static func foreign(_ f: CMFormatDescription) -> Bool {
+        let c = String(decoding: withUnsafeBytes(of: CMFormatDescriptionGetMediaSubType(f).bigEndian, Array.init), as: UTF8.self)
+        return !["avc1", "avc3", "hvc1", "hev1", "dvh1", "dvhe", "mp4v"].contains(c) || AirPlayPlan.plays(f) == false
+    }
+}
+
+/// Whether a TV is around: a short Bonjour look, only when asked (a click), never in the background. `AVRouteDetector` can't answer it:
+/// it says yes for this Mac's own entry and for other Macs nearby. Macs and speakers don't count as a TV; the menu still leads to them.
+enum AirPlayScreens {
+    static var forTest: [String]?
+    static func isTV(model: String?) -> Bool {
+        guard let m = model?.lowercased() else { return true }                 // says nothing: let macOS's list decide
+        return !["mac", "imac", "audioaccessory", "airport", "iphone", "ipad"].contains { m.hasPrefix($0) }
+    }
+    /// The names of the TVs that answer: `atMost` seconds when none does, a moment after the first one otherwise. nil: may not look.
+    static func look(atMost: Double, _ done: @escaping ([String]?) -> Void) {
+        if let t = forTest { DispatchQueue.main.async { done(t) }; return }
+        let o = NWParameters(); o.includePeerToPeer = true
+        let b = NWBrowser(for: .bonjourWithTXTRecord(type: "_airplay._tcp", domain: nil), using: o)
+        var over = false, names: Set<String> = []
+        func finish(_ found: [String]?) { guard !over else { return }; over = true; b.cancel(); if let found, found.count == 1 { AirPlayReturn.only = found[0] } else { AirPlayReturn.only = nil }; done(found) }
+        b.browseResultsChangedHandler = { all, _ in
+            let first = names.isEmpty
+            for r in all {
+                guard case .service(let name, _, _, _) = r.endpoint else { continue }
+                if case .bonjour(let t) = r.metadata, !isTV(model: t["model"]) { continue }
+                names.insert(name)
+            }
+            if first, !names.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { finish(names.sorted()) } }
+        }
+        b.stateUpdateHandler = { st in switch st { case .failed, .waiting: finish(nil); default: break } }      // no permission, or no Bonjour
+        b.start(queue: .main)
+        DispatchQueue.main.asyncAfter(deadline: .now() + atMost) { finish(names.sorted()) }
+    }
+}
+
+/// The players that were on a TV, by the TV's name, with the picker that connected each. macOS keeps a screen with its player, and
+/// gives apps no way to connect one by name; `allowsExternalPlayback` is the public switch that takes a player off its screen and lets
+/// it back on. Kept empty until FFWD quits (or the TV doesn't answer), so the macOS list is needed once per TV.
+enum AirPlayReturn {
+    typealias Kept = (player: AVPlayer, picker: AVRoutePickerView?)
+    private static var kept: [String: Kept] = [:]
+    private static let known = NSMapTable<AVPlayer, NSString>.weakToStrongObjects()
+    /// The name picked in FFWD's menu while the macOS list is up, and the only TV around: what a new connection is called.
+    static var expected: String?, only: String?
+    static var patience = 8.0                               // a harness shortens it
+    static var names: [String] { Array(kept.keys) }
+    static func name(of p: AVPlayer) -> String? { known.object(forKey: p) as String? }
+    /// This player is on a screen now.
+    static func on(_ p: AVPlayer) {
+        if let n = expected ?? (name(of: p) == nil ? only : nil) { known.setObject(n as NSString, forKey: p) }
+        expected = nil
+        if let n = name(of: p), kept[n]?.player !== p { kept[n] = nil }
+    }
+    static func keep(_ p: AVPlayer, _ v: AVRoutePickerView?) {
+        p.allowsExternalPlayback = false
+        p.replaceCurrentItem(with: nil)
+        v?.removeFromSuperview()
+        kept[name(of: p) ?? L("TV")] = (p, v)
+        Trace.log("airplay: off this screen, player kept (\(kept.count))")
+    }
+    static func take(_ name: String) -> Kept? {
+        let k = kept.removeValue(forKey: name)
+        k?.player.allowsExternalPlayback = true
+        Trace.log("airplay straight back: asked, player \(k == nil ? "gone" : "there")")
+        return k
+    }
+    static func drop() { kept = [:]; expected = nil; only = nil }
 }
 
 extension AVRoutePickerView {

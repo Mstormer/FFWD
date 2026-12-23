@@ -337,7 +337,7 @@ struct MediaInfo {
         var c: UnsafeMutablePointer<AVFormatContext>?
         guard FFOpen.open(&c, url) >= 0, let ctx = c else { return (info, 0, url.pathExtension.uppercased()) }
         defer { FFOpen.close(&c) }
-        avformat_find_stream_info(ctx, nil)
+        _ = FFOpen.streamInfo(ctx)
         let container = ctx.pointee.iformat.map { String(cString: $0.pointee.long_name) } ?? url.pathExtension.uppercased()
         let duration = ctx.pointee.duration > 0 ? Double(ctx.pointee.duration) / Double(AV_TIME_BASE) : 0
         for i in 0..<Int(ctx.pointee.nb_streams) {
@@ -381,7 +381,7 @@ struct MediaInfo {
             var c: UnsafeMutablePointer<AVFormatContext>?
             guard FFOpen.open(&c, url) >= 0, let ctx = c else { return nil }
             defer { FFOpen.close(&c) }
-            if ctx.pointee.duration <= 0 { avformat_find_stream_info(ctx, nil) }
+            if ctx.pointee.duration <= 0 { _ = FFOpen.streamInfo(ctx) }
             return ctx.pointee.duration > 0 ? Double(ctx.pointee.duration) / Double(AV_TIME_BASE) : nil
         }.value
     }

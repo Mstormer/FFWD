@@ -143,8 +143,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd</string>
 <key>CFBundleExecutable</key><string>FFWD</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.6.3</string>
-<key>CFBundleVersion</key><string>53</string>
+<key>CFBundleShortVersionString</key><string>0.6.4</string>
+<key>CFBundleVersion</key><string>54</string>
 <key>NSHumanReadableCopyright</key><string>© AmplifyInteractions.com</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.2</string>
@@ -155,6 +155,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>FFWDOpenSubtitlesKey</key><string>$OS_KEY</string>
 <key>SUVerifyUpdateBeforeExtraction</key><true/>
 <key>CFBundleLocalizations</key><array>$LANGS</array>
+<key>NSLocalNetworkUsageDescription</key><string>FFWD looks for your TV on your own network, and sends MKV video to it, when you use AirPlay.</string>
+<key>NSBonjourServices</key><array><string>_airplay._tcp</string></array>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsForMedia</key><true/></dict>
 <key>NSAudioCaptureUsageDescription</key><string>FFWD records the sound of the app you choose when you start an audio recording.</string>
 <key>NSMicrophoneUsageDescription</key><string>FFWD records sound from the microphone when you start an audio recording.</string>

@@ -246,9 +246,15 @@ enum WebCache {
         var r = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
         r.setValue("bytes=0-1", forHTTPHeaderField: "Range")
         r.setValue("identity", forHTTPHeaderField: "Accept-Encoding")     // some servers drop ranges only when they compress
-        guard let (bytes, resp) = try? await URLSession.shared.bytes(for: r) else { return .other }
-        bytes.task.cancel()                                                 // the headers only: a 200 would bring the whole file
-        guard let h = resp as? HTTPURLResponse else { return .other }
+        var answer: HTTPURLResponse?
+        for again in 0..<4 {                                                // a server busy just now (429, 5xx) is asked again: its film isn't a web page
+            guard let (bytes, resp) = try? await URLSession.shared.bytes(for: r) else { return .other }
+            bytes.task.cancel()                                             // the headers only: a 200 would bring the whole file
+            answer = resp as? HTTPURLResponse
+            guard let code = answer?.statusCode, code == 429 || [500, 502, 503, 504].contains(code), again < 3 else { break }
+            try? await Task.sleep(nanoseconds: 300_000_000 << UInt64(again))
+        }
+        guard let h = answer else { return .other }
         if h.statusCode == 206 || h.value(forHTTPHeaderField: "Content-Range") != nil { return .ranged }
         return h.statusCode == 200 ? .whole(type: (h.mimeType ?? "").lowercased(), length: h.expectedContentLength) : .other
     }

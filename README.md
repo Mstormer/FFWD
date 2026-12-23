@@ -70,13 +70,13 @@ To build it yourself:
 - **Chapters:** MP4/MOV, Matroska and anything FFmpeg reads, listed in Playback › Chapters and marked on the seek bar.
 - **Delays:** move the sound or the subtitles earlier or later, 0.1 s a press, remembered per file.
 - **Screenshots:** P saves the exact frame at full size as a PNG in Pictures/FFWD.
-- **Web videos:** File › Open URL… (⌘U) plays web addresses and HLS; with yt-dlp, YouTube and other pages too. Copies are cached for speeds above 2×.
+- **Web videos:** File › Open URL… (⌘U) plays web addresses and HLS; public Vimeo and Loom links too (Loom needs yt-dlp); with yt-dlp, YouTube and other pages. Copies are cached for speeds above 2×.
 - **Save Video As… (⇧⌘S):** keep a copy, convert to H.265 or H.264 MP4, or save only the sound as M4A or MP3.
 - **Loop and A-B loop:** Loop (⌥L) repeats the video; A-B Loop (⇧A) sets A, sets B, then clears.
 - **Quick Look:** press Space on a video or sound file in Finder to play it in FFWD’s own player, in every format FFWD opens.
 - **Pinned:** ⌥P keeps a window above every app and Space, where and as big as it is. Pin as many as you like.
 - **Several windows:** File › Open in New Window… (⌥⌘O) gives files a window and playlist of their own.
-- **AirPlay:** ⌥A sends files macOS plays itself, and a playlist stays on the screen.
+- **AirPlay:** ⌥A plays the video on a TV. MP4, MOV and M4V with H.264 or HEVC go as they are; MKV, TS, M2TS and AVI with the same video go unchanged from the Mac, and other formats are converted on the way. Those need the Mac awake on the same network.
 - **Media keys:** play/pause, skip and Now Playing control the video, with the file's cover or a frame as artwork.
 - **Screen stays on:** the display doesn't sleep while a visible video plays.
 - **Languages:** German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Indonesian, Vietnamese, Japanese, Korean, and Simplified and Traditional Chinese (machine translations, not yet reviewed).

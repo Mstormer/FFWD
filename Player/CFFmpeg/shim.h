@@ -5,6 +5,8 @@
 #include <libavutil/channel_layout.h>
 #include <libavutil/pixdesc.h>
 #include <libavutil/dovi_meta.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/mastering_display_metadata.h>
 #include <libswscale/swscale.h>
 
 static inline int ff_eagain(void) { return AVERROR(EAGAIN); }

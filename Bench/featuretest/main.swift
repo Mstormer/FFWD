@@ -12,6 +12,7 @@ import Vision
 NSApplication.shared.setActivationPolicy(.prohibited)
 PlayerView.startMuted = true
 PlayerView.noSystemUI = true
+AirPlaySession.loopbackOnly = true
 let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "feature test")
 var failed = 0
 func check(_ ok: Bool, _ what: String) { print(ok ? "ok   " : "FAIL ", what); if !ok { failed += 1 } }
@@ -186,6 +187,13 @@ for path in a[2...] {
     wc.view.keyDown(with: key(11)); spin(1.5)
     wc.view.keyDown(with: key(11)); spin(1.5)             // 2 → 3 → 1
     check(until(10) { wc.view.audioChoice == 0 }, "\(name): B cycles back to track 1 (choice \(wc.view.audioChoice))")
+    // an H.264 or HEVC Matroska file is handed over since 2026-12-22: AVPlayer plays the stream FFWD makes from it
+    if name.hasSuffix("mkv") {
+        check(until(5) { wc.view.airPlayOfferShown }, "\(name): the AirPlay button is offered")
+        wc.view.showAirPlay()
+        check(until(15) { (wc.view.backend as? AVPlayerPlayback)?.served == true }, "\(name): the AirPlay command hands it over as a stream")
+        check(until(5) { wc.view.systemUIState.airPlayShown && wc.view.systemUIState.airPlayHasPlayer }, "\(name): with the route picker bound to the player")
+    }
     obs.forEach { NotificationCenter.default.removeObserver($0) }
     wc.window?.orderOut(nil); wc.view.teardown(); spin(0.3)
 }
@@ -423,12 +431,14 @@ if let nativeClip, let ffClip {
         pobs.forEach { NotificationCenter.default.removeObserver($0) }
         pl.window?.orderOut(nil); pl.view.teardown(); spin(0.3)
     }
-    // an MKV the system can't play stays with FFWD's own player, with a message
+    // a Matroska file whose video no TV takes over AirPlay (--ff, MPEG-2) stays with FFWD's own player, with a message.
+    // One that can be sent goes to AVPlayer as a stream (Bench/airplaytest, and the .mkv clips above)
     let (mk, mobs) = open(URL(fileURLWithPath: ffClip))
     abLoopTest(mk, "FFmpeg")
     pipTest(mk, "FFmpeg")
     mk.view.showAirPlay(); spin(0.5)
-    check(!(mk.view.backend is AVPlayerPlayback) && !mk.view.systemUIState.airPlayShown, "a Matroska file isn't handed over: no AirPlay button")
+    check(!(mk.view.backend is AVPlayerPlayback) && !mk.view.systemUIState.airPlayShown, "a Matroska file AirPlay can't send isn't handed over: no AirPlay button")
+    check(!mk.view.airPlayOfferShown && !mk.view.statusTextForTest.isEmpty, "and a message says why (\(mk.view.statusTextForTest))")
     mobs.forEach { NotificationCenter.default.removeObserver($0) }
     mk.window?.orderOut(nil); mk.view.teardown()
 }

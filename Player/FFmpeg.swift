@@ -5,8 +5,8 @@ import VideoToolbox
 
 // Formats macOS can't open or decode (AVI, VOB, MPEG-TS, Ogg/Opus, FLV, RealMedia, WMV/VC-1, WMA, DTS,
 // TrueHD, Vorbis, VP9 the hardware decoder refuses, damaged MP4s AVFoundation turns down…), through the
-// bundled LGPL FFmpeg libraries (Tools/build-ffmpeg.sh). Everything here decodes in software, so it only
-// runs for files nothing else can play.
+// bundled LGPL FFmpeg libraries (Tools/build-ffmpeg.sh). HD and 4K H.264, HEVC, VP9 and AV1 go to the hardware decoder
+// through FFmpeg's VideoToolbox hook (films over http, large TS files); everything else decodes in software.
 
 /// A value shared between the feed queue and the main thread.
 final class Locked<T> {
@@ -14,6 +14,7 @@ final class Locked<T> {
     private var v: T
     init(_ v: T) { self.v = v }
     var value: T { get { lock.withLock { v } } set { lock.withLock { v = newValue } } }
+    @discardableResult func mutate<R>(_ f: (inout T) -> R) -> R { lock.withLock { f(&v) } }
 }
 
 /// An Int several threads read and one writes: lets a running decode notice a newer seek and stop.
@@ -39,14 +40,19 @@ final class FFDecoder {
     private var errors = 0                          // decode errors in a row
     /// The decoder has put out its last frame (or gave nothing but errors for a long stretch).
     private(set) var atEnd = false
+    /// VideoToolbox decodes the pictures (FFVideo). It has no concealment and can lose its session (sleep, a damaged
+    /// stretch), so a few misses in a row end `receive` with `failed` and FFVideo makes another decoder.
+    let hardware: Bool
+    private(set) var failed = false
+    private var misses = 0, given = (now: false, ever: false), keyed = false      // in a row; whether a picture has come out since the last flush, and at all; a keyframe went in since
 
-    init?(_ codec: UnsafePointer<AVCodec>, timeBase: AVRational, _ configure: (UnsafeMutablePointer<AVCodecContext>) -> Void) {
+    init?(_ codec: UnsafePointer<AVCodec>, timeBase: AVRational, hardware hw: Bool = false, _ configure: (UnsafeMutablePointer<AVCodecContext>) -> Void) {
         var c = avcodec_alloc_context3(codec), p = av_packet_alloc(), f = av_frame_alloc()
         if let c { configure(c); c.pointee.pkt_timebase = timeBase }
         guard let c0 = c, let p0 = p, let f0 = f, avcodec_open2(c0, codec, nil) >= 0 else {
             avcodec_free_context(&c); av_packet_free(&p); av_frame_free(&f); return nil
         }
-        ctx = c0; pkt = p0; frame = f0
+        ctx = c0; pkt = p0; frame = f0; hardware = hw
     }
 
     deinit {
@@ -54,32 +60,56 @@ final class FFDecoder {
         avcodec_free_context(&c); av_packet_free(&p); av_frame_free(&f)
     }
 
-    func flush() { avcodec_flush_buffers(ctx); drained = false; errors = 0; atEnd = false }
+    func flush() { avcodec_flush_buffers(ctx); drained = false; errors = 0; atEnd = false; failed = false; misses = 0; given.now = false; keyed = false }
+
+    /// One more picture the hardware turned down. Right after a seek several may be fine: pictures shown before the keyframe
+    /// but stored after it refer to ones before it, which nobody decoded; nothing before the first keyframe can be decoded at all.
+    private func missed() -> Bool {
+        guard hardware else { return false }
+        misses += 1
+        if misses >= (given.now ? 3 : !keyed ? 240 : given.ever ? 24 : 8) { failed = true }
+        return failed
+    }
 
     /// Decodes until a frame is in `frame` (true; the caller unrefs it) or there are no more (false): the end,
-    /// a long run of errors, or `abort`.
+    /// a long run of errors, `abort`, or hardware that has stopped decoding (`failed`).
     func receive(_ read: (UnsafeMutablePointer<AVPacket>) -> Bool, abort: () -> Bool = { false }) -> Bool {
         while !abort() {
             let r = avcodec_receive_frame(ctx, frame)
-            if r >= 0 { errors = 0; return true }
-            if r == ff_eof() { atEnd = true; return false }
+            if r >= 0 { errors = 0; misses = 0; given = (true, true); return true }
+            if r == ff_eof() {
+                if hardware, misses > 0, keyed, !given.now { failed = true } else { atEnd = true }      // a short file it decoded nothing of
+                return false
+            }
             if r != ff_eagain() {
                 // a damaged packet: threaded decoding reports it here, frames later. Carry on like any player;
                 // only a long run of nothing else (a file of garbage) is taken as the end
                 errors += 1
                 if errors > 250 { atEnd = true; return false }
+                if missed() { return false }
                 continue
             }
             if drained { atEnd = true; return false }
             if read(pkt) {
-                avcodec_send_packet(ctx, pkt)        // a damaged packet is skipped, like any player would
+                if pkt.pointee.flags & AV_PKT_FLAG_KEY != 0 { keyed = true }
+                let sent = avcodec_send_packet(ctx, pkt)        // a damaged packet is skipped, like any player would
                 av_packet_unref(pkt)
+                if sent < 0, sent != ff_eagain(), sent != ff_eof(), missed() { return false }    // (decoding on one thread reports it here)
             } else {
                 avcodec_send_packet(ctx, nil)
                 drained = true
             }
         }
         return false
+    }
+}
+
+extension SyncedAudio {
+    /// Silent now, stopped as soon as its queue is free: `stop` waits for a read in progress, which on a stalled server held
+    /// the main thread (and the closing window) until it timed out.
+    func stopSoon() {
+        isMuted = true
+        DispatchQueue.global(qos: .userInitiated).async { self.stop() }
     }
 }
 
@@ -203,6 +233,7 @@ final class FFAudio: AudioSource {
 
     func reset(at seconds: Double) {
         dec.flush()
+        if let d = feed as? FFDemux { FFOpen.resume(d.ctx) }
         feed.reset(at: seconds)
         nextTime = seconds
         skipBefore = seconds
@@ -214,7 +245,7 @@ final class FFAudio: AudioSource {
             defer { av_frame_unref(dec.frame) }
             if let sb = buffer() { return sb }
         }
-        if dec.atEnd { soundEnd.value = nextTime }
+        if dec.atEnd, !((feed as? FFDemux).map { FFOpen.stopped($0.ctx) } ?? false) { soundEnd.value = nextTime }      // (not a read a seek cut short)
         return nil
     }
 
@@ -461,7 +492,7 @@ final class FFDemux: PacketFeed {
         var c: UnsafeMutablePointer<AVFormatContext>?
         guard FFOpen.open(&c, url) >= 0, let c0 = c else { return nil }
         // damaged files: the probe can fail on a broken stretch and still have found the streams
-        guard avformat_find_stream_info(c0, nil) >= 0 || c0.pointee.nb_streams > 0 else { FFOpen.close(&c); return nil }
+        guard FFOpen.streamInfo(c0) >= 0 || c0.pointee.nb_streams > 0 else { FFOpen.close(&c); return nil }
         // the best stream something here decodes (a file's first audio can be in a format with no decoder), and
         // never cover art: libavformat offers it as video, and an Ogg or APE file with a cover would play as one
         // picture that ends at once
@@ -544,35 +575,43 @@ final class FFDemux: PacketFeed {
     /// transport streams, damaged AVI…) seek by guessing from bytes and timestamps and can land well after the
     /// target (seconds late, which would hold the picture until the clock caught up): where it landed is
     /// checked, and it steps back until it is at or before the target, or goes to the start of the file.
-    func reset(at seconds: Double) {
+    func reset(at seconds: Double) { reset(at: seconds, abort: { false }) }
+    /// `abort`: gives up between reads, wherever the file then is (seek again before reading on).
+    func reset(at seconds: Double, abort: () -> Bool) {
         let begin = startSeconds
         var aim = seconds
         for _ in 0..<6 {
+            if abort() { return }
             seek(aim)
             // No keyframe after the landing point (a short clip with a single keyframe at its start, such as HEVC in
             // MPEG-TS, whose parameter sets are in-band, only at that keyframe): decoding from here gives nothing
             // ("PPS id out of range"), so it counts as landing late and steps back, in the end to the file's start.
             // A target past the last keyframe steps back to that keyframe the same way.
-            guard let landed = firstTime() ?? (duration > 0 && seconds >= duration - 0.5 ? nil : seconds + 2) else { seek(aim); return }   // at the very end: nothing to find, as before
+            guard let landed = firstTime(abort) ?? (duration > 0 && seconds >= duration - 0.5 ? nil : seconds + 2) else { seek(aim); return }   // at the very end: nothing to find, as before
             if landed <= seconds + 0.1 { seek(aim); return }
             if aim <= begin { break }
             aim = max(begin, aim - max(1, 2 * (landed - seconds)))
         }
+        if abort() { return }
         // still late: from the very beginning (the decoder skips forward to the target)
-        if av_seek_frame(ctx, -1, 0, AVSEEK_FLAG_BYTE) < 0 { seek(begin) }
+        if FFOpen.seeking(ctx, { av_seek_frame(ctx, -1, 0, AVSEEK_FLAG_BYTE) }) < 0 { seek(begin) }
     }
 
     /// To a packet's byte position (from FFKeyIndex), where the container allows it.
     fileprivate func seek(byte pos: Int64) -> Bool {
         guard pos >= 0, ctx.pointee.iformat.pointee.flags & AVFMT_NO_BYTE_SEEK == 0 else { return false }
-        return av_seek_frame(ctx, -1, pos, AVSEEK_FLAG_BYTE) >= 0
+        return FFOpen.seeking(ctx) { av_seek_frame(ctx, -1, pos, AVSEEK_FLAG_BYTE) } >= 0
     }
 
-    fileprivate func seek(_ seconds: Double) {
+    /// (`FFOpen.seeking`: a newer seek can't cut short the first one's reading of the index.)
+    fileprivate func seek(_ seconds: Double) { FFOpen.seeking(ctx) { place(seconds) } }
+    private func place(_ seconds: Double) {
         let ts = Int64((seconds / av_q2d(timeBase)).rounded(.down))
         if avStream.pointee.codecpar.pointee.codec_type == AVMEDIA_TYPE_AUDIO {
             // audio rarely has its own index (ASF has none): seek by the container's default stream instead
-            let us = Int64(seconds * Double(AV_TIME_BASE))
+            let us = Int64(seconds * Double(AV_TIME_BASE)), v = av_find_best_stream(ctx, AVMEDIA_TYPE_VIDEO, -1, -1, nil, 0)
+            if v >= 0, let st = ctx.pointee.streams[Int(v)], st.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC == 0,
+               av_seek_frame(ctx, v, av_rescale_q(us, AVRational(num: 1, den: AV_TIME_BASE), st.pointee.time_base), AVSEEK_FLAG_BACKWARD) >= 0 { return }
             if av_seek_frame(ctx, -1, us, AVSEEK_FLAG_BACKWARD) >= 0 { return }
         }
         if av_seek_frame(ctx, stream, ts, AVSEEK_FLAG_BACKWARD) < 0 { av_seek_frame(ctx, stream, ts, AVSEEK_FLAG_BACKWARD | AVSEEK_FLAG_ANY) }
@@ -580,12 +619,12 @@ final class FFDemux: PacketFeed {
 
     /// The time of the first keyframe of this stream from here: where decoding can really start (a seek can
     /// land mid-GOP, and everything before the next keyframe is undecodable). Reads ahead; seek again after.
-    private func firstTime() -> Double? {
+    private func firstTime(_ abort: () -> Bool = { false }) -> Double? {
         guard let pkt = av_packet_alloc() else { return nil }
         var p: UnsafeMutablePointer<AVPacket>? = pkt
         defer { av_packet_free(&p) }
         for _ in 0..<3000 {
-            guard next(pkt) else { return nil }
+            guard !abort(), next(pkt) else { return nil }
             defer { av_packet_unref(pkt) }
             guard pkt.pointee.flags & AV_PKT_FLAG_KEY != 0 else { continue }
             if let t = ffSeconds(pkt.pointee.pts, timeBase) ?? ffSeconds(pkt.pointee.dts, timeBase) { return t }
@@ -610,16 +649,16 @@ final class FFDemux: PacketFeed {
     }
 }
 
-/// Decodes one video stream to IOSurface-backed NV12 (or P010) pixel buffers.
 extension FFDemux {
     /// Whether FFmpeg finds a video stream it can read (opened and closed again).
     static func hasVideo(_ url: URL) -> Bool { FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO) != nil }
     static func hasSound(_ url: URL) -> Bool { FFDemux(url: url, type: AVMEDIA_TYPE_AUDIO) != nil }
 }
 
+/// Decodes one video stream to IOSurface-backed NV12 (or P010) pixel buffers, in hardware where that pays (`suits`).
 final class FFVideo {
     let demux: FFDemux
-    private let dec: FFDecoder
+    private var dec: FFDecoder                       // replaced when the hardware gives up (`replaceDecoder`)
     private var ctx: UnsafeMutablePointer<AVCodecContext> { dec.ctx }
     private var frame: UnsafeMutablePointer<AVFrame> { dec.frame }
     private var pool: CVPixelBufferPool?
@@ -637,28 +676,154 @@ final class FFVideo {
     let frameDuration: Double
     private let p5: Bool?                                            // the stream's Dolby Vision record: profile 5 (nil: none)
     private var dovi: DoviMapper?
+    private var parked: FFDecoder?                   // the hardware's, while software serves a drag (`drag`)
+    private let threads: Bool
+    /// Pictures to be encoded for a TV (AirConvert): the file's own colour tags, not this Mac's screen's (DisplayTone); combing hidden
+    /// in 10-bit too; deep 4:2:2 and 4:4:4 (ProRes) averaged down here, several times faster than swscale's bicubic.
+    private let forTV: Bool
+    private var said: AVRational?, reshaped = false                  // `forTV`: the pixel shape the stream begins with; another one has come since
+    /// The hardware decodes this file's pictures now (any thread; the info panel's "Decoder").
+    let onHardware = Locked(false)
+    private var target: Double                       // where the last seek went: a decoder replaced before any picture starts there again
+    private var resumeAfter = -Double.infinity       // a replaced decoder: pictures up to here were given out already
+    private var run = 0                              // new pictures from this decoder
+    private var load = (spent: 0.0, n: 0)            // the hardware's own time (reads left out) and pictures, while they are late (`behind`)
+    private var gap = 0.0                            // seconds between its pictures, measured: H.264 in a TS can state twice its rate
+    private var lone = 0                             // keyframes in a row that gave no picture on their own (dragging)
 
-    init?(url: URL, threads: Bool = true) {
+    init?(url: URL, threads: Bool = true, forTV: Bool = false) {
         guard let d = FFDemux(url: url, type: AVMEDIA_TYPE_VIDEO) else { return nil }
         let par = d.parameters
-        guard par.pointee.width > 0, par.pointee.height > 0, let codec = avcodec_find_decoder(par.pointee.codec_id),
-              let dc = FFDecoder(codec, timeBase: d.timeBase, { c in
-                  avcodec_parameters_to_context(c, par)
-                  c.pointee.thread_count = threads ? 0 : 1
-                  c.pointee.thread_type = threads ? FF_THREAD_FRAME | FF_THREAD_SLICE : FF_THREAD_SLICE
-              }) else { return nil }
+        guard par.pointee.width > 0, par.pointee.height > 0,
+              let dc = Self.suits(par) ? Self.decoder(d, hardware: true, threads: threads) ?? Self.decoder(d, hardware: false, threads: threads)
+                                       : Self.decoder(d, hardware: false, threads: threads) else { return nil }
         demux = d
         dec = dc
+        self.threads = threads
+        self.forTV = forTV
+        target = d.startSeconds
+        onHardware.value = dc.hardware
         self.url = url
         width = Int(par.pointee.width); height = Int(par.pointee.height)
         let sar = av_guess_sample_aspect_ratio(d.ctx, d.avStream, nil)
-        let aspect = sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1
+        let aspect = sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1, coded = par.pointee.sample_aspect_ratio
+        if coded.num > 0, coded.den > 0 { said = coded }
         displaySize = CGSize(width: (Double(width) * aspect).rounded(), height: Double(height))
         // a guessed rate can be absurd (1000 fps from a millisecond time base, or a frame a minute): it sets how
         // many pictures are decoded ahead and how often, so it is kept to what film and video use
         let fr = av_guess_frame_rate(d.ctx, d.avStream, nil)
         frameDuration = fr.num > 0 && fr.den > 0 ? min(1, max(1.0 / 240, 1 / av_q2d(fr))) : 1.0 / 30
         p5 = DoviMapper.isProfile5(par)
+    }
+
+    // MARK: hardware
+
+    /// Harnesses: true or false decodes everything it can, or nothing, in hardware; nil (the app) goes by `suits`.
+    static var forceHardware: Bool?
+    private static let noHardware = ProcessInfo.processInfo.environment["FFWD_NO_HWDECODE"] != nil
+    private static let device: UnsafeMutablePointer<AVBufferRef>? = {
+        var b: UnsafeMutablePointer<AVBufferRef>?
+        return av_hwdevice_ctx_create(&b, AV_HWDEVICE_TYPE_VIDEOTOOLBOX, nil, nil, 0) >= 0 ? b : nil
+    }()
+
+    /// Whether to start this stream in hardware: 4:2:0 at 8 or 10 bits (H.264: 8), from 720p up, on a Mac whose chip decodes the
+    /// format. Smaller pictures stay in software: a few percent of a core at most, and it conceals damage and holds no session in
+    /// the decoder service, while the old camcorder and broadcast files this path was made for are mostly that size. Interlaced
+    /// video too: the hardware weaves the fields and the blend that hides the combing works on the decoded planes.
+    private static func suits(_ par: UnsafeMutablePointer<AVCodecParameters>) -> Bool {
+        if forceHardware == false || noHardware || device == nil { return false }
+        let p = par.pointee, type: CMVideoCodecType
+        switch p.codec_id {
+        case AV_CODEC_ID_H264: type = kCMVideoCodecType_H264
+        case AV_CODEC_ID_HEVC: type = kCMVideoCodecType_HEVC
+        case AV_CODEC_ID_VP9: type = kCMVideoCodecType_VP9; VTRegisterSupplementalVideoDecoderIfAvailable(type)
+        case AV_CODEC_ID_AV1: type = kCMVideoCodecType_AV1
+        default: return false
+        }
+        guard forceHardware == true || p.width >= 1280 || p.height >= 720, p.field_order == AV_FIELD_PROGRESSIVE || p.field_order == AV_FIELD_UNKNOWN,
+              p.format == AV_PIX_FMT_NONE.rawValue || takes(p.codec_id, AVPixelFormat(rawValue: p.format)) else { return false }
+        return VTIsHardwareDecodeSupported(type)
+    }
+    private static func takes(_ id: AVCodecID, _ f: AVPixelFormat) -> Bool {
+        f == AV_PIX_FMT_YUV420P || f == AV_PIX_FMT_YUVJ420P || f == AV_PIX_FMT_YUV420P10LE && id != AV_CODEC_ID_H264
+    }
+
+    private static func decoder(_ d: FFDemux, hardware: Bool, threads: Bool) -> FFDecoder? {
+        let par = d.parameters, id = par.pointee.codec_id
+        // AV1: dav1d is the decoder for software and has no hardware hook; FFmpeg's own "av1" is nothing but the hook
+        guard let codec = hardware && id == AV_CODEC_ID_AV1 ? avcodec_find_decoder_by_name("av1") : avcodec_find_decoder(id) else { return nil }
+        return FFDecoder(codec, timeBase: d.timeBase, hardware: hardware) { c in
+            avcodec_parameters_to_context(c, par)
+            // frame threading only makes the hardware wait for itself and holds more pictures
+            c.pointee.thread_count = threads && !hardware ? 0 : 1
+            c.pointee.thread_type = threads && !hardware ? FF_THREAD_FRAME | FF_THREAD_SLICE : FF_THREAD_SLICE
+            guard hardware else { return }
+            c.pointee.hw_device_ctx = av_buffer_ref(device)
+            // asked at the first picture and at each change of format; asked again without VideoToolbox when that could not start.
+            // A software answer ends in `next`, which makes a threaded decoder (this one has a single thread)
+            c.pointee.get_format = { c, list in
+                guard let c, let list else { return AV_PIX_FMT_NONE }
+                var n = 0, soft = AV_PIX_FMT_NONE, hard = false
+                while list[n] != AV_PIX_FMT_NONE {
+                    if list[n] == AV_PIX_FMT_VIDEOTOOLBOX { hard = true }
+                    else if let d = av_pix_fmt_desc_get(list[n]), d.pointee.flags & UInt64(AV_PIX_FMT_FLAG_HWACCEL) == 0 { soft = list[n] }
+                    n += 1
+                }
+                return hard && FFVideo.takes(c.pointee.codec_id, c.pointee.sw_pix_fmt) ? AV_PIX_FMT_VIDEOTOOLBOX : soft
+            }
+        }
+    }
+
+    /// Another decoder in place of one the hardware stopped serving, on from the picture after the last one given out. The
+    /// hardware gets another go when it had been working for a while (a session lost to sleep), else software takes the file over.
+    private func replaceDecoder(retry: Bool) -> Bool {
+        let again = retry && run >= 120
+        gap = 0
+        guard let d = (again ? Self.decoder(demux, hardware: true, threads: threads) : nil) ?? Self.decoder(demux, hardware: false, threads: threads) else { return false }
+        Trace.log(String(format: "hardware decoding stopped at %.2f after %d pictures: %@", max(lastPts, resumeAfter), run, d.hardware ? "again" : "software"))
+        dec = d; run = 0; unshowable = 0
+        onHardware.value = d.hardware
+        resumeAfter = max(resumeAfter, lastPts)
+        lastPts = -.infinity
+        demux.reset(at: resumeAfter.isFinite ? resumeAfter : target)
+        return true
+    }
+    /// The pictures are late (`first`: since now). Once they have been for 60 of them: software from here if the hardware is why. FFmpeg
+    /// waits for it on every picture, so 4K H.264 comes out at 100 to 220 a second, too few for 60 fps at triple speed, where software on
+    /// every core makes 170 to 450. Only the decoder's own time counts (a slow network must not send a film to software), and only while
+    /// late: before that, making the session and idling between pictures at a low clock make it look far slower than it is.
+    func behind(_ rate: Float, first: Bool) {
+        if first { load = (0, 0); return }
+        guard dec.hardware, load.n >= 60, gap > 0 else { return }
+        let each = load.spent / Double(load.n)
+        load = (0, 0)
+        Trace.log(String(format: "late at %.2fx, the hardware takes %.1f ms a picture", rate, each * 1000))
+        guard each * Double(rate) > gap * 0.75 else { return }
+        Trace.log(String(format: "hardware takes %.1f ms a picture, too slow at %.2fx", each * 1000, rate))
+        _ = replaceDecoder(retry: false)
+    }
+
+    /// Dragging, up to 1080p, is software's: with every core it runs through a stretch of pictures several times faster than FFmpeg gets
+    /// them out of the hardware one by one (1080p H.264: about 70 drag pictures a second against 20 to 35). In 4K the hardware wins (45
+    /// against 15). The hardware's decoder is kept for the end of the drag. Seek after either call.
+    func drag(_ on: Bool) {
+        if on {
+            guard dec.hardware, parked == nil, width <= 1920, height <= 1200, let d = Self.decoder(demux, hardware: false, threads: threads) else { return }
+            parked = dec; dec = d
+        } else {
+            guard let p = parked else { return }
+            parked = nil; p.flush(); dec = p
+        }
+        onHardware.value = dec.hardware
+    }
+
+    /// A picture the hardware path isn't for: decoded in software after all, interlaced, or cropped to another size than FFmpeg's.
+    private var misfit: Bool {
+        guard dec.hardware else { return false }
+        let f = frame.pointee
+        guard f.format == AV_PIX_FMT_VIDEOTOOLBOX.rawValue, f.flags & AV_FRAME_FLAG_INTERLACED == 0, let p = f.data.3 else { return true }
+        let px = Unmanaged<CVPixelBuffer>.fromOpaque(p).takeUnretainedValue()
+        return CVPixelBufferGetWidth(px) != Int(f.width) || CVPixelBufferGetHeight(px) != Int(f.height)
     }
 
     deinit {
@@ -671,7 +836,7 @@ final class FFVideo {
     /// Whether this file's pictures can be shown: any software pixel format (others go through swscale).
     var supported: Bool {
         let f = AVPixelFormat(rawValue: ctx.pointee.pix_fmt.rawValue)
-        guard f != AV_PIX_FMT_NONE else { return true }       // known once the first frame is out
+        guard f != AV_PIX_FMT_NONE, !dec.hardware else { return true }       // known once the first frame is out
         guard let d = av_pix_fmt_desc_get(f) else { return false }
         return d.pointee.flags & UInt64(AV_PIX_FMT_FLAG_HWACCEL) == 0
     }
@@ -680,31 +845,83 @@ final class FFVideo {
     /// `.excessBuffers`: all spare ones now (a plain flush drops only those idle past the pool's age limit).
     func trimPool() { if let pool { CVPixelBufferPoolFlush(pool, .excessBuffers) } }
 
-    func seek(to seconds: Double) {
+    /// `abort`: seek again before asking for pictures.
+    func seek(to seconds: Double, abort: () -> Bool = { false }) {
         dec.flush()
-        demux.reset(at: seconds)
+        demux.reset(at: seconds, abort: abort)
         lastPts = -Double.infinity
         unshowable = 0
+        target = seconds; resumeAfter = -.infinity
     }
 
     /// The next picture in display order, or nil at the end (or when `abort` says a newer request came in).
     /// Frames `skip` turns down are decoded for their references but never converted.
     func next(skip: (Double, Double) -> Bool = { _, _ in false }, abort: () -> Bool = { false }) -> (CVPixelBuffer, pts: Double, dur: Double)? {
-        while dec.receive({ demux.next($0) && { note($0); return true }($0) }, abort: abort) {
-            defer { av_frame_unref(frame) }
+        while true {
+            let t0 = CACurrentMediaTime(); var reading = 0.0
+            let got = dec.receive({
+                let r0 = CACurrentMediaTime(); defer { reading += CACurrentMediaTime() - r0 }
+                guard demux.next($0) else { return false }
+                note($0); return true
+            }, abort: abort)
+            if got, dec.hardware { load.spent += CACurrentMediaTime() - t0 - reading; load.n += 1 }
+            guard got else {
+                if dec.failed, !abort(), replaceDecoder(retry: true) { continue }
+                return nil
+            }
+            if misfit {
+                av_frame_unref(frame)
+                if replaceDecoder(retry: false) { continue }
+                return nil
+            }
+            let held = dec                                  // (the frame is this decoder's, whatever happens below)
+            defer { av_frame_unref(held.frame) }
             let f = frame.pointee
             let dur = f.duration > 0 ? Double(f.duration) * av_q2d(demux.timeBase) : frameDuration
             // damaged or oddly muxed files: a picture without a time follows the one before it
             guard let pts = ffSeconds(f.best_effort_timestamp, demux.timeBase) ?? (lastPts.isFinite ? lastPts + frameDuration : nil)
             else { continue }
+            if dec.hardware, pts > lastPts, pts - lastPts < 1 { gap += (pts - lastPts - gap) * (gap == 0 ? 1 : 0.1) }
             lastPts = pts
+            if pts <= resumeAfter + 0.0005 { continue }
+            run += 1
             if skip(pts, dur) { continue }
             // a picture that can't be converted is skipped; a stream of them means nothing here shows it
             guard let px = pixelBuffer() else { unshowable += 1; if unshowable > 120 { return nil }; continue }
             unshowable = 0
             return (px, pts, dur)
         }
-        return nil
+    }
+
+    /// Planar formats the deep path below takes; for a TV also ProRes's (12 bits lose the last two, transparency is dropped).
+    private static func tenBit(_ f: AVPixelFormat, _ tv: Bool) -> Bool { f == AV_PIX_FMT_YUV420P10LE || tv && deepTV.contains(f) }
+    private static let deepTV = [AV_PIX_FMT_YUV422P10LE, AV_PIX_FMT_YUV444P10LE, AV_PIX_FMT_YUV420P12LE, AV_PIX_FMT_YUV422P12LE, AV_PIX_FMT_YUV444P12LE,
+                                 AV_PIX_FMT_YUVA422P10LE, AV_PIX_FMT_YUVA444P10LE, AV_PIX_FMT_YUVA422P12LE, AV_PIX_FMT_YUVA444P12LE]
+
+    /// A chroma plane at 4:2:0 size, `cw` by `ch`: each sample the rounded mean of the 1, 2 or 4 it covers (`wide`, `tall`: how many
+    /// across and down), the last column and row standing in for ones past the edge.
+    private static func average<T: FixedWidthInteger & UnsignedInteger>(_ p: UnsafePointer<T>, _ stride: Int, _ pw: Int, _ ph: Int, wide: Bool, tall: Bool,
+                                                                        into t: UnsafeMutablePointer<T>, _ cw: Int, _ ch: Int) {
+        for r in 0..<ch {
+            let a = p + min(ph - 1, tall ? 2 * r : r) * stride, b = p + min(ph - 1, tall ? 2 * r + 1 : r) * stride, o = t + r * cw
+            if wide {
+                let whole = min(cw, pw / 2), n: UInt32 = tall ? 2 : 1, half = n, shift: UInt32 = tall ? 2 : 1
+                if tall { for c in 0..<whole { o[c] = T(truncatingIfNeeded: (UInt32(a[2 * c]) &+ UInt32(a[2 * c + 1]) &+ UInt32(b[2 * c]) &+ UInt32(b[2 * c + 1]) &+ 2) &>> 2) } }
+                else { for c in 0..<whole { o[c] = T(truncatingIfNeeded: (UInt32(a[2 * c]) &+ UInt32(a[2 * c + 1]) &+ 1) &>> 1) } }
+                for c in whole..<max(whole, cw) {
+                    let x = min(pw - 1, 2 * c), y = min(pw - 1, 2 * c + 1)
+                    o[c] = T(truncatingIfNeeded: (UInt32(a[x]) + UInt32(a[y]) + (tall ? UInt32(b[x]) + UInt32(b[y]) : 0) + half) >> shift)
+                }
+            } else { for c in 0..<cw { o[c] = T(truncatingIfNeeded: (UInt32(a[c]) &+ UInt32(b[c]) &+ 1) &>> 1) } }
+        }
+    }
+
+    /// [1 2 1] down the columns, as vImage does it for 8 bits.
+    private static func blend(_ p: UnsafePointer<UInt16>, _ stride: Int, _ w: Int, _ h: Int, into t: UnsafeMutablePointer<UInt16>) {
+        for r in 0..<h {
+            let a = p + max(0, r - 1) * stride, b = p + r * stride, c = p + min(h - 1, r + 1) * stride, o = t + r * w
+            for i in 0..<w { o[i] = UInt16(truncatingIfNeeded: (UInt32(a[i]) &+ 2 &* UInt32(b[i]) &+ UInt32(c[i]) &+ 2) &>> 2) }
+        }
     }
 
     /// The frame as one of the layouts below: unusual pixel formats are converted to planar 4:2:0 first,
@@ -712,7 +929,7 @@ final class FFVideo {
     private func normalized() -> AVFrame? {
         let f = frame.pointee
         let fmt = AVPixelFormat(rawValue: f.format)
-        if fmt == AV_PIX_FMT_YUV420P10LE || Self.eightBit.contains(fmt) { return f }
+        if Self.tenBit(fmt, forTV) || Self.eightBit.contains(fmt) { return f }
         guard f.width > 0, f.height > 0, let desc = av_pix_fmt_desc_get(fmt) else { return nil }
         let deep = Int(desc.pointee.comp.0.depth) > 8
         let to = deep ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P
@@ -741,10 +958,11 @@ final class FFVideo {
     }
 
     private func pixelBuffer() -> CVPixelBuffer? {
+        if frame.pointee.format == AV_PIX_FMT_VIDEOTOOLBOX.rawValue { return hardwareBuffer() }
         guard let f = normalized() else { return nil }
         let w = Int(f.width), h = Int(f.height)
         let fmt = AVPixelFormat(rawValue: f.format)
-        let ten = fmt == AV_PIX_FMT_YUV420P10LE
+        let ten = Self.tenBit(fmt, forTV)
         guard ten || Self.eightBit.contains(fmt), w > 0, h > 0, let desc = av_pix_fmt_desc_get(fmt) else { return nil }
         let full = [AV_PIX_FMT_YUVJ420P, AV_PIX_FMT_YUVJ422P, AV_PIX_FMT_YUVJ444P].contains(fmt) || f.color_range == AVCOL_RANGE_JPEG
         let type = ten ? (full ? kCVPixelFormatType_420YpCbCr10BiPlanarFullRange : kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange)
@@ -787,16 +1005,7 @@ final class FFVideo {
                 if sx == 1 && sy == 1 { b = plane(p, stride, cw, ch) }
                 else {
                     let t = UnsafeMutablePointer<UInt8>.allocate(capacity: cw * ch); temps.append(t)
-                    let fw = sx == 1 ? 1 : 2, fh = sy == 1 ? 1 : 2
-                    let pw = (w + (1 << sx) - 1) >> sx, ph = (h + (1 << sy) - 1) >> sy
-                    for r in 0..<ch { for c in 0..<cw {
-                        var sum = 0, n = 0
-                        for dy in 0..<fh { for dx in 0..<fw {
-                            let rr = min(ph - 1, r * fh + dy), cc = min(pw - 1, c * fw + dx)
-                            sum += Int(p[rr * stride + cc]); n += 1
-                        } }
-                        t[r * cw + c] = UInt8((sum + n / 2) / n)
-                    } }
+                    Self.average(p, stride, (w + (1 << sx) - 1) >> sx, (h + (1 << sy) - 1) >> sy, wide: sx == 0, tall: sy == 0, into: t, cw, ch)
                     b = plane(t, cw, cw, ch)
                 }
                 guard interlaced else { return b }
@@ -813,21 +1022,58 @@ final class FFVideo {
             } }
         } else {
             // 10-bit little-endian in the low bits → P010 (high bits)
+            let up = UInt16(max(0, min(6, 16 - Int(desc.pointee.comp.0.depth))))
+            let sx = Int(desc.pointee.log2_chroma_w), sy = Int(desc.pointee.log2_chroma_h), interlaced = forTV && f.flags & AV_FRAME_FLAG_INTERLACED != 0
+            var temps: [UnsafeMutablePointer<UInt16>] = []
+            defer { temps.forEach { $0.deallocate() } }
+            /// The plane as it is, or averaged down and blended, and its bytes a row.
+            func plane(_ p: UnsafeMutablePointer<UInt8>, _ stride: Int, _ pw: Int, _ ph: Int, chroma: Bool) -> (UnsafeMutablePointer<UInt8>, Int) {
+                var at = UnsafeMutableRawPointer(p).assumingMemoryBound(to: UInt16.self), row = stride / 2
+                func room() -> UnsafeMutablePointer<UInt16> { let t = UnsafeMutablePointer<UInt16>.allocate(capacity: pw * ph); temps.append(t); return t }
+                if chroma, sx == 0 || sy == 0 {
+                    let t = room()
+                    Self.average(at, row, (w + (1 << sx) - 1) >> sx, (h + (1 << sy) - 1) >> sy, wide: sx == 0, tall: sy == 0, into: t, pw, ph)
+                    at = t; row = pw
+                }
+                if interlaced { let t = room(); Self.blend(at, row, pw, ph, into: t); at = t; row = pw }
+                return (UnsafeMutableRawPointer(at).assumingMemoryBound(to: UInt8.self), row * 2)
+            }
+            let (y0, l0) = plane(src.0, ls.0, w, h, chroma: false), (u0, l1) = plane(src.1, ls.1, cw, ch, chroma: true), (v0, l2) = plane(src.2, ls.2, cw, ch, chroma: true)
             for r in 0..<h {
-                let s = UnsafeRawPointer(src.0 + r * ls.0).assumingMemoryBound(to: UInt16.self)
+                let s = UnsafeRawPointer(y0 + r * l0).assumingMemoryBound(to: UInt16.self)
                 let d = (y + r * yStride).assumingMemoryBound(to: UInt16.self)
-                for i in 0..<w { d[i] = s[i] << 6 }
+                for i in 0..<w { d[i] = (s[i] &<< up) & 0xFFC0 }
             }
             for r in 0..<ch {
-                let su = UnsafeRawPointer(src.1 + r * ls.1).assumingMemoryBound(to: UInt16.self)
-                let sv = UnsafeRawPointer(src.2 + r * ls.2).assumingMemoryBound(to: UInt16.self)
+                let su = UnsafeRawPointer(u0 + r * l1).assumingMemoryBound(to: UInt16.self)
+                let sv = UnsafeRawPointer(v0 + r * l2).assumingMemoryBound(to: UInt16.self)
                 let d = (uv + r * uvStride).assumingMemoryBound(to: UInt16.self)
-                for i in 0..<cw { d[2 * i] = su[i] << 6; d[2 * i + 1] = sv[i] << 6 }
+                for i in 0..<cw { d[2 * i] = (su[i] &<< up) & 0xFFC0; d[2 * i + 1] = (sv[i] &<< up) & 0xFFC0 }
             }
         }
+        return finish(px, f, ten: ten)
+    }
+
+    /// VideoToolbox's own buffer, not copied (the caller's reference keeps it after the frame is let go), tagged like the software path's.
+    private func hardwareBuffer() -> CVPixelBuffer? {
+        let f = frame.pointee
+        guard let p = f.data.3 else { return nil }
+        let px = Unmanaged<CVPixelBuffer>.fromOpaque(p).takeUnretainedValue()
+        let type = CVPixelBufferGetPixelFormatType(px)
+        let ten = type == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange || type == kCVPixelFormatType_420YpCbCr10BiPlanarFullRange
+        // what would win over the tags below (a colour space beats them) or shape the picture a second time
+        for k in [kCVImageBufferCGColorSpaceKey, kCVImageBufferICCProfileKey, kCVImageBufferGammaLevelKey, kCVImageBufferPixelAspectRatioKey, kCVImageBufferCleanApertureKey] {
+            CVBufferRemoveAttachment(px, k)
+        }
+        return finish(px, f, ten: ten)
+    }
+
+    /// Colour, HDR and shape tags, and Dolby Vision's mapping: the same for both decoders.
+    private func finish(_ px: CVPixelBuffer, _ f: AVFrame, ten: Bool) -> CVPixelBuffer {
         // colour: the stream's own tags (ISO/IEC 23091-4 code points), else BT.601 for SD and BT.709 above
-        let sd = h < 720
-        let matrix = f.colorspace != AVCOL_SPC_UNSPECIFIED ? Int32(f.colorspace.rawValue) : (sd ? 6 : 1)
+        let sd = f.height < 720
+        // (5 is BT.601 under another number, which CoreVideo has no name for: VP8 and MJPEG)
+        let matrix = f.colorspace != AVCOL_SPC_UNSPECIFIED ? forTV && f.colorspace == AVCOL_SPC_BT470BG ? 6 : Int32(f.colorspace.rawValue) : (sd ? 6 : 1)
         let prim = f.color_primaries != AVCOL_PRI_UNSPECIFIED ? Int32(f.color_primaries.rawValue) : (sd ? 6 : 1)
         let trc = f.color_trc != AVCOL_TRC_UNSPECIFIED ? Int32(f.color_trc.rawValue) : 1
         for (key, value) in [(kCVImageBufferYCbCrMatrixKey, CVYCbCrMatrixGetStringForIntegerCodePoint(matrix)),
@@ -835,8 +1081,17 @@ final class FFVideo {
                              (kCVImageBufferTransferFunctionKey, CVTransferFunctionGetStringForIntegerCodePoint(trc))] {
             if let v = value?.takeUnretainedValue() { CVBufferSetAttachment(px, key, v, .shouldPropagate) }
         }
-        DisplayTone.apply(px)
-        if displaySize.width != CGFloat(width) {
+        if !forTV { DisplayTone.apply(px) }
+        if trc == 16 || trc == 18 { Self.light(px, frame) }
+        // for a TV: a broadcast's pictures can change shape on the way, and each says its own
+        let own = f.sample_aspect_ratio
+        if forTV, own.num > 0, own.den > 0 { if let s = said, s.num != own.num || s.den != own.den { reshaped = true } else if said == nil { said = own } }
+        if reshaped {
+            let s = own.num > 0 && own.den > 0 ? own : said ?? own, first = said.map { $0.num == s.num && $0.den == s.den } == true
+            CVBufferSetAttachment(px, kCVImageBufferPixelAspectRatioKey,
+                                  [kCVImageBufferPixelAspectRatioHorizontalSpacingKey: first ? Int(displaySize.width) : Int(s.num),
+                                   kCVImageBufferPixelAspectRatioVerticalSpacingKey: first ? width : Int(s.den)] as CFDictionary, .shouldPropagate)
+        } else if displaySize.width != CGFloat(width) {
             CVBufferSetAttachment(px, kCVImageBufferPixelAspectRatioKey,
                                   [kCVImageBufferPixelAspectRatioHorizontalSpacingKey: Int(displaySize.width),
                                    kCVImageBufferPixelAspectRatioVerticalSpacingKey: width] as CFDictionary, .shouldPropagate)
@@ -847,6 +1102,28 @@ final class FFVideo {
             if let m = dovi?.map(px, p) { return m }
         }
         return px
+    }
+
+    /// The master's range and brightest picture (ST 2086, CTA-861.3), as the native path's pictures carry them: macOS and Vivid
+    /// fit HDR to the screen by them. Big-endian; chromaticities in 0.00002, luminance in 0.0001 cd/m².
+    private static func light(_ px: CVPixelBuffer, _ frame: UnsafePointer<AVFrame>) {
+        func be(_ q: AVRational, _ unit: Double, _ bytes: Int) -> [UInt8] {
+            let v = q.den == 0 ? 0 : (Double(q.num) / Double(q.den) / unit).rounded(), u = UInt32(max(0, min(bytes == 2 ? 65535 : 4_294_967_295, v)))
+            return (0..<bytes).reversed().map { UInt8(u >> (8 * UInt32($0)) & 0xff) }
+        }
+        if let sd = av_frame_get_side_data(frame, AV_FRAME_DATA_MASTERING_DISPLAY_METADATA), sd.pointee.size >= MemoryLayout<AVMasteringDisplayMetadata>.size {
+            let m = UnsafeRawPointer(sd.pointee.data).assumingMemoryBound(to: AVMasteringDisplayMetadata.self).pointee
+            if m.has_primaries != 0, m.has_luminance != 0 {
+                let c = m.display_primaries, xy = [c.1.0, c.1.1, c.2.0, c.2.1, c.0.0, c.0.1, m.white_point.0, m.white_point.1]     // green, blue, red, white
+                let d = xy.flatMap { be($0, 0.00002, 2) } + be(m.max_luminance, 0.0001, 4) + be(m.min_luminance, 0.0001, 4)
+                CVBufferSetAttachment(px, kCVImageBufferMasteringDisplayColorVolumeKey, Data(d) as CFData, .shouldPropagate)
+            }
+        }
+        if let sd = av_frame_get_side_data(frame, AV_FRAME_DATA_CONTENT_LIGHT_LEVEL), sd.pointee.size >= MemoryLayout<AVContentLightMetadata>.size {
+            let l = UnsafeRawPointer(sd.pointee.data).assumingMemoryBound(to: AVContentLightMetadata.self).pointee
+            let d = [l.MaxCLL, l.MaxFALL].flatMap { v -> [UInt8] in let u = min(v, 65535); return [UInt8(u >> 8), UInt8(u & 0xff)] }
+            CVBufferSetAttachment(px, kCVImageBufferContentLightLevelInfoKey, Data(d) as CFData, .shouldPropagate)
+        }
     }
 }
 
@@ -882,7 +1159,7 @@ extension FFVideo {
     /// pointer is up: going back to the keyframe would flash a step backwards), or when it would not decode alone.
     /// Leaves the decoder flushed: `seek` before decoding on. nil when no keyframe was found.
     fileprivate func keyframe(near seconds: Double, shown: Double?, closer: Double? = nil, at known: (t: Double, pos: Int64)? = nil, hardware: FFKeyVT? = nil) -> (px: CVPixelBuffer?, pts: Double)? {
-        dec.flush(); lastPts = -.infinity; unshowable = 0
+        dec.flush(); lastPts = -.infinity; unshowable = 0; resumeAfter = -.infinity; target = seconds
         let pkt = dec.pkt
         if let known {                                   // from the index: nothing to decode if it is up already, else straight to it
             if let shown, abs(known.t - shown) < 0.0005 { return (nil, known.t) }
@@ -915,15 +1192,19 @@ extension FFVideo {
         }
         avcodec_send_packet(ctx, pkt); av_packet_unref(pkt)
         avcodec_send_packet(ctx, nil)
-        var px: CVPixelBuffer?
+        var px: CVPixelBuffer?, odd = false
         for _ in 0..<16 {
             let r = avcodec_receive_frame(ctx, frame)
             if r == ff_eof() || r == ff_eagain() { break }
             guard r >= 0 else { continue }               // damaged: threaded decoding reports it here
+            if misfit { odd = true }
             if px == nil { px = pixelBuffer() }
             av_frame_unref(frame)
         }
         dec.flush()
+        // the hardware's own decoder is in use and fails on keyframes: software from here (the caller seeks before decoding on)
+        lone = px == nil ? lone + 1 : 0
+        if dec.hardware, odd || lone >= 3, let d = Self.decoder(demux, hardware: false, threads: threads) { dec = d; run = 0; lone = 0; onHardware.value = false }
         return (px, k)
     }
 }
@@ -1091,23 +1372,26 @@ final class FFKeyVT {
 
 // MARK: - Playback
 
-/// Software-decoded video into a sample-buffer display layer, with audio from FFAudio (or the Matroska
+/// FFmpeg's pictures (FFVideo) into a sample-buffer display layer, with audio from FFAudio (or the Matroska
 /// path), both on one render synchronizer, like NativePlayback. Times are stream seconds throughout.
 final class FFPlayback: Playback {
     private let video: FFVideo
     private let display = AVSampleBufferDisplayLayer()
     private var sound: SyncedAudio?
+    private var soundFeed: FFDemux?
+    private func stopReads(_ f: (UnsafeMutablePointer<AVFormatContext>) -> Void) { f(video.demux.ctx); if let d = soundFeed { f(d.ctx) } }
     private let sync = AVSampleBufferRenderSynchronizer()
     private let q = DispatchQueue(label: "ffwd.ff.video", qos: .userInitiated)
     private let wanted = Latest()                  // newest seek; a decode for an older one stops
     // on q
     private var hideBefore = -Double.infinity      // pictures that end before this are decoded, not shown
     private var queued: [Double] = []              // pts of pictures the layer holds that aren't on screen yet
-    private var shown: [(at: Double, pts: Double)] = []   // handed to the layer, newest last (to know what's on screen)
+    private let shown = Locked<[(at: Double, pts: Double)]>([])   // handed to the layer, newest last (to know what's on screen; main reads it)
     private var ended = false
     private var lastEnd = -Double.infinity         // end of the latest picture ever decoded
     private let dataEnd = Locked(Double.infinity)  // where the pictures really stop (truncated files), once known
     private var pumpPending = false
+    private var late = 0                           // above 0: a round of `pump` found every picture behind the clock, not over four rounds ago
     private var flushedGen = -1
     private var targetQueuedGen = -1
     private var endTimer: Timer?
@@ -1126,7 +1410,9 @@ final class FFPlayback: Playback {
     static var probe: ((Double) -> Void)?
     var layer: CALayer { display }
     var isSuspended: Bool { false }
-    func suspend() {}                              // SD software decode holds a few small frames only
+    func suspend() {}                              // a few pictures only, and reopening over a network is slow
+    /// The pictures come from the hardware decoder (it can change while playing).
+    var decodesInHardware: Bool { video.onHardware.value }
 
     /// Opens and probes the file (tens of ms, so off the main thread); for Matroska the caller can pass the
     /// audio it already has.
@@ -1150,6 +1436,7 @@ final class FFPlayback: Playback {
         frameRate = fr.num > 0 && fr.den > 0 ? min(1000, av_q2d(fr)) : 0
         display.videoGravity = .resizeAspect; display.allowHDR()
         sync.addRenderer(display.sampleBufferRenderer)
+        soundFeed = (source as? FFAudio)?.feed as? FFDemux
         sound = source.flatMap { SyncedAudio(source: $0, sync: sync) }
         sync.delaysRateChangeUntilHasSufficientMediaData = false
         go(to: 0)
@@ -1204,19 +1491,25 @@ final class FFPlayback: Playback {
         }
     }
 
-    /// One frame forward or back from the picture on screen.
+    private var stepping: (g: Int, pts: Double)?     // main: a step on its way (its seek's number and where it goes)
+    /// One frame forward or back from the picture on screen, or from where a step still on its way is going. Never waits for
+    /// the decode queue: over a network a read there can take seconds.
     func step(_ n: Int) {
         let now = sync.currentTime().seconds
-        let onScreen = q.sync { shown.last { $0.at <= now + 0.001 }?.pts } ?? now
-        seek(to: onScreen - start + Double(n) * frameDuration + frameDuration * 0.5) { _ in }
+        let from = stepping.flatMap { $0.g == wanted.value ? $0.pts : nil } ?? shown.value.last { $0.at <= now + 0.001 }?.pts ?? now
+        let to = min(max(start, from + Double(n) * frameDuration), start + max(0, duration))
+        seek(to: to - start + frameDuration * 0.5) { [weak self] ok in if ok { self?.stepping = nil } }
+        stepping = (wanted.value, to)
     }
 
+    /// Returns at once, whatever a read is stuck on: the queues finish (and let go of the file) on their own.
     func teardown() {
-        pause()
         wanted.bump()
+        stopReads(FFOpen.abort)
+        pause()
         q.async { [self] in hardware = nil; index?.cancel(); if let t = shrink { VTPixelTransferSessionInvalidate(t); shrink = nil } }
         display.sampleBufferRenderer.stopRequestingMediaData()
-        sound?.stop()
+        sound?.stopSoon()
     }
 
     // MARK: dragging
@@ -1251,10 +1544,10 @@ final class FFPlayback: Playback {
     func scrub(to seconds: Double) {
         let t = start + min(max(0, seconds), max(0, duration - 0.001))
         let g: Int
-        if let s = scrubGen { g = s } else { g = wanted.bump(); scrubGen = g }       // stops a pump or seek under way
+        if let s = scrubGen { g = s } else { g = wanted.bump(); scrubGen = g; FFOpen.interrupt(video.demux.ctx) }       // stops a pump or seek under way
         sync.setRate(0, time: CMTime(seconds: t, preferredTimescale: 90000))       // the clock (and the time shown) follows the pointer
         aim.value = (t, (aim.value?.n ?? 0) + 1)
-        q.async { [self] in if !scrubRunning { scrubLoop(g) } }
+        q.async { [self] in FFOpen.resume(video.demux.ctx); if !scrubRunning { scrubLoop(g) } }
     }
 
     /// Worth decoding on from the chase to `a` rather than jumping: ahead, and short of where the chase set out for
@@ -1277,6 +1570,7 @@ final class FFPlayback: Playback {
     private func scrubLoop(_ g: Int) {
         scrubRunning = true
         release?.cancel()
+        video.drag(true)
         defer {
             scrubRunning = false
             // the hardware session goes soon after the drag (as ScrubEngine's do): its memory is the drag's, not playing's
@@ -1292,9 +1586,9 @@ final class FFPlayback: Playback {
             if let c = chase, reachable(c, a) { chaseOn(g); continue }
             let t0 = CACurrentMediaTime()
             chase = nil
-            if hardware == nil, slowJumps >= 2, !noHardware { hardware = FFKeyVT(video.demux.parameters); noHardware = hardware == nil }
+            if hardware == nil, slowJumps >= 2, !noHardware, !video.onHardware.value { hardware = FFKeyVT(video.demux.parameters); noHardware = hardware == nil }
             if let h = hardware, h.failures >= 3 { hardware = nil; noHardware = true }       // not for this stream: software from now on
-            let soft = hardware == nil
+            let soft = hardware == nil && !video.onHardware.value        // (a slow jump there is the network's, or the disk's)
             guard let (px, k) = video.keyframe(near: a, shown: shownKey, closer: shownAt <= a ? shownAt : nil, at: index?.key(atOrBefore: a), hardware: hardware) else { scrubDone = n; continue }
             let took = CACurrentMediaTime() - t0
             Trace.log(String(format: "scrub jump %.2f → key %.2f %@ %.1f ms%@", a - start, k - start, px == nil ? "same" : "shown", took * 1000, soft ? "" : " hw"))
@@ -1366,7 +1660,7 @@ final class FFPlayback: Playback {
         display.sampleBufferRenderer.enqueue(sb)
         Self.probe?(pts)
         shownAt = pts
-        queued = []; shown = [(pts, pts)]
+        queued = []; shown.value = [(pts, pts)]
         let size = (w: CVPixelBufferGetWidth(px), h: CVPixelBufferGetHeight(px))
         let bw = min(384, Int(displaySize.width)) & ~1, bh = max(2, bw * Int(displaySize.height) / max(1, Int(displaySize.width))) & ~1
         guard size.w > 0, bw > 0 else { return }
@@ -1383,19 +1677,22 @@ final class FFPlayback: Playback {
     private func go(to seconds: Double, completion: ((Bool) -> Void)? = nil) {
         scrubGen = nil
         let g = wanted.bump()
+        stopReads(FFOpen.interrupt)                     // after the bump: a read for the old place gives up now
         let target = start + min(max(0, seconds), max(0, duration - 0.001))
         q.async { [self] in
+            FFOpen.resume(video.demux.ctx)              // before the look at `wanted`: a newer seek's interrupt is then never undone
             guard g == wanted.value else { DispatchQueue.main.async { completion?(false) }; return }
             display.sampleBufferRenderer.stopRequestingMediaData()
             flushedGen = -1
             // keep the last picture up until the new one is decoded: removing it showed black through a whole drag
             display.sampleBufferRenderer.flush(removingDisplayedImage: false) { [weak self] in self?.q.async { self?.flushedGen = g } }
             sync.setRate(0, time: CMTime(seconds: target, preferredTimescale: 90000))
-            queued = []; shown = []
+            queued = []; shown.value = []
             chase = nil; shownKey = nil; shownAt = -.infinity; stretchKey = nil
             ended = false
             pumpPending = false
             hideBefore = target
+            video.drag(false)
             video.seek(to: target)
             // audio waits (paused) at the exact target until play resumes
             sound?.pause()
@@ -1412,7 +1709,10 @@ final class FFPlayback: Playback {
         guard g == wanted.value else { return }
         let now = sync.currentTime().seconds
         queued.removeAll { $0 <= now }
-        if shown.count > 64 { shown.removeFirst(shown.count - 64) }
+        shown.mutate { if $0.count > 64 { $0.removeFirst($0.count - 64) } }
+        // every picture handed over is behind the clock
+        let behind = isPlaying && sync.rate > 0 && targetQueuedGen == g && queued.isEmpty && !ended
+        if behind { video.behind(rate, first: late == 0); late = 4 } else { late = max(0, late - 1) }
         while !ended && queued.count < lead {
             let hide = hideBefore
             var seen = -Double.infinity
@@ -1440,7 +1740,8 @@ final class FFPlayback: Playback {
         // (a quarter second later), and a pump that waited for it would never come back
         if (sync.rate > 0 || isPlaying) && !pumpPending && !ended {
             pumpPending = true
-            let wait = Double(max(1, lead / 2)) * frameDuration / Double(max(sync.rate, rate, 0.25))
+            // (behind: straight on, or the pause between rounds keeps it from ever catching up)
+            let wait = behind ? 0 : Double(max(1, lead / 2)) * frameDuration / Double(max(sync.rate, rate, 0.25))
             q.asyncAfter(deadline: .now() + wait) { [weak self] in self?.pump(g, timer: true) }
         }
     }
@@ -1468,7 +1769,7 @@ final class FFPlayback: Playback {
         display.sampleBufferRenderer.enqueue(sb)
         Self.probe?(pts)
         queued.append(t)
-        shown.append((t, pts))
+        shown.mutate { $0.append((t, pts)) }
         targetQueuedGen = g
     }
 
@@ -1557,6 +1858,7 @@ final class FFAudioPlayback: Playback {
     func seek(to seconds: Double, completion: @escaping (Bool) -> Void) {
         let wasPlaying = isPlaying
         sound.cancelClock()
+        if let d = source.feed as? FFDemux { FFOpen.interrupt(d.ctx) }
         let target = start + min(max(0, seconds), max(0, (duration > 0 ? duration : seconds) - 0.001))
         sync.setRate(0, time: CMTime(seconds: target, preferredTimescale: 1_000_000_000))
         sound.pause()
@@ -1566,8 +1868,9 @@ final class FFAudioPlayback: Playback {
     }
 
     func teardown() {
+        if let d = source.feed as? FFDemux { FFOpen.abort(d.ctx) }
         pause()
-        sound.stop()
+        sound.stopSoon()
     }
 }
 

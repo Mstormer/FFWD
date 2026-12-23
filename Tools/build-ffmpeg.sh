@@ -2,7 +2,8 @@
 # Builds the trimmed FFmpeg libraries FFWD bundles: the demuxers for what macOS can't open (AVI, VOB/MPEG-PS,
 # MPEG-TS, Ogg/Opus, FLV, RealMedia, WMV/ASF, Matroska…, plus MP4/MOV for damaged files AVFoundation refuses),
 # their video and audio decoders, swscale for unusual pixel formats and swresample (Opus needs it), and AV1 through dav1d (BSD 2-Clause; Tools/build-dav1d.sh
-# builds it first). LGPL 2.1: no --enable-gpl, no --enable-version3, no --enable-nonfree. Shared libraries, so users can swap in their own build.
+# builds it first). H.264, HEVC, VP9 and AV1 may decode in hardware through VideoToolbox (FFVideo decides; system frameworks only, nothing to
+# bundle): a 4K HEVC film over http took over half a core and more in software. LGPL 2.1: no --enable-gpl, no --enable-version3, no --enable-nonfree. Shared libraries, so users can swap in their own build.
 # Output: Vendor/ffmpeg/{include,lib}, built in Vendor/ffmpeg.new and renamed into place once it has worked (harnesses link
 # against Vendor/ffmpeg meanwhile). Source: the unmodified release tarball, kept in Vendor/src.
 set -e
@@ -27,6 +28,7 @@ cd ffmpeg-$VER
   --enable-shared --disable-static --disable-programs --disable-doc --disable-network --disable-autodetect \
   --disable-everything --disable-avdevice --disable-avfilter \
   --enable-swscale --enable-swresample --enable-zlib --enable-libdav1d \
+  --enable-videotoolbox --enable-hwaccel=h264_videotoolbox,hevc_videotoolbox,vp9_videotoolbox,av1_videotoolbox \
   --enable-decoder=h264,hevc,mpeg4,h263,h263i,h263p,flv,svq1,svq3,mpeg1video,mpeg2video,mjpeg,mjpegb,dvvideo,theora,vp3,vp5,vp6,vp6a,vp6f,vp7,vp8,vp9,wmv1,wmv2,wmv3,vc1,msmpeg4v1,msmpeg4v2,msmpeg4v3,rv10,rv20,rv30,rv40,cinepak,msvideo1,msrle,mszh,zlib,huffyuv,ffvhuff,ffv1,prores,dnxhd,indeo2,indeo3,indeo4,indeo5,qtrle,rawvideo,png,h261,smc,rpza,eightbps,tscc,tscc2,utvideo,v210,yuv4,asv1,asv2,fraps,lagarith,magicyuv,jpeg2000,vvc,apv,libdav1d \
   --enable-decoder=aac,aac_latm,ac3,eac3,mp1,mp2,mp3,mp1float,mp2float,mp3float,mp3adu,opus,vorbis,flac,alac,dca,truehd,mlp,wmav1,wmav2,wmapro,wmalossless,wmavoice,cook,ra_144,ra_288,atrac1,atrac3,atrac3p,atrac9,sipr,amrnb,amrwb,gsm,gsm_ms,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt,adpcm_swf,adpcm_yamaha,adpcm_g722,adpcm_g726,adpcm_g726le,adpcm_ima_dk3,adpcm_ima_dk4,adpcm_ima_oki,qdm2,qdmc,mace3,mace6,nellymoser,wavpack,ape,tta,speex,dvaudio,mpc7,mpc8,shorten,tak,dsd_lsbf,dsd_lsbf_planar,dsd_msbf,dsd_msbf_planar,g723_1,g729,ilbc \
   --enable-decoder=pgssub,dvdsub,dvbsub \

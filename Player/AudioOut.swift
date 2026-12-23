@@ -144,6 +144,9 @@ final class AudioOut {
     }
     /// Asked for the current video time when the output device changes (the engine restarts there).
     var resumeTime: (() -> Double)?
+    /// The sound to read now to be in step with the pictures when it is heard, after it ran dry.
+    var rejoinTime: (() -> Double)?
+    private let over = Locked(false)                // hush(): nothing starts again
 
     init?(source: AudioSource, queue: DispatchQueue) {
         guard let d = AudioDecoder(source) else { return nil }
@@ -276,13 +279,14 @@ final class AudioOut {
     }
     private func applyVolume() {
         let s = state.value
-        engine.mainMixerNode.outputVolume = s.muted ? 0 : min(1, s.volume)
+        engine.mainMixerNode.outputVolume = s.muted || over.value ? 0 : min(1, s.volume)
         Boost.apply(s.volume, to: limiter)
     }
 
     /// Drop everything and get ready to play from `seconds` (media time). Before the start of the sound (a negative time: the
     /// sound is delayed and the picture is near its beginning) that long a silence plays first, so the sound is late and not early.
     func reset(at seconds: Double) {
+        guard !over.value else { return }
         gen &+= 1
         paused = false
         node.stop()
@@ -311,6 +315,7 @@ final class AudioOut {
     }
 
     func play() {
+        guard !over.value else { return }
         idleGen &+= 1
         if paused { reset(at: resumeTime?() ?? start) }
         if !engine.isRunning { try? engine.start() }
@@ -336,7 +341,11 @@ final class AudioOut {
         }
     }
 
+    /// Silent from now on and nothing new is read (any thread, never waits); `stop` follows on the queue when it is free.
+    func hush() { over.value = true; applyVolume() }
+
     func stop() {
+        over.value = true
         gen &+= 1
         change { $0.playing = false }
         node.stop()
@@ -350,8 +359,15 @@ final class AudioOut {
     private func fill(_ g: Int) {
         guard g == gen else { return }
         let ahead = 0.5 * Double(max(1, rate))
-        while scheduled - played < ahead {
+        while !over.value, scheduled - played < ahead {
             guard let b = decoder.read(4096) else { break }
+            // the read waited (a slow network) until what was queued had played out: queued now it would come that much late for the
+            // rest of the film, with the node's own clock run past it. Start again where the pictures are.
+            if scheduled > 0, played > scheduled + 0.05, state.value.playing, !paused, let t = rejoinTime?(), t.isFinite {
+                Trace.log(String(format: "sound ran dry for %.2f s", played - scheduled))
+                reset(at: t); play()
+                return
+            }
             schedule(b, g)
         }
         pos.value = (start, scheduled)
@@ -409,6 +425,7 @@ final class SyncedAudio {
         out = o
         self.sync = sync
         o.resumeTime = { [delay] in sync.currentTime().seconds - delay.value }       // the sound runs `delay` behind the picture
+        o.rejoinTime = { [delay, weak o] in sync.currentTime().seconds - delay.value + (o?.latency ?? 0) * Double(sync.rate) }
     }
 
     /// Audio delay in seconds (positive: the sound comes later than its picture). The sound is read from `delay`
@@ -430,7 +447,9 @@ final class SyncedAudio {
         if playing { clockWhenHeard(r) }
     }
     func pause() { pending.bump(); aq.async { [out] in out.pause() } }
-    func stop() { aq.sync { out.stop() } }
+    /// Silent at once; the engine stops when its queue is free. Not waited for: the queue can be in a read of a stalled server,
+    /// and closing the window held the main thread until that ended (21 to 56 s, 2026-12-22).
+    func stop() { pending.bump(); out.hush(); aq.async { [out] in out.stop() } }
     var volume: Float { get { out.volume } set { out.volume = newValue } }
     var isMuted: Bool { get { out.isMuted } set { out.isMuted = newValue } }
 

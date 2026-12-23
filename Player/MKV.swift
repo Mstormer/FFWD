@@ -44,6 +44,10 @@ final class MKVFile {
     final class Mapping {
         let raw: UnsafeMutableRawPointer
         let length: Int
+        /// The file is on a share: a page that isn't in memory is a round trip, and whoever touches it can't be interrupted until it is there.
+        let network: Bool
+        /// Reads ahead of the player on a share; nil on a volume of this Mac, where the system's own read-ahead does.
+        let ahead: ReadAhead?
         init?(url: URL) {
             let fd = open(url.path, O_RDONLY)
             guard fd >= 0 else { return nil }
@@ -55,8 +59,23 @@ final class MKVFile {
             // fastest or within noise of it with the parallel scan; MADV_RANDOM was the slowest (16 KB reads).
             raw = p
             length = Int(st.st_size)
+            var fs = statfs()
+            if let f = ProcessInfo.processInfo.environment["FFWD_MKV_NETWORK"] { network = f == "1" }
+            else { network = fstatfs(fd, &fs) == 0 && fs.f_flags & UInt32(MNT_LOCAL) == 0 }
+            ahead = network ? ReadAhead(fd, raw: p, length: length) : nil
+            // On a share the block headers are walked page by page: one page a fault, or the system reads 128 KB around each and the
+            // walk pulls most of the film across. Bulk reads go through `ahead`.
+            if network { madvise(p, length, MADV_RANDOM) }
         }
-        deinit { munmap(raw, length) }
+        /// The header walk is over: whoever reads frames from here now (AirPlay, picture subtitles) gets the usual read-ahead.
+        func walked() { if network { madvise(raw, length, MADV_NORMAL) } }
+        deinit {
+            guard network else { munmap(raw, length); return }
+            ahead?.rest()
+            // letting go of a file on a share can wait for its server: never on the thread that closes the window
+            let raw = raw, length = length
+            DispatchQueue.global(qos: .utility).async { munmap(raw, length) }
+        }
     }
 
     let url: URL
@@ -83,15 +102,12 @@ final class MKVFile {
     private var cuesAt: (Int, Int)?
     private var seekTo: [UInt32: Int] = [:]          // SeekHead: element ID → absolute offset
     /// Set from another thread to cut a scan short (MKVLazy's background read when the player goes away).
-    private var stop: Locked<Bool>?
+    private var stopped: (() -> Bool)?
+    /// The whole table read behind a playing film: every read from a share waits while the player is short of data.
+    private var polite = false
 
     /// `headerOnly`: stop at the first cluster, so only the tracks and info are read (a few KB instead of
     /// every block header, which on a network share means pulling most of the file across).
-    /// On a volume that isn't local (SMB, AFP, NFS shares). Read once per file path.
-    static func onNetwork(_ u: URL) -> Bool {
-        if let f = ProcessInfo.processInfo.environment["FFWD_MKV_NETWORK"] { return f == "1" }
-        return (try? u.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == false
-    }
     init?(url: URL, headerOnly: Bool = false) {
         guard let m = Mapping(url: url) else { return nil }
         self.url = url
@@ -99,6 +115,7 @@ final class MKVFile {
         map = m
         base = UnsafePointer(m.raw.assumingMemoryBound(to: UInt8.self))
         length = m.length
+        m.ahead?.load(0..<min(length, 256 << 10))
         guard parseHeader() else { return nil }
         if headerOnly {
             guard firstCluster >= 0, video != nil else { return nil }
@@ -106,16 +123,26 @@ final class MKVFile {
         }
         if firstCluster >= 0 { scan(firstCluster, segEnd) }
         finish()
+        loadText { false }
+        m.walked()
         guard let v = video, !(packets[v.number]?.isEmpty ?? true) else { return nil }
     }
 
+    /// The text subtitles are read from the mapping by the main thread: from a share they are to be in memory by then.
+    fileprivate func loadText(_ stopped: () -> Bool) {
+        guard let a = map.ahead else { return }
+        for t in tracks where t.type == 17 && t.codecID.hasPrefix("S_TEXT") {
+            for p in packets[t.number] ?? .init() { if stopped() { return }; a.load(Int(p.offset)..<Int(p.offset) + Int(p.size)) }
+        }
+    }
+
     /// The clusters in [from, to) of `file` (header, mapping and cues shared): a stretch for `MKVLazy`, or the whole table.
-    init(stretch file: MKVFile, from: Int, to: Int, stop: Locked<Bool>?) {
+    init(stretch file: MKVFile, from: Int, to: Int, polite: Bool = false, stopped: (() -> Bool)?) {
         url = file.url; map = file.map; base = file.base; length = file.length; headerOnly = false
         tracks = file.tracks; chapters = file.chapters; timecodeScale = file.timecodeScale
         statedDuration = file.statedDuration; segStart = file.segStart; segEnd = file.segEnd
         firstCluster = file.firstCluster; cues = file.cues
-        self.stop = stop
+        self.stopped = stopped; self.polite = polite
         for t in tracks { packets[t.number] = Packets() }
         if from >= firstCluster, firstCluster >= 0, from < to { scan(from, min(to, segEnd)) }
         finish()
@@ -192,10 +219,11 @@ final class MKVFile {
     }
 
     /// Walk the children of [start, end), calling `f(id, dataOffset, dataSize)`.
-    private func children(_ start: Int, _ end: Int, _ f: (UInt32, Int, Int) -> Void) {
+    private func children(_ start: Int, _ end: Int, near sink: Sink? = nil, _ f: (UInt32, Int, Int) -> Void) {
         var o = start
         while o < end {
-            guard let id = readID(&o), let sz = readSize(&o) else { return }
+            if let sink, !near(o, sink) { return }
+            guard let id = readID(&o), let sz = readSize(&o), o <= end else { return }      // a header running past its parent's end: damage
             let n = sz < 0 ? end - o : Int(min(sz, Int64(end - o)))
             f(id, o, n)
             o += n
@@ -277,6 +305,7 @@ final class MKVFile {
     func loadCues() -> Bool {
         guard let v = video, firstCluster >= 0 else { return false }
         guard let (s, e) = cuesAt ?? element(0x1C53BB6B) else { return false }
+        map.ahead?.load(s..<min(e, s + (64 << 20)))
         var out: [CuePoint] = []
         children(s, e) { id, o, n in
             guard id == 0xBB, out.count < 4_000_000 else { return }   // CuePoint
@@ -408,6 +437,37 @@ final class MKVFile {
         var tables: [Int: Packets] = [:]
         var steps: [Int: Int64] = [:]
         var chaptersAt: (Int, Int)?
+        var seen = 0..<0, run = 1                        // on a share (`near`): the pages last found in memory, and how many to read at once
+    }
+
+    /// Before the parser looks at the header at `o` on a share: false when the walk is to stop. Headers a frame apart cost a page each;
+    /// small blocks lying page after page (TrueHD, 1,200 a second) are read in growing runs, or each page would be a round trip of its own.
+    private func near(_ o: Int, _ s: Sink) -> Bool {
+        guard map.network, o >= 0, o < length else { return true }
+        let page = 16384, to = min(length, o + 64)
+        if o >= s.seen.lowerBound, to <= s.seen.upperBound { return true }
+        if let stopped, stopped() { return false }
+        let from = o / page * page
+        var end = min(length, (to + page - 1) / page * page)
+        if let ahead = map.ahead, !ahead.isHere(from..<end) {
+            while polite, ahead.hungry { if let stopped, stopped() { return false }; usleep(20_000) }
+            let t = polite ? DispatchTime.now().uptimeNanoseconds : 0
+            // half the time at most, a fifth while the player's own reads aren't done: a two-hour film is walked in minutes either way,
+            // and flat out it took a gigabit share for itself (80 MB/s, 2026-12-22)
+            defer {
+                if polite {
+                    let took = min(500_000, (DispatchTime.now().uptimeNanoseconds - t) / 1000)
+                    usleep(UInt32(took) * (ahead.stocked(15) ? 1 : 4))
+                }
+            }
+            if from == s.seen.upperBound || from + page == s.seen.upperBound {
+                s.run = min(16, s.run * 2)
+                end = min(length, max(end, from + s.run * page))
+            } else { s.run = 1 }
+            if s.run < 8 { ahead.touch(from..<end) } else { ahead.load(from..<end) }
+        }
+        s.seen = from..<end
+        return true
     }
 
     /// Reads every block in the clusters of [from, to). On a big file the time goes into the page faults of the
@@ -417,9 +477,16 @@ final class MKVFile {
         _ = nals                                             // made here, before the parts are read at once
         // on a network share (a user's NAS over SMB, 2026-12-20: MKV froze, MP4 fine) 48 reads at once thrash the share and
         // starve the player's own reads: one part, front to back, which SMB reads ahead well
-        let parts = MKVFile.onNetwork(url) ? 1 : min(48, max(1, (to - from) / (16 << 20)))
+        // Since 2026-12-22 four: they read a page at a time (`near`), so it is the round trips that add up; cut where the Cues say a
+        // cluster starts, as looking for one in the data would read megabytes (no Cues: one part).
+        let parts = map.network ? (polite ? 2 : 4) : min(48, max(1, (to - from) / (16 << 20)))
         var cuts = [from]
-        if parts > 1 {
+        if map.network, parts > 1 {
+            for k in 1..<parts {
+                let at = from + (to - from) / parts * k
+                if let c = cues.first(where: { $0.cluster >= at })?.cluster, c > cuts.last!, c < to, isCluster(c) { cuts.append(c) }
+            }
+        } else if parts > 1 {
             for k in 1..<parts {
                 if let c = clusterStart(from + (to - from) / parts * k, before: to), c > cuts.last! { cuts.append(c) }
             }
@@ -444,7 +511,8 @@ final class MKVFile {
     private func scanPart(_ start: Int, _ end: Int, _ sink: Sink) {
         var o = start
         while o < end {
-            if let stop, stop.value { return }
+            if let stopped, stopped() { return }
+            guard near(o, sink) else { return }
             let elemStart = o
             guard let id = readID(&o), let sz = readSize(&o) else { return }
             if id == 0x1F43B675 {
@@ -504,17 +572,18 @@ final class MKVFile {
         var o = start
         var clusterTime: Int64 = 0
         while o < end {
+            guard near(o, sink) else { return end }
             let elemStart = o
             guard let id = readID(&o) else { return end }
             if unknownSize && MKVFile.clusterLevelIDs.contains(id) { return elemStart }   // next top-level element
-            guard let sz = readSize(&o), sz >= 0 else { return end }
+            guard let sz = readSize(&o), sz >= 0, o <= end else { return end }
             let n = Int(min(sz, Int64(end - o)))
             switch id {
             case 0xE7: clusterTime = uint(o, n)
             case 0xA3: block(o, n, clusterTime: clusterTime, simple: true, refs: false, duration: 0, sink)
             case 0xA0:
                 var bo = -1, bn = 0, hasRef = false, dur: Int64 = 0
-                children(o, o + n) { cid, co, cn in
+                children(o, o + n, near: sink) { cid, co, cn in
                     if cid == 0xA1 { bo = co; bn = cn }
                     if cid == 0xFB { hasRef = true }
                     if cid == 0x9B { dur = self.uint(co, cn) }
@@ -535,6 +604,7 @@ final class MKVFile {
         let flags = base[o + 2]
         o += 3
         let pts = clusterTime &+ Int64(rel)
+        guard (-1_000_000_000_000_000...1_000_000_000_000_000).contains(pts) else { return }      // damaged: sums and differences of times must not overflow later
         let key = simple ? flags & 0x80 != 0 : !refs
         let disc = simple && flags & 0x01 != 0
         let end = start + n
@@ -652,6 +722,189 @@ final class MKVFile {
     }
 }
 
+/// Reads a file on a share ahead of its player, into the system's file cache (so the mapping finds it there and it is no memory of FFWD's).
+/// Without it every page of a frame was a fault of its own: a round trip each, on the feed queue, the sound's queue or in the decoder,
+/// which nothing can interrupt; whoever waited for that queue waited for the server (a user's report, 2026-12-22: beach ball on closing).
+/// So nothing in the player touches a frame before it is here: the feed asks (`ready`), the sound waits in a way that can be called off (`wait`).
+final class ReadAhead {
+    private static let piece = 256 << 10, lanes = 4
+    private let fd: Int32, raw: UnsafeMutableRawPointer, length: Int
+    private let c = NSCondition()
+    private let work = DispatchQueue(label: "ffwd.ahead", qos: .userInitiated, attributes: .concurrent)
+    // under the lock; pieces by number
+    private var first = 0, last = -1, next = 0           // the window, and the next piece in it to read
+    private var front = 0                                // the first piece from `first` on that isn't here yet
+    private var got = Set<Int>(), busy = Set<Int>(), asked: [Int] = []
+    private var loading: [Range<Int>] = []               // being read by others than the lanes
+    private var working = 0, epoch = 0, resting = false
+    private var hurried = false                          // a seek is on its way: everything else waits
+    private var tableDue = false                         // the headers of the next stretch are being read: everything else waits
+    private var perSecond = 0.0                          // bytes the player goes through in a second, 0 before it starts
+    private var bell: (Range<Int>, () -> Void)?
+
+    init?(_ file: Int32, raw: UnsafeMutableRawPointer, length: Int) {
+        fd = dup(file)
+        guard fd >= 0, length > 0 else { return nil }
+        _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
+        _ = fcntl(fd, F_RDAHEAD, 0)                      // it reads what it means to read, no more
+        self.raw = raw; self.length = length
+    }
+    deinit { let fd = fd; DispatchQueue.global(qos: .utility).async { close(fd) } }
+
+    /// All of it is in the file cache, or on its way there: a page being read counts as in memory, and touching it waits for the read
+    /// (measured on a stalled share, 2026-12-22). `isHere` is the one that means it can be touched.
+    private static func resident(_ raw: UnsafeMutableRawPointer, _ r: Range<Int>) -> Bool {
+        let page = 16384, a = r.lowerBound / page * page, n = (r.upperBound - a + page - 1) / page
+        guard r.lowerBound >= 0, n > 0 else { return true }
+        return withUnsafeTemporaryAllocation(of: CChar.self, capacity: 256) { v in
+            var i = 0
+            while i < n {
+                let k = min(256, n - i)
+                guard mincore(raw + a + i * page, k * page, v.baseAddress!) == 0 else { return false }
+                for j in 0..<k where v[j] & CChar(MINCORE_INCORE) == 0 { return false }
+                i += k
+            }
+            return true
+        }
+    }
+
+    private func inside(_ r: Range<Int>) -> Range<Int> { let a = min(max(0, r.lowerBound), length); return a..<min(length, max(a, r.upperBound)) }
+    private func pieces(_ r: Range<Int>) -> ClosedRange<Int> { r.lowerBound / Self.piece...max(r.lowerBound, r.upperBound - 1) / Self.piece }
+    /// Under the lock.
+    private func have(_ r: Range<Int>) -> Bool {
+        if r.isEmpty || pieces(r).allSatisfy(got.contains) { return true }
+        return !pieces(r).contains(where: busy.contains) && !loading.contains { $0.overlaps(r) } && Self.resident(raw, r)
+    }
+    func isHere(_ r: Range<Int>) -> Bool { c.lock(); defer { c.unlock() }; return have(inside(r)) }
+    /// Another thread's read of `r`, listed while it lasts.
+    private func listed<T>(_ r: Range<Int>, _ f: () -> T) -> T {
+        let page = 16384, r = r.lowerBound / page * page..<(r.upperBound + page - 1) / page * page
+        c.lock(); loading.append(r); c.unlock()
+        defer {
+            c.lock()
+            if let i = loading.firstIndex(of: r) { loading.remove(at: i) }
+            var ring: (() -> Void)?
+            if let b = bell, have(b.0) { ring = b.1; bell = nil }
+            c.broadcast(); c.unlock()
+            ring?()
+        }
+        return f()
+    }
+    /// A few whole pages, through the mapping: a read() of one brings 128 KB across, this just the pages, in one round trip (both
+    /// measured, 2026-12-22).
+    func touch(_ r: Range<Int>) {
+        let r = inside(r)
+        guard !r.isEmpty else { return }
+        listed(r) {
+            madvise(raw + r.lowerBound, r.count, MADV_WILLNEED)
+            for o in stride(from: r.lowerBound, to: r.upperBound, by: 16384) { _ = raw.load(fromByteOffset: o, as: UInt8.self) }
+        }
+    }
+    private func ask(_ r: Range<Int>) { for k in pieces(r) where !got.contains(k) && !busy.contains(k) && !asked.contains(k) { asked.append(k) } }
+
+    /// Read from `at` on, `bytes` of it. Moving on keeps what is on its way; a jump starts there at once.
+    func aim(at: Int, bytes: Int, perSecond rate: Double = 0, tableDue: Bool = false) {
+        c.lock(); defer { c.unlock() }
+        self.tableDue = tableDue
+        guard !resting, at < length else { return }
+        let r = inside(at..<at + max(1, min(bytes, 1 << 30))), p = pieces(r)
+        if p.lowerBound < first || p.lowerBound > last + 1 {
+            next = p.lowerBound; front = next; asked = []
+            got = []                                     // may have left the cache since: looked at again, which costs nothing if it hasn't
+        }
+        first = p.lowerBound; last = p.upperBound
+        next = max(next, first); front = max(front, first)
+        if rate > 0 { perSecond = rate }
+        if got.count > 4096 { got = got.filter { $0 >= first - 64 && $0 <= last } }
+        advance(); start()
+    }
+    private func advance() { while got.contains(front) { front += 1 } }
+    private func start() {
+        var due = asked.count + max(0, last - next + 1)
+        while working < Self.lanes, due > working { working += 1; due -= 1; work.async { [self] in run() } }
+    }
+
+    private func run() {
+        let room = UnsafeMutableRawPointer.allocate(byteCount: Self.piece, alignment: 16384)
+        defer { room.deallocate() }
+        while true {
+            c.lock()
+            var k: Int?
+            while k == nil, !asked.isEmpty { let a = asked.removeFirst(); if !got.contains(a), !busy.contains(a) { k = a } }
+            while k == nil, next <= last { if !got.contains(next), !busy.contains(next) { k = next }; next += 1 }
+            guard let k, !resting else { working -= 1; c.unlock(); return }
+            let r = k * Self.piece..<min(length, (k + 1) * Self.piece), here = have(r)
+            busy.insert(k)
+            c.unlock()
+            let ok = here || read(r, room)
+            c.lock()
+            busy.remove(k)
+            if ok { got.insert(k); advance() } else if !resting, k >= first, k <= last { asked.append(k) }      // the share is away: again in a moment
+            var ring: (() -> Void)?
+            if let b = bell, have(b.0) { ring = b.1; bell = nil }
+            c.broadcast(); c.unlock()
+            ring?()
+            if !ok { usleep(500_000) }
+        }
+    }
+
+    private func read(_ r: Range<Int>, _ room: UnsafeMutableRawPointer) -> Bool {
+        var o = r.lowerBound
+        while o < r.upperBound {
+            let n = pread(fd, room, min(Self.piece, r.upperBound - o), off_t(o))
+            if n < 0, errno == EINTR { continue }
+            guard n > 0 else { return false }
+            o += n
+        }
+        return true
+    }
+
+    /// Whether these bytes are here; if not they are read next, and `then` is called once they are (only the latest one asked for).
+    func ready(_ r: Range<Int>, _ then: @escaping () -> Void) -> Bool {
+        c.lock(); defer { c.unlock() }
+        let r = inside(r)
+        if have(r) { return true }
+        guard !resting else { return false }
+        ask(r); bell = (r, then); start()
+        return false
+    }
+
+    /// Waits until they are; false when called off (`interrupt`, `rest`).
+    func wait(_ r: Range<Int>) -> Bool {
+        c.lock(); defer { c.unlock() }
+        let r = inside(r), e = epoch
+        while !have(r) {
+            guard epoch == e, !resting else { return false }
+            ask(r); start()
+            c.wait()
+        }
+        return true
+    }
+    /// Whoever waits now gives up: a pause, a seek.
+    func interrupt() { c.lock(); epoch &+= 1; c.broadcast(); c.unlock() }
+    var calls: Int { c.lock(); defer { c.unlock() }; return epoch }
+    /// The player is gone: nothing more is read ahead, nobody waits.
+    func rest() { c.lock(); resting = true; epoch &+= 1; asked = []; got = []; last = -1; next = 0; bell = nil; c.broadcast(); c.unlock() }
+
+    /// Read here and now, on the caller's own thread (never the main thread): false when the share doesn't give it.
+    @discardableResult func load(_ r: Range<Int>) -> Bool {
+        let r = inside(r)
+        if isHere(r) { return true }
+        let room = UnsafeMutableRawPointer.allocate(byteCount: Self.piece, alignment: 16384)
+        defer { room.deallocate() }
+        return listed(r) { read(r, room) }
+    }
+
+    /// Seconds of film here from the playing point on; the player has all it asked for, or this much.
+    func stocked(_ seconds: Double) -> Bool {
+        c.lock(); defer { c.unlock() }
+        return front > last || Double((front - first) * Self.piece) >= seconds * perSecond
+    }
+    /// The player is short of data: reads that can wait should.
+    var hungry: Bool { c.lock(); let on = !resting && perSecond > 0, now = (hurried || tableDue) && !resting; c.unlock(); return now || on && !stocked(5) }
+    func hurry(_ on: Bool) { c.lock(); hurried = on; c.unlock() }
+}
+
 /// Big Matroska files play from the stretch of clusters around the playing point, found through the Cues (the
 /// file's seek index), while the whole table is read in the background. Before, every block header was read
 /// before the first picture: most of the file, seconds for a two-hour film and far longer for a 70 GB remux.
@@ -679,16 +932,18 @@ final class MKVLazy {
     /// nil when the file can't be read this way (small, no Cues, no stated duration, a timestamp unit MediaIndex can't
     /// take, or a first stretch that doesn't make a table): the caller reads it whole.
     init?(header h: MKVFile) {
-        guard h.length >= (MKVFile.onNetwork(h.url) && Self.threshold == 256 << 20 ? 0 : Self.threshold), let v = h.video, h.firstCluster >= 0, 1_000_000_000 % h.timecodeScale == 0,
+        guard h.length >= (h.map.network && Self.threshold == 256 << 20 ? 0 : Self.threshold), let v = h.video, h.firstCluster >= 0, 1_000_000_000 % h.timecodeScale == 0,
               h.statedDuration > 0, h.statedDuration < 1e7, h.loadCues(), let last = h.cues.last,
               h.seconds(last.time) <= h.statedDuration + 60 else { return nil }
         head = h
         duration = h.statedDuration
         let st = Locked(false)
         stop = st
-        // the first 40 s; its earliest picture is the timeline's zero, in every table after it too
-        let to = Self.end(h, after: h.firstCluster, at: Self.units(h, 40))
-        let w = MKVFile(stretch: h, from: h.firstCluster, to: to, stop: st)
+        // the first 40 s; its earliest picture is the timeline's zero, in every table after it too. From a share 12 s: each header is a
+        // round trip, and the next stretches are read while it plays (less would measure the frame rate too coarsely, issue 10)
+        let to = Self.end(h, after: h.firstCluster, at: Self.units(h, h.map.network ? 12 : 40))
+        h.map.ahead?.aim(at: h.firstCluster, bytes: min((to - h.firstCluster) / 6, 16 << 20))   // the first pictures; more would hold up the headers
+        let w = MKVFile(stretch: h, from: h.firstCluster, to: to, stopped: { st.value })
         guard let pk = w.packets[v.number], !pk.isEmpty else { return nil }
         let o = pk.reduce(Int64.max) { min($0, $1.pts) }
         origin = o
@@ -710,8 +965,10 @@ final class MKVLazy {
 
     /// The clusters from the keyframe before the one at or before `seconds` (an open picture group's leading
     /// pictures need the one before) to `span` seconds on. nil if the index points somewhere that isn't a cluster.
-    func stretch(at seconds: Double, span: Double = 60) -> Stretch? {
-        let h = head
+    /// `now`: the player is waiting for it: on a share its data is read at once too, beside the headers. `cancelled`: nobody wants it any more.
+    func stretch(at seconds: Double, span: Double = 60, now: Bool = false, cancelled: (() -> Bool)? = nil) -> Stretch? {
+        let h = head, stop = stop
+        let stopped = { stop.value || cancelled?() == true }
         let s = seconds.isFinite ? min(max(0, seconds), duration) : 0
         let t = origin &+ Self.units(h, s)
         var lo = 0, hi = h.cues.count
@@ -720,8 +977,16 @@ final class MKVLazy {
         while true {
             let from = k >= 1 ? h.cues[k - 1].cluster : h.firstCluster
             let to = Self.end(h, after: from, at: t &+ Self.units(h, span))
-            guard from >= h.firstCluster, from < to, h.isCluster(from), !stop.value else { return nil }
-            let w = MKVFile(stretch: h, from: from, to: to, stop: stop)
+            guard from >= h.firstCluster, from < to, !stopped() else { return nil }
+            if now, let ahead = h.map.ahead {
+                // what the first picture needs, and a second more: from its own cue on. More would hold up the headers behind it.
+                let own = k >= 0 ? h.cues[k] : MKVFile.CuePoint(time: origin, cluster: h.firstCluster), one = Double(Self.units(h, 1))
+                let all = Double(t &- (k >= 1 ? h.cues[k - 1].time : origin)) + one * span, part = Double(t &- own.time) + one
+                ahead.aim(at: own.cluster, bytes: Int(min(16e6, max(1e6, Double(to - from) * min(1, max(0, part / max(one, all)))))))
+            }
+            guard h.isCluster(from) else { return nil }
+            let w = MKVFile(stretch: h, from: from, to: to, stopped: stopped)
+            guard !stopped() else { return nil }             // cut short: not the table it says it is
             let atStart = from == h.firstCluster
             if !atStart { w.dropVideoBeforeKeyframe() }
             guard let i = MediaIndex(mkv: w, origin: origin, duration: duration) else { return nil }
@@ -745,8 +1010,11 @@ final class MKVLazy {
                 while Date() < until, !stop.value { usleep(50_000) }
             }
             guard !stop.value else { return nil }
-            let m = MKVFile(stretch: h, from: h.firstCluster, to: h.segEnd, stop: stop)
+            let m = MKVFile(stretch: h, from: h.firstCluster, to: h.segEnd, polite: true, stopped: { stop.value })
             guard !stop.value, let i = MediaIndex(mkv: m, origin: origin, duration: duration) else { return nil }
+            m.loadText { stop.value }
+            if stop.value { return nil }
+            h.map.walked()
             return (m, i)
         }.value
     }

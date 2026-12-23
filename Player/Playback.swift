@@ -55,8 +55,58 @@ final class AVPlayerPlayback: Playback {
     private let born = CACurrentMediaTime()
     /// The player went onto, or came off, an AirPlay screen.
     var onExternalChange: (() -> Void)?
+    /// The file being sent as a stream (AirPlay); nil for a file or address AVPlayer opened itself.
+    private(set) var session: AirPlaySession?
+    /// FFWD's film time less the player's own, which starts at a stream's first picture (`AirStream.offset`); 0 for everything else. Every time
+    /// that comes in or goes out here is film time, every CMTime is the player's.
+    var offset = 0.0                                        // written by harnesses only, besides `init` and `reloadStream`
+    private func itemTime(_ film: Double) -> CMTime { CMTime(seconds: offset == 0 ? film : max(0, film - offset), preferredTimescale: 90000) }
+    var served: Bool { session != nil }
+    /// The next video takes the player over: its stream must live until the player has the next item.
+    func takeSession() -> AirPlaySession? { defer { session = nil }; return session }
+    /// What was last asked for, by FFWD or the TV's remote: a dropped screen or a failed item stops the player by itself.
+    private(set) var wantsPlay = false
+    /// Where the video was when it last left a screen, and when.
+    private(set) var leftScreen: (at: Double, when: Double)?
+    private var isOn = false
+    /// The item can't be played (said once, on main).
+    var onFail: (() -> Void)?
+    private var statusWatch: NSKeyValueObservation?, failObserver: NSObjectProtocol?, failed = false
+    private func fail(_ why: String) {
+        guard !failed else { return }
+        failed = true
+        let log = player.currentItem?.errorLog()?.events.suffix(3).map { "\($0.errorStatusCode) \($0.errorComment ?? "")" } ?? []
+        // an error can name the address, and with it the token that opens the film to the network
+        let token = session?.master.deletingLastPathComponent().lastPathComponent ?? ""
+        Trace.log("airplay item failed: \(why) \(log)".replacingOccurrences(of: token.isEmpty ? "?" : token, with: "?"))
+        onFail?()
+    }
+    /// Domains and codes only.
+    private static func brief(_ e: Error?) -> String {
+        guard let e = e as NSError? else { return "?" }
+        return "\(e.domain) \(e.code)" + ((e.userInfo[NSUnderlyingErrorKey] as? NSError).map { " (\($0.domain) \($0.code))" } ?? "")
+    }
+    private func watchForFailure(_ item: AVPlayerItem) {
+        statusWatch = item.observe(\.status, options: [.initial, .new]) { [weak self] i, _ in
+            if i.status == .failed { let e = Self.brief(i.error); DispatchQueue.main.async { self?.fail(e) } }
+        }
+        failObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in self?.fail("stopped before the end") }
+    }
+    /// The TV's remote pauses and plays too: a rate that stays changed while the screen is there was meant.
+    private func noteRate() {
+        guard served, !reloading, player.isExternalPlaybackActive else { return }
+        let r = player.rate
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, !self.reloading, self.player.isExternalPlaybackActive, self.player.rate == r, self.player.timeControlStatus != .waitingToPlayAtSpecifiedRate else { return }
+            self.wantsPlay = r != 0
+        }
+    }
+    var playerAge: Double { CACurrentMediaTime() - born }
     private func noteExternal(_ on: Bool) {
-        onExternalChange?()
+        // only where this video itself left a screen: a player taken over reports "off" at 0 s first, and that place is no place
+        if on { leftScreen = nil } else if isOn { leftScreen = (player.currentTime().seconds + offset, CACurrentMediaTime()) }
+        isOn = on
+        defer { onExternalChange?() }                          // after `wasExternal` is up to date
         Trace.log("airplay external=\(on) was=\(wasExternal) rate=\(player.rate) item=\(player.currentItem != nil) t=\(player.currentTime().seconds)")
         if on { wasExternal = true; return }
         guard wasExternal, CACurrentMediaTime() - born > 15, let item = player.currentItem, item.status == .readyToPlay, item.duration.isNumeric else { return }
@@ -64,7 +114,7 @@ final class AVPlayerPlayback: Playback {
     }
     private let playerLayer = AVPlayerLayer()
     private var outputObserver: NSObjectProtocol?
-    private let asset: AVURLAsset
+    private var asset: AVURLAsset                              // changes only in `reloadStream`
     private(set) var isSuspended = false
     private var savedTime = CMTime.zero
     /// The subtitle group, so a suspend/revive (which swaps in a fresh item) keeps the chosen subtitles.
@@ -86,7 +136,7 @@ final class AVPlayerPlayback: Playback {
     var keepsItem = false
     var onEnd: (() -> Void)?
     /// The player's rate changed (also when AirPlay or the system, not FFWD, started or stopped it): the UI clock wakes.
-    var onRateChange: (() -> Void)? { didSet { rateWatch = onRateChange == nil ? nil : player.observe(\.rate) { [weak self] _, _ in DispatchQueue.main.async { self?.onRateChange?() } } } }
+    var onRateChange: (() -> Void)? { didSet { rateWatch = onRateChange == nil ? nil : player.observe(\.rate) { [weak self] _, _ in DispatchQueue.main.async { self?.noteRate(); self?.onRateChange?() } } } }
     private var rateWatch: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
 
@@ -103,15 +153,21 @@ final class AVPlayerPlayback: Playback {
 
     /// `player`: the previous video's, when it was on an AirPlay screen, so the screen stays connected.
     /// `retone`: show SDR pictures at FFWD's gamma (local files, not handed to AirPlay).
-    init(asset: AVURLAsset, player reuse: AVPlayer? = nil, retone wants: Bool = false) {
+    /// `session`: `asset` is its stream, made for AirPlay.
+    init(asset: AVURLAsset, player reuse: AVPlayer? = nil, retone wants: Bool = false, session: AirPlaySession? = nil) {
         self.asset = asset
+        self.session = session
+        offset = session?.stream.offset ?? 0
         self.player = reuse ?? AVPlayer()
         wasExternal = reuse != nil
         externalWatch = player.observe(\.isExternalPlaybackActive, options: [.initial, .new]) { [weak self] p, _ in
             let on = p.isExternalPlaybackActive
             DispatchQueue.main.async { self?.noteExternal(on) }
         }
-        player.replaceCurrentItem(with: makeItem())
+        if session != nil { keepsItem = true; maxRate = 2; maxHeight = 0 }      // didSet doesn't run in init: nothing is applied yet
+        let item = makeItem()
+        if let session { watchForFailure(item); textsKnown = session.stream.subtitles.count; watchTexts(); findTexts(item) }
+        player.replaceCurrentItem(with: item)
         // any item: a suspend and revive swaps in a fresh one
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] n in
             guard let self, (n.object as? AVPlayerItem) === self.player.currentItem else { return }
@@ -136,7 +192,10 @@ final class AVPlayerPlayback: Playback {
     }
 
     var isPlaying: Bool { player.rate != 0 }
-    var currentSeconds: Double { isSuspended ? savedTime.seconds : player.currentTime().seconds }
+    var currentSeconds: Double {
+        if reloading, let flying { return flying.seconds }      // a fresh item says 0 until it gets there
+        return (isSuspended ? savedTime.seconds : player.currentTime().seconds) + offset
+    }
 
     func suspend() {
         guard !isSuspended, !keepsItem, !player.isExternalPlaybackActive, !wasExternal else { return }   // an AirPlay screen would go blank
@@ -158,6 +217,8 @@ final class AVPlayerPlayback: Playback {
     }
     /// Volume past 100%: AVPlayer's own volume stops at 1, so a tap on its audio adds the rest (installed the first time it is asked for).
     private var level: Float = 1
+    /// As asked for, before a stream's limit of 100%: the next video, or the way back from the TV, goes on with it.
+    private(set) var askedVolume: Float = 1
     private let boostTap = BoostTap()
     private var boostMix: AVAudioMix?
     private var boostAsked = false
@@ -166,6 +227,7 @@ final class AVPlayerPlayback: Playback {
     var volume: Float {
         get { level }
         set {
+            askedVolume = max(0, min(Boost.maxVolume, newValue))
             level = max(0, min(streamed ? 1 : Boost.maxVolume, newValue))      // AVFoundation doesn't run a tap on HLS audio, so a stream stays at 100%
             player.volume = min(1, level)
             boostTap.storage.gain = level > 1 ? level : 1
@@ -200,7 +262,7 @@ final class AVPlayerPlayback: Playback {
     private var wanted: Float = 1
     private func capped(_ r: Float) -> Float { maxRate > 0 ? min(r, maxRate) : r }
     func play(rate r: Float) {
-        wanted = r
+        wanted = r; wantsPlay = true
         let rate = capped(r)
         if isSuspended {
             revive()
@@ -214,13 +276,14 @@ final class AVPlayerPlayback: Playback {
         }
         player.playImmediately(atRate: rate)
     }
-    func pause() { player.pause() }
+    func pause() { wantsPlay = false; player.pause() }
     /// Highest height to stream (0 = Auto); AVPlayer moves to it at the next segment.
     var maxHeight = StreamQuality.height { didSet { if let i = player.currentItem { applyQuality(i) } } }
     private func applyQuality(_ item: AVPlayerItem) {
         item.preferredMaximumResolution = maxHeight == 0 ? .zero : CGSize(width: ceil(CGFloat(maxHeight) * 16 / 9), height: CGFloat(maxHeight))
     }
-    var isStream: Bool { !asset.url.isFileURL }
+    /// A web stream, whose quality can be chosen; a Matroska file sent to a TV has only its own.
+    var isStream: Bool { !asset.url.isFileURL && !served }
     /// The height of the pictures playing now (0 before the first).
     var playingSize: CGSize { player.currentItem?.presentationSize ?? .zero }
     var playingHeight: Int { Int(player.currentItem?.presentationSize.height ?? 0) }
@@ -232,7 +295,7 @@ final class AVPlayerPlayback: Playback {
         if scrubBusy { scrubNext = seconds; return }
         scrubBusy = true
         let tol = CMTime(seconds: 0.5, preferredTimescale: 600)
-        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 90000), toleranceBefore: tol, toleranceAfter: tol) { [weak self] _ in
+        player.seek(to: itemTime(seconds), toleranceBefore: tol, toleranceAfter: tol) { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.scrubBusy = false
@@ -244,9 +307,16 @@ final class AVPlayerPlayback: Playback {
     func seek(to seconds: Double, completion: @escaping (Bool) -> Void) {
         revive()
         scrubNext = nil                                  // an exact seek replaces any drag position still waiting
+        let job = SeekJob(seconds, completion), at = itemTime(seconds)
+        flying = job
         let go = { [player] in
-            player.seek(to: CMTime(seconds: seconds, preferredTimescale: 90000), toleranceBefore: .zero, toleranceAfter: .zero) { ok in
-                DispatchQueue.main.async { completion(ok) }
+            guard job.then != nil else { return }        // a fresh item took it over
+            player.seek(to: at, toleranceBefore: .zero, toleranceAfter: .zero) { ok in
+                DispatchQueue.main.async { [weak self] in
+                    if self?.flying === job { self?.flying = nil }
+                    let then = job.then; job.then = nil
+                    then?(ok)
+                }
             }
         }
         // a just-revived item can report a seek as unfinished if it isn't ready yet: seek once it is
@@ -257,13 +327,121 @@ final class AVPlayerPlayback: Playback {
         token = item.observe(\.status) { item, _ in if item.status != .unknown { fire() } }
         if item.status != .unknown { fire() }          // became ready (or failed) before the observer was in place
     }
+    /// The exact seek on its way: a fresh item (`reloadStream`) goes on with it.
+    private final class SeekJob { let seconds: Double; var then: ((Bool) -> Void)?; init(_ s: Double, _ t: @escaping (Bool) -> Void) { seconds = s; then = t } }
+    private var flying: SeekJob?
+
+    // MARK: a stream's subtitles, and a fresh item for it
+
+    /// The text on, a slot of the stream's `AirSubtitles`; nil: none.
+    private(set) var streamText: Int?
+    /// How many texts the item's master named: a later one needs a fresh item.
+    private(set) var textsKnown = 0
+    /// Someone chose in the TV's own menu (not FFWD).
+    var onTextChange: ((Int?) -> Void)?
+    private var textGroup: AVMediaSelectionGroup?, textTurn = 0, textSetAt = 0.0, textObserver: NSObjectProtocol?
+    private var reloading = false, textAgain = false, incoming: AirPlaySession?
+
+    /// The NAME in the master is the option's title; two languages can share a display name.
+    private func option(_ slot: Int?, in g: AVMediaSelectionGroup, _ s: AirPlaySession) async -> AVMediaSelectionOption? {
+        guard let slot, let name = s.stream.subtitles.name(slot) else { return nil }
+        for o in g.options {
+            for i in AVMetadataItem.metadataItems(from: o.commonMetadata, filteredByIdentifier: .commonIdentifierTitle) where (try? await i.load(.stringValue)) == name { return o }
+        }
+        return g.options.first { $0.displayName == name } ?? (g.options.count == textsKnown && g.options.indices.contains(slot) ? g.options[slot] : nil)
+    }
+    /// Turns a text on, or all off. Off, then on, in one turn: a player that has the text already fetches it again then, which is how a new delay
+    /// or second track gets there. Paused, only a seek shows it.
+    func showStreamText(_ slot: Int?) {
+        guard let session, let item = player.currentItem, !reloading else { streamText = slot; textAgain = true; return }      // the fresh item takes it
+        streamText = slot; textTurn += 1; textSetAt = CACurrentMediaTime()
+        let turn = textTurn
+        Task { @MainActor [weak self, asset] in
+            let made = try? await asset.loadMediaSelectionGroup(for: .legible)
+            guard let self, let g = made, turn == self.textTurn, self.player.currentItem === item else { return }
+            let o = await self.option(slot, in: g, session)
+            guard turn == self.textTurn, self.player.currentItem === item, self.session === session else { return }
+            self.textGroup = g; self.textSetAt = CACurrentMediaTime()
+            item.select(nil, in: g)
+            if let o { item.select(o, in: g) } else if slot != nil { Trace.log("airplay: the player doesn't list text \(slot!)") }
+            if self.player.rate == 0, self.flying == nil, item.status == .readyToPlay { self.seek(to: self.currentSeconds) { _ in } }
+        }
+    }
+    /// The stream from its address again, at the same place and playing or not as before, for a text that is new or that the TV didn't fetch again;
+    /// or `next`, the same film made another way, which it then owns. `at`: where, when the player no longer knows.
+    func reloadStream(text slot: Int?, with next: AirPlaySession? = nil, at place: Double? = nil) {
+        guard session != nil else { next?.end(); return }
+        streamText = slot; textTurn += 1
+        if let next { incoming?.end(); incoming = next }        // a reload asked for meanwhile goes on with it
+        guard let s = incoming ?? session else { return }
+        reloading = true; textAgain = false
+        let turn = textTurn, fresh = AVURLAsset(url: s.master)
+        Task { @MainActor [weak self] in
+            let known = s.stream.subtitles.count
+            let g = known > 0 ? try? await fresh.loadMediaSelectionGroup(for: .legible) : nil
+            guard let self, turn == self.textTurn, let old = self.session else { return }
+            self.textsKnown = known
+            var o: AVMediaSelectionOption?
+            if let g { o = await self.option(slot, in: g, s) }
+            guard turn == self.textTurn, self.session === old else { return }
+            let job = self.flying, at = job?.seconds ?? place ?? self.currentSeconds, then = job?.then
+            job?.then = nil; self.flying = nil
+            self.statusWatch = nil; self.failed = false
+            if let f = self.failObserver { NotificationCenter.default.removeObserver(f); self.failObserver = nil }
+            self.player.pause()
+            self.asset = fresh; self.textGroup = g; self.textSetAt = CACurrentMediaTime()
+            let item = self.makeItem()
+            if let g { item.select(o, in: g) }
+            self.watchForFailure(item)
+            self.player.replaceCurrentItem(with: item)
+            if s !== old { self.session = s; self.incoming = nil; self.offset = s.stream.offset; old.end() }
+            Trace.log(String(format: "airplay: a fresh item at %.1f s", at))
+            self.seek(to: at.isFinite ? at : 0) { [weak self] ok in
+                guard let self, self.player.currentItem === item else { then?(ok); return }
+                self.reloading = false; self.textSetAt = CACurrentMediaTime()
+                if self.textAgain { self.showStreamText(self.streamText) }
+                then?(ok)
+                if self.wantsPlay, self.player.rate == 0 { self.player.playImmediately(atRate: self.capped(self.wanted)) }
+            }
+        }
+    }
+    /// The item's list of texts, so that one picked in the TV's own menu is noticed also when FFWD never had one on.
+    private func findTexts(_ item: AVPlayerItem) {
+        guard textsKnown > 0 else { return }
+        Task { @MainActor [weak self, asset] in
+            let g = try? await asset.loadMediaSelectionGroup(for: .legible)
+            guard let self, self.textGroup == nil, self.player.currentItem === item else { return }
+            self.textGroup = g
+        }
+    }
+    private func watchTexts() {
+        textObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: nil, queue: .main) { [weak self] n in
+            guard let self, let item = n.object as? AVPlayerItem, item === self.player.currentItem, let g = self.textGroup, let s = self.session,
+                  !self.reloading, CACurrentMediaTime() - self.textSetAt > 2 else { return }      // FFWD's own choice says so too, a moment later
+            let now = item.currentMediaSelection.selectedMediaOption(in: g), turn = self.textTurn
+            Task { @MainActor [weak self] in
+                var slot: Int?
+                if let now, let self { for i in 0..<s.stream.subtitles.count where await self.option(i, in: g, s) == now { slot = i; break } }
+                guard let self, turn == self.textTurn, slot != self.streamText else { return }
+                self.streamText = slot
+                self.onTextChange?(slot)
+            }
+        }
+    }
+
     func cancelSeeks() { player.currentItem?.cancelPendingSeeks() }
     func teardown() {
         if !handedOver { player.pause() }
+        statusWatch = nil; onFail = nil; onTextChange = nil
+        textTurn += 1; incoming?.end(); incoming = nil
+        if let o = textObserver { NotificationCenter.default.removeObserver(o); textObserver = nil }
+        if let o = failObserver { NotificationCenter.default.removeObserver(o); failObserver = nil }
+        // the route picker may still hold the player: without its item the TV has nothing more to fetch, and then the server goes
+        if !handedOver, let s = session { player.replaceCurrentItem(with: nil); session = nil; s.end() }
         rateWatch = nil; externalWatch = nil; onExternalChange = nil
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
     }
-    deinit { [endObserver, outputObserver, eqObserver].compactMap { $0 }.forEach { NotificationCenter.default.removeObserver($0) } }
+    deinit { [endObserver, outputObserver, eqObserver, textObserver, failObserver].compactMap { $0 }.forEach { NotificationCenter.default.removeObserver($0) } }
 }
 
 // MARK: - Native (Matroska)
@@ -298,16 +476,27 @@ final class MKVPacketCursor {
     private var expecting = false
     private(set) var nextIndex = 0
     let track: Int
-    init(_ mkv: MKVFile, track: Int) { self.track = track; packets = mkv.packets[track] ?? .init() }
+    private let ahead: ReadAhead?
+    init(_ mkv: MKVFile, track: Int) { self.track = track; ahead = mkv.map.ahead; packets = mkv.packets[track] ?? .init() }
 
     func reset(_ first: (MKVFile.Packets) -> Int) { cond.lock(); nextIndex = max(0, min(packets.count, first(packets))); cond.unlock() }
 
-    /// The next packet, or nil at the end (after waiting for a stretch on its way).
+    /// The next packet, or nil at the end (after waiting for a stretch on its way). From a share its bytes are here when it is handed
+    /// out; a pause, a seek or closing calls the wait off (nil, and every one of them starts the sound over, or ends it).
     func next() -> MKVFile.Packet? {
+        guard let p = take() else { return nil }
+        if let ahead, !ahead.wait(Int(p.offset)..<Int(p.offset) + Int(p.size)) { return nil }
+        return p
+    }
+    private func take() -> MKVFile.Packet? {
+        let calls = ahead?.calls
         cond.lock(); defer { cond.unlock() }
         let until = Date().addingTimeInterval(5)
         while nextIndex >= packets.count {
-            guard expecting, cond.wait(until: until) else { return nil }
+            guard expecting else { return nil }
+            // a share can take longer than 5 s for the next stretch, and the wait must notice being called off
+            if let ahead { _ = cond.wait(until: Date().addingTimeInterval(0.05)); if ahead.calls != calls { return nil } }
+            else if !cond.wait(until: until) { return nil }
         }
         nextIndex += 1
         return packets[nextIndex - 1]
@@ -456,7 +645,9 @@ final class NativePlayback: Playback {
     private(set) var stretches: MKVLazy?
     private var reach: (from: Int64, to: Int64) = (.min, .max)   // on q: presentation times the current table covers
     private var extending = false                        // on q: the next stretch is being read
-    private var display = AVSampleBufferDisplayLayer()
+    /// Swapped on main (suspend) while the feed may still be using the old one.
+    private let screen = Locked(AVSampleBufferDisplayLayer())
+    private var display: AVSampleBufferDisplayLayer { get { screen.value } set { screen.value = newValue } }
     private(set) var isSuspended = false
     private weak var host: CALayer?
     private var sound: SyncedAudio?
@@ -493,11 +684,21 @@ final class NativePlayback: Playback {
     /// Constant-rate video stored with coarse timestamps (Matroska's are whole milliseconds: 33, 34, 33…)
     /// gets presentation times on an even grid; at 4x the uneven ones beat against a 120 Hz display.
     private let grid: (first: Int64, step: Double)?
+    // A file on a share (`ahead`): the feed queue never touches a frame that isn't here, and nothing on main waits for that queue.
+    private let ahead: ReadAhead?
+    private let newest = Latest()                  // the latest seek: older ones still queued behind a slow read are dropped
+    private let heading = Locked<Double?>(nil)     // where that seek goes, until the clock is there
+    private var perSecond = 4e6                    // on q: bytes of the file a second of film takes
+    private var starved = false                    // on q: the frame next in line isn't here yet
+    private var holding = false                    // on q: out of pictures, the clock waits for the share
 
     var layer: CALayer { display }
 
-    init(index: MediaIndex, audio source: AudioSource?) {
+    init(index: MediaIndex, audio source: AudioSource?, stretches: (MKVLazy, MKVLazy.Stretch)? = nil) {
         self.index = index
+        ahead = index.map.ahead
+        // before the first start is queued: set from here afterwards, main waited behind the first reads
+        if let (lz, s) = stretches { self.stretches = lz; lazy = lz; reach = Self.bounds(s) }
         origin = index.startPTS
         timescale = index.timescale
         duration = index.duration
@@ -526,6 +727,7 @@ final class NativePlayback: Playback {
         sync.addRenderer(display.sampleBufferRenderer)
         sound = source.flatMap { SyncedAudio(source: $0, sync: sync) }
         sync.delaysRateChangeUntilHasSufficientMediaData = false
+        measure()
         start(at: 0)
     }
 
@@ -534,12 +736,8 @@ final class NativePlayback: Playback {
     /// `stretches`: a big file opened on its first stretch (`index`, `mkv` are that stretch's); others are read as needed.
     convenience init(mkv: MKVFile, index: MediaIndex, audioIndex: Int? = nil, stretches: (MKVLazy, MKVLazy.Stretch)? = nil) {
         let c = MKVCodecs.audioChoice(mkv, index: audioIndex)
-        self.init(index: index, audio: c?.0)
+        self.init(index: index, audio: c?.0, stretches: stretches)
         self.audioIndex = c?.1 ?? 0
-        if let (lz, s) = stretches {
-            self.stretches = lz
-            q.sync { lazy = lz; reach = Self.bounds(s) }
-        }
     }
 
     // MARK: big Matroska files (MKVLazy)
@@ -569,19 +767,37 @@ final class NativePlayback: Playback {
     private func install(_ new: MediaIndex, _ tables: [Int: MKVFile.Packets], reach r: (Int64, Int64)) {
         let off = nextOffset
         index = new
+        measure()
         vNext = new.first(atOrAfter: off)
         reach = r
         packetHolder?.replace(from: tables)
     }
 
+    /// How fast the file goes by, for the read-ahead (all tracks: what lies between the frames is read too).
+    private func measure() {
+        guard ahead != nil, let f = index.samples.first, let l = index.samples.last else { return }
+        let s = Double(l.pts &- f.pts) / Double(timescale), b = Double(l.offset - f.offset) + Double(l.size)
+        perSecond = s > 0.5 && b > 0 ? min(100e6, max(1e5, b / s)) : 4e6
+    }
+    /// 20 s from the frame next in line (as much again at twice the speed), at most 256 MB.
+    private func aim() {
+        guard let ahead else { return }
+        let r = perSecond * Double(max(1, rate)), at = Int(max(0, nextOffset))
+        // Not past the table's end: those frames can't be fed before the next stretch's headers are here, and each header waited behind
+        // a megabyte of them (resuming on a share of 8 MB/s, playback stood 2 s after 4 s of film, 2026-12-22).
+        let end = reach.to == .max ? Int.max : index.samples.last.map { Int($0.offset) + Int($0.size) } ?? 0
+        ahead.aim(at: at, bytes: Int(min(256e6, max(8e6, r * 20), Double(max(1, end - at)))), perSecond: r, tableDue: extending)
+    }
+
     /// On q, before a seek: a time outside the current stretch (or near its end) reads the stretch around it.
-    private func cover(_ seconds: Double) {
+    private func cover(_ seconds: Double, seek n: Int) {
         guard let lz = lazy else { return }
         let tp = origin &+ Int64((seconds * Double(timescale)).rounded(.down))
         guard tp < reach.from || (reach.to != .max && tp > reach.to &- Int64(timescale) * 3) else { return }
         // only 8 s around the target: over SMB a 60 s stretch is often 100+ MB and the jump waited seconds for it (user report
         // 2026-12-20: "mp4 is almost immediate"); extendIfNeeded then reads the next 60 s in the background as it plays
-        if let s = lz.stretch(at: seconds, span: 8) { install(s.index, s.mkv.packets, reach: Self.bounds(s)) }
+        // (4 s from a share since 2026-12-22, when it was first timed on one)
+        if let s = lz.stretch(at: seconds, span: ahead == nil ? 8 : 4, now: true, cancelled: ahead == nil ? nil : { [newest] in newest.value != n }) { install(s.index, s.mkv.packets, reach: Self.bounds(s)) }
     }
 
     /// On q, from pump: when what's next is within 20 s of the stretch's end, read the next stretch in the background.
@@ -590,15 +806,23 @@ final class NativePlayback: Playback {
         let ahead = vNext < index.samples.count ? index.samples[vNext].pts : reach.to
         guard ahead > reach.to &- Int64(timescale) * 20 else { return }
         extending = true
+        aim()                                               // the reads that can wait let these headers go first
         let holder = packetHolder
         holder?.expectMore(true)
         let at = Double(ahead &- origin) / Double(timescale)
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let s = lz.stretch(at: at)
+        // on a share each header is a round trip: after the few seconds a seek reads, 20 s, so the next is here in time, then 60; and a
+        // seek away calls it off, or the place seeked to would wait for it before it gets a next stretch of its own
+        let share = self.ahead != nil, n = newest.value
+        let short = share && Double(index.samples[Int(index.byPTS[index.byPTS.count - 1])].pts &- index.samples[Int(index.byPTS[0])].pts) < Double(timescale) * 15
+        Trace.log("next stretch: reading from \(at)")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, newest] in
+            let s = lz.stretch(at: at, span: short ? 20 : 60, cancelled: share ? { newest.value != n } : nil)
             self?.q.async {
                 guard let self else { return }
                 self.extending = false
-                defer { holder?.expectMore(false) }
+                Trace.log("next stretch: \(s == nil ? "none" : "here")")
+                holder?.expectMore(false)                   // here, not at the end: the pump below may ask for the next one already
+                if s == nil, share, newest.value != n { self.pump(self.gen); return }
                 guard let s, self.lazy === lz else { return }
                 // still the right stretch (a seek may have moved on meanwhile): it must hold what is next in line
                 let off = self.nextOffset
@@ -664,19 +888,24 @@ final class NativePlayback: Playback {
     var currentSeconds: Double { max(0, sync.currentTime().seconds - Double(origin) / Double(timescale)) }
     var usesFFmpegAudio: Bool { audioSource is FFAudio }
     var supportsAudioDelay: Bool { sound != nil }
-    func setAudioDelay(_ d: Double) { sound?.setDelay(d, at: sync.currentTime().seconds, playing: isPlaying, rate: rate) }
+    func setAudioDelay(_ d: Double) { ahead?.interrupt(); sound?.setDelay(d, at: sync.currentTime().seconds, playing: isPlaying, rate: rate) }
     private var level: (volume: Float, muted: Bool) = (1, false)       // kept when there's no audio
-    var volume: Float { get { sound?.volume ?? level.volume } set { level.volume = newValue; sound?.volume = newValue } }
-    var isMuted: Bool { get { sound?.isMuted ?? level.muted } set { level.muted = newValue; sound?.isMuted = newValue } }
+    var volume: Float { get { over ? level.volume : sound?.volume ?? level.volume } set { level.volume = newValue; sound?.volume = newValue } }
+    var isMuted: Bool { get { over ? level.muted : sound?.isMuted ?? level.muted } set { level.muted = newValue; sound?.isMuted = newValue } }
 
     func suspend() {
         guard !isSuspended else { return }
         pause()
-        q.sync { gen &+= 1 }
-        display.sampleBufferRenderer.stopRequestingMediaData()
-        display.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
-        q.sync { dropSession() }
-        sync.removeRenderer(display.sampleBufferRenderer, at: sync.currentTime(), completionHandler: nil)
+        isSuspended = true
+        let old = display
+        old.sampleBufferRenderer.stopRequestingMediaData()
+        old.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
+        // not waited for: the feed may be in a read from a share. A picture it still hands over goes with the old layer.
+        q.async { [self] in
+            gen &+= 1; dropSession(); reorder = []; queued = []
+            old.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
+        }
+        sync.removeRenderer(old.sampleBufferRenderer, at: sync.currentTime(), completionHandler: nil)
         // a display layer keeps its decoder (and its frame pool) until the layer itself goes away
         host = display.superlayer
         let frame = display.frame
@@ -684,7 +913,6 @@ final class NativePlayback: Playback {
         display = AVSampleBufferDisplayLayer()
         display.videoGravity = .resizeAspect; display.allowHDR()
         display.frame = frame
-        isSuspended = true
     }
 
     private func revive() {
@@ -698,7 +926,7 @@ final class NativePlayback: Playback {
 
     func play(rate r: Float) {
         if isSuspended {
-            let t = currentSeconds
+            let t = heading.value ?? currentSeconds         // suspended while a seek was still waiting for the share: there
             revive()
             start(at: t) { [weak self] _ in self?.play(rate: r) }
             return
@@ -712,6 +940,7 @@ final class NativePlayback: Playback {
         // on q, so after any reset queued by a seek (which stops the clock): started here on main, a silent
         // video's clock was stopped again by that reset and stayed at rate 0 while "playing"
         q.async { [self] in
+            if holding { pump(gen); return }                // the clock starts when there are pictures again
             if let sound { sound.playNow(rate: r) } else if isPlaying { sync.setRate(r, time: sync.currentTime()) }
             pump(gen)
         }
@@ -720,6 +949,7 @@ final class NativePlayback: Playback {
     func pause() {
         isPlaying = false
         sync.rate = 0
+        ahead?.interrupt()                                  // or the pause queues behind a wait for sound that isn't here
         sound?.pause()
         endTimer?.invalidate()
     }
@@ -736,6 +966,7 @@ final class NativePlayback: Playback {
         revive()
         let wasPlaying = isPlaying
         sync.rate = 0
+        ahead?.interrupt()
         start(at: seconds) { [weak self] ok in
             guard let self else { return }
             if wasPlaying && self.isPlaying {
@@ -749,10 +980,25 @@ final class NativePlayback: Playback {
     func teardown() {
         pause()
         stretches?.stop.value = true
-        q.sync { gen &+= 1; dropSession(); lazy = nil; packetHolder?.expectMore(false) }
+        newest.bump()                                       // and a seek still waiting its turn is dropped
+        ahead?.rest()
+        packetHolder?.expectMore(false)
         display.sampleBufferRenderer.stopRequestingMediaData()
-        sound?.stop()
+        // Nothing is waited for (2026-12-22: a stalled share or server held the closing window for as long as it stalled): the feed ends
+        // when its queue gets there, and holds this player, its table and mapping until then; the last of it goes on main, as layers should.
+        q.async { [self] in
+            ended = true                                    // a stretch still on its way back pumped, and that made a decoder again
+            gen &+= 1; dropSession(); lazy = nil; reorder = []; queued = []
+            DispatchQueue.main.async { withExtendedLifetime(self) {} }
+        }
+        if let sound {
+            level = (sound.volume, sound.isMuted); over = true
+            sound.isMuted = true                            // silent at once; stopping waits for the sound's own queue
+            DispatchQueue.global(qos: .userInitiated).async { sound.stop() }
+        }
     }
+    private var ended = false                               // on q: torn down
+    private var over = false                                // torn down: volume and mute answer as they were
 
     // MARK: feeding
 
@@ -762,8 +1008,21 @@ final class NativePlayback: Playback {
     /// target are decoded but never shown, so the first picture is the exact one.
     private func start(at seconds: Double, completion: ((Bool) -> Void)? = nil) {
         let seconds = min(max(0, seconds), duration)
+        let n = newest.bump()
+        heading.value = seconds
+        ahead?.hurry(true)                                  // from now, not from when the feed gets to it
         q.async { [self] in
-            cover(seconds)
+            // a newer seek is waiting (or the player is gone) while this one queued behind a slow read
+            func dropped() -> Bool {
+                guard ahead != nil, newest.value != n else { return false }
+                if let completion { DispatchQueue.main.async { completion(false) } }
+                return true
+            }
+            if dropped() { return }
+            Trace.log("seek \(seconds): reading its stretch")
+            cover(seconds, seek: n)
+            if dropped() { return }
+            Trace.log("seek \(seconds): has its stretch")
             let d = index.frame(at: seconds)
             let targetPTS = index.samples[d].pts
             let start = index.gopStart(for: d)
@@ -777,6 +1036,7 @@ final class NativePlayback: Playback {
                 self?.q.async { self?.flushedGen = g }
             }
             sync.setRate(0, time: pts(targetPTS))
+            if newest.value == n { heading.value = nil }
             vNext = start
             hideBefore = targetPTS
             inflight = 0
@@ -784,6 +1044,8 @@ final class NativePlayback: Playback {
             outstanding = []
             reorder = []
             pumpPending = false
+            starved = false; holding = false
+            aim(); ahead?.hurry(false)                      // before the sound asks for its first packet
             if sessionBroken { dropSession() }
             // audio waits (paused) at the exact target until play resumes
             sound?.pause()
@@ -795,6 +1057,7 @@ final class NativePlayback: Playback {
 
     private func waitForPicture(_ g: Int, deadline: Double, _ completion: @escaping (Bool) -> Void) {
         guard g == gen else { DispatchQueue.main.async { completion(false) }; return }
+        let deadline = starved ? CACurrentMediaTime() + 2 : deadline       // the share's time doesn't count: the picture is coming
         let shown: Bool
         if #available(macOS 14.4, *) {
             // the target itself must have been queued: right after a flush the layer can still hand out the old picture
@@ -821,17 +1084,25 @@ final class NativePlayback: Playback {
     /// their references only (and skipped entirely when nothing references them).
     private func pump(_ g: Int, timer: Bool = false) {
         if timer { pumpPending = false }
-        guard g == gen, !isSuspended else { return }
+        guard g == gen, !isSuspended, !ended else { return }
         if session == nil { session = index.makeSession(realTime: true) }
         guard let s = session else { return }
         let now = Int64((sync.currentTime().seconds * Double(index.timescale)).rounded(.down))
         queued.removeAll { $0 <= now }
+        aim()
+        starved = false
+        if holding, isPlaying, let ahead, ahead.stocked(1), vNext < index.samples.count {
+            holding = false
+            Trace.log("the share is back")
+            if let sound { sound.playNow(rate: rate) } else { sync.setRate(rate, time: sync.currentTime()) }
+        }
         while vNext < index.samples.count && queued.count + reorder.count + inflight < lead {
             let d = vNext
             let smp = index.samples[d]
+            if let ahead, !ahead.ready(index.range(d), { [weak self] in self?.q.async { self?.pump(g) } }) { starved = true; break }
             vNext += 1
             if smp.pts < hideBefore && index.isDroppable(d) { continue }
-            guard let sb = index.sampleBuffer(d) else { continue }
+            guard let sb = index.sampleBuffer(d, .here) else { continue }
             inflight += 1
             let fed = smp.pts
             outstanding.append(fed)
@@ -843,9 +1114,18 @@ final class NativePlayback: Playback {
         }
         if vNext >= index.samples.count && reach.to == .max { VTDecompressionSessionFinishDelayedFrames(s) }
         extendIfNeeded()
+        if ahead != nil, vNext >= index.samples.count, reach.to != .max { starved = true }        // the next stretch isn't here yet
+        // Out of pictures: the clock and the sound wait for the share too. They ran on before, and what came then was all late.
+        // (Asked by the clock, not `holding`: a new speed or sound delay starts it again meanwhile.)
+        if starved, isPlaying, sync.rate > 0, queued.isEmpty {
+            holding = true
+            Trace.log("holding for the share")
+            sync.setRate(0, time: sync.currentTime())
+            ahead?.interrupt(); sound?.pause()
+        }
         // playing: come back once about half the queue has been shown
         // playing, not only while the clock runs (it starts once the sound is heard, see FFPlayback.pump)
-        if (sync.rate > 0 || isPlaying) && !pumpPending && vNext < index.samples.count {
+        if (sync.rate > 0 || isPlaying) && !pumpPending && (vNext < index.samples.count || starved) {
             pumpPending = true
             let wait = Double(max(1, lead / 2)) / fps / Double(max(sync.rate, rate, 0.25))
             q.asyncAfter(deadline: .now() + wait) { [weak self] in self?.pump(g, timer: true) }
@@ -853,7 +1133,7 @@ final class NativePlayback: Playback {
     }
 
     private func decoded(_ g: Int, _ fed: Int64, _ status: OSStatus, _ image: CVImageBuffer?, _ t: CMTime) {
-        guard g == gen else { return }
+        guard g == gen, !isSuspended else { return }
         inflight = max(0, inflight - 1)
         if let i = outstanding.firstIndex(of: fed) { outstanding.remove(at: i) }
         if status != noErr {
@@ -912,6 +1192,7 @@ final class NativePlayback: Playback {
         lastShown = t
         display.sampleBufferRenderer.enqueue(sb)
         queued.append(p)
+        if targetQueuedGen != g { Trace.log("seek: first picture \(p)") }
         targetQueuedGen = g
     }
 
