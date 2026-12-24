@@ -4994,6 +4994,11 @@ final class PlayerView: NSView {
                           ix.byPTS.count, Double(gaps.count) / max(0.001, gaps.reduce(0, +) / 1000), mid, sorted.first!, sorted.last!, off, Double(off) * 100 / Double(gaps.count))
         } else { out += "    Frame times: not read for this player\n" }
         out += "    Picture from: \(layer)\n" + subtitleReport(at: at)
+        if check, url.isFileURL {
+            let length = duration
+            out += await Task.detached(priority: .userInitiated) { DriveReport.text(url, duration: length) }.value
+            guard !tornDown else { return out }
+        }
         if !check { out += "  Picture check: only for the window in front\n" }
         else if url.isFileURL, let ix = index {
             out += await Task.detached(priority: .userInitiated) { BlockCheck.text(url: url, index: ix, at: at, screen: adjusted ? nil : screen, noScreen: noScreen) }.value

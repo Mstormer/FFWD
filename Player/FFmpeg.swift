@@ -1482,6 +1482,7 @@ final class FFPlayback: Playback {
     func cancelSeeks() { wanted.bump() }
 
     func seek(to seconds: Double, completion: @escaping (Bool) -> Void) {
+        let completion = PlaybackProblems.timed(seconds, completion)
         let wasPlaying = isPlaying
         sync.rate = 0
         go(to: seconds) { [weak self] ok in
@@ -1859,6 +1860,7 @@ final class FFAudioPlayback: Playback {
     func cancelSeeks() {}
 
     func seek(to seconds: Double, completion: @escaping (Bool) -> Void) {
+        let completion = PlaybackProblems.timed(seconds, completion)
         let wasPlaying = isPlaying
         sound.cancelClock()
         if let d = source.feed as? FFDemux { FFOpen.interrupt(d.ctx) }

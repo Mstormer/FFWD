@@ -691,6 +691,8 @@ final class NativePlayback: Playback {
     private let heading = Locked<Double?>(nil)     // where that seek goes, until the clock is there
     private var perSecond = 4e6                    // on q: bytes of the file a second of film takes
     private var starved = false                    // on q: the frame next in line isn't here yet
+    private let lateRun = PlaybackProblems.LateRun()
+    private var heldAt = 0.0
     private var holding = false                    // on q: out of pictures, the clock waits for the share
 
     var layer: CALayer { display }
@@ -970,6 +972,7 @@ final class NativePlayback: Playback {
         let wasPlaying = isPlaying
         sync.rate = 0
         ahead?.interrupt()
+        let completion = PlaybackProblems.timed(seconds, completion)
         start(at: seconds) { [weak self] ok in
             guard let self else { return }
             if wasPlaying && self.isPlaying {
@@ -1096,7 +1099,7 @@ final class NativePlayback: Playback {
         starved = false
         if holding, isPlaying, let ahead, ahead.stocked(1), vNext < index.samples.count {
             holding = false
-            Trace.log("the share is back")
+            PlaybackProblems.add(String(format: "the drive caught up after %.1f s", CACurrentMediaTime() - heldAt))
             if let sound { sound.playNow(rate: rate) } else { sync.setRate(rate, time: sync.currentTime()) }
         }
         while vNext < index.samples.count && queued.count + reorder.count + inflight < lead {
@@ -1122,7 +1125,8 @@ final class NativePlayback: Playback {
         // (Asked by the clock, not `holding`: a new speed or sound delay starts it again meanwhile.)
         if starved, isPlaying, sync.rate > 0, queued.isEmpty {
             holding = true
-            Trace.log("holding for the share")
+            heldAt = CACurrentMediaTime()
+                PlaybackProblems.add(String(format: "out of pictures at %.1f s: waiting for the drive", sync.currentTime().seconds))
             sync.setRate(0, time: sync.currentTime())
             ahead?.interrupt(); sound?.pause()
         }
@@ -1189,7 +1193,9 @@ final class NativePlayback: Playback {
                                                      sampleTiming: &timing, sampleBufferOut: &sb)
         }
         guard let sb else { return }
-        if sync.rate > 0, CMTimeCompare(t, sync.currentTime()) < 0 { Trace.log("late \(p)"); FrameStats.note(late: true) } else { FrameStats.note(late: false) }
+        let isLate = sync.rate > 0 && CMTimeCompare(t, sync.currentTime()) < 0
+        if isLate { Trace.log("late \(p)") }
+        FrameStats.note(late: isLate); lateRun.note(late: isLate, at: t.seconds)
         if let l = queued.last, p <= l { Trace.log("ooo \(p) after \(l)") }
         if Trace.fh != nil, let g = grid, let lt = lastShown, CMTimeCompare(t, lt) > 0 || abs((t - lt).seconds) < 0.001, abs((t - lt).seconds) < 0.5 * g.step / Double(index.timescale) || (t - lt).seconds > 1.5 * g.step / Double(index.timescale) { Trace.log("grid uneven \(p) \((t - lt).seconds)") }
         lastShown = t

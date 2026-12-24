@@ -354,6 +354,26 @@ enum PlaybackProblems {
             if recent.count > 200 { recent.removeFirst() }          // a damaged file can fail on every frame
         }
     }
+    /// What counts as slow enough to say (harnesses lower it).
+    static var slow = 0.5
+    /// A seek's completion that records how long it took when it took long.
+    static func timed(_ at: Double, _ completion: @escaping (Bool) -> Void) -> (Bool) -> Void {
+        let began = CACurrentMediaTime()
+        return { ok in
+            let took = CACurrentMediaTime() - began
+            if ok, took > slow { add(String(format: "a jump to %.1f s took %.2f s", at, took)) }
+            completion(ok)
+        }
+    }
+    /// Pictures that reached the screen's queue after their time: a run of them is a stutter, recorded when it ends.
+    final class LateRun {
+        private var count = 0, from = 0.0, began = 0.0
+        func note(late: Bool, at: Double) {
+            if late { if count == 0 { from = at; began = CACurrentMediaTime() }; count += 1; return }
+            if count >= 5 { add(String(format: "stutter at %.1f s: %d pictures late in a row over %.2f s", from, count, CACurrentMediaTime() - began)) }
+            count = 0
+        }
+    }
     static func text() -> String {
         let (n, lines) = lock.withLock { (total, recent) }
         return "\n===== Playback problems since FFWD opened =====\n" + (n == 0 ? "None recorded.\n" : "\(n) in all, the last \(lines.count):\n" + lines.joined(separator: "\n") + "\n")
@@ -428,6 +448,7 @@ final class ScrubEngine {
     private var lanes: [Lane] = []
     private var tick = 0
     private var direction = 0              // +1 dragging forward, -1 backward (guarded by lock)
+    private var saidFor = 0.0
     private var lastSeekAt = 0.0           // when the target last moved (guarded by lock)
     private var prevSeekAt = 0.0           // the move before that (guarded by lock)
 
@@ -580,6 +601,13 @@ final class ScrubEngine {
         if shown >= 0, d != t, distance(d, t) >= distance(shown, t) { return }
         shown = d
         Trace.log("show \(d) target \(t)")
+        if d == t {
+            lock.lock(); let asked = lastSeekAt; lock.unlock()
+            if asked > 0, asked != saidFor, CACurrentMediaTime() - asked > PlaybackProblems.slow {
+                saidFor = asked
+                PlaybackProblems.add(String(format: "after a drag or step, the picture at %.1f s took %.2f s", index.seconds(d), CACurrentMediaTime() - asked))
+            }
+        }
         onFrame?(px, d, d == t)
     }
 
