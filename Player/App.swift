@@ -1418,6 +1418,9 @@ final class PlayerView: NSView {
     var startCaption2: String?                            // title of the second track to choose again after a reopen
     private var mkv: MKVFile?
     private(set) var captionSources: [CaptionSource] = []
+    private var mkvCaptions: [Int: Int] = [:]             // a Matroska track's number → its index in captionSources
+    private var captionsWhole = false                     // a big file's whole table is in: late stretches add nothing
+    private let stretchCaptions = DispatchQueue(label: "ffwd.stretch-captions", qos: .userInitiated)
     private var sidecarTitles: Set<String> = []                 // which of them came from a file beside the video (or dropped on it)
     private(set) var captionChoice: Int?                 // index into captionSources; nil = off
     private var lastCaptionChoice = 0
@@ -2633,20 +2636,29 @@ final class PlayerView: NSView {
             if let playAsset { Task { await loadAssetChapters(playAsset) } }
             screenshotAsset = playAsset
             syncAirPlayButton()                                 // the AirPlay button, now that the file is known to be one macOS can play
-            // A big Matroska file opened on a stretch: the whole table, read in the background, takes over, and with it
-            // come its subtitle tracks' cues, the scrub engine and the hover pictures.
-            if let native = backend as? NativePlayback, let lz = native.stretches,
-               let (whole, wholeIndex) = await lz.full(), !tornDown, self.backend === native {
-                native.useWhole(wholeIndex, mkv: whole)
-                whole.dropPlaybackPackets()
-                self.mkv = whole
-                newIndex = wholeIndex
-            }
-            // Build the frame index off the main thread; until it lands, seeks go straight to the backend.
+            // Subtitles first: a big Matroska file opened on a stretch has that stretch's cues at once.
             await loadCaptions(from: url, asset: playAsset)
             if let c = startCaption, !tornDown { selectCaption(c.flatMap { t in captionSources.firstIndex { $0.title == t } }); startCaption = nil
                 if let t = startCaption2 { selectCaption2(captionSources.firstIndex { $0.title == t }) }; startCaption2 = nil }
             syncTVSubtitles()
+            // Then the whole table, read in the background, takes over, and with it come every cue, the scrub engine
+            // and the hover pictures.
+            if let native = backend as? NativePlayback, let lz = native.stretches, !tornDown {
+                followStretches(lz)
+                if let (whole, wholeIndex) = await lz.full(), !tornDown, self.backend === native {
+                    native.useWhole(wholeIndex, mkv: whole)
+                    lz.unwatch()
+                    // not on the main thread: its text may have to come off the slow disk again
+                    let every = await withCheckedContinuation { c in stretchCaptions.async { c.resume(returning: whole.tracks.filter { $0.type == 17 }.map { ($0.number, CaptionParser.mkvTrack(whole, $0)) }) } }
+                    if tornDown { return }
+                    takeCaptions(every, whole: true)
+                    whole.dropPlaybackPackets()
+                    self.mkv = whole
+                    newIndex = wholeIndex
+                    syncTVSubtitles()
+                }
+            }
+            // Build the frame index off the main thread; until it lands, seeks go straight to the backend.
             if newIndex == nil, let playAsset, !remote { newIndex = await MediaIndex(asset: playAsset) }
             if tornDown || (ProcessInfo.processInfo.environment["FFWD_NO_ENGINE"] ?? ProcessInfo.processInfo.environment["FLICK_NO_ENGINE"]) != nil { return }   // (the variable: diagnostics only)
             // issue 22: the scrub engine's pictures are the file's own, unturned (they flashed sideways during a drag); a turned file
@@ -3369,8 +3381,9 @@ final class PlayerView: NSView {
         if let group = legibleGroup {
             sources += group.embeddedCaptions.map { .embedded($0) }
         }
+        var own: [Int: Int] = [:]
         if let mkv {
-            sources += mkv.tracks.filter { $0.type == 17 }.map { CaptionParser.mkvTrack(mkv, $0) }
+            for t in mkv.tracks where t.type == 17 { own[t.number] = sources.count; sources.append(CaptionParser.mkvTrack(mkv, t)) }
         } else if servedPlayer != nil { sources += await CaptionParser.ownTexts(url) }      // an MP4's, which AVPlayer shows itself at home
         let sidecars: [(URL, CaptionSource)] = url.isFileURL == false ? [] : await Task.detached { CaptionParser.sidecars(for: url).compactMap { u in CaptionParser.load(u).map { (u, $0) } } }.value
         guard !tornDown else { return }
@@ -3382,6 +3395,7 @@ final class PlayerView: NSView {
         sources += fresh.map { $0.1 }
         sidecarTitles.formUnion(fresh.map { $0.1.title })
         captionSources = early + sources
+        mkvCaptions = own.mapValues { $0 + early.count }
         refreshCaptionButton()
         guard captionChoice == nil else { return }
         if let item = (backend as? AVPlayerPlayback)?.player.currentItem, let group = legibleGroup,
@@ -3390,6 +3404,29 @@ final class PlayerView: NSView {
             captionChoice = early.count + i        // AVPlayer already applied the system caption preference
         } else if MACaptionAppearanceGetDisplayType(.user) == .alwaysOn || OpenPrefs.subtitles, let first = preferredCaption() {
             selectCaption(first)
+        }
+    }
+
+    /// A big Matroska file plays from stretches until the whole of it is read: each stretch brings its own subtitle cues.
+    private func followStretches(_ lz: MKVLazy) {
+        lz.watch { [weak self, stretchCaptions] part in
+            stretchCaptions.async {
+                let parts = part.tracks.filter { $0.type == 17 }.map { ($0.number, CaptionParser.mkvTrack(part, $0)) }
+                DispatchQueue.main.async { self?.takeCaptions(parts, whole: false) }
+            }
+        }
+    }
+
+    private func takeCaptions(_ parts: [(Int, CaptionSource)], whole: Bool) {
+        if tornDown || (captionsWhole && !whole) { return }
+        captionsWhole = whole
+        for (number, source) in parts {
+            guard let i = mkvCaptions[number], captionSources.indices.contains(i),
+                  case .cues(let title, let old) = captionSources[i], case .cues(_, let new) = source else { continue }
+            let cues = whole ? new : CaptionParser.merge(old, new)
+            captionSources[i] = .cues(title: title, cues: cues)
+            if captionChoice == i { captionOverlay.grow(cues); captionOverlay.update(time: shownSeconds) }
+            if captionChoice2 == i { captionOverlay2.grow(cues); captionOverlay2.update(time: shownSeconds) }
         }
     }
 

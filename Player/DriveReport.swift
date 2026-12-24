@@ -1,10 +1,29 @@
 import DiskArbitration
 import Foundation
+import IOKit
 import QuartzCore
 
 /// For the bug report (a user, 2026-12-24: stutter and frozen pictures only off a USB-C drive): where the open file lives and
 /// how fast that place hands it over. Numbers and the drive's kind and model; no volume, folder or file names.
 enum DriveReport {
+    /// Whether the file's disk should be read in one place at a time: it says it spins, or it is an external one that doesn't say
+    /// it is solid state (many USB boxes say nothing). FFWD_MKV_SLOW=1 / 0 forces it.
+    static func slow(_ url: URL) -> Bool {
+        if let f = ProcessInfo.processInfo.environment["FFWD_MKV_SLOW"] { return f == "1" }
+        guard let session = DASessionCreate(nil), let volume = try? url.resourceValues(forKeys: [.volumeURLKey]).volume,
+              let disk = DADiskCreateFromVolumePath(nil, session, volume as CFURL) else { return false }
+        let internalDisk = (DADiskCopyDescription(disk) as? [String: Any])?[kDADiskDescriptionDeviceInternalKey as String] as? Bool
+        var medium: String?
+        let media = DADiskCopyIOMedia(disk)
+        if media != 0 {
+            let found = IORegistryEntrySearchCFProperty(media, kIOServicePlane, "Device Characteristics" as CFString, kCFAllocatorDefault,
+                                                        IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents))
+            medium = (found as? [String: Any])?["Medium Type"] as? String
+            IOObjectRelease(media)
+        }
+        return medium == "Rotational" || (medium != "Solid State" && internalDisk != true)
+    }
+
     static func text(_ url: URL, duration: Double, seconds: Double = 6) -> String {
         var out = "  Drive\n"
         var fs = statfs()
@@ -21,6 +40,7 @@ enum DriveReport {
             let model = (d[kDADiskDescriptionDeviceModelKey as String] as? String ?? "unknown").trimmingCharacters(in: .whitespaces)
             out += "    \(internalDisk == true ? "Internal" : "External"), connected by \(bus), model \(model)\n"
         }
+        out += "    Read in one place at a time: \(slow(url) ? "yes" : "no")\n"
         out += "    Read ahead by FFWD: \(local ? "no (left to macOS)" : "yes, for Matroska")\n"
         // a drive that has stopped answering can hold a read for minutes: the report does not wait for it
         final class Box: @unchecked Sendable { let lock = NSLock(); var lines = "" }

@@ -50,6 +50,8 @@ final class MKVFile {
         let length: Int
         /// The file is on a share: a page that isn't in memory is a round trip, and whoever touches it can't be interrupted until it is there.
         let network: Bool
+        /// The file is on a disk that does badly when read in several places at once (`DriveReport.slow`).
+        let slow: Bool
         /// Reads ahead of the player on a share; nil on a volume of this Mac, where the system's own read-ahead does.
         let ahead: ReadAhead?
         init?(url: URL) {
@@ -67,6 +69,7 @@ final class MKVFile {
             if let f = ProcessInfo.processInfo.environment["FFWD_MKV_NETWORK"] { network = f == "1" }
             else { network = fstatfs(fd, &fs) == 0 && fs.f_flags & UInt32(MNT_LOCAL) == 0 }
             ahead = network ? ReadAhead(fd, raw: p, length: length) : nil
+            slow = !network && DriveReport.slow(url)
             // On a share the block headers are walked page by page: one page a fault, or the system reads 128 KB around each and the
             // walk pulls most of the film across. Bulk reads go through `ahead`.
             if network { madvise(p, length, MADV_RANDOM) }
@@ -513,7 +516,8 @@ final class MKVFile {
         // starve the player's own reads: one part, front to back, which SMB reads ahead well
         // Since 2026-12-22 four: they read a page at a time (`near`), so it is the round trips that add up; cut where the Cues say a
         // cluster starts, as looking for one in the data would read megabytes (no Cues: one part).
-        let parts = map.network ? (polite ? 2 : 4) : min(48, max(1, (to - from) / (16 << 20)))
+        var parts = map.network ? (polite ? 2 : 4) : min(48, max(1, (to - from) / (16 << 20)))
+        if map.slow { parts = 1 }                            // a spinning disk: 48 places at once starved the player (issue 24)
         var cuts = [from]
         if map.network, parts > 1 {
             for k in 1..<parts {
@@ -997,6 +1001,22 @@ final class MKVLazy {
         return lo < h.cues.count ? h.cues[lo].cluster : h.segEnd
     }
 
+    // Every stretch read is told to whoever wants its subtitles: they show at once, not when the whole file has been read.
+    private let watching = NSLock()
+    private var unheard: [MKVFile] = [], listener: ((MKVFile) -> Void)?, over = false
+    /// `heard` gets each stretch's file (not the first's), those read before this call too.
+    func watch(_ heard: @escaping (MKVFile) -> Void) {
+        watching.lock(); defer { watching.unlock() }
+        listener = heard; unheard.forEach(heard); unheard = []
+    }
+    /// The whole table is here: stretches no longer matter.
+    func unwatch() { watching.lock(); over = true; listener = nil; unheard = []; watching.unlock() }
+    private func tell(_ w: MKVFile) {
+        watching.lock(); defer { watching.unlock() }
+        if over { return }
+        if let listener { listener(w) } else { unheard.append(w) }
+    }
+
     /// The clusters from the keyframe before the one at or before `seconds` (an open picture group's leading
     /// pictures need the one before) to `span` seconds on. nil if the index points somewhere that isn't a cluster.
     /// `now`: the player is waiting for it: on a share its data is read at once too, beside the headers. `cancelled`: nobody wants it any more.
@@ -1030,6 +1050,7 @@ final class MKVLazy {
                 while k > 0, h.cues[k - 1].time > far { k -= 1; if k == 0 { break } }
                 continue
             }
+            tell(w)
             return Stretch(mkv: w, index: i, atStart: atStart, atEnd: to >= h.segEnd)
         }
     }

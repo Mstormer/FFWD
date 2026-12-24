@@ -18,6 +18,7 @@ let lines = (report ?? "").split(separator: "\n").map(String.init)
 let from = lines.firstIndex { $0 == "  Drive" } ?? lines.count, to = lines.firstIndex { $0.contains("Picture check") } ?? lines.count
 let drive = lines[min(from, to)..<to].joined(separator: "\n")
 print(drive)
+if let i = a.firstIndex(of: "--one") { check(drive.contains("Read in one place at a time: \(a[i + 1])"), "one place at a time: \(a[i + 1])") }
 check(drive.contains("jumps of 1 MB") && drive.contains("Straight reading"), "the read test ran")
 if let i = a.firstIndex(of: "--fs") { check(drive.contains(", \(a[i + 1])"), "file system \(a[i + 1])") }
 check(!drive.contains(url.lastPathComponent) && !drive.contains("/Volumes") && !drive.contains("FFWDTEST"), "no names")

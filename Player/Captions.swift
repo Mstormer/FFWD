@@ -219,6 +219,18 @@ enum CaptionParser {
         return (own + (video.isFileURL ? sidecars(for: video).compactMap(load) : [])).compactMap { airText($0, mkv: mkv) }
     }
 
+    /// Cues of two parts of one track, each cue once (stretches of a big file overlap). Of two starting together the one
+    /// that ends sooner knows better: a part's last cue doesn't know what follows it.
+    static func merge(_ a: [Cue], _ b: [Cue]) -> [Cue] {
+        var out: [Cue] = []; out.reserveCapacity(a.count + b.count)
+        var here: Set<String> = [], start = -Double.infinity     // the texts already taken at this start (two lines can share their times)
+        for c in (a + b).sorted(by: { ($0.start, $0.end) < ($1.start, $1.end) }) {
+            if c.start != start { start = c.start; here = [] }
+            if here.insert(c.text).inserted { out.append(c) }
+        }
+        return out
+    }
+
     /// Matroska text tracks: each block is one cue (S_TEXT/UTF8 = SRT text, S_TEXT/ASS = a Dialogue line without the timing).
     static func mkvTrack(_ mkv: MKVFile, _ t: MKVFile.Track) -> CaptionSource {
         let name = mkvTitle(t)
@@ -395,6 +407,15 @@ final class CaptionOverlay: NSView {
         shown = "\u{0}"; isHidden = c.isEmpty; if c.isEmpty { label.stringValue = ""; label.isHidden = true; outlineLabel.isHidden = true; backdrop.isHidden = true }
         follower?.needsLayout = true
         picShown = nil; picInfo = nil; picLayer.contents = nil; picLayer.isHidden = true
+    }
+
+    /// More of the same track (a big file read further): what is up stays up, with no reset.
+    func grow(_ c: [Cue]) {
+        cues = c
+        var m = -Double.infinity
+        reach = c.map { m = max(m, $0.end); return m }
+        isHidden = c.isEmpty
+        if let t = lastTime { update(time: t) }
     }
 
     @objc private func styleChanged() { applyStyle(); shown = "\u{0}"; if let t = lastTime { update(time: t) }; needsLayout = true }
