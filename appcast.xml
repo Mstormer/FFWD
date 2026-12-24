@@ -7,6 +7,21 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.6.8</title>
+      <pubDate>Thu, 24 Dec 2026 20:44:50 +0000</pubDate>
+      <sparkle:version>58</sparkle:version>
+      <sparkle:shortVersionString>0.6.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Fixes and improvements</h3>
+<ul>
+<li>Large MKV files on hard drives jump faster and play more smoothly.</li>
+<li>Subtitles in large MKV files show right away.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.6.8-update.zip" type="application/zip" sparkle:edSignature="EyVeOn60A2DiXG6Ya0DFstRAFOOnFjq5+ssvIlkKn7iQyIs/vwt1L8sPk4o+DoxZobCkZywo5B3U8H479SYQAA==" length="22475860"/>
+    </item>
+    <item>
       <title>Version 0.6.7</title>
       <pubDate>Thu, 24 Dec 2026 15:16:31 +0000</pubDate>
       <sparkle:version>57</sparkle:version>
