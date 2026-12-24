@@ -242,7 +242,8 @@ enum CaptionParser {
         var cues: [Cue] = []
         let pk = mkv.packets[t.number] ?? .init()
         for (i, p) in pk.enumerated() {
-            let s = String(decoding: UnsafeBufferPointer(start: mkv.base + Int(p.offset), count: Int(p.size)), as: UTF8.self)
+            guard let bytes = mkv.frame(p, of: t) else { continue }
+            let s = String(decoding: bytes, as: UTF8.self)
             var body = s
             if ass {
                 // ReadOrder,Layer,Style,Name,MarginL,MarginR,MarginV,Effect,Text

@@ -8,7 +8,9 @@ import CFFmpeg
 final class PicSubDecoder {
     struct Shown { let image: CGImage; let rect: CGRect; let canvas: CGSize }   // rect in canvas pixels, top-left origin
     private let mkv: MKVFile
-    private let track: Int
+    let track: Int
+    private let info: MKVFile.Track
+    private(set) var failed = 0                    // pictures that could not be unpacked or decoded, for the bug report
     private let ctx: UnsafeMutablePointer<AVCodecContext>
     private let pkt: UnsafeMutablePointer<AVPacket>
     private var last = -2                          // the packet decoded last
@@ -34,7 +36,7 @@ final class PicSubDecoder {
         c.pointee.width = Int32(clamping: width); c.pointee.height = Int32(clamping: height)
         c.pointee.pkt_timebase = AVRational(num: 1, den: 1000)
         guard avcodec_open2(c, codec, nil) >= 0 else { var cc: UnsafeMutablePointer<AVCodecContext>? = c; avcodec_free_context(&cc); var pp: UnsafeMutablePointer<AVPacket>? = p; av_packet_free(&pp); return nil }
-        track = t.number; ctx = c; pkt = p
+        track = t.number; info = t; ctx = c; pkt = p
         self.mkv = mkv
     }
     deinit { var c: UnsafeMutablePointer<AVCodecContext>? = ctx; avcodec_free_context(&c); var p: UnsafeMutablePointer<AVPacket>? = pkt; av_packet_free(&p) }
@@ -53,13 +55,23 @@ final class PicSubDecoder {
         return out
     }
 
+    private func note(_ what: String) {
+        failed += 1
+        if failed <= 3 { PlaybackProblems.add("subtitle picture, track \(track) (\(info.codecID)): \(what)") }
+    }
+
     private func decode(_ p: MKVFile.Packet) -> Shown? {
-        guard p.size > 0, p.size < 1 << 24, p.offset >= 0, Int(p.offset) + Int(p.size) <= mkv.length else { return nil }
-        pkt.pointee.data = UnsafeMutablePointer(mutating: mkv.base + Int(p.offset)); pkt.pointee.size = Int32(p.size)
-        pkt.pointee.pts = p.pts
-        defer { pkt.pointee.data = nil; pkt.pointee.size = 0 }
+        guard var bytes = mkv.frame(p, of: info) else { note("could not be unpacked (\(info.storage))"); return nil }
+        let size = bytes.count
+        bytes.append(contentsOf: repeatElement(0, count: Int(AV_INPUT_BUFFER_PADDING_SIZE)))
         var sub = AVSubtitle(), got: Int32 = 0
-        guard avcodec_decode_subtitle2(ctx, &sub, &got, pkt) >= 0, got != 0 else { return nil }
+        let r = bytes.withUnsafeMutableBytes { raw -> Int32 in
+            pkt.pointee.data = raw.bindMemory(to: UInt8.self).baseAddress; pkt.pointee.size = Int32(size); pkt.pointee.pts = p.pts
+            defer { pkt.pointee.data = nil; pkt.pointee.size = 0 }
+            return avcodec_decode_subtitle2(ctx, &sub, &got, pkt)
+        }
+        if r < 0 { note("could not be decoded (\(r))") }
+        guard r >= 0, got != 0 else { return nil }
         defer { avsubtitle_free(&sub) }
         let canvas = CGSize(width: max(1, Int(ctx.pointee.width)), height: max(1, Int(ctx.pointee.height)))
         // all rects of the set into one image over their union

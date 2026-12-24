@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 
 /// A Matroska / WebM reader: parses the EBML tree straight out of a memory-mapped file and produces
@@ -13,6 +14,9 @@ final class MKVFile {
         /// The frames are stored compressed (zlib, header stripping) or encrypted (ContentEncodings): FFWD's own player
         /// hands blocks to the decoder as stored, so such a track goes to FFmpeg, which undoes it (a user's artefacts, 2026-12-20).
         var encoded = false
+        /// How they are stored when `encoded`: 0 zlib, 3 the first bytes left out (`stripped`); anything else can't be read.
+        var packing = 0, stripped = Data()
+        var storage: String { !encoded ? "as is" : packing == 0 ? "zlib" : packing == 3 ? "header stripping" : "unreadable (\(packing))" }
         var defaultDuration: Int64 = 0   // ns per frame, 0 if absent
         var width = 0, height = 0
         var displayWidth = 0, displayHeight = 0
@@ -157,6 +161,27 @@ final class MKVFile {
 
     var video: Track? { tracks.first { $0.type == 1 } }
     var audioTracks: [Track] { tracks.filter { $0.type == 2 } }
+
+    /// A block's frame as the codec wrote it, undoing zlib or header stripping (mkvmerge packs picture subtitles with zlib:
+    /// a user's PGS tracks showed nothing). nil: out of the file, damaged, or packed some other way. 16 MB at most.
+    func frame(_ p: Packet, of t: Track) -> Data? {
+        guard p.size > 0, p.size < 1 << 24, p.offset >= 0, Int(p.offset) + Int(p.size) <= length else { return nil }
+        let stored = base + Int(p.offset), n = Int(p.size)
+        if !t.encoded { return Data(bytes: stored, count: n) }
+        if t.packing == 3 { return t.stripped + Data(bytes: stored, count: n) }
+        guard t.packing == 0, n > 2 else { return nil }
+        // Apple's "zlib" is the bare deflate stream: the two-byte zlib header goes first
+        var room = max(1 << 16, n * 8)
+        while room <= 1 << 24 {
+            var out = Data(count: room)
+            let made = out.withUnsafeMutableBytes { compression_decode_buffer($0.bindMemory(to: UInt8.self).baseAddress!, room,
+                stored + 2, n - 2, nil, COMPRESSION_ZLIB) }
+            if made > 0, made < room { out.count = made; return out }
+            if made == 0 { return nil }
+            room *= 4
+        }
+        return nil
+    }
 
     func seconds(_ ts: Int64) -> Double { Double(ts) * Double(timecodeScale) / 1e9 }
     /// The track's stated frame duration in timestamp units, 0 when it states none.
@@ -377,7 +402,16 @@ final class MKVFile {
             case 0x63A2: t.codecPrivate = Data(bytes: self.base + o, count: n)
             case 0x6D80:                                         // ContentEncodings › ContentEncoding › ContentCompression / ContentEncryption
                 self.children(o, o + n) { _, eo, en in
-                    self.children(eo, eo + en) { cid, _, _ in if cid == 0x5034 || cid == 0x5035 { t.encoded = true } }
+                    self.children(eo, eo + en) { cid, co, cn in
+                        if cid == 0x5035 { t.encoded = true; t.packing = -1 }          // encrypted
+                        if cid == 0x5034 {
+                            t.encoded = true
+                            self.children(co, co + cn) { k, ko, kn in
+                                if k == 0x4254, t.packing >= 0 { t.packing = Int(self.uint(ko, kn)) }
+                                if k == 0x4255, (0...4096).contains(kn) { t.stripped = Data(bytes: self.base + ko, count: kn) }
+                            }
+                        }
+                    }
                 }
             case 0x23E383: t.defaultDuration = self.uint(o, n)
             case 0x56AA: t.codecDelay = self.uint(o, n)

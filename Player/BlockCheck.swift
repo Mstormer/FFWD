@@ -174,7 +174,9 @@ enum BlockCheck {
         var session: VTPixelTransferSession?, out: CVPixelBuffer?
         guard VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session) == noErr, let session,
               CVPixelBufferCreate(nil, CVPixelBufferGetWidth(px), CVPixelBufferGetHeight(px), format, [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary, &out) == kCVReturnSuccess,
-              let out, VTPixelTransferSessionTransferImage(session, from: px, to: out) == noErr else { return nil }
+              let out else { return nil }
+        CVBufferPropagateAttachments(px, out)          // same colour tags: the values are copied, not converted
+        guard VTPixelTransferSessionTransferImage(session, from: px, to: out) == noErr else { return nil }
         return out
     }
 

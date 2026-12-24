@@ -4993,7 +4993,7 @@ final class PlayerView: NSView {
             out += String(format: "    Frame times: %d pictures, %.3f per second on average; gap between pictures median %.2f ms, shortest %.2f, longest %.2f; %d gaps (%.1f%%) more than 10%% off the median\n",
                           ix.byPTS.count, Double(gaps.count) / max(0.001, gaps.reduce(0, +) / 1000), mid, sorted.first!, sorted.last!, off, Double(off) * 100 / Double(gaps.count))
         } else { out += "    Frame times: not read for this player\n" }
-        out += "    Picture from: \(layer)\n"
+        out += "    Picture from: \(layer)\n" + subtitleReport(at: at)
         if !check { out += "  Picture check: only for the window in front\n" }
         else if url.isFileURL, let ix = index {
             out += await Task.detached(priority: .userInitiated) { BlockCheck.text(url: url, index: ix, at: at, screen: adjusted ? nil : screen, noScreen: noScreen) }.value
@@ -5006,6 +5006,38 @@ final class PlayerView: NSView {
             out += String(format: "    Screen: up to %d Hz%@, %d×%d pt at %.0f×, extra brightness now %.1f×\n", hz, lo > 0 && Int(lo.rounded()) != hz ? String(format: " (variable, down to %.0f Hz)", lo) : "",
                           Int(sc.frame.width), Int(sc.frame.height), sc.backingScaleFactor, sc.maximumExtendedDynamicRangeColorComponentValue)
         }
+        return out
+    }
+
+    /// For the bug report (a user's picture subtitles showed nothing, and the report couldn't say why): which are on, how the
+    /// file stores them, what loading made of them and what should be on screen now. No text, pictures or names.
+    private func subtitleReport(at t: Double) -> String {
+        var out = "  Subtitles shown\n"
+        for n in mkv?.tracks.filter({ $0.type == 17 }) ?? [] {
+            out += "    File's track \(n.number): \(n.codecID), stored \(n.storage), \(mkv?.packets[n.number]?.count ?? 0) blocks\n"
+        }
+        for (i, s) in captionSources.enumerated() {
+            switch s {
+            case .embedded: out += "    Choice \(i + 1): built in, drawn by macOS\n"
+            case .unsupported: out += "    Choice \(i + 1): cannot be shown\n"
+            case .cues(_, let c): out += "    Choice \(i + 1): \(c.first?.pic.map { "pictures, track \($0.0.track), \($0.0.failed) failed" } ?? "text"), \(c.count) lines\n"
+            }
+        }
+        for (name, choice) in [("First", captionChoice), ("Second", captionChoice2)] {
+            guard let i = choice, captionSources.indices.contains(i) else { out += "    \(name) on: none\n"; continue }
+            out += "    \(name) on: choice \(i + 1)"
+            if case .cues(_, let c) = captionSources[i] {
+                let time = t - captionOverlay.delay
+                if let cue = c.last(where: { $0.start <= time && $0.end > time }) {
+                    if let (d, n) = cue.pic {
+                        if let p = d.picture(n) { out += "; now a \(p.image.width)×\(p.image.height) picture at (\(Int(p.rect.minX)), \(Int(p.rect.minY))) of \(Int(p.canvas.width))×\(Int(p.canvas.height))" }
+                        else { out += "; a picture is due now and there is none" }
+                    } else { out += "; a line of \(cue.text.count) characters is due now" }
+                } else { out += "; nothing due now" }
+            }
+            out += "\n"
+        }
+        out += String(format: "    Delay %.1f s, size %d%%, height %d%%\n", captionOverlay.delay, Int(SubtitleSize.scale * 100), Int(SubtitlePosition.percent))
         return out
     }
 

@@ -20,9 +20,12 @@ enum Diagnostics {
             var reported = false
             while true {
                 Thread.sleep(forTimeInterval: 0.5)
-                DispatchQueue.main.async { pongs.value = CACurrentMediaTime() }
+                // the run loop's common modes: served while a menu is open, which the main queue is not always
+                CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) { pongs.value = CACurrentMediaTime() }
+                CFRunLoopWakeUp(CFRunLoopGetMain())
                 let late = CACurrentMediaTime() - pongs.value
-                if late > 2, !reported { reported = true; sample("hang", why: String(format: "The main thread did not answer for %.1f s.", late)) }
+                // a main thread asleep waiting for events is not hung (a user's record: the subtitles menu held open)
+                if late > 2, !reported, !CFRunLoopIsWaiting(CFRunLoopGetMain()) { reported = true; sample("hang", why: String(format: "The main thread did not answer for %.1f s.", late)) }
                 if late < 1 { reported = false }
             }
         }
