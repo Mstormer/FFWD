@@ -7,6 +7,20 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.6.7</title>
+      <pubDate>Thu, 24 Dec 2026 15:16:31 +0000</pubDate>
+      <sparkle:version>57</sparkle:version>
+      <sparkle:shortVersionString>0.6.7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Fixes and improvements</h3>
+<ul>
+<li>Bug reports now include details about the drive, and any stutters or slow jumps.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.6.7-update.zip" type="application/zip" sparkle:edSignature="VQdvlYMNpnL9fZTg2SPsj0xScaPIEkNMCYO0Qm5KoH/Kn8CrO8ntbkhJWm8qtE74bKHKtb++SVTl5BQMwYJ/DQ==" length="22449042"/>
+    </item>
+    <item>
       <title>Version 0.6.6</title>
       <pubDate>Thu, 24 Dec 2026 05:11:11 +0000</pubDate>
       <sparkle:version>56</sparkle:version>
