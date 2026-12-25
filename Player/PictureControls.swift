@@ -9,8 +9,7 @@ final class PictureControls: NSVisualEffectView {
     private var sliders: [NSSlider] = [], figures: [NSTextField] = []
     private var observers: [NSObjectProtocol] = []
     var onClose: (() -> Void)?
-    private static let rows: [(String, Double, WritableKeyPath<PicturePreset, Double>)] = [
-        ("Brightness", 100, \.brightness), ("Contrast", 100, \.contrast), ("Saturation", 100, \.saturation), ("Gamma", 100, \.gamma), ("Hue", 180, \.hue)]
+    private static var rows: [(String, Double, WritableKeyPath<PicturePreset, Double>)] { Picture.sliderRows }
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: 300))
@@ -63,24 +62,15 @@ final class PictureControls: NSVisualEffectView {
         mode.menu?.addItem(.separator()); mode.addItem(withTitle: L("New Preset")); mode.lastItem?.tag = -1
         for (n, i) in mode.itemArray.filter({ !$0.isSeparatorItem && $0.tag != -1 }).enumerated() { i.tag = n }
         mode.selectItem(withTag: Picture.index)
-        let p = Picture.active, shown = p ?? Self.baseline
+        let p = Picture.active, shown = p ?? Picture.sliderBaseline
         reset.isEnabled = p.map { !$0.isNeutral } ?? false
         trash.isEnabled = p != nil              // Default and Vivid can't be deleted
-        for (n, r) in Self.rows.enumerated() { let v = shown[keyPath: r.2]; sliders[n].doubleValue = v; figures[n].stringValue = Self.figure(n, v) }
+        for (n, r) in Self.rows.enumerated() { let v = shown[keyPath: r.2]; sliders[n].doubleValue = v; figures[n].stringValue = Picture.figure(n, v) }
     }
-    private static var baseline: PicturePreset {
-        var b = PicturePreset(name: "")
-        if HDRMode.current == .vivid { b.gamma = Picture.vividLook.gamma; b.saturation = Picture.vividLook.saturation }
-        return b
-    }
-    private static func figure(_ n: Int, _ v: Double) -> String { let i = Int(v.rounded()); return n == 4 ? "\(i)°" : i > 0 ? "+\(i)" : "\(i)" }
     @objc private func modeChanged() { if mode.selectedTag() == -1 { Picture.add() } else { Picture.index = mode.selectedTag() } }
     @objc private func slid(_ s: NSSlider) {
-        let n = s.tag, r = Self.rows[n], v = s.doubleValue.rounded()
-        if Picture.active == nil { guard v != Self.baseline[keyPath: r.2] else { return }; Picture.add(); s.doubleValue = v }
-        guard var p = Picture.active else { return }
-        p[keyPath: r.2] = v; figures[n].stringValue = Self.figure(n, v); reset.isEnabled = !p.isNeutral
-        Picture.update(p, live: true)
+        guard let p = Picture.slide(s) else { return }
+        figures[s.tag].stringValue = Picture.figure(s.tag, p[keyPath: Self.rows[s.tag].2]); reset.isEnabled = !p.isNeutral
     }
     @objc private func resetSliders() {
         guard var p = Picture.active else { return }
@@ -97,4 +87,27 @@ final class PictureControls: NSVisualEffectView {
     override func scrollWheel(with event: NSEvent) {}
     override func cancelOperation(_ sender: Any?) { onClose?() }
     var slidersForTest: [NSSlider] { sliders }
+}
+
+/// The sliders' part shared by the panel over the video and Settings › Appearance.
+extension Picture {
+    static let sliderRows: [(String, Double, WritableKeyPath<PicturePreset, Double>)] = [
+        ("Brightness", 100, \.brightness), ("Contrast", 100, \.contrast), ("Saturation", 100, \.saturation), ("Gamma", 100, \.gamma), ("Hue", 180, \.hue)]
+    /// What the sliders show with no preset chosen: zeros in Default, Vivid's look in Vivid.
+    static var sliderBaseline: PicturePreset {
+        var b = PicturePreset(name: "")
+        if HDRMode.current == .vivid { b.gamma = Picture.vividLook.gamma; b.saturation = Picture.vividLook.saturation }
+        return b
+    }
+    static func figure(_ n: Int, _ v: Double) -> String { let i = Int(v.rounded()); return n == 4 ? "\(i)°" : i > 0 ? "+\(i)" : "\(i)" }
+    /// Every move of a slider goes to the video at once. In Default or Vivid the first move makes a preset from that mode.
+    /// Returns the preset as changed (nil: nothing to do).
+    static func slide(_ s: NSSlider) -> PicturePreset? {
+        let v = s.doubleValue.rounded(), key = sliderRows[s.tag].2       // every whole figure can be chosen (a hold at the middle skipped ±1 and ±2: owner 2026-12-13)
+        if active == nil { guard v != sliderBaseline[keyPath: key] else { return nil }; add(); s.doubleValue = v }
+        guard var p = active else { return nil }
+        p[keyPath: key] = v
+        update(p, live: true)
+        return p
+    }
 }

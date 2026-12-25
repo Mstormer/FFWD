@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         if Bundle.main.bundleIdentifier != nil { DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5) { WebCache.prune(); TempFiles.sweep() } }   // old saved web videos go
+        if Bundle.main.bundleIdentifier != nil { DispatchQueue.global(qos: .utility).async { BrowserBridge.refresh() } }   // the browser helper follows the app
         if Bundle.main.bundleIdentifier != nil { FrameStats.on = true }       // late pictures are counted for the bug report (one locked add per picture)
         buildMenu()
         let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }
@@ -1095,15 +1096,19 @@ final class OpenPrompt: NSView {
 
     private let pill = CALayer()
     private var resizeObserver: NSObjectProtocol?
+    private(set) var sale: SaleBadge?
 
     /// Sized to its contents in the room the window has, so the rest of the window still drags: the dashed box shrinks
     /// as the window does, then loses its hint, its title, and at last goes; the checkbox stays (owner, 2026-12-11).
     func fit() {
         guard let sv = superview else { return }
         let room = sv.bounds.insetBy(dx: 16, dy: 0)
-        let top = room.maxY - 30, bottom = room.minY + 52             // clear of the title bar and the control bar
+        let w = min(420, room.width)
+        // clear of the title bar and the control bar, and of the sale badge where a narrow window would put it over the box
+        let underBadge = sale?.superview != nil && sv.bounds.midX + w / 2 > sv.bounds.maxX - SaleBadge.side - SaleBadge.margin
+        let top = room.maxY - (underBadge ? SaleBadge.side + SaleBadge.margin + 6 : 30), bottom = room.minY + 52
         let avail = top - bottom
-        let boxH = min(170, avail - 52), w = min(420, room.width)
+        let boxH = min(170, avail - 52)
         let showBox = boxH >= 64 && w >= 180
         let h = showBox ? boxH + 52 : 40
         frame = NSRect(x: (sv.bounds.midX - w / 2).rounded(), y: (bottom + (avail - h) / 2).rounded(), width: w, height: h)
@@ -1118,6 +1123,7 @@ final class OpenPrompt: NSView {
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
         if let o = resizeObserver { NotificationCenter.default.removeObserver(o); resizeObserver = nil }
+        sale?.removeFromSuperview(); sale = superview.flatMap(SaleBadge.add(to:))
         superview?.postsFrameChangedNotifications = true
         if let sv = superview { resizeObserver = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: sv, queue: .main) { [weak self] _ in self?.fit() } }
     }

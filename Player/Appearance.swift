@@ -32,8 +32,7 @@ final class AppearancePane: NSObject {
     private let baseLabel = NSTextField(labelWithString: "")
     private var sliders: [NSSlider] = [], figures: [NSTextField] = []
     let eqSection: EqualizerSection
-    private static let rows: [(String, Double, WritableKeyPath<PicturePreset, Double>)] = [
-        ("Brightness", 100, \.brightness), ("Contrast", 100, \.contrast), ("Saturation", 100, \.saturation), ("Gamma", 100, \.gamma), ("Hue", 180, \.hue)]
+    private static var rows: [(String, Double, WritableKeyPath<PicturePreset, Double>)] { Picture.sliderRows }
 
     override init() {
         typealias S = SettingsStyle
@@ -120,26 +119,15 @@ final class AppearancePane: NSObject {
         base.isEnabled = p != nil; baseLabel.textColor = p != nil ? .labelColor : .tertiaryLabelColor
         base.selectItem(at: HDRMode.current.rawValue)
         // Vivid itself can't be edited, but its sliders show what it does to standard video: the baseline a preset made from it starts at
-        let shown = p ?? Self.baseline
-        for (n, r) in Self.rows.enumerated() { let v = shown[keyPath: r.2]; sliders[n].doubleValue = v; figures[n].stringValue = Self.figure(n, v) }
+        let shown = p ?? Picture.sliderBaseline
+        for (n, r) in Self.rows.enumerated() { let v = shown[keyPath: r.2]; sliders[n].doubleValue = v; figures[n].stringValue = Picture.figure(n, v) }
     }
-    /// What the sliders show with no preset chosen: zeros in Default, Vivid's look in Vivid.
-    private static var baseline: PicturePreset {
-        var b = PicturePreset(name: "")
-        if HDRMode.current == .vivid { b.gamma = Picture.vividLook.gamma; b.saturation = Picture.vividLook.saturation }
-        return b
-    }
-    private static func figure(_ n: Int, _ v: Double) -> String { let i = Int(v.rounded()); return n == 4 ? "\(i)°" : i > 0 ? "+\(i)" : "\(i)" }
     @objc private func modeChanged() { if mode.selectedTag() == -1 { Picture.add() } else { Picture.index = mode.selectedTag() } }
     @objc private func baseChanged() { guard var p = Picture.active else { return }; p.vivid = base.indexOfSelectedItem == 1; Picture.update(p, live: false) }
     /// Every move of a slider goes to the video at once. In Default or Vivid the first move makes a preset from that mode.
     @objc private func slid(_ s: NSSlider) {
-        let n = s.tag, r = Self.rows[n]
-        let v = s.doubleValue.rounded()                              // every whole figure can be chosen (a hold at the middle skipped ±1 and ±2: owner 2026-12-13)
-        if Picture.active == nil { guard v != Self.baseline[keyPath: r.2] else { return }; Picture.add(); s.doubleValue = v }
-        guard var p = Picture.active else { return }
-        p[keyPath: r.2] = v; figures[n].stringValue = Self.figure(n, v); reset.isEnabled = !p.isNeutral
-        Picture.update(p, live: true)
+        guard let p = Picture.slide(s) else { return }
+        figures[s.tag].stringValue = Picture.figure(s.tag, p[keyPath: Self.rows[s.tag].2]); reset.isEnabled = !p.isNeutral
     }
     @objc private func resetSliders() {
         guard var p = Picture.active else { return }

@@ -212,8 +212,8 @@ final class AddOnsPane: NSViewController {
     }
 }
 
-/// The native-messaging helper the browser extension calls: `host.py`, copied out of the app bundle, plus a manifest per browser
-/// that names it and allows only FFWD's extension.
+/// The native-messaging helper the browser extension calls: `ffwd-bridge` (`Bridge/`), copied out of the app bundle, plus a
+/// manifest per browser that names it and allows only FFWD's extension.
 enum BrowserBridge {
     enum Browser {
         case firefox, chrome, safari
@@ -301,21 +301,63 @@ enum BrowserBridge {
         if b == .safari { try installSafari(); return }
         if b == .chrome { try copyChromeExtension() }
         guard let m = manifest(b) else { return }
-        guard let src = Bundle.main.resourceURL?.appendingPathComponent("Extensions/host.py"), FileManager.default.fileExists(atPath: src.path) else {
+        guard let src = bundledHelper else {
             throw NSError(domain: "FFWD", code: 1, userInfo: [NSLocalizedDescriptionKey: L("This copy of FFWD has no browser helper inside it.")])
         }
-        let fm = FileManager.default
-        let host = support.appendingPathComponent("FFWD Browser Bridge/host.py")
-        try fm.createDirectory(at: host.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if fm.fileExists(atPath: host.path) { try fm.removeItem(at: host) }      // our own copy of the helper, replaced by the bundled one
-        try fm.copyItem(at: src, to: host)
-        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: host.path)
-        var json: [String: Any] = ["name": hostName, "description": "Open web videos in FFWD", "path": host.path, "type": "stdio"]
-        if b == .firefox { json["allowed_extensions"] = [firefoxID] }
-        else if let id = chromeID { json["allowed_origins"] = [id, chromeStoreID].map { "chrome-extension://\($0)/" } }
+        try copyHelper(from: src)
+        var json: [String: Any] = ["name": hostName, "description": "Open web videos in FFWD", "path": helper.path, "type": "stdio"]
+        if let a = allowed(b) { json[a.key] = a.ids }
         else { throw NSError(domain: "FFWD", code: 2, userInfo: [NSLocalizedDescriptionKey: L("The Chrome extension isn't ready yet.")]) }
-        try fm.createDirectory(at: m.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]).write(to: m)
+        try FileManager.default.createDirectory(at: m.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try write(json, to: m)
+    }
+    private static func allowed(_ b: Browser) -> (key: String, ids: [String])? {
+        if b == .firefox { return ("allowed_extensions", [firefoxID]) }
+        return chromeID.map { ("allowed_origins", [$0, chromeStoreID].map { "chrome-extension://\($0)/" }) }
+    }
+    private static func write(_ json: [String: Any], to m: URL) throws {
+        try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]).write(to: m, options: .atomic)
+    }
+
+    /// Where the manifests point: a copy outside the app, so moving or renaming FFWD doesn't break the browsers.
+    static var helper: URL { support.appendingPathComponent("FFWD Browser Bridge/ffwd-bridge") }
+    static var bundledHelper: URL? {
+        Bundle.main.executableURL.map { $0.deletingLastPathComponent().appendingPathComponent("ffwd-bridge") }
+            .flatMap { FileManager.default.isExecutableFile(atPath: $0.path) ? $0 : nil }
+    }
+    /// A new file renamed into place (never written over: macOS kills a program whose signed file changed under it).
+    private static func copyHelper(from src: URL) throws {
+        let fm = FileManager.default
+        if fm.contentsEqual(atPath: src.path, andPath: helper.path) { return }
+        try fm.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let new = helper.deletingLastPathComponent().appendingPathComponent(".ffwd-bridge-\(UUID().uuidString)")
+        try fm.copyItem(at: src, to: new)
+        removexattr(new.path, "com.apple.quarantine", 0)      // our own file, out of an app macOS has already let run
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: new.path)
+        guard rename(new.path, helper.path) == 0 else {
+            try? fm.removeItem(at: new)
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+    /// At launch: a browser set up earlier gets this version's helper, and one still on the Python script is moved to it. Only
+    /// manifests that name a file of ours are touched, and only their path and missing extension IDs.
+    static func refresh(from source: URL? = nil) {
+        guard let src = source ?? bundledHelper else { return }
+        let script = support.appendingPathComponent("FFWD Browser Bridge/host.py").path
+        for b in [Browser.firefox, .chrome] {
+            guard let m = manifest(b), let d = try? Data(contentsOf: m),
+                  var json = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
+                  let path = json["path"] as? String, path == script || path == helper.path else { continue }
+            guard (try? copyHelper(from: src)) != nil else { return }
+            var changed = path != helper.path
+            json["path"] = helper.path
+            if let a = allowed(b) {
+                let have = json[a.key] as? [String] ?? []
+                let missing = a.ids.filter { !have.contains($0) }
+                if !missing.isEmpty { json[a.key] = have + missing; changed = true }
+            }
+            if changed { try? write(json, to: m) }
+        }
     }
 }
 

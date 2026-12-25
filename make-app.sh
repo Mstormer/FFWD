@@ -50,6 +50,8 @@ ln -s A $KIT/Versions/Current; ln -s Versions/Current/FFWDKit $KIT/FFWDKit; ln -
 { echo 'import AppKit'; echo '@testable import FFWDKit'; grep -v '^import AppKit$' Player/main.swift; } > $KITTMP/main.swift
 swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -o $APP/Contents/MacOS/FFWD $KITTMP/main.swift -I $KITTMP -F $APP/Contents/Frameworks -framework FFWDKit \
   -I Player/CFFmpeg -Xcc -I$FF/include -Xcc -I$LAME/include -Xlinker -rpath -Xlinker @executable_path/../Frameworks
+# the browser extensions' helper (Bridge/): FFWD copies it out for Firefox and Chrome, so no Python is needed
+swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -o $APP/Contents/MacOS/ffwd-bridge Bridge/Bridge.swift Bridge/main.swift
 # Quick Look preview extension: QuickLook/Preview.swift on the same framework
 QLX=$APP/Contents/PlugIns/FFWDPreview.appex; mkdir -p $QLX/Contents/MacOS
 swiftc -O -swift-version 5 -target arm64-apple-macos14.2 -parse-as-library -module-name FFWDPreview -o $QLX/Contents/MacOS/FFWDPreview QuickLook/Preview.swift \
@@ -125,13 +127,14 @@ if [[ -f $EXT/native/host.py ]]; then
     fi
     /usr/bin/trash $XDIR
   fi
-  mkdir -p $APP/Contents/Resources/Extensions; cp $EXT/native/host.py $APP/Contents/Resources/Extensions/
+  mkdir -p $APP/Contents/Resources/Extensions
   [[ -d "$EXT/build/Safari-App/FFWD Extension.app" ]] && ditto "$EXT/build/Safari-App/FFWD Extension.app" "$APP/Contents/Resources/Extensions/FFWD Extension.app"
   for f in FFWD-Firefox.xpi Firefox.zip Chrome; do [[ -e $EXT/build/$f ]] && cp -R "$EXT/build/$f" $APP/Contents/Resources/Extensions/; done
   [[ -f $EXT/LICENSE ]] && { printf '\n------------------------------------------------------------------------------\nFFWD browser extension (from Video Speed Controller): MIT licence\n------------------------------------------------------------------------------\n\n'; cat $EXT/LICENSE; } >> $APP/Contents/Resources/Licenses.txt
 fi
 [[ -f Player/AppIcon.icns ]] && cp Player/AppIcon.icns $APP/Contents/Resources/
 cp -R Player/AddOnLogos $APP/Contents/Resources/     # Settings › Add-ons: logos of tools that come without an app
+cp "Player/Festive/Docuria-festive-44.png" "Player/Festive/Docuria-festive-44@2x.png" $APP/Contents/Resources/   # Sale.swift
 cp -R Player/Localization/*.lproj $APP/Contents/Resources/     # interface languages (Localizable.strings; see Tools/extract-strings.py)
 LANGS=$(cd Player/Localization && for d in *.lproj; do printf '<string>%s</string>' "${d%.lproj}"; done)
 cat > $APP/Contents/Info.plist <<PLIST
@@ -143,8 +146,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd</string>
 <key>CFBundleExecutable</key><string>FFWD</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.6.8</string>
-<key>CFBundleVersion</key><string>58</string>
+<key>CFBundleShortVersionString</key><string>0.6.9</string>
+<key>CFBundleVersion</key><string>59</string>
 <key>NSHumanReadableCopyright</key><string>© AmplifyInteractions.com</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.2</string>
@@ -330,6 +333,7 @@ cat > $QLX/Contents/Info.plist <<QPLIST
 </dict></plist>
 QPLIST
 "${SIGN[@]}" $KIT
+"${SIGN[@]}" $APP/Contents/MacOS/ffwd-bridge
 "${SIGN[@]}" --entitlements Tools/FFWDPreview.entitlements $QLX
 "${SIGN[@]}" --entitlements Tools/FFWD.entitlements $APP
 codesign --verify --strict $APP
