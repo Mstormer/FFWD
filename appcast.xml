@@ -7,6 +7,24 @@
     <language>en</language>
     <!-- items: newest first -->
     <item>
+      <title>Version 0.6.11</title>
+      <pubDate>Sun, 27 Dec 2026 06:06:50 +0000</pubDate>
+      <sparkle:version>61</sparkle:version>
+      <sparkle:shortVersionString>0.6.11</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+      <description><![CDATA[<meta name="color-scheme" content="light dark">
+<style>body{font:13px -apple-system,system-ui,sans-serif}h3{font-size:14px;margin:14px 0 2px}p{margin:0 0 6px}ul{margin:4px 0 0;padding-left:18px}li{margin:1px 0}</style>
+<h3>Fixes and improvements</h3>
+<ul>
+<li>Fixed stuttering when a large MKV file plays from a slow external hard drive.</li>
+<li>FFWD no longer freezes while saving your place in a video on a network drive that has stopped responding.</li>
+<li>With “Resume where you left off” turned off, FFWD no longer saves your place.</li>
+<li>Audio files and videos now each remember their own Waveform Seek Bar setting.</li>
+<li>The info panel now shows a song’s title, artist, album and other tags.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/Mstormer/FFWD/releases/download/update-files/FFWD-0.6.11-update.zip" type="application/zip" sparkle:edSignature="qiHDK8fArh/drj1XNNP/s9dDUqPtNPle5MOF2BXI1DUBUNbrugut6tIvdZeqNPGa8lDRANJCCn/dlQuw2AptAQ==" length="22588676"/>
+    </item>
+    <item>
       <title>Version 0.6.10</title>
       <pubDate>Sat, 26 Dec 2026 05:32:55 +0000</pubDate>
       <sparkle:version>60</sparkle:version>
