@@ -264,7 +264,7 @@
  "Nothing was saved": "아무것도 저장되지 않았습니다",
  "Now Playing and Sleep": "지금 재생 중 및 잠자기",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "끔: 영상이 첫 화면에서 일시 정지된 채 열립니다. 재생 목록은 계속해서 다음 영상을 재생합니다.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "끔: 영상이 처음부터 시작됩니다. FFWD는 멈춘 위치를 계속 기억합니다.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "끔: 영상이 처음부터 시작되며, 멈춘 위치는 저장되지 않습니다.",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "끔: 고정해도 윈도우가 그 자리에 있습니다. 켬: 다른 윈도우가 고정되어 있지 않으면 마지막으로 고정한 윈도우의 위치와 크기로 이동합니다.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "끔: 확대한 상태에서도 두 손가락으로 탐색하고 볼륨을 조절할 수 있습니다. 클릭하고 드래그하면 어느 경우든 화면이 이동합니다.",
  "One window per file": "파일마다 윈도우 하나",
@@ -600,5 +600,14 @@
  "The TV sets the size of its subtitles": "자막 크기는 TV가 정합니다",
  "This Mac can't convert this video fast enough for AirPlay": "이 Mac은 이 비디오를 AirPlay에 충분한 속도로 변환할 수 없습니다",
  "This file has no seek index, so AirPlay can't send it from the web": "이 파일에는 탐색 색인이 없어 웹에서 AirPlay로 보낼 수 없습니다",
- "This recording's timing is broken, so AirPlay can't send it yet": "이 녹화의 시간 정보가 손상되어 아직 AirPlay로 보낼 수 없습니다"
+ "This recording's timing is broken, so AirPlay can't send it yet": "이 녹화의 시간 정보가 손상되어 아직 AirPlay로 보낼 수 없습니다",
+ "My other app, Docuria: New Year sale, $59 until January 1": "제가 만든 다른 앱, Docuria: 새해 할인, 1월 1일까지 $59",
+ "Tags": "태그",
+ "Artist": "아티스트",
+ "Album artist": "앨범 아티스트",
+ "Album": "앨범",
+ "Track": "트랙",
+ "Year": "연도",
+ "Genre": "장르",
+ "Composer": "작곡가"
 }

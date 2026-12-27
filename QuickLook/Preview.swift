@@ -81,7 +81,7 @@ final class PreviewController: NSViewController, QLPreviewingController {
         v.load(url)
         v.pinControlsQuietly()
         // a sound file has no picture: its waveform in the seek bar, so the preview isn't a black panel (owner 2026-12-20)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak v] in if let v, v.isSoundFile, !SeekWave.on { SeekWave.on = true } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak v] in if let v, v.isSoundFile, !SeekWave.on(sound: true) { SeekWave.set(true, sound: true) } }
         let log = Logger(subsystem: "com.amplifyinteractions.ffwd.preview", category: "preview"), name = url.lastPathComponent
         log.log("open \(name, privacy: .public)")
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak v] in       // what happened, for the log (tests read it)

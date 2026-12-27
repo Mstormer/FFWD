@@ -33,7 +33,7 @@ print("-- volume and mute"); do {
 print("-- everything else, while sent"); do {
     let w = open([mkv]); w.view.remote(.seek(20)); spin(1); w.view.chooseCaptionsForTest(0, nil); spin(0.5)
     let caps = w.view.captionTitlesForTest, names = w.view.audioNames, ch = w.view.chapters.map(\.title), before = rows(report(w.view))
-    SeekWave.on = true; spin(2)
+    SeekWave.set(true, sound: false); spin(2)
     send(w); let av = served(w)!
     check(w.view.captionTitlesForTest == caps && w.view.captionChoiceForTest == 0, "subtitles: \(w.view.captionTitlesForTest), chosen \(w.view.captionChoiceForTest.map(String.init) ?? "none")")
     check(wait(4) { w.view.captionShown }, "a subtitle shows"); let line = Int(w.view.nowTime) / 2
@@ -42,7 +42,7 @@ print("-- everything else, while sent"); do {
     let after = rows(report(w.view)); let diff = Set(before).symmetricDifference(after); check(diff.isEmpty, "info lists the same: \(diff)")
     w.view.setInfoForTest(true); spin(1); check(w.view.frameOrdinal != nil, "frame row \(w.view.frameOrdinal ?? -1)"); w.view.setInfoForTest(false)
     let bar = Mirror(reflecting: w.view).children.first { $0.label == "controls" }?.value as? ControlBar
-    check(wait(8) { (bar?.scrubber.wave?.contains { $0 > 0 }) == true }, "waveform drawn: \(bar?.scrubber.wave?.count ?? -1) bins"); SeekWave.on = false
+    check(wait(8) { (bar?.scrubber.wave?.contains { $0 > 0 }) == true }, "waveform drawn: \(bar?.scrubber.wave?.count ?? -1) bins"); SeekWave.set(false, sound: false)
     w.view.remote(.pause); spin(0.8); let t = w.view.nowTime; let old = Set((try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []); w.view.takeScreenshot()
     check(wait { Set((try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []).subtracting(old).contains { $0.hasSuffix("png") } }, "screenshot at \(t)")
     spin(5); check(!av.isSuspended && av.player.currentItem != nil && !w.view.isPlayingNow, "idle 5 s paused: the item is kept"); av.player.rate = 1; spin(1.5); check(w.view.nowTime > t + 0.8 && w.view.clockRunning, "played from outside: the clock goes on \(t) -> \(w.view.nowTime)")

@@ -515,7 +515,7 @@
 "Off" = "关";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "关：FFWD 打开一个空白播放器，可将视频拖入，或点按来选取。开：同时显示“打开”对话框。";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "关闭：视频打开后暂停在第一帧。播放列表仍会继续播放下一个视频。";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "关闭：视频从头开始。FFWD 仍会记住你停下的位置。";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "关闭：视频从头开始，停下的位置不会保存。";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "关闭：放大时，双指仍可用于快进快退和调节音量。无论如何，点按并拖移都可移动画面。";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg 在此只能包含一个或两个声道；此录音有 %d 个声道。";
 "On TV" = "电视";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L 滑出一个你常回来看的视频和音频列表。用 + 或拖放添加文件，并按名称搜索。FFWD 会记住每个文件上次停下的位置。";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 到 ⌥9 跳到视频的 10% 到 90%，⌥0 跳到开头。可以在“设置”的快捷键页面改用其他按键。";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P 让播放器在原处保持在所有 App 之上。想固定多少个窗口都可以。⌥A 将视频发送到 AirPlay 屏幕。";
-"Docuria: New Year sale, $59 until January 1" = "Docuria：新年特惠，1月1日前仅需 $59";
+"My other app, Docuria: New Year sale, $59 until January 1" = "我的另一款应用，Docuria：新年特惠，1月1日前仅需 $59";
+"Tags" = "标签";
+"Artist" = "艺人";
+"Album artist" = "专辑艺人";
+"Album" = "专辑";
+"Track" = "曲目";
+"Year" = "年份";
+"Genre" = "类型";
+"Composer" = "作曲者";

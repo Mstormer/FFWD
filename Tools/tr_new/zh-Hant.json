@@ -518,7 +518,7 @@
  "Off": "關閉",
  "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.": "關閉：FFWD 會打開空白播放器，可將影片拖放上去，或點按它來選擇影片。開啟：同時會顯示「打開」對話框。",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "關閉：影片打開後會暫停在第一個畫面。播放清單仍會接著播放下一部影片。",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "關閉：影片會從頭開始播放。FFWD 仍會記住你停止的位置。",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "關閉：影片會從頭開始播放，停止的位置不會儲存。",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "關：釘選視窗時，視窗留在原處。開：視窗會移到上一個釘選視窗的位置和大小，除非已有其他視窗釘選。",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "關閉：放大時，兩指仍可調整播放位置與音量。無論哪種設定，點按並拖移都會移動畫面。",
  "Ogg can hold one or two channels here; this recording has %d.": "Ogg 在此可容納一或兩個聲道；此錄音有 %d 個。",
@@ -1107,5 +1107,14 @@
  "The TV sets the size of its subtitles": "字幕大小由電視決定",
  "This Mac can't convert this video fast enough for AirPlay": "這部 Mac 轉換此影片的速度不足以用於 AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "此檔案沒有搜尋索引，因此 AirPlay 無法從網路傳送",
- "This recording's timing is broken, so AirPlay can't send it yet": "此錄製內容的時間資訊已損壞，因此 AirPlay 尚無法傳送"
+ "This recording's timing is broken, so AirPlay can't send it yet": "此錄製內容的時間資訊已損壞，因此 AirPlay 尚無法傳送",
+ "My other app, Docuria: New Year sale, $59 until January 1": "我的另一款 App，Docuria：新年特惠，1月1日前只要 $59",
+ "Tags": "標籤",
+ "Artist": "演出者",
+ "Album artist": "專輯演出者",
+ "Album": "專輯",
+ "Track": "曲目",
+ "Year": "年份",
+ "Genre": "類型",
+ "Composer": "作曲者"
 }

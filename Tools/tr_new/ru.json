@@ -518,7 +518,7 @@
  "Off": "Выкл.",
  "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.": "Выкл.: FFWD открывает пустой плеер, на который можно перетащить видео или щёлкнуть, чтобы выбрать его. Вкл.: дополнительно появляется диалог «Открыть».",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "Выкл.: видео открывается на паузе на первом кадре. Плейлист по-прежнему переходит к следующему видео.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "Выкл.: видео начинается с начала. FFWD всё равно помнит, где вы остановились.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "Выкл.: видео начинается с начала, а место остановки не сохраняется.",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "Выкл.: при закреплении окно остаётся на месте. Вкл.: оно занимает место и размер последнего закреплённого окна, если не закреплено другое.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "Выкл.: двумя пальцами по-прежнему можно перематывать и менять громкость при увеличении. Щелчок с перетаскиванием в любом случае двигает изображение.",
  "Ogg can hold one or two channels here; this recording has %d.": "Ogg здесь поддерживает один или два канала; в этой записи их %d.",
@@ -1107,5 +1107,14 @@
  "The TV sets the size of its subtitles": "Размер субтитров задаёт телевизор",
  "This Mac can't convert this video fast enough for AirPlay": "Этот Mac не успевает преобразовывать это видео для AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "В этом файле нет индекса для перемотки, поэтому AirPlay не может отправить его из интернета",
- "This recording's timing is broken, so AirPlay can't send it yet": "В этой записи нарушены метки времени, поэтому AirPlay пока не может её отправить"
+ "This recording's timing is broken, so AirPlay can't send it yet": "В этой записи нарушены метки времени, поэтому AirPlay пока не может её отправить",
+ "My other app, Docuria: New Year sale, $59 until January 1": "Моё другое приложение, Docuria: новогодняя распродажа, $59 до 1 января",
+ "Tags": "Теги",
+ "Artist": "Исполнитель",
+ "Album artist": "Исполнитель альбома",
+ "Album": "Альбом",
+ "Track": "Трек",
+ "Year": "Год",
+ "Genre": "Жанр",
+ "Composer": "Композитор"
 }

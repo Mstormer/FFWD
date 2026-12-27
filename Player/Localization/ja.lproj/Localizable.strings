@@ -515,7 +515,7 @@
 "Off" = "オフ";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "オフ: FFWD は空のプレーヤーを開きます。ビデオをドロップするか、クリックして選びます。オン: 「開く」ダイアログも表示します。";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "オフ: ビデオは一時停止した状態で最初の映像から開きます。プレイリストは引き続き次のビデオへ再生されます。";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "オフ: ビデオは最初から始まります。FFWDは引き続き停止した位置を記憶します。";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "オフ: ビデオは最初から始まり、停止した位置は保存されません。";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "オフ: ズーム中でも、2本指でシークや音量変更ができます。クリックしてドラッグすると、どちらの場合も映像が動きます。";
 "Ogg can hold one or two channels here; this recording has %d." = "ここでOggは1または2チャンネルに対応しています。この録音は%dチャンネルです。";
 "On TV" = "テレビ";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L で、何度も開くビデオやオーディオのリストがスライドして現れます。+ かドロップでファイルを追加し、名前で検索できます。FFWD はそれぞれの中断した位置を覚えています。";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1から⌥9でビデオの10〜90パーセントの位置に、⌥0で先頭に移動します。設定のショートカットでほかのキーに変更できます。";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥Pでプレーヤーをその場所のまま、すべてのアプリの手前に保ちます。ウインドウはいくつでも固定できます。⌥AでビデオをAirPlayの画面に送ります。";
-"Docuria: New Year sale, $59 until January 1" = "Docuria：新年セール、1月1日まで$59";
+"My other app, Docuria: New Year sale, $59 until January 1" = "私のもうひとつのアプリ、Docuria：新年セール、1月1日まで$59";
+"Tags" = "タグ";
+"Artist" = "アーティスト";
+"Album artist" = "アルバムアーティスト";
+"Album" = "アルバム";
+"Track" = "トラック番号";
+"Year" = "年";
+"Genre" = "ジャンル";
+"Composer" = "作曲者";

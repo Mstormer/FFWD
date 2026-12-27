@@ -22,7 +22,7 @@ final class SaleBadge: NSButton {
         b.colour = NSImage(cgImage: cg, size: b.frame.size); b.grey = NSImage(cgImage: g, size: b.frame.size)
         b.wantsLayer = true; b.image = b.grey; b.shadow = lift(false); b.isBordered = false; b.title = ""; b.imagePosition = .imageOnly; b.imageScaling = .scaleProportionallyUpOrDown
         b.autoresizingMask = [.minXMargin, .minYMargin]
-        b.toolTip = L("Docuria: New Year sale, $59 until January 1"); b.setAccessibilityLabel(b.toolTip)
+        b.toolTip = L("My other app, Docuria: New Year sale, $59 until January 1"); b.setAccessibilityLabel(b.toolTip)
         b.target = b; b.action = #selector(clicked)
         let t = Timer(fire: ends, interval: 0, repeats: false) { [weak b] _ in b?.removeFromSuperview() }
         RunLoop.main.add(t, forMode: .common); b.timer = t

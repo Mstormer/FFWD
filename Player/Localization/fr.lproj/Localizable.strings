@@ -515,7 +515,7 @@
 "Off" = "Désactivés";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Désactivé : FFWD ouvre un lecteur vide où déposer une vidéo, ou sur lequel cliquer pour en choisir une. Activé : la fenêtre Ouvrir apparaît aussi.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Désactivé : une vidéo s’ouvre en pause sur sa première image. Une liste de lecture continue toutefois jusqu’à sa vidéo suivante.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Désactivé : une vidéo démarre depuis le début. FFWD se souvient quand même de l’endroit où vous vous êtes arrêté.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "Désactivé : une vidéo démarre depuis le début et l’endroit où vous vous arrêtez n’est pas enregistré.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Désactivé : deux doigts permettent toujours d’avancer dans la vidéo et de régler le volume en cas de zoom. Cliquer-glisser déplace l’image dans les deux cas.";
 "Ogg can hold one or two channels here; this recording has %d." = "L’Ogg peut contenir ici un ou deux canaux ; cet enregistrement en compte %d.";
 "On TV" = "Sur la TV";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L fait glisser une liste des vidéos et des fichiers audio auxquels vous revenez. Ajoutez des fichiers avec + ou en les déposant et cherchez par nom. FFWD retient où vous vous étiez arrêté dans chacun.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 à ⌥9 vont de 10 à 90 pour cent de la vidéo, et ⌥0 au début. Réglages › Raccourcis permet de les attribuer à d’autres touches.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P garde le lecteur au-dessus de toutes les apps, là où il est. Épinglez autant de fenêtres que vous voulez. ⌥A envoie la vidéo sur un écran AirPlay.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria : soldes du Nouvel An, 59 $ jusqu’au 1er janvier";
+"My other app, Docuria: New Year sale, $59 until January 1" = "Mon autre app, Docuria : soldes du Nouvel An, 59 $ jusqu’au 1er janvier";
+"Tags" = "Tags";
+"Artist" = "Artiste";
+"Album artist" = "Artiste de l’album";
+"Album" = "Album";
+"Track" = "Piste";
+"Year" = "Année";
+"Genre" = "Genre";
+"Composer" = "Compositeur";

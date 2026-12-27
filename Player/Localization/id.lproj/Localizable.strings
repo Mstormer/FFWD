@@ -515,7 +515,7 @@
 "Off" = "Mati";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Mati: FFWD membuka pemutar kosong untuk menaruh video, atau klik untuk memilih satu. Nyala: dialog Buka juga muncul.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Mati: video terbuka dalam keadaan dijeda pada gambar pertamanya. Daftar putar tetap berlanjut ke video berikutnya.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Mati: video dimulai dari awal. FFWD tetap mengingat tempat Anda berhenti.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "Mati: video dimulai dari awal, dan tempat Anda berhenti tidak disimpan.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Mati: dua jari tetap menelusuri dan mengubah volume saat diperbesar. Klik dan seret memindahkan gambar dengan cara apa pun.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg dapat memuat satu atau dua saluran di sini; rekaman ini memiliki %d.";
 "On TV" = "Di TV";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L menggeser keluar daftar video dan audio yang Anda kunjungi kembali. Tambahkan file dengan + atau dengan menaruhnya dan cari menurut nama. FFWD mengingat tempat Anda berhenti di masing-masing.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 hingga ⌥9 melompat ke 10 hingga 90 persen video, dan ⌥0 ke awal. Pengaturan › Pintasan dapat memindahkannya ke tombol lain.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P menjaga pemutar di atas semua app, tepat di tempatnya. Sematkan jendela sebanyak yang Anda mau. ⌥A mengirim video ke layar AirPlay.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria: promo Tahun Baru, $59 hingga 1 Januari";
+"My other app, Docuria: New Year sale, $59 until January 1" = "Aplikasi saya yang lain, Docuria: promo Tahun Baru, $59 hingga 1 Januari";
+"Tags" = "Tag";
+"Artist" = "Artis";
+"Album artist" = "Artis album";
+"Album" = "Album";
+"Track" = "Lagu";
+"Year" = "Tahun";
+"Genre" = "Genre";
+"Composer" = "Komposer";

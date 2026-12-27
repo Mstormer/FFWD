@@ -403,16 +403,25 @@ enum PlaybackMemory {
 
     /// A web address is stored as a hash of itself, never as the address: a link can carry a sign-in token in its query, and
     /// UserDefaults is a plain file. The same address gives the same hash, so the place is still found.
-    private static var sizes: [String: Int] = [:]          // file sizes seen at open, so a save while playing needn't look at the disk
+    /// Each file's key, worked out off the main thread as it opens (`prime`). A save while playing takes it from here and never
+    /// touches the disk: on a stuck network share even `standardizedFileURL` waits for the server and froze the app (issue 28).
+    private static var ids: [URL: String] = [:]
     private static func id(_ url: URL, fresh: Bool = true) -> String {
         if !url.isFileURL {
             return "web:" + SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
         }
-        let path = url.standardizedFileURL.path
-        if !fresh, let size = sizes[path] { return path + "|\(size)" }
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        sizes[path] = size
-        return path + "|\(size)"
+        if !fresh, let k = ids[url] { return k }
+        let k = fileID(url); ids[url] = k
+        return k
+    }
+    /// Path and size: another file under the same name gets its own place.
+    private static func fileID(_ url: URL) -> String {
+        url.standardizedFileURL.path + "|\((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)"
+    }
+    @MainActor static func prime(_ url: URL) async {
+        guard url.isFileURL else { return }
+        let k = await Task.detached(priority: .userInitiated) { fileID(url) }.value
+        ids[url] = k
     }
 
     /// The table as saved, without any entry still keyed by a full web address (earlier versions kept those; the entries only
@@ -443,14 +452,16 @@ enum PlaybackMemory {
     static func reload() { memo = nil; dirty = false }
 
     /// A place worth going back to: past the first few seconds and not at the very end.
-    static func position(for url: URL, duration: Double) -> Double? {
+    static func position(for url: URL, duration: Double, fresh: Bool = true) -> Double? {
         if memo == nil { memo = table(key) }
-        guard let t = memo?[id(url)]?.first, t > 3, duration <= 0 || t < duration - 5 else { return nil }
+        guard let t = memo?[id(url, fresh: fresh)]?.first, t > 3, duration <= 0 || t < duration - 5 else { return nil }
         return t
     }
 
     /// `now`: write it out at once (pause, close, quit); otherwise it waits for the next 30 s mark.
+    /// Nothing is saved while "Resume where you left off" is off (owner, 2026-12-26).
     static func save(_ url: URL, at t: Double, duration: Double, now: Bool = true) {
+        guard OpenPrefs.resume else { return }
         if memo == nil { memo = table(key) }
         let k = id(url, fresh: false)
         if t <= 3 || (duration > 0 && t >= duration - 5) { memo![k] = nil }       // finished, or barely started
@@ -468,19 +479,19 @@ enum PlaybackMemory {
         set { UserDefaults.standard.set(newValue, forKey: "delays") }
     }
     static func delays(for url: URL) -> (audio: Double, subtitle: Double) {
-        let d = delayTable[id(url)] ?? []
+        let d = delayTable[id(url, fresh: false)] ?? []
         return (d.count > 0 ? d[0] : 0, d.count > 1 ? d[1] : 0)
     }
     static func saveDelays(_ url: URL, audio: Double, subtitle: Double) {
         var d = delayTable
-        d[id(url)] = audio == 0 && subtitle == 0 ? nil : [audio, subtitle, Date().timeIntervalSince1970]
+        d[id(url, fresh: false)] = audio == 0 && subtitle == 0 ? nil : [audio, subtitle, Date().timeIntervalSince1970]
         if d.count > 500 { for (k, _) in d.sorted(by: { ($0.value.last ?? 0) < ($1.value.last ?? 0) }).prefix(d.count - 500) { d[k] = nil } }
         delayTable = d
     }
 
     static func forget(_ url: URL) {
         if memo == nil { memo = table(key) }
-        memo![id(url)] = nil; dirty = true; flush()
+        memo![id(url, fresh: false)] = nil; dirty = true; flush()
     }
     static func clear() { memo = nil; dirty = false; writer.sync {}; UserDefaults.standard.removeObject(forKey: key); UserDefaults.standard.removeObject(forKey: "delays") }
 }

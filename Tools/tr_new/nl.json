@@ -518,7 +518,7 @@
  "Off": "Uit",
  "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.": "Uit: FFWD opent een lege speler om een video op neer te zetten, of klik erop om er een te kiezen. Aan: het Open-venster verschijnt ook.",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "Uit: een video wordt gepauzeerd geopend op het eerste beeld. Een afspeellijst speelt wel door naar de volgende video.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "Uit: een video begint bij het begin. FFWD onthoudt nog steeds waar je bent gestopt.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "Uit: een video begint bij het begin en waar je stopt wordt niet bewaard.",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "Uit: een venster blijft waar het is als je het vastzet. Aan: het gaat naar de plek en grootte van het laatst vastgezette venster, tenzij er al een ander vaststaat.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "Uit: twee vingers spoelen en wijzigen het volume ook als je bent ingezoomd. Klikken en slepen verplaatst het beeld hoe dan ook.",
  "Ogg can hold one or two channels here; this recording has %d.": "Ogg kan hier één of twee kanalen bevatten; deze opname heeft er %d.",
@@ -1107,5 +1107,14 @@
  "The TV sets the size of its subtitles": "De tv bepaalt de grootte van de ondertitels",
  "This Mac can't convert this video fast enough for AirPlay": "Deze Mac kan deze video niet snel genoeg omzetten voor AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "Dit bestand heeft geen zoekindex, dus AirPlay kan het niet vanaf het web sturen",
- "This recording's timing is broken, so AirPlay can't send it yet": "De tijden van deze opname kloppen niet, dus AirPlay kan die nog niet sturen"
+ "This recording's timing is broken, so AirPlay can't send it yet": "De tijden van deze opname kloppen niet, dus AirPlay kan die nog niet sturen",
+ "My other app, Docuria: New Year sale, $59 until January 1": "Mijn andere app, Docuria: nieuwjaarsuitverkoop, $ 59 tot en met 1 januari",
+ "Tags": "Tags",
+ "Artist": "Artiest",
+ "Album artist": "Albumartiest",
+ "Album": "Album",
+ "Track": "Nummer",
+ "Year": "Jaar",
+ "Genre": "Genre",
+ "Composer": "Componist"
 }

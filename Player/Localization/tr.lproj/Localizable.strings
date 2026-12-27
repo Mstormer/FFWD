@@ -515,7 +515,7 @@
 "Off" = "Kapalı";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Kapalı: FFWD, bir video bırakmanız için boş bir oynatıcı açar veya seçmek için ona tıklarsınız. Açık: Aç iletişim kutusu da gelir.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Kapalı: bir video ilk resminde duraklatılmış olarak açılır. Bir çalma listesi yine de sonraki videosuna devam eder.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Kapalı: bir video baştan başlar. FFWD yine de nerede bıraktığınızı hatırlar.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "Kapalı: bir video baştan başlar ve nerede bıraktığınız kaydedilmez.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Kapalı: yakınlaştırılmışken iki parmak yine de ileri geri sarar ve ses düzeyini değiştirir. Tıklayıp sürüklemek her iki durumda da resmi taşır.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg burada bir veya iki kanal tutabilir; bu kayıtta %d var.";
 "On TV" = "TV'de";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L, geri döndüğünüz videoların ve seslerin bir listesini kaydırarak getirir. Dosyaları + ile veya bırakarak ekleyin ve ada göre arayın. FFWD her birinde kaldığınız yeri hatırlar.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 ile ⌥9 videonun yüzde 10 ile 90'ına, ⌥0 başına gider. Ayarlar › Kısayollar'da başka tuşlara atanabilirler.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P oynatıcıyı olduğu yerde her uygulamanın üstünde tutar. İstediğiniz kadar pencere sabitleyin. ⌥A videoyu bir AirPlay ekranına gönderir.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria: Yeni Yıl indirimi, 1 Ocak’a kadar $59";
+"My other app, Docuria: New Year sale, $59 until January 1" = "Diğer uygulamam, Docuria: Yeni Yıl indirimi, 1 Ocak’a kadar $59";
+"Tags" = "Etiketler";
+"Artist" = "Sanatçı";
+"Album artist" = "Albüm sanatçısı";
+"Album" = "Albüm";
+"Track" = "Parça";
+"Year" = "Yıl";
+"Genre" = "Tür";
+"Composer" = "Besteci";

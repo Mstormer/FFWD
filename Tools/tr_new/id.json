@@ -518,7 +518,7 @@
  "Off": "Mati",
  "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.": "Mati: FFWD membuka pemutar kosong untuk menaruh video, atau klik untuk memilih satu. Nyala: dialog Buka juga muncul.",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "Mati: video terbuka dalam keadaan dijeda pada gambar pertamanya. Daftar putar tetap berlanjut ke video berikutnya.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "Mati: video dimulai dari awal. FFWD tetap mengingat tempat Anda berhenti.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "Mati: video dimulai dari awal, dan tempat Anda berhenti tidak disimpan.",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "Mati: jendela tetap di tempatnya saat disematkan. Nyala: jendela pindah ke tempat dan ukuran jendela yang terakhir disematkan, kecuali ada jendela lain yang sedang disematkan.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "Mati: dua jari tetap menelusuri dan mengubah volume saat diperbesar. Klik dan seret memindahkan gambar dengan cara apa pun.",
  "Ogg can hold one or two channels here; this recording has %d.": "Ogg dapat memuat satu atau dua saluran di sini; rekaman ini memiliki %d.",
@@ -1107,5 +1107,14 @@
  "The TV sets the size of its subtitles": "TV yang menentukan ukuran subtitle",
  "This Mac can't convert this video fast enough for AirPlay": "Mac ini tidak dapat mengonversi video ini cukup cepat untuk AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "File ini tidak memiliki indeks pencarian, sehingga AirPlay tidak dapat mengirimnya dari web",
- "This recording's timing is broken, so AirPlay can't send it yet": "Informasi waktu rekaman ini rusak, sehingga AirPlay belum dapat mengirimnya"
+ "This recording's timing is broken, so AirPlay can't send it yet": "Informasi waktu rekaman ini rusak, sehingga AirPlay belum dapat mengirimnya",
+ "My other app, Docuria: New Year sale, $59 until January 1": "Aplikasi saya yang lain, Docuria: promo Tahun Baru, $59 hingga 1 Januari",
+ "Tags": "Tag",
+ "Artist": "Artis",
+ "Album artist": "Artis album",
+ "Album": "Album",
+ "Track": "Lagu",
+ "Year": "Tahun",
+ "Genre": "Genre",
+ "Composer": "Komposer"
 }

@@ -515,7 +515,7 @@
 "Off" = "Выкл.";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Выкл.: FFWD открывает пустой плеер, на который можно перетащить видео или щёлкнуть, чтобы выбрать его. Вкл.: дополнительно появляется диалог «Открыть».";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Выкл.: видео открывается на паузе на первом кадре. Плейлист по-прежнему переходит к следующему видео.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Выкл.: видео начинается с начала. FFWD всё равно помнит, где вы остановились.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "Выкл.: видео начинается с начала, а место остановки не сохраняется.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Выкл.: двумя пальцами по-прежнему можно перематывать и менять громкость при увеличении. Щелчок с перетаскиванием в любом случае двигает изображение.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg здесь поддерживает один или два канала; в этой записи их %d.";
 "On TV" = "На ТВ";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L выдвигает список видео и аудио, к которым вы возвращаетесь. Добавляйте файлы кнопкой + или перетаскиванием и ищите по имени. FFWD запоминает, где вы остановились в каждом из них.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1–⌥9 переходят к 10–90 процентам видео, а ⌥0 — к началу. В «Настройки › Сочетания клавиш» им можно назначить другие клавиши.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P держит плеер поверх всех приложений, прямо там, где он есть. Закрепляйте сколько угодно окон. ⌥A отправляет видео на экран AirPlay.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria: новогодняя распродажа, $59 до 1 января";
+"My other app, Docuria: New Year sale, $59 until January 1" = "Моё другое приложение, Docuria: новогодняя распродажа, $59 до 1 января";
+"Tags" = "Теги";
+"Artist" = "Исполнитель";
+"Album artist" = "Исполнитель альбома";
+"Album" = "Альбом";
+"Track" = "Трек";
+"Year" = "Год";
+"Genre" = "Жанр";
+"Composer" = "Композитор";

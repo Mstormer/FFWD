@@ -68,8 +68,10 @@ final class MKVFile {
             var fs = statfs()
             if let f = ProcessInfo.processInfo.environment["FFWD_MKV_NETWORK"] { network = f == "1" }
             else { network = fstatfs(fd, &fs) == 0 && fs.f_flags & UInt32(MNT_LOCAL) == 0 }
-            ahead = network ? ReadAhead(fd, raw: p, length: length) : nil
             slow = !network && DriveReport.slow(url)
+            // A spinning disk gets a share's read-ahead too, one read at a time: without it the player's own reads queued behind the
+            // background walk of the file (issue 27: 46 to 75 pictures late in 45 s of an 11 GB file, none since).
+            ahead = network || slow ? ReadAhead(fd, raw: p, length: length, lanes: network ? 4 : 1) : nil
             // On a share the block headers are walked page by page: one page a fault, or the system reads 128 KB around each and the
             // walk pulls most of the film across. Bulk reads go through `ahead`.
             if network { madvise(p, length, MADV_RANDOM) }
@@ -77,8 +79,8 @@ final class MKVFile {
         /// The header walk is over: whoever reads frames from here now (AirPlay, picture subtitles) gets the usual read-ahead.
         func walked() { if network { madvise(raw, length, MADV_NORMAL) } }
         deinit {
-            guard network else { munmap(raw, length); return }
             ahead?.rest()
+            guard network else { munmap(raw, length); return }
             // letting go of a file on a share can wait for its server: never on the thread that closes the window
             let raw = raw, length = length
             DispatchQueue.global(qos: .utility).async { munmap(raw, length) }
@@ -480,13 +482,20 @@ final class MKVFile {
     /// Before the parser looks at the header at `o` on a share: false when the walk is to stop. Headers a frame apart cost a page each;
     /// small blocks lying page after page (TrueHD, 1,200 a second) are read in growing runs, or each page would be a round trip of its own.
     private func near(_ o: Int, _ s: Sink) -> Bool {
-        guard map.network, o >= 0, o < length else { return true }
+        guard let ahead = map.ahead, o >= 0, o < length else { return true }
         let page = 16384, to = min(length, o + 64)
         if o >= s.seen.lowerBound, to <= s.seen.upperBound { return true }
         if let stopped, stopped() { return false }
+        if !map.network {                                  // a slow disk: front to back a megabyte at a time, waiting while the player is short
+            let from = o / page * page, end = min(length, from + (1 << 20))
+            while polite, ahead.hungry { if let stopped, stopped() { return false }; usleep(20_000) }
+            ahead.load(from..<end)
+            s.seen = from..<end
+            return true
+        }
         let from = o / page * page
         var end = min(length, (to + page - 1) / page * page)
-        if let ahead = map.ahead, !ahead.isHere(from..<end) {
+        if !ahead.isHere(from..<end) {
             while polite, ahead.hungry { if let stopped, stopped() { return false }; usleep(20_000) }
             let t = polite ? DispatchTime.now().uptimeNanoseconds : 0
             // half the time at most, a fifth while the player's own reads aren't done: a two-hour film is walked in minutes either way,
@@ -765,7 +774,8 @@ final class MKVFile {
 /// which nothing can interrupt; whoever waited for that queue waited for the server (a user's report, 2026-12-22: beach ball on closing).
 /// So nothing in the player touches a frame before it is here: the feed asks (`ready`), the sound waits in a way that can be called off (`wait`).
 final class ReadAhead {
-    private static let piece = 256 << 10, lanes = 4
+    private static let piece = 256 << 10
+    private let lanes: Int
     private let fd: Int32, raw: UnsafeMutableRawPointer, length: Int
     private let c = NSCondition()
     private let work = DispatchQueue(label: "ffwd.ahead", qos: .userInitiated, attributes: .concurrent)
@@ -780,7 +790,8 @@ final class ReadAhead {
     private var perSecond = 0.0                          // bytes the player goes through in a second, 0 before it starts
     private var bell: (Range<Int>, () -> Void)?
 
-    init?(_ file: Int32, raw: UnsafeMutableRawPointer, length: Int) {
+    init?(_ file: Int32, raw: UnsafeMutableRawPointer, length: Int, lanes: Int = 4) {
+        self.lanes = lanes
         fd = dup(file)
         guard fd >= 0, length > 0 else { return nil }
         _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
@@ -859,7 +870,7 @@ final class ReadAhead {
     private func advance() { while got.contains(front) { front += 1 } }
     private func start() {
         var due = asked.count + max(0, last - next + 1)
-        while working < Self.lanes, due > working { working += 1; due -= 1; work.async { [self] in run() } }
+        while working < lanes, due > working { working += 1; due -= 1; work.async { [self] in run() } }
     }
 
     private func run() {

@@ -515,7 +515,7 @@
 "Off" = "Desactivados";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Desactivado: FFWD abre un reproductor vacío donde soltar un vídeo, o en el que hacer clic para elegir uno. Activado: también aparece el cuadro Abrir.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Desactivado: un vídeo se abre en pausa en su primera imagen. Una lista de reproducción sigue reproduciéndose hasta su siguiente vídeo.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Desactivado: un vídeo empieza desde el principio. FFWD sigue recordando dónde lo dejaste.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "Desactivado: un vídeo empieza desde el principio y no se guarda dónde lo dejas.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Desactivado: dos dedos siguen buscando y cambiando el volumen con el zoom aplicado. Hacer clic y arrastrar mueve la imagen en ambos casos.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg admite aquí uno o dos canales; esta grabación tiene %d.";
 "On TV" = "En la TV";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L despliega una lista de los vídeos y audios a los que vuelves. Añade archivos con + o soltándolos y busca por nombre. FFWD recuerda dónde lo dejaste en cada uno.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 a ⌥9 saltan del 10 al 90 por ciento del vídeo, y ⌥0 al principio. En Ajustes › Atajos puedes asignarlos a otras teclas.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P mantiene el reproductor por encima de todas las apps, justo donde está. Fija tantas ventanas como quieras. ⌥A envía el vídeo a una pantalla AirPlay.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria: oferta de Año Nuevo, 59 USD hasta el 1 de enero";
+"My other app, Docuria: New Year sale, $59 until January 1" = "Mi otra app, Docuria: oferta de Año Nuevo, 59 USD hasta el 1 de enero";
+"Tags" = "Etiquetas";
+"Artist" = "Artista";
+"Album artist" = "Artista del álbum";
+"Album" = "Álbum";
+"Track" = "Pista";
+"Year" = "Año";
+"Genre" = "Género";
+"Composer" = "Compositor";

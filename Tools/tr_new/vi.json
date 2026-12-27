@@ -518,7 +518,7 @@
  "Off": "Tắt",
  "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.": "Tắt: FFWD mở một trình phát trống để bạn thả video vào, hoặc nhấp vào đó để chọn. Bật: hộp thoại Mở cũng hiện lên.",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "Tắt: video mở ra ở trạng thái tạm dừng tại khung hình đầu tiên. Danh sách phát vẫn tiếp tục phát video kế tiếp.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "Tắt: video bắt đầu từ đầu. FFWD vẫn nhớ nơi bạn đã dừng.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "Tắt: video bắt đầu từ đầu và nơi bạn dừng không được lưu.",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "Tắt: cửa sổ ở nguyên chỗ khi bạn ghim. Bật: cửa sổ chuyển đến vị trí và kích thước của cửa sổ được ghim gần nhất, trừ khi đang có cửa sổ khác được ghim.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "Tắt: hai ngón tay vẫn tua và đổi âm lượng khi đã phóng to. Nhấp và kéo di chuyển hình theo cả hai cách.",
  "Ogg can hold one or two channels here; this recording has %d.": "Ogg ở đây chỉ chứa được một hoặc hai kênh; bản ghi này có %d.",
@@ -1107,5 +1107,14 @@
  "The TV sets the size of its subtitles": "TV quyết định cỡ phụ đề",
  "This Mac can't convert this video fast enough for AirPlay": "Máy Mac này không thể chuyển đổi video này đủ nhanh cho AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "Tệp này không có chỉ mục tìm kiếm nên AirPlay không thể gửi từ web",
- "This recording's timing is broken, so AirPlay can't send it yet": "Thông tin thời gian của bản ghi này bị hỏng nên AirPlay chưa thể gửi"
+ "This recording's timing is broken, so AirPlay can't send it yet": "Thông tin thời gian của bản ghi này bị hỏng nên AirPlay chưa thể gửi",
+ "My other app, Docuria: New Year sale, $59 until January 1": "Ứng dụng khác của tôi, Docuria: giảm giá Năm mới, $59 đến hết ngày 1/1",
+ "Tags": "Thẻ",
+ "Artist": "Nghệ sĩ",
+ "Album artist": "Nghệ sĩ album",
+ "Album": "Album",
+ "Track": "Bài",
+ "Year": "Năm",
+ "Genre": "Thể loại",
+ "Composer": "Nhà soạn nhạc"
 }

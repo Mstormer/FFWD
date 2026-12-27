@@ -515,7 +515,7 @@
 "Off" = "Disattivati";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Disattivata: FFWD apre un player vuoto su cui trascinare un video, o su cui fare clic per sceglierne uno. Attiva: compare anche la finestra Apri.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Disattivato: un video si apre in pausa sul primo fotogramma. Una playlist prosegue comunque con il video successivo.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Disattivato: un video parte dall’inizio. FFWD ricorda comunque dove ti sei fermato.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "Disattivato: un video parte dall’inizio e il punto in cui ti fermi non viene salvato.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Disattivato: con lo zoom, due dita continuano a cercare e a cambiare il volume. Clic e trascinamento sposta comunque l’immagine.";
 "Ogg can hold one or two channels here; this recording has %d." = "Qui Ogg può contenere uno o due canali; questa registrazione ne ha %d.";
 "On TV" = "Sulla TV";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L fa scorrere fuori un elenco dei video e degli audio a cui torni. Aggiungi file con + o trascinandoli e cerca per nome. FFWD ricorda dove eri rimasto in ognuno.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1–⌥9 vanno dal 10 al 90 per cento del video, e ⌥0 all’inizio. In Impostazioni › Scorciatoie puoi assegnarli ad altri tasti.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P tiene il player sopra a tutte le app, proprio dov’è. Fissa tutte le finestre che vuoi. ⌥A invia il video a uno schermo AirPlay.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria: saldi di Capodanno, 59 $ fino al 1º gennaio";
+"My other app, Docuria: New Year sale, $59 until January 1" = "La mia altra app, Docuria: saldi di Capodanno, 59 $ fino al 1º gennaio";
+"Tags" = "Tag";
+"Artist" = "Artista";
+"Album artist" = "Artista album";
+"Album" = "Album";
+"Track" = "Traccia";
+"Year" = "Anno";
+"Genre" = "Genere";
+"Composer" = "Compositore";

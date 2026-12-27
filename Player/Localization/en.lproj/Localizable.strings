@@ -65,6 +65,8 @@
 "AirPlay plays at up to 2×" = "AirPlay plays at up to 2×";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×.";
 "AirPlay…" = "AirPlay…";
+"Album" = "Album";
+"Album artist" = "Album artist";
 "Already in the playlist" = "Already in the playlist";
 "Always Start at the Last Position" = "Always Start at the Last Position";
 "Always Start from the Beginning" = "Always Start from the Beginning";
@@ -83,6 +85,7 @@
 "Any language" = "Any language";
 "Applying the volume change…" = "Applying the volume change…";
 "Arabic" = "Arabic";
+"Artist" = "Artist";
 "As macOS shows it (Default)" = "As macOS shows it (Default)";
 "As recorded (16-bit)" = "As recorded (16-bit)";
 "Ask Where to Start" = "Ask Where to Start";
@@ -172,6 +175,7 @@
 "Closer" = "Closer";
 "Codec" = "Codec";
 "Colour" = "Colour";
+"Composer" = "Composer";
 "Connect this Mac to the TV's network to use AirPlay" = "Connect this Mac to the TV's network to use AirPlay";
 "Container" = "Container";
 "Continue" = "Continue";
@@ -329,6 +333,7 @@
 "Full screen" = "Full screen";
 "Gamma" = "Gamma";
 "General" = "General";
+"Genre" = "Genre";
 "German" = "German";
 "Gestures" = "Gestures";
 "Gestures and Controls Off" = "Gestures and Controls Off";
@@ -456,6 +461,7 @@
 "Move to a Separate Window" = "Move to a Separate Window";
 "Mute" = "Mute";
 "Muted" = "Muted";
+"My other app, Docuria: New Year sale, $59 until January 1" = "My other app, Docuria: New Year sale, $59 until January 1";
 "Name" = "Name";
 "Narrower" = "Narrower";
 "New Audio Recording" = "New Audio Recording";
@@ -514,7 +520,7 @@
 "Off" = "Off";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Off: a video opens paused on its first picture. A playlist still plays on to its next video.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Off: a video starts from the beginning. FFWD still remembers where you stopped.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "Off: a video starts from the beginning, and where you stop isn’t saved.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg can hold one or two channels here; this recording has %d.";
 "On TV" = "On TV";
@@ -878,6 +884,7 @@
 "System Audio Level" = "System Audio Level";
 "System colour" = "System colour";
 "TV" = "TV";
+"Tags" = "Tags";
 "Taking %@ out of the microphone track too…" = "Taking %@ out of the microphone track too…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it.";
 "Text colour" = "Text colour";
@@ -959,6 +966,7 @@
 "Total length" = "Total length";
 "Total length (click for time left)" = "Total length (click for time left)";
 "Total time %@" = "Total time %@";
+"Track" = "Track";
 "Track %d" = "Track %d";
 "Tracks" = "Tracks";
 "Transport streams" = "Transport streams";
@@ -1018,7 +1026,6 @@
 "Waiting for permission to use the microphone…" = "Waiting for permission to use the microphone…";
 "Waveform Seek Bar" = "Waveform Seek Bar";
 "Waveform of the recording" = "Waveform of the recording";
-"Waveform seek bar (audio files)" = "Waveform seek bar (audio files)";
 "Web Video Copies" = "Web Video Copies";
 "Web Videos" = "Web Videos";
 "Web videos" = "Web videos";
@@ -1039,6 +1046,7 @@
 "Windows" = "Windows";
 "Windows Media" = "Windows Media";
 "Working" = "Working";
+"Year" = "Year";
 "Yes" = "Yes";
 "You stopped at %@." = "You stopped at %@.";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free.";
@@ -1066,4 +1074,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria: New Year sale, $59 until January 1";

@@ -515,7 +515,7 @@
 "Off" = "關閉";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "關閉：FFWD 會打開空白播放器，可將影片拖放上去，或點按它來選擇影片。開啟：同時會顯示「打開」對話框。";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "關閉：影片打開後會暫停在第一個畫面。播放清單仍會接著播放下一部影片。";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "關閉：影片會從頭開始播放。FFWD 仍會記住你停止的位置。";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "關閉：影片會從頭開始播放，停止的位置不會儲存。";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "關閉：放大時，兩指仍可調整播放位置與音量。無論哪種設定，點按並拖移都會移動畫面。";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg 在此可容納一或兩個聲道；此錄音有 %d 個。";
 "On TV" = "電視";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L 會滑出你常回來看的影片與音訊清單。用 + 或拖放加入檔案，並可依名稱搜尋。FFWD 會記住你在每個檔案中停止的位置。";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 到 ⌥9 跳到影片的 10% 到 90%，⌥0 跳到開頭。可以在「設定」的快速鍵頁面改用其他按鍵。";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P 讓播放器在原處保持在所有 App 之上。想釘選多少個視窗都可以。⌥A 將影片傳送到 AirPlay 螢幕。";
-"Docuria: New Year sale, $59 until January 1" = "Docuria：新年特惠，1月1日前只要 $59";
+"My other app, Docuria: New Year sale, $59 until January 1" = "我的另一款 App，Docuria：新年特惠，1月1日前只要 $59";
+"Tags" = "標籤";
+"Artist" = "演出者";
+"Album artist" = "專輯演出者";
+"Album" = "專輯";
+"Track" = "曲目";
+"Year" = "年份";
+"Genre" = "類型";
+"Composer" = "作曲者";

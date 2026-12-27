@@ -416,7 +416,7 @@
  "Off",
  "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.",
  "Ogg can hold one or two channels here; this recording has %d.",
  "Onboarding",

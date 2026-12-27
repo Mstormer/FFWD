@@ -163,8 +163,17 @@ final class AudioPeaks: PreviewSource {
 /// the seek bar, or View › Waveform Seek Bar). Off by default: with it on, an audio file is read through once when it opens.
 enum SeekWave {
     static let changed = Notification.Name("FFWDSeekWaveChanged")
-    static var on: Bool {
-        get { UserDefaults.standard.bool(forKey: "seekBarWaveform") }
-        set { UserDefaults.standard.set(newValue, forKey: "seekBarWaveform"); NotificationCenter.default.post(name: changed, object: nil) }
+    /// Sound files and videos each have their own (owner, 2026-12-26). `seekBarWaveform` is the videos' key, and the one both
+    /// had before: until sound files get theirs they follow it.
+    private static let videoKey = "seekBarWaveform", soundKey = "seekBarWaveformSound"
+    static func on(sound: Bool) -> Bool {
+        let ud = UserDefaults.standard
+        return sound && ud.object(forKey: soundKey) != nil ? ud.bool(forKey: soundKey) : ud.bool(forKey: videoKey)
+    }
+    static func set(_ on: Bool, sound: Bool) {
+        let ud = UserDefaults.standard
+        if ud.object(forKey: soundKey) == nil { ud.set(ud.bool(forKey: videoKey), forKey: soundKey) }   // apart from the first change on
+        ud.set(on, forKey: sound ? soundKey : videoKey)
+        NotificationCenter.default.post(name: changed, object: nil)
     }
 }

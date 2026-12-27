@@ -518,7 +518,7 @@
  "Off": "Wyłączone",
  "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well.": "Wyłączone: FFWD otwiera pusty odtwarzacz, na który można upuścić film, lub kliknąć go, aby wybrać plik. Włączone: pojawia się też okno Otwórz.",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "Wyłączone: film otwiera się wstrzymany na pierwszej klatce. Playlista nadal odtwarza następny film.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "Wyłączone: film zaczyna się od początku. FFWD nadal pamięta, w którym miejscu zatrzymano odtwarzanie.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "Wyłączone: film zaczyna się od początku, a miejsce zatrzymania nie jest zapisywane.",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "Wył.: okno po przypięciu zostaje na swoim miejscu. Wł.: przyjmuje miejsce i rozmiar ostatnio przypiętego okna, chyba że inne jest już przypięte.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "Wyłączone: dwa palce nadal przewijają i zmieniają głośność przy powiększeniu. Kliknięcie i przeciągnięcie w każdym przypadku przesuwa obraz.",
  "Ogg can hold one or two channels here; this recording has %d.": "Ogg może tu zawierać jeden lub dwa kanały; to nagranie ma ich %d.",
@@ -1107,5 +1107,14 @@
  "The TV sets the size of its subtitles": "Rozmiar napisów ustala telewizor",
  "This Mac can't convert this video fast enough for AirPlay": "Ten Mac nie konwertuje tego wideo wystarczająco szybko dla AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "Ten plik nie ma indeksu wyszukiwania, więc AirPlay nie może wysłać go z internetu",
- "This recording's timing is broken, so AirPlay can't send it yet": "To nagranie ma uszkodzone znaczniki czasu, więc AirPlay nie może go jeszcze wysłać"
+ "This recording's timing is broken, so AirPlay can't send it yet": "To nagranie ma uszkodzone znaczniki czasu, więc AirPlay nie może go jeszcze wysłać",
+ "My other app, Docuria: New Year sale, $59 until January 1": "Moja druga aplikacja, Docuria: noworoczna wyprzedaż, 59 $ do 1 stycznia",
+ "Tags": "Znaczniki",
+ "Artist": "Wykonawca",
+ "Album artist": "Wykonawca albumu",
+ "Album": "Album",
+ "Track": "Utwór",
+ "Year": "Rok",
+ "Genre": "Gatunek",
+ "Composer": "Kompozytor"
 }

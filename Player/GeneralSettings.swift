@@ -229,7 +229,7 @@ final class GeneralPane: NSObject {
                 S.toggle(L("Open dialog at launch"), openPanel, hint: L("Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well."))])),
             .init(title: L("When a video opens"), card: S.card([
                 S.toggle(L("Play videos when they open"), autoplayCheck, hint: L("Off: a video opens paused on its first picture. A playlist still plays on to its next video.")),
-                S.toggle(L("Resume where you left off"), resumeCheck, hint: L("Off: a video starts from the beginning. FFWD still remembers where you stopped.")),
+                S.toggle(L("Resume where you left off"), resumeCheck, hint: L("Off: a video starts from the beginning, and where you stop isn’t saved.")),
                 S.toggle(L("Autoplay next video in folder"), nextCheck, hint: L("When a video that isn't in a playlist ends, the next one in its folder plays.")),
                 S.toggle(L("Two fingers move a zoomed picture"), panCheck, hint: L("Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.")),
                 S.option(L("Messages appear:"), control: hudPopup)])),

@@ -213,7 +213,7 @@ for url in clips {
     if let bar = scrubber {
         b.seek(to: length * 0.4) { _ in }; spin(0.6)
         bar.onOptionClick?(); spin(0.4)
-        check(SeekWave.on && bar.wave?.count == p.bins && bar.waveLength == Int(length * AudioPeaks.perSecond), "\(name): ⌥-click draws the seek bar as the waveform (\(bar.wave?.count ?? -1) figures over \(bar.waveLength))")
+        check(SeekWave.on(sound: true) && bar.wave?.count == p.bins && bar.waveLength == Int(length * AudioPeaks.perSecond), "\(name): ⌥-click draws the seek bar as the waveform (\(bar.wave?.count ?? -1) figures over \(bar.waveLength))")
         if let rep = bar.bitmapImageRepForCachingDisplay(in: bar.bounds) { bar.cacheDisplay(in: bar.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("seekbar-\(name).png")) }
         // A and B of an A-B loop: two red lines on the bar, gone when the loop is cleared (pictured on the waveform and on the plain bar)
         func save(_ tag: String) { if let rep = bar.bitmapImageRepForCachingDisplay(in: bar.bounds) { bar.cacheDisplay(in: bar.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("\(tag)-\(name).png")) } }
@@ -235,7 +235,7 @@ for url in clips {
               "\(name): A then B show as red lines 2 pt wide at \(bar.loopMarks.map { f($0) }) (red columns \(one), \(two), plain bar \(plain))")
         pwc.view.toggleABLoop(); spin(0.1)
         check(reds() == 0 && bar.loopMarks.isEmpty, "\(name): clearing the loop takes the lines away")
-        check(!SeekWave.on && bar.wave == nil, "\(name): ⌥-click again brings the plain bar back")
+        check(!SeekWave.on(sound: true) && bar.wave == nil, "\(name): ⌥-click again brings the plain bar back")
     }
     check(b.isPlaying, "\(name): still playing")
     obs.forEach { NotificationCenter.default.removeObserver($0) }; pw.orderOut(nil); pwc.view.teardown(); spin(0.3)

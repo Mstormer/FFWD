@@ -99,7 +99,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .screenshot: return L("Screenshot")
         case .saveWebVideo: return L("Save video as…")
         case .editAudio: return L("Edit audio")
-        case .toggleSeekWave: return L("Waveform seek bar (audio files)")
+        case .toggleSeekWave: return L("Waveform Seek Bar")
         case .exportAudio: return L("Export audio as…")
         case .openURL: return L("Open URL…")
         case .searchSubtitles: return L("Search online subtitles…")

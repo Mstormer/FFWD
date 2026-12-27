@@ -2335,6 +2335,8 @@ final class PlayerView: NSView {
         }
         Task { @MainActor in
             let opened = CACurrentMediaTime()
+            await PlaybackMemory.prime(page)                  // the key its place is saved under, so later saves leave the disk alone
+            if tornDown || loadedURL != page { return }
             var size = CGSize.zero
             var pixelHeight: CGFloat = 0                     // where `size` is only a shape (Matroska's display size can be 16×9)
             var asset = SignedHLS.asset(url)
@@ -2414,7 +2416,7 @@ final class PlayerView: NSView {
                 case .no(let why): note = why; forceAVPlayer = false        // plays here
                 case .copy, .convert:
                     openingNotice = true; flash(status, L("Preparing for AirPlay…"), hold: true, width: 420)
-                    let from = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: 0) : nil) ?? 0
+                    let from = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: 0, fresh: false) : nil) ?? 0
                     switch await AirPlaySession.make(url, AirOptions(audio: startAudio, from: from, convert: airConvert, small: airSmall), stop: prepStop) {
                     case .success(let s): sent = s
                     case .failure(let f): note = Self.words(f) ?? note; forceAVPlayer = false
@@ -2599,11 +2601,11 @@ final class PlayerView: NSView {
             if startAt == nil, let h = PlayerView.handoffStart.removeValue(forKey: page) { startAt = h }   // continues where the browser paused
             began = true
             if let e = wantedJump, duration > 0 {                    // the user already said where
-                let from = e.part.map { $0 * duration } ?? startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: duration) : nil) ?? 0
+                let from = e.part.map { $0 * duration } ?? startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: duration, fresh: false) : nil) ?? 0
                 startAt = max(0, min(duration - 0.05, from + e.plus))
             }
             wantedJump = nil
-            if let t = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: duration) : nil) {
+            if let t = startAt ?? (OpenPrefs.resume ? PlaybackMemory.position(for: page, duration: duration, fresh: false) : nil) {
                 heldStart = t
                 // where it was left last time (or where the video was when it was reopened for another audio track)
                 let resuming = startAt == nil
@@ -2745,17 +2747,17 @@ final class PlayerView: NSView {
         previewBubble.aspect = 3
         applySeekWave()
     }
-    /// The seek bar as this file's waveform, or the plain bar again (`SeekWave.on`; only a file with an `AudioPeaks`).
+    /// The seek bar as this file's waveform, or the plain bar again (`SeekWave.on(sound: isSoundFile)`; only a file with an `AudioPeaks`).
     private func applySeekWave() {
         guard !tornDown else { return }                          // a dead view must not start a read nobody stops
         // a video with sound too (owner, 2026-12-13): its sound is read once by a reader of its own, only while the setting is on
-        if !(previewSource is AudioPeaks), videoPeaks == nil, SeekWave.on, canWave, let u = loadedURL { videoPeaks = makeVideoPeaks(u) }
+        if !(previewSource is AudioPeaks), videoPeaks == nil, SeekWave.on(sound: isSoundFile), canWave, let u = loadedURL { videoPeaks = makeVideoPeaks(u) }
         guard let peaks = (previewSource as? AudioPeaks) ?? videoPeaks else { return }
         let bar = controls.scrubber
-        guard SeekWave.on, duration > 0 else { peaks.watch(nil); bar.wave = nil; return }
+        guard SeekWave.on(sound: isSoundFile), duration > 0 else { peaks.watch(nil); bar.wave = nil; return }
         bar.waveLength = max(1, Int(duration * AudioPeaks.perSecond)); bar.wave = bar.wave ?? []
         peaks.watch { [weak self, weak peaks] bins, done in
-            guard let self, !self.tornDown, SeekWave.on, let peaks, self.videoPeaks === peaks || self.previewSource === peaks else { return }   // not a replaced reader's late figures
+            guard let self, !self.tornDown, SeekWave.on(sound: isSoundFile), let peaks, self.videoPeaks === peaks || self.previewSource === peaks else { return }   // not a replaced reader's late figures
             self.controls.scrubber.wave = done && bins.isEmpty ? nil : bins            // no sound in it after all: the plain bar
         }
     }
@@ -2777,8 +2779,8 @@ final class PlayerView: NSView {
     /// ⌥-click on the seek bar and View › Waveform Seek Bar. One setting for audio files and videos with sound; not for web video.
     func toggleSeekWave() {
         guard canWave else { flash(hud, L("The waveform seek bar needs a file with sound"), width: 360); return }
-        SeekWave.on.toggle()
-        flash(hud, SeekWave.on ? L("Seek bar: Waveform") : L("Seek bar: Plain"))
+        SeekWave.set(!SeekWave.on(sound: isSoundFile), sound: isSoundFile)
+        flash(hud, SeekWave.on(sound: isSoundFile) ? L("Seek bar: Waveform") : L("Seek bar: Plain"))
     }
 
     /// Start the UI clock if it has stopped (playing began, the controls came back, a seek, a setting changed).
@@ -2806,7 +2808,7 @@ final class PlayerView: NSView {
         applyVideoFit()                                       // a native player that woke from its suspend has a fresh layer
         // a web video has no size when it opens: taken once the stream says it, so Rotate and Aspect Ratio are not left dimmed
         if videoSize.width == 0, let av = backend as? AVPlayerPlayback, av.playingSize.width > 0 { videoSize = av.playingSize; videoPixelHeight = av.playingSize.height }
-        if let h = waveHold, SeekWave.on, videoPeaks == nil, (backend as? AVPlayerPlayback)?.audibleTrackID.map({ $0 != h }) == true { applySeekWave() }   // the switched track is playing now
+        if let h = waveHold, SeekWave.on(sound: isSoundFile), videoPeaks == nil, (backend as? AVPlayerPlayback)?.audibleTrackID.map({ $0 != h }) == true { applySeekWave() }   // the switched track is playing now
         if !waveTried, backend != nil, duration > 0 { waveTried = true; applySeekWave() }   // a video opened with the waveform seek bar on
         if CACurrentMediaTime() - lastSaved > 5, backend?.isPlaying == true { savePosition(now: false) }
         noteFrame()
@@ -4217,7 +4219,7 @@ final class PlayerView: NSView {
             case .pinInfo: item.title = infoPinned ? L("Unpin Info") : L("Pin Info"); return loadedURL != nil
             case .pinPlaylist: item.title = playlistPinned() ? L("Unpin Playlist") : L("Pin Playlist"); return playlistCount() > 1
             case .pinControlBar: item.title = controlsPinned ? L("Unpin Controls") : L("Pin Controls"); return true
-            case .toggleSeekWave: item.state = SeekWave.on ? .on : .off; return canWave
+            case .toggleSeekWave: item.state = SeekWave.on(sound: isSoundFile) ? .on : .off; return canWave
             case .rotateRight, .rotateLeft: return backend != nil && videoSize.width > 0      // nothing to turn in a sound file
             case .flipHorizontal, .flipVertical:
                 item.state = (c.action == .flipHorizontal ? flipH : flipV) ? .on : .off

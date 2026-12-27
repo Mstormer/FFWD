@@ -515,7 +515,7 @@
 "Off" = "Aus";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "Aus: FFWD öffnet einen leeren Player, auf den du ein Video ziehen oder den du anklicken kannst, um eines zu wählen. Ein: Zusätzlich erscheint der Öffnen-Dialog.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "Aus: Ein Video öffnet sich pausiert auf seinem ersten Bild. Eine Playlist läuft trotzdem mit ihrem nächsten Video weiter.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "Aus: Ein Video beginnt von vorn. FFWD merkt sich trotzdem, wo du aufgehört hast.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "Aus: Ein Video beginnt von vorn, und wo du aufhörst, wird nicht gesichert.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "Aus: Zwei Finger springen und ändern die Lautstärke auch bei vergrößertem Bild. Klicken und Ziehen bewegt das Bild in beiden Fällen.";
 "Ogg can hold one or two channels here; this recording has %d." = "Ogg kann hier einen oder zwei Kanäle enthalten; diese Aufnahme hat %d.";
 "On TV" = "Auf TV";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L schiebt eine Liste der Videos und Audiodateien heraus, zu denen du zurückkehrst. Füge Dateien mit + oder per Ziehen hinzu und suche nach Namen. FFWD merkt sich bei jeder, wo du aufgehört hast.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 bis ⌥9 springen zu 10 bis 90 Prozent des Videos und ⌥0 zum Anfang. Unter Einstellungen › Kurzbefehle lassen sie sich auf andere Tasten legen.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P hält den Player über allen Apps, genau dort, wo er ist. Hefte so viele Fenster an, wie du möchtest. ⌥A sendet das Video an einen AirPlay-Bildschirm.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria: Neujahrsangebot, 59 $ bis zum 1. Januar";
+"My other app, Docuria: New Year sale, $59 until January 1" = "Meine andere App, Docuria: Neujahrsangebot, 59 $ bis zum 1. Januar";
+"Tags" = "Tags";
+"Artist" = "Interpret";
+"Album artist" = "Albuminterpret";
+"Album" = "Album";
+"Track" = "Titelnummer";
+"Year" = "Jahr";
+"Genre" = "Genre";
+"Composer" = "Komponist";

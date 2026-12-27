@@ -515,7 +515,7 @@
 "Off" = "끔";
 "Off: FFWD opens a blank player to drop a video on, or click it to choose one. On: the Open dialog comes up as well." = "끔: FFWD이 빈 플레이어를 엽니다. 비디오를 놓거나 클릭하여 고르세요. 켬: 열기 대화상자도 표시합니다.";
 "Off: a video opens paused on its first picture. A playlist still plays on to its next video." = "끔: 영상이 첫 화면에서 일시 정지된 채 열립니다. 재생 목록은 계속해서 다음 영상을 재생합니다.";
-"Off: a video starts from the beginning. FFWD still remembers where you stopped." = "끔: 영상이 처음부터 시작됩니다. FFWD는 멈춘 위치를 계속 기억합니다.";
+"Off: a video starts from the beginning, and where you stop isn’t saved." = "끔: 영상이 처음부터 시작되며, 멈춘 위치는 저장되지 않습니다.";
 "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way." = "끔: 확대한 상태에서도 두 손가락으로 탐색하고 볼륨을 조절할 수 있습니다. 클릭하고 드래그하면 어느 경우든 화면이 이동합니다.";
 "Ogg can hold one or two channels here; this recording has %d." = "여기서 Ogg는 1채널 또는 2채널을 담을 수 있습니다. 이 녹음은 %d채널입니다.";
 "On TV" = "TV";
@@ -1067,4 +1067,12 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L은 자주 다시 보는 비디오와 오디오 목록을 밀어서 보여 줍니다. +나 끌어다 놓기로 파일을 추가하고 이름으로 검색하세요. FFWD는 각 파일을 어디까지 봤는지 기억합니다.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1부터 ⌥9까지는 영상의 10~90퍼센트 위치로, ⌥0은 처음으로 이동합니다. 설정의 단축키에서 다른 키로 바꿀 수 있습니다.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P는 플레이어를 그 자리에서 모든 앱 위에 유지합니다. 원하는 만큼 윈도우를 고정하십시오. ⌥A는 영상을 AirPlay 화면으로 보냅니다.";
-"Docuria: New Year sale, $59 until January 1" = "Docuria: 새해 할인, 1월 1일까지 $59";
+"My other app, Docuria: New Year sale, $59 until January 1" = "제가 만든 다른 앱, Docuria: 새해 할인, 1월 1일까지 $59";
+"Tags" = "태그";
+"Artist" = "아티스트";
+"Album artist" = "앨범 아티스트";
+"Album" = "앨범";
+"Track" = "트랙";
+"Year" = "연도";
+"Genre" = "장르";
+"Composer" = "작곡가";

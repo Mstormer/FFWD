@@ -264,7 +264,7 @@
  "Nothing was saved": "Rien n’a été enregistré",
  "Now Playing and Sleep": "Lecture en cours et suspension d’activité",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "Désactivé : une vidéo s’ouvre en pause sur sa première image. Une liste de lecture continue toutefois jusqu’à sa vidéo suivante.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "Désactivé : une vidéo démarre depuis le début. FFWD se souvient quand même de l’endroit où vous vous êtes arrêté.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "Désactivé : une vidéo démarre depuis le début et l’endroit où vous vous arrêtez n’est pas enregistré.",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "Désactivé : une fenêtre reste où elle est quand vous l’épinglez. Activé : elle prend la place et la taille de la dernière fenêtre épinglée, sauf si une autre l’est déjà.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "Désactivé : deux doigts permettent toujours d’avancer dans la vidéo et de régler le volume en cas de zoom. Cliquer-glisser déplace l’image dans les deux cas.",
  "One window per file": "Une fenêtre par fichier",
@@ -600,5 +600,14 @@
  "The TV sets the size of its subtitles": "Le téléviseur choisit la taille de ses sous-titres",
  "This Mac can't convert this video fast enough for AirPlay": "Ce Mac ne peut pas convertir cette vidéo assez vite pour AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "Ce fichier n’a pas d’index de recherche, AirPlay ne peut donc pas l’envoyer depuis le web",
- "This recording's timing is broken, so AirPlay can't send it yet": "La chronologie de cet enregistrement est défectueuse, AirPlay ne peut donc pas encore l’envoyer"
+ "This recording's timing is broken, so AirPlay can't send it yet": "La chronologie de cet enregistrement est défectueuse, AirPlay ne peut donc pas encore l’envoyer",
+ "My other app, Docuria: New Year sale, $59 until January 1": "Mon autre app, Docuria : soldes du Nouvel An, 59 $ jusqu’au 1er janvier",
+ "Tags": "Tags",
+ "Artist": "Artiste",
+ "Album artist": "Artiste de l’album",
+ "Album": "Album",
+ "Track": "Piste",
+ "Year": "Année",
+ "Genre": "Genre",
+ "Composer": "Compositeur"
 }

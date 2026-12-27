@@ -38,7 +38,37 @@ struct MediaInfo {
         let order = [L("Video"): 0, L("Audio"): 1, L("Subtitles"): 2]
         info.sections = info.sections.enumerated().sorted { (order[$0.element.title] ?? 3, $0.offset) < (order[$1.element.title] ?? 3, $1.offset) }.map(\.element)
         info.sections.insert(Section(title: L("File"), rows: general), at: 0)
+        if url.isFileURL {                                    // a song's own tags, right after the file (owner, 2026-12-27)
+            let tags = await Task.detached { songTags(url) }.value
+            if !tags.isEmpty { info.sections.insert(Section(title: L("Tags"), rows: tags), at: 1) }
+        }
         return info
+    }
+
+    /// A sound file's tags, from the header. Empty for anything with moving pictures (a cover is not one): a video's tags are
+    /// mostly its encoder's leftovers. Ogg and Opus keep theirs on the stream.
+    static func songTags(_ url: URL) -> [(String, String)] {
+        var c: UnsafeMutablePointer<AVFormatContext>?
+        guard FFOpen.open(&c, url) >= 0, let c0 = c else { return [] }
+        defer { FFOpen.close(&c) }
+        var dicts = [c0.pointee.metadata]
+        for i in 0..<Int(min(c0.pointee.nb_streams, 64)) {
+            guard let st = c0.pointee.streams[i] else { continue }
+            let kind = st.pointee.codecpar.pointee.codec_type
+            if kind == AVMEDIA_TYPE_VIDEO, st.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC == 0 { return [] }
+            if kind == AVMEDIA_TYPE_AUDIO, dicts.count == 1 { dicts.append(st.pointee.metadata) }
+        }
+        let wanted = [(L("Title"), "title"), (L("Artist"), "artist"), (L("Album artist"), "album_artist"), (L("Album"), "album"),
+                      (L("Track"), "track"), (L("Year"), "date"), (L("Genre"), "genre"), (L("Composer"), "composer")]
+        return wanted.compactMap { label, key in
+            for d in dicts {
+                guard let v = av_dict_get(d, key, nil, 0)?.pointee.value else { continue }
+                var s = String(cString: v).components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+                if key == "date", s.count > 4, s.prefix(4).allSatisfy(\.isNumber) { s = String(s.prefix(4)) }   // 1969-09-26T… is the year
+                if !s.isEmpty { return (label, String(s.prefix(200))) }
+            }
+            return nil
+        }
     }
 
     // MARK: AVFoundation

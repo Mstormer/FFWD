@@ -265,7 +265,7 @@
  "Nothing was saved": "Es wurde nichts gesichert",
  "Now Playing and Sleep": "Aktuelle Wiedergabe und Ruhezustand",
  "Off: a video opens paused on its first picture. A playlist still plays on to its next video.": "Aus: Ein Video öffnet sich pausiert auf seinem ersten Bild. Eine Playlist läuft trotzdem mit ihrem nächsten Video weiter.",
- "Off: a video starts from the beginning. FFWD still remembers where you stopped.": "Aus: Ein Video beginnt von vorn. FFWD merkt sich trotzdem, wo du aufgehört hast.",
+ "Off: a video starts from the beginning, and where you stop isn’t saved.": "Aus: Ein Video beginnt von vorn, und wo du aufhörst, wird nicht gesichert.",
  "Off: a window stays where it is when you pin it. On: it goes to the place and size the last pinned window had, unless another window is pinned.": "Aus: Ein Fenster bleibt beim Anheften, wo es ist. Ein: Es nimmt Platz und Größe des zuletzt angehefteten Fensters ein, außer wenn schon ein anderes angeheftet ist.",
  "Off: two fingers still seek and change the volume when zoomed in. Click and drag moves the picture either way.": "Aus: Zwei Finger springen und ändern die Lautstärke auch bei vergrößertem Bild. Klicken und Ziehen bewegt das Bild in beiden Fällen.",
  "One window per file": "Ein Fenster pro Datei",
@@ -601,5 +601,14 @@
  "The TV sets the size of its subtitles": "Die Größe der Untertitel bestimmt der Fernseher",
  "This Mac can't convert this video fast enough for AirPlay": "Dieser Mac kann dieses Video nicht schnell genug für AirPlay umwandeln",
  "This file has no seek index, so AirPlay can't send it from the web": "Diese Datei hat keinen Suchindex, daher kann AirPlay sie nicht aus dem Web senden",
- "This recording's timing is broken, so AirPlay can't send it yet": "Das Timing dieser Aufnahme ist fehlerhaft, daher kann AirPlay sie noch nicht senden"
+ "This recording's timing is broken, so AirPlay can't send it yet": "Das Timing dieser Aufnahme ist fehlerhaft, daher kann AirPlay sie noch nicht senden",
+ "My other app, Docuria: New Year sale, $59 until January 1": "Meine andere App, Docuria: Neujahrsangebot, 59 $ bis zum 1. Januar",
+ "Tags": "Tags",
+ "Artist": "Interpret",
+ "Album artist": "Albuminterpret",
+ "Album": "Album",
+ "Track": "Titelnummer",
+ "Year": "Jahr",
+ "Genre": "Genre",
+ "Composer": "Komponist"
 }
