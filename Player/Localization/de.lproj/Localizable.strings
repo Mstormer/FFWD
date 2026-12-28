@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "Eine Datei mit mehreren Tonspuren listet sie unter Audio › Tonspur auf; mit %1$@ geht es zur nächsten. Kapitel (MP4, MOV, MKV und alles, was FFmpeg liest) stehen unter Wiedergabe › Kapitel und sind auf der Zeitleiste markiert. %2$@ und %3$@ verschieben den Ton gegenüber dem Bild nach früher oder später, %4$@ und %5$@ tun dasselbe für Untertitel; jeder Wert wird für die jeweilige Datei gemerkt. Die Tonverzögerung ist bei den wenigen Dateien, die AVPlayer abspielt (HDR, gedrehte Dateien, eingebettete Untertitel in MP4/MOV), nicht verfügbar, und eingebaute Untertitel lassen sich nicht verzögern. %6$@ sichert das Bild auf dem Bildschirm in der Originalgröße des Videos als PNG in Bilder/FFWD.";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "Eine Datei mit deinen Einstellungen, Kurzbefehlen und Vorgaben, für einen anderen Mac oder nach einer Neuinstallation. Positionen in Videos, zuletzt geöffnete Dateien und die Mediathek sind nicht enthalten.";
 "A folder opens as a playlist." = "Ein Ordner wird als Wiedergabeliste geöffnet.";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "Ein kleines Symbol in der Ecke eines leeren Fensters, das amplifyinteractions.com öffnet. Ab und zu kann es dort Easter Eggs, Rabatte, Gratisangebote oder Überraschungen geben.";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "Die eigenen Untertitel eines Videos sind seine Text-Spuren; Dateien daneben sind .srt-, .vtt- oder .ass-Dateien neben dem Video oder in einem Ordner „Subs“. Untertitel › Nächste Untertitel geht sie in dieser Reihenfolge durch.";
 "A-B Loop Off" = "A-B-Wiederholung aus";
 "A-B loop" = "A-B-Wiederholung";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlay spielt mit höchstens 2×";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay: Die AirPlay-Taste in der Leiste öffnet das Video bei derselben Sekunde auf einem AirPlay-Bildschirm. MP4-, MOV- und M4V-Dateien mit H.264- oder HEVC-Video werden unverändert übergeben. MKV-, TS-, M2TS- und AVI-Dateien mit H.264- oder HEVC-Video sendet dieser Mac während der Wiedergabe, bei unveränderter Bildqualität: Lass den Mac wach und im selben Netzwerk wie den Bildschirm. Playlists bleiben auf diesem Bildschirm, wo die Lautstärke des Fernsehers gilt, und die Geschwindigkeit reicht bis 2×.";
 "AirPlay…" = "AirPlay …";
+"Album" = "Album";
+"Album artist" = "Albuminterpret";
 "Already in the playlist" = "Bereits in der Playlist";
 "Always Start at the Last Position" = "Immer an der letzten Position beginnen";
 "Always Start from the Beginning" = "Immer von Anfang an beginnen";
@@ -84,6 +87,7 @@
 "Any language" = "Beliebige Sprache";
 "Applying the volume change…" = "Lautstärkeänderung wird angewendet …";
 "Arabic" = "Arabisch";
+"Artist" = "Interpret";
 "As macOS shows it (Default)" = "Wie macOS es zeigt (Standard)";
 "As recorded (16-bit)" = "Wie aufgenommen (16 Bit)";
 "Ask Where to Start" = "Nach dem Startpunkt fragen";
@@ -173,6 +177,7 @@
 "Closer" = "Näher";
 "Codec" = "Codec";
 "Colour" = "Farbe";
+"Composer" = "Komponist";
 "Connect this Mac to the TV's network to use AirPlay" = "Für AirPlay den Mac ins Netzwerk des Fernsehers bringen";
 "Container" = "Container";
 "Continue" = "Fortfahren";
@@ -326,10 +331,10 @@
 "Frame" = "Bild";
 "Frame rate" = "Bildrate";
 "French" = "Französisch";
-"Full license texts: Help › %@" = "Vollständige Lizenztexte: Hilfe › %@";
 "Full screen" = "Vollbild";
 "Gamma" = "Gamma";
 "General" = "Allgemein";
+"Genre" = "Genre";
 "German" = "Deutsch";
 "Gestures" = "Gesten";
 "Gestures and Controls Off" = "Gesten und Steuerung aus";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "In separates Fenster verschieben";
 "Mute" = "Stummschalten";
 "Muted" = "Stumm";
+"My other projects at Amplify Interactions" = "Meine anderen Projekte bei Amplify Interactions";
 "Name" = "Name";
 "Narrower" = "Schmaler";
 "New Audio Recording" = "Neue Tonaufnahme";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "In separatem Fenster anzeigen";
 "Show on the Left" = "Links anzeigen";
 "Show on the Right" = "Rechts anzeigen";
+"Show the link to my other projects" = "Link zu meinen anderen Projekten anzeigen";
 "Show/Hide Subtitles" = "Untertitel ein-/ausblenden";
 "Show/hide controller" = "Steuerung ein-/ausblenden";
 "Show/hide info" = "Informationen ein-/ausblenden";
@@ -879,6 +886,7 @@
 "System Audio Level" = "Systemtonpegel";
 "System colour" = "Systemfarbe";
 "TV" = "TV";
+"Tags" = "Tags";
 "Taking %@ out of the microphone track too…" = "%@ wird auch aus der Mikrofonspur entfernt …";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "Zehn Bänder von 31 Hz bis 16 kHz, 12 dB nach oben oder unten. Ein Regler ändert den Ton sofort und schaltet den Equalizer ein. Livestreams (HLS) laufen ohne ihn.";
 "Text colour" = "Textfarbe";
@@ -960,6 +968,7 @@
 "Total length" = "Gesamtlänge";
 "Total length (click for time left)" = "Gesamtlänge (klicken für Restzeit)";
 "Total time %@" = "Gesamtdauer %@";
+"Track" = "Titelnummer";
 "Track %d" = "Spur %d";
 "Tracks" = "Spuren";
 "Transport streams" = "Transportströme";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "Warte auf die Berechtigung zur Verwendung des Mikrofons …";
 "Waveform Seek Bar" = "Wellenform-Zeitleiste";
 "Waveform of the recording" = "Wellenform der Aufnahme";
-"Waveform seek bar (audio files)" = "Wellenform-Zeitleiste (Audiodateien)";
 "Web Video Copies" = "Kopien von Web-Videos";
 "Web Videos" = "Web-Videos";
 "Web videos" = "Web-Videos";
@@ -1040,6 +1048,7 @@
 "Windows" = "Fenster";
 "Windows Media" = "Windows Media";
 "Working" = "In Arbeit …";
+"Year" = "Jahr";
 "Yes" = "Ja";
 "You stopped at %@." = "Du hast bei %@ aufgehört.";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube und andere Web-Videos (über yt-dlp) werden mit bis zu 2× gestreamt, während FFWD im Hintergrund eine Kopie sichert, und wechseln dann an derselben Stelle zur Kopie. Ein gesichertes Video öffnet sich beim nächsten Mal sofort. Bei weniger als 3 GB freiem Platz wird nichts gesichert.";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L schiebt eine Liste der Videos und Audiodateien heraus, zu denen du zurückkehrst. Füge Dateien mit + oder per Ziehen hinzu und suche nach Namen. FFWD merkt sich bei jeder, wo du aufgehört hast.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 bis ⌥9 springen zu 10 bis 90 Prozent des Videos und ⌥0 zum Anfang. Unter Einstellungen › Kurzbefehle lassen sie sich auf andere Tasten legen.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P hält den Player über allen Apps, genau dort, wo er ist. Hefte so viele Fenster an, wie du möchtest. ⌥A sendet das Video an einen AirPlay-Bildschirm.";
-"My other app, Docuria: New Year sale, $59 until January 1" = "Meine andere App, Docuria: Neujahrsangebot, 59 $ bis zum 1. Januar";
-"Tags" = "Tags";
-"Artist" = "Interpret";
-"Album artist" = "Albuminterpret";
-"Album" = "Album";
-"Track" = "Titelnummer";
-"Year" = "Jahr";
-"Genre" = "Genre";
-"Composer" = "Komponist";

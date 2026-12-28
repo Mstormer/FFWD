@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "含有多條音軌的檔案會在「音訊 › 音軌」中列出；按 %1$@ 切換到下一個。章節（MP4、MOV、MKV 以及 FFmpeg 能讀取的任何格式）位於「播放 › 章節」，並標示在進度列上。%2$@ 和 %3$@ 會讓聲音相對於畫面提早或延後，%4$@ 和 %5$@ 則對字幕做同樣的調整；每項調整都會針對該檔案記住。對於少數由 AVPlayer 播放的檔案（HDR、旋轉過的、MP4/MOV 內嵌字幕），無法使用音訊延遲，內建字幕也無法延遲。%6$@ 會將畫面上的影格以影片原始尺寸儲存為 PNG，放在 Pictures/FFWD 中。";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "一個包含你的設定、快速鍵與預設的檔案，可用於另一部 Mac 或重新安裝之後。影片中的位置、最近使用的檔案與資料庫不包含在內。";
 "A folder opens as a playlist." = "資料夾會作為播放清單打開。";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "空白視窗角落的小圖像，按一下會打開 amplifyinteractions.com。不時可能會有彩蛋、折扣、贈品或驚喜。";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "影片本身的字幕是其文字軌；影片旁的檔案則是位於它旁邊或 Subs 資料夾中的 .srt、.vtt 或 .ass 檔案。「字幕 › 下一個字幕」會依此順序切換。";
 "A-B Loop Off" = "A-B 循環已關閉";
 "A-B loop" = "A-B 循環";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlay 最高以 2× 播放";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay：按一下控制列上的 AirPlay 按鈕，會在 AirPlay 螢幕上從同一秒重新打開影片。含有 H.264 或 HEVC 影片的 MP4、MOV 和 M4V 檔案會原樣傳送。含有 H.264 或 HEVC 影片的 MKV、TS、M2TS 和 AVI 檔案由這部 Mac 邊播放邊傳送，畫質不變：請讓 Mac 保持喚醒，並與螢幕位於同一網路。播放列表會繼續在該螢幕上播放，音量由電視控制，速度最高為 2×。";
 "AirPlay…" = "AirPlay…";
+"Album" = "專輯";
+"Album artist" = "專輯演出者";
 "Already in the playlist" = "已在播放清單中";
 "Always Start at the Last Position" = "一律從上次的位置開始";
 "Always Start from the Beginning" = "一律從頭開始";
@@ -84,6 +87,7 @@
 "Any language" = "任何語言";
 "Applying the volume change…" = "正在套用音量變更…";
 "Arabic" = "阿拉伯語";
+"Artist" = "演出者";
 "As macOS shows it (Default)" = "依 macOS 顯示方式（預設）";
 "As recorded (16-bit)" = "依錄製內容（16 位元）";
 "Ask Where to Start" = "詢問從何處開始";
@@ -173,6 +177,7 @@
 "Closer" = "更近";
 "Codec" = "編解碼器";
 "Colour" = "色彩";
+"Composer" = "作曲者";
 "Connect this Mac to the TV's network to use AirPlay" = "請將此 Mac 連接到電視所在的網路以使用 AirPlay";
 "Container" = "容器";
 "Continue" = "繼續";
@@ -326,10 +331,10 @@
 "Frame" = "影格";
 "Frame rate" = "影格率";
 "French" = "法語";
-"Full license texts: Help › %@" = "完整授權條款：輔助說明 › %@";
 "Full screen" = "全螢幕";
 "Gamma" = "Gamma";
 "General" = "一般";
+"Genre" = "類型";
 "German" = "德語";
 "Gestures" = "手勢";
 "Gestures and Controls Off" = "手勢與控制項已關閉";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "移到獨立視窗";
 "Mute" = "靜音";
 "Muted" = "已靜音";
+"My other projects at Amplify Interactions" = "我在 Amplify Interactions 的其他專案";
 "Name" = "名稱";
 "Narrower" = "更窄";
 "New Audio Recording" = "新增錄音";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "顯示在獨立視窗中";
 "Show on the Left" = "顯示在左側";
 "Show on the Right" = "顯示在右側";
+"Show the link to my other projects" = "顯示我的其他專案連結";
 "Show/Hide Subtitles" = "顯示／隱藏字幕";
 "Show/hide controller" = "顯示／隱藏控制項";
 "Show/hide info" = "顯示／隱藏資訊";
@@ -879,6 +886,7 @@
 "System Audio Level" = "系統音訊音量";
 "System colour" = "系統色彩";
 "TV" = "電視";
+"Tags" = "標籤";
 "Taking %@ out of the microphone track too…" = "同時也正在從麥克風音軌中移除 %@…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "十個頻段，範圍從 31 Hz 到 16 kHz，上下各 12 dB。移動滑桿會立即改變聲音並開啟等化器。直播串流（HLS）播放時不套用。";
 "Text colour" = "文字色彩";
@@ -960,6 +968,7 @@
 "Total length" = "總長度";
 "Total length (click for time left)" = "總長度（點按可顯示剩餘時間）";
 "Total time %@" = "總時長 %@";
+"Track" = "曲目";
 "Track %d" = "軌道 %d";
 "Tracks" = "軌道";
 "Transport streams" = "傳輸串流";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "正在等待使用麥克風的權限…";
 "Waveform Seek Bar" = "波形進度列";
 "Waveform of the recording" = "錄音的波形";
-"Waveform seek bar (audio files)" = "波形進度列（音訊檔）";
 "Web Video Copies" = "網頁影片拷貝";
 "Web Videos" = "網頁影片";
 "Web videos" = "網頁影片";
@@ -1040,6 +1048,7 @@
 "Windows" = "視窗";
 "Windows Media" = "Windows Media";
 "Working" = "處理中";
+"Year" = "年份";
 "Yes" = "是";
 "You stopped at %@." = "你在 %@ 停止。";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube 與其他網頁影片（透過 yt-dlp）會在 FFWD 於背景儲存拷貝時，以最高 2× 串流播放，然後在同一時刻切換到拷貝。已儲存的影片下次可立即打開。可用空間不足 3 GB 時不會儲存任何內容。";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L 會滑出你常回來看的影片與音訊清單。用 + 或拖放加入檔案，並可依名稱搜尋。FFWD 會記住你在每個檔案中停止的位置。";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 到 ⌥9 跳到影片的 10% 到 90%，⌥0 跳到開頭。可以在「設定」的快速鍵頁面改用其他按鍵。";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P 讓播放器在原處保持在所有 App 之上。想釘選多少個視窗都可以。⌥A 將影片傳送到 AirPlay 螢幕。";
-"My other app, Docuria: New Year sale, $59 until January 1" = "我的另一款 App，Docuria：新年特惠，1月1日前只要 $59";
-"Tags" = "標籤";
-"Artist" = "演出者";
-"Album artist" = "專輯演出者";
-"Album" = "專輯";
-"Track" = "曲目";
-"Year" = "年份";
-"Genre" = "類型";
-"Composer" = "作曲者";

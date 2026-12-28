@@ -1108,7 +1108,7 @@
  "This Mac can't convert this video fast enough for AirPlay": "Цей Mac не встигає перетворювати це відео для AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "У цьому файлі немає індексу для перемотування, тому AirPlay не може надіслати його з інтернету",
  "This recording's timing is broken, so AirPlay can't send it yet": "У цьому записі пошкоджено мітки часу, тому AirPlay поки не може його надіслати",
- "My other app, Docuria: New Year sale, $59 until January 1": "Мій інший застосунок, Docuria: новорічний розпродаж, $59 до 1 січня",
+ "My other projects at Amplify Interactions": "Інші мої проєкти в Amplify Interactions",
  "Tags": "Теги",
  "Artist": "Виконавець",
  "Album artist": "Виконавець альбому",
@@ -1116,5 +1116,7 @@
  "Track": "Доріжка №",
  "Year": "Рік",
  "Genre": "Жанр",
- "Composer": "Композитор"
+ "Composer": "Композитор",
+ "Show the link to my other projects": "Показувати посилання на інші мої проєкти",
+ "A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time.": "Невеликий значок у кутку порожнього вікна, що відкриває amplifyinteractions.com. Час від часу там можуть з’являтися пасхалки, знижки, подарунки чи сюрпризи."
 }

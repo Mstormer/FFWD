@@ -1108,7 +1108,7 @@
  "This Mac can't convert this video fast enough for AirPlay": "Máy Mac này không thể chuyển đổi video này đủ nhanh cho AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "Tệp này không có chỉ mục tìm kiếm nên AirPlay không thể gửi từ web",
  "This recording's timing is broken, so AirPlay can't send it yet": "Thông tin thời gian của bản ghi này bị hỏng nên AirPlay chưa thể gửi",
- "My other app, Docuria: New Year sale, $59 until January 1": "Ứng dụng khác của tôi, Docuria: giảm giá Năm mới, $59 đến hết ngày 1/1",
+ "My other projects at Amplify Interactions": "Các dự án khác của tôi tại Amplify Interactions",
  "Tags": "Thẻ",
  "Artist": "Nghệ sĩ",
  "Album artist": "Nghệ sĩ album",
@@ -1116,5 +1116,7 @@
  "Track": "Bài",
  "Year": "Năm",
  "Genre": "Thể loại",
- "Composer": "Nhà soạn nhạc"
+ "Composer": "Nhà soạn nhạc",
+ "Show the link to my other projects": "Hiển thị liên kết đến các dự án khác của tôi",
+ "A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time.": "Một biểu tượng nhỏ ở góc cửa sổ trống, mở amplifyinteractions.com. Thỉnh thoảng có thể có trứng Phục sinh, giảm giá, quà miễn phí hoặc điều bất ngờ."
 }

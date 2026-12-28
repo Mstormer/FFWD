@@ -601,7 +601,7 @@
  "This Mac can't convert this video fast enough for AirPlay": "这台 Mac 转换此视频的速度不足以用于 AirPlay",
  "This file has no seek index, so AirPlay can't send it from the web": "此文件没有定位索引，因此 AirPlay 无法从网络发送",
  "This recording's timing is broken, so AirPlay can't send it yet": "此录制内容的时间信息已损坏，因此 AirPlay 尚无法发送",
- "My other app, Docuria: New Year sale, $59 until January 1": "我的另一款应用，Docuria：新年特惠，1月1日前仅需 $59",
+ "My other projects at Amplify Interactions": "我在 Amplify Interactions 的其他项目",
  "Tags": "标签",
  "Artist": "艺人",
  "Album artist": "专辑艺人",
@@ -609,5 +609,7 @@
  "Track": "曲目",
  "Year": "年份",
  "Genre": "类型",
- "Composer": "作曲者"
+ "Composer": "作曲者",
+ "Show the link to my other projects": "显示我的其他项目链接",
+ "A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time.": "空白窗口角落的小图标，点按可打开 amplifyinteractions.com。时不时可能会有彩蛋、折扣、赠品或惊喜。"
 }

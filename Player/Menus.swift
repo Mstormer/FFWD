@@ -246,7 +246,6 @@ enum MainMenu {
         help.addItem(withTitle: L("Onboarding"), action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "").target = app
         help.addItem(withTitle: L("Submit Bug Report…"), action: #selector(AppDelegate.submitBugReport(_:)), keyEquivalent: "").target = app
         help.addItem(.separator())
-        help.addItem(withTitle: L("Open-Source Licenses"), action: #selector(AppDelegate.showLicenses(_:)), keyEquivalent: "").target = app
         help.addItem(withTitle: L("Other Projects"), action: #selector(AppDelegate.showOtherProjects(_:)), keyEquivalent: "").target = app
         NSApp.helpMenu = help
         return main
@@ -490,9 +489,6 @@ extension AppDelegate: NSMenuDelegate {
         NSApp.orderFrontStandardAboutPanel(options: [.credits: About.credits()])
         About.linkCopyright()
     }
-    @objc func showLicenses(_ s: Any?) {
-        if let u = HelpWindow.licenses { NSWorkspace.shared.open(u) }
-    }
     @objc func showOtherProjects(_ s: Any?) { NSWorkspace.shared.open(URL(string: "https://amplifyinteractions.com")!) }
 }
 
@@ -533,7 +529,7 @@ enum About {
         ].joined(separator: "\n"), attributes: plain.merging([.paragraphStyle: spaced]) { $1 }))
         add("\n\n" + L("Source for FFmpeg, LAME and dav1d:") + " ")
         link(L("Third-party source"), "https://github.com/Mstormer/FFWD/releases/tag/third-party-source")
-        add("\n" + String(format: L("Full license texts: Help › %@"), L("Open-Source Licenses")))
+        if let u = HelpWindow.licenses { add("\n"); link(L("Open-Source Licenses"), u.absoluteString) }   // the full texts, in the app (owner, 2026-12-27: it left the Help menu)
         return out
     }
 

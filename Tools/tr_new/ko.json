@@ -601,7 +601,7 @@
  "This Mac can't convert this video fast enough for AirPlay": "이 Mac은 이 비디오를 AirPlay에 충분한 속도로 변환할 수 없습니다",
  "This file has no seek index, so AirPlay can't send it from the web": "이 파일에는 탐색 색인이 없어 웹에서 AirPlay로 보낼 수 없습니다",
  "This recording's timing is broken, so AirPlay can't send it yet": "이 녹화의 시간 정보가 손상되어 아직 AirPlay로 보낼 수 없습니다",
- "My other app, Docuria: New Year sale, $59 until January 1": "제가 만든 다른 앱, Docuria: 새해 할인, 1월 1일까지 $59",
+ "My other projects at Amplify Interactions": "Amplify Interactions의 다른 프로젝트",
  "Tags": "태그",
  "Artist": "아티스트",
  "Album artist": "앨범 아티스트",
@@ -609,5 +609,7 @@
  "Track": "트랙",
  "Year": "연도",
  "Genre": "장르",
- "Composer": "작곡가"
+ "Composer": "작곡가",
+ "Show the link to my other projects": "내 다른 프로젝트 링크 보기",
+ "A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time.": "빈 윈도우 모서리에 있는 작은 아이콘으로, amplifyinteractions.com을 엽니다. 가끔 이스터 에그, 할인, 무료 혜택이나 깜짝 선물이 있을 수 있습니다."
 }

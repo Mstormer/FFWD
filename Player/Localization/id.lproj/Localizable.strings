@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "File dengan beberapa trek audio mencantumkannya di Audio › Trek Audio; %1$@ beralih ke trek berikutnya. Bab (MP4, MOV, MKV, dan apa pun yang dibaca FFmpeg) ada di Pemutaran › Bab dan ditandai pada bar pencarian. %2$@ dan %3$@ menggeser suara lebih awal atau lebih lambat terhadap gambar, dan %4$@ dan %5$@ melakukan hal yang sama untuk subjudul; masing-masing diingat untuk file tersebut. Penundaan audio tidak tersedia untuk beberapa file yang diputar AVPlayer (HDR, diputar, teks tertanam di MP4/MOV), dan teks bawaan tidak dapat ditunda. %6$@ menyimpan bingkai di layar dalam ukuran asli video sebagai PNG di Gambar/FFWD.";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "File berisi pengaturan, pintasan, dan preset Anda, untuk Mac lain atau setelah instal ulang. Posisi dalam video, file terbaru, dan Pustaka tidak termasuk di dalamnya.";
 "A folder opens as a playlist." = "Folder dibuka sebagai daftar putar.";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "Ikon kecil di sudut jendela kosong yang membuka amplifyinteractions.com. Sesekali mungkin ada easter egg, diskon, barang gratis, atau kejutan.";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "Subjudul bawaan video adalah trek tekstanya; file di sampingnya adalah file .srt, .vtt, atau .ass di sebelahnya atau di folder Subs. Subjudul › Subjudul Berikutnya menelusurinya sesuai urutan ini.";
 "A-B Loop Off" = "Loop A-B Mati";
 "A-B loop" = "Loop A-B";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlay memutar paling cepat 2×";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay: tombol AirPlay di bar membuka kembali video di layar AirPlay pada detik yang sama. File MP4, MOV, dan M4V dengan video H.264 atau HEVC dikirim apa adanya. File MKV, TS, M2TS, dan AVI dengan video H.264 atau HEVC dikirim dari Mac ini saat diputar, tanpa mengubah kualitas gambar: pastikan Mac tetap aktif dan berada di jaringan yang sama dengan layar. Playlist tetap di layar itu, tempat volume TV berlaku, dan kecepatan hingga 2×.";
 "AirPlay…" = "AirPlay…";
+"Album" = "Album";
+"Album artist" = "Artis album";
 "Already in the playlist" = "Sudah ada di daftar putar";
 "Always Start at the Last Position" = "Selalu Mulai dari Posisi Terakhir";
 "Always Start from the Beginning" = "Selalu Mulai dari Awal";
@@ -84,6 +87,7 @@
 "Any language" = "Bahasa apa pun";
 "Applying the volume change…" = "Menerapkan perubahan volume…";
 "Arabic" = "Arab";
+"Artist" = "Artis";
 "As macOS shows it (Default)" = "Seperti ditampilkan macOS (Default)";
 "As recorded (16-bit)" = "Sesuai rekaman (16-bit)";
 "Ask Where to Start" = "Tanya Mulai dari Mana";
@@ -173,6 +177,7 @@
 "Closer" = "Lebih Dekat";
 "Codec" = "Kodek";
 "Colour" = "Warna";
+"Composer" = "Komposer";
 "Connect this Mac to the TV's network to use AirPlay" = "Hubungkan Mac ini ke jaringan TV untuk memakai AirPlay";
 "Container" = "Kontainer";
 "Continue" = "Lanjutkan";
@@ -326,10 +331,10 @@
 "Frame" = "Bingkai";
 "Frame rate" = "Frame rate";
 "French" = "Prancis";
-"Full license texts: Help › %@" = "Teks lisensi lengkap: Bantuan › %@";
 "Full screen" = "Layar penuh";
 "Gamma" = "Gamma";
 "General" = "Umum";
+"Genre" = "Genre";
 "German" = "Jerman";
 "Gestures" = "Gestur";
 "Gestures and Controls Off" = "Gestur dan Kontrol Mati";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "Pindahkan ke Jendela Terpisah";
 "Mute" = "Bisukan";
 "Muted" = "Dibisukan";
+"My other projects at Amplify Interactions" = "Proyek saya yang lain di Amplify Interactions";
 "Name" = "Nama";
 "Narrower" = "Lebih Sempit";
 "New Audio Recording" = "Rekaman Audio Baru";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "Tampilkan di Jendela Terpisah";
 "Show on the Left" = "Tampilkan di Kiri";
 "Show on the Right" = "Tampilkan di Kanan";
+"Show the link to my other projects" = "Tampilkan tautan ke proyek saya yang lain";
 "Show/Hide Subtitles" = "Tampilkan/Sembunyikan Subjudul";
 "Show/hide controller" = "Tampilkan/sembunyikan kontrol";
 "Show/hide info" = "Tampilkan/sembunyikan info";
@@ -879,6 +886,7 @@
 "System Audio Level" = "Level Audio Sistem";
 "System colour" = "Warna sistem";
 "TV" = "TV";
+"Tags" = "Tag";
 "Taking %@ out of the microphone track too…" = "Mengeluarkan %@ dari trek mikrofon juga…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "Sepuluh pita dari 31 Hz hingga 16 kHz, naik atau turun 12 dB. Menggeser penggeser langsung mengubah suara dan menyalakan equalizer. Siaran langsung (HLS) diputar tanpanya.";
 "Text colour" = "Warna teks";
@@ -960,6 +968,7 @@
 "Total length" = "Panjang total";
 "Total length (click for time left)" = "Panjang total (klik untuk sisa waktu)";
 "Total time %@" = "Total waktu %@";
+"Track" = "Lagu";
 "Track %d" = "Trek %d";
 "Tracks" = "Trek";
 "Transport streams" = "Transport stream";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "Menunggu izin untuk memakai mikrofon…";
 "Waveform Seek Bar" = "Bar Pencarian Gelombang";
 "Waveform of the recording" = "Gelombang rekaman";
-"Waveform seek bar (audio files)" = "Bar pencarian gelombang (file audio)";
 "Web Video Copies" = "Salinan Video Web";
 "Web Videos" = "Video Web";
 "Web videos" = "Video web";
@@ -1040,6 +1048,7 @@
 "Windows" = "Jendela";
 "Windows Media" = "Windows Media";
 "Working" = "Bekerja";
+"Year" = "Tahun";
 "Yes" = "Ya";
 "You stopped at %@." = "Anda berhenti pada %@.";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube dan video web lain (melalui yt-dlp) di-stream hingga 2× sementara FFWD menyimpan salinan di latar belakang, lalu beralih ke salinan itu pada momen yang sama. Video tersimpan langsung terbuka lain kali. Tidak ada yang disimpan jika ruang kosong kurang dari 3 GB.";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L menggeser keluar daftar video dan audio yang Anda kunjungi kembali. Tambahkan file dengan + atau dengan menaruhnya dan cari menurut nama. FFWD mengingat tempat Anda berhenti di masing-masing.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 hingga ⌥9 melompat ke 10 hingga 90 persen video, dan ⌥0 ke awal. Pengaturan › Pintasan dapat memindahkannya ke tombol lain.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P menjaga pemutar di atas semua app, tepat di tempatnya. Sematkan jendela sebanyak yang Anda mau. ⌥A mengirim video ke layar AirPlay.";
-"My other app, Docuria: New Year sale, $59 until January 1" = "Aplikasi saya yang lain, Docuria: promo Tahun Baru, $59 hingga 1 Januari";
-"Tags" = "Tag";
-"Artist" = "Artis";
-"Album artist" = "Artis album";
-"Album" = "Album";
-"Track" = "Lagu";
-"Year" = "Tahun";
-"Genre" = "Genre";
-"Composer" = "Komposer";

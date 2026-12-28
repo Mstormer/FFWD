@@ -1095,8 +1095,8 @@ final class OpenPrompt: NSView {
     let auto = NSButton(checkboxWithTitle: L("Open dialog at launch"), target: nil, action: nil)
 
     private let pill = CALayer()
-    private var resizeObserver: NSObjectProtocol?
-    private(set) var sale: SaleBadge?
+    private var resizeObserver: NSObjectProtocol?, iconObserver: NSObjectProtocol?
+    private(set) var more: MoreBadge?
 
     /// Sized to its contents in the room the window has, so the rest of the window still drags: the dashed box shrinks
     /// as the window does, then loses its hint, its title, and at last goes; the checkbox stays (owner, 2026-12-11).
@@ -1104,9 +1104,9 @@ final class OpenPrompt: NSView {
         guard let sv = superview else { return }
         let room = sv.bounds.insetBy(dx: 16, dy: 0)
         let w = min(420, room.width)
-        // clear of the title bar and the control bar, and of the sale badge where a narrow window would put it over the box
-        let underBadge = sale?.superview != nil && sv.bounds.midX + w / 2 > sv.bounds.maxX - SaleBadge.side - SaleBadge.margin
-        let top = room.maxY - (underBadge ? SaleBadge.side + SaleBadge.margin + 6 : 30), bottom = room.minY + 52
+        // clear of the title bar and the control bar, and of the corner icon where a narrow window would put it over the box
+        let underBadge = more?.superview != nil && sv.bounds.midX + w / 2 > sv.bounds.maxX - MoreBadge.side - MoreBadge.margin
+        let top = room.maxY - (underBadge ? MoreBadge.side + MoreBadge.margin + 6 : 30), bottom = room.minY + 52
         let avail = top - bottom
         let boxH = min(170, avail - 52)
         let showBox = boxH >= 64 && w >= 180
@@ -1123,7 +1123,13 @@ final class OpenPrompt: NSView {
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
         if let o = resizeObserver { NotificationCenter.default.removeObserver(o); resizeObserver = nil }
-        sale?.removeFromSuperview(); sale = superview.flatMap(SaleBadge.add(to:))
+        if let o = iconObserver { NotificationCenter.default.removeObserver(o); iconObserver = nil }
+        more?.removeFromSuperview(); more = superview.flatMap(MoreBadge.add(to:))
+        // switched in Settings: the blank window that is up follows at once
+        if superview != nil { iconObserver = NotificationCenter.default.addObserver(forName: MoreBadge.changed, object: nil, queue: .main) { [weak self] _ in
+            guard let self, let sv = self.superview else { return }
+            self.more?.removeFromSuperview(); self.more = MoreBadge.add(to: sv); self.fit()
+        } }
         superview?.postsFrameChangedNotifications = true
         if let sv = superview { resizeObserver = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: sv, queue: .main) { [weak self] _ in self?.fit() } }
     }

@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "複数のオーディオトラックがあるファイルでは、オーディオ › オーディオトラックにトラックが一覧表示され、%1$@で次のトラックに切り替わります。チャプター(MP4、MOV、MKV、およびFFmpegで読み込めるすべての形式)は再生 › チャプターにあり、シークバー上に表示されます。%2$@と%3$@で映像に対して音声を早めたり遅らせたりでき、%4$@と%5$@で字幕に対して同じ操作ができます。いずれもファイルごとに保存されます。AVPlayerで再生される一部のファイル(HDR、回転されたもの、MP4/MOVに埋め込まれた字幕付きのもの)ではオーディオの遅延は使用できず、内蔵字幕は遅らせることができません。%6$@を押すと、画面に表示されているフレームを映像本来のサイズでPNGとしてピクチャ/FFWDに保存します。";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "設定、ショートカット、プリセットを収めたファイルです。別のMacや再インストール後に使えます。ビデオの再生位置、最近使ったファイル、ライブラリは含まれません。";
 "A folder opens as a playlist." = "フォルダはプレイリストとして開きます。";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "空のウインドウの隅に表示される小さなアイコンで、amplifyinteractions.com を開きます。 ときどきイースターエッグ、割引、無料特典、サプライズがあるかもしれません。";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "映像自体の字幕はテキストトラックです。ファイルの横にある字幕は、同じ場所またはSubsフォルダ内の.srt、.vtt、.assファイルです。字幕 › 次の字幕では、この順番で切り替わります。";
 "A-B Loop Off" = "A-Bリピートをオフにしました";
 "A-B loop" = "A-Bリピート";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlayの再生速度は2×までです";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay：バーのAirPlayボタンを押すと、同じ秒の位置からAirPlay画面でビデオを開き直します。H.264またはHEVC映像のMP4、MOV、M4Vファイルはそのまま送られます。H.264またはHEVC映像のMKV、TS、M2TS、AVIファイルは、再生しながらこのMacから画質を変えずに送信します。Macをスリープさせず、画面と同じネットワークに接続しておいてください。プレイリストはその画面で続き、音量はテレビ側で調整し、速度は2×までです。";
 "AirPlay…" = "AirPlay…";
+"Album" = "アルバム";
+"Album artist" = "アルバムアーティスト";
 "Already in the playlist" = "すでにプレイリストにあります";
 "Always Start at the Last Position" = "常に前回の位置から開始";
 "Always Start from the Beginning" = "常に最初から開始";
@@ -84,6 +87,7 @@
 "Any language" = "すべての言語";
 "Applying the volume change…" = "音量の変更を適用中…";
 "Arabic" = "アラビア語";
+"Artist" = "アーティスト";
 "As macOS shows it (Default)" = "macOSでの表示のまま(初期設定)";
 "As recorded (16-bit)" = "録音のまま(16ビット)";
 "Ask Where to Start" = "開始位置を確認";
@@ -173,6 +177,7 @@
 "Closer" = "近く";
 "Codec" = "コーデック";
 "Colour" = "カラー";
+"Composer" = "作曲者";
 "Connect this Mac to the TV's network to use AirPlay" = "AirPlayを使うには、Macをテレビと同じネットワークに接続";
 "Container" = "コンテナ";
 "Continue" = "続ける";
@@ -326,10 +331,10 @@
 "Frame" = "フレーム";
 "Frame rate" = "フレームレート";
 "French" = "フランス語";
-"Full license texts: Help › %@" = "ライセンス全文: ヘルプ › %@";
 "Full screen" = "フルスクリーン";
 "Gamma" = "ガンマ";
 "General" = "一般";
+"Genre" = "ジャンル";
 "German" = "ドイツ語";
 "Gestures" = "ジェスチャ";
 "Gestures and Controls Off" = "ジェスチャとコントロール オフ";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "別ウインドウに移動";
 "Mute" = "ミュート";
 "Muted" = "ミュート中";
+"My other projects at Amplify Interactions" = "Amplify Interactions の私の他のプロジェクト";
 "Name" = "名前";
 "Narrower" = "狭く";
 "New Audio Recording" = "新規オーディオ録音";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "別ウインドウで表示";
 "Show on the Left" = "左側に表示";
 "Show on the Right" = "右側に表示";
+"Show the link to my other projects" = "私のほかのプロジェクトへのリンクを表示";
 "Show/Hide Subtitles" = "字幕を表示/非表示";
 "Show/hide controller" = "コントロールを表示/非表示";
 "Show/hide info" = "情報を表示/非表示";
@@ -879,6 +886,7 @@
 "System Audio Level" = "システムオーディオのレベル";
 "System colour" = "システムカラー";
 "TV" = "テレビ";
+"Tags" = "タグ";
 "Taking %@ out of the microphone track too…" = "マイクのトラックからも %@ を取り除いています…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "31 Hz〜16 kHzの10バンド、上下12 dB。スライダを動かすとすぐに音が変わり、イコライザがオンになります。ライブストリーム(HLS)ではイコライザなしで再生されます。";
 "Text colour" = "文字の色";
@@ -960,6 +968,7 @@
 "Total length" = "全体の長さ";
 "Total length (click for time left)" = "全体の長さ(クリックで残り時間を表示)";
 "Total time %@" = "合計時間 %@";
+"Track" = "トラック番号";
 "Track %d" = "トラック%d";
 "Tracks" = "トラック";
 "Transport streams" = "トランスポートストリーム";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "マイクの使用許可を待っています…";
 "Waveform Seek Bar" = "波形シークバー";
 "Waveform of the recording" = "録音の波形";
-"Waveform seek bar (audio files)" = "波形シークバー(オーディオファイル)";
 "Web Video Copies" = "Webビデオのコピー";
 "Web Videos" = "Webビデオ";
 "Web videos" = "Webビデオ";
@@ -1040,6 +1048,7 @@
 "Windows" = "ウインドウ";
 "Windows Media" = "Windows Media";
 "Working" = "処理中…";
+"Year" = "年";
 "Yes" = "はい";
 "You stopped at %@." = "%@で止まりました。";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTubeなどのWebビデオ(yt-dlp経由)は、FFWDがバックグラウンドでコピーを保存する間、最大2×でストリーミングされ、その後同じ位置でコピーに切り替わります。保存されたビデオは、次回すぐに開きます。空き容量が3 GB未満の場合は何も保存されません。";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L で、何度も開くビデオやオーディオのリストがスライドして現れます。+ かドロップでファイルを追加し、名前で検索できます。FFWD はそれぞれの中断した位置を覚えています。";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1から⌥9でビデオの10〜90パーセントの位置に、⌥0で先頭に移動します。設定のショートカットでほかのキーに変更できます。";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥Pでプレーヤーをその場所のまま、すべてのアプリの手前に保ちます。ウインドウはいくつでも固定できます。⌥AでビデオをAirPlayの画面に送ります。";
-"My other app, Docuria: New Year sale, $59 until January 1" = "私のもうひとつのアプリ、Docuria：新年セール、1月1日まで$59";
-"Tags" = "タグ";
-"Artist" = "アーティスト";
-"Album artist" = "アルバムアーティスト";
-"Album" = "アルバム";
-"Track" = "トラック番号";
-"Year" = "年";
-"Genre" = "ジャンル";
-"Composer" = "作曲者";

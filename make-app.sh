@@ -134,7 +134,7 @@ if [[ -f $EXT/native/host.py ]]; then
 fi
 [[ -f Player/AppIcon.icns ]] && cp Player/AppIcon.icns $APP/Contents/Resources/
 cp -R Player/AddOnLogos $APP/Contents/Resources/     # Settings › Add-ons: logos of tools that come without an app
-cp "Player/Festive/Docuria-festive-44.png" "Player/Festive/Docuria-festive-44@2x.png" $APP/Contents/Resources/   # Sale.swift
+cp "Player/Corner/Amplify-25.png" "Player/Corner/Amplify-25@2x.png" $APP/Contents/Resources/   # MoreProjects.swift
 cp -R Player/Localization/*.lproj $APP/Contents/Resources/     # interface languages (Localizable.strings; see Tools/extract-strings.py)
 LANGS=$(cd Player/Localization && for d in *.lproj; do printf '<string>%s</string>' "${d%.lproj}"; done)
 cat > $APP/Contents/Info.plist <<PLIST
@@ -146,8 +146,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <key>CFBundleIdentifier</key><string>com.amplifyinteractions.ffwd</string>
 <key>CFBundleExecutable</key><string>FFWD</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.6.11</string>
-<key>CFBundleVersion</key><string>61</string>
+<key>CFBundleShortVersionString</key><string>0.6.12</string>
+<key>CFBundleVersion</key><string>62</string>
 <key>NSHumanReadableCopyright</key><string>© AmplifyInteractions.com</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.2</string>

@@ -139,7 +139,7 @@ final class GeneralPane: NSObject {
     private let status = NSTextField(labelWithString: "")
     private var buttons: [(group: DefaultApps.Group, label: NSTextField, button: NSButton)] = []
     private var checks: [NSButton] = []                      // one per row: which kinds the two top buttons act on
-    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSSwitch(), openPanel = NSSwitch(), autoplayCheck = NSSwitch(), resumeCheck = NSSwitch(), nextCheck = NSSwitch(), anotherPopup = NSPopUpButton(), panCheck = NSSwitch(), pinCheck = NSSwitch(), clickPopup = NSPopUpButton(), hudPopup = NSPopUpButton()
+    private let makeAll = NSButton(), restoreAll = NSButton(), autoCheck = NSSwitch(), openPanel = NSSwitch(), autoplayCheck = NSSwitch(), resumeCheck = NSSwitch(), nextCheck = NSSwitch(), anotherPopup = NSPopUpButton(), panCheck = NSSwitch(), pinCheck = NSSwitch(), clickPopup = NSPopUpButton(), hudPopup = NSPopUpButton(), projectsCheck = NSSwitch()
     private let checkAll = NSButton(), uncheckAll = NSButton()
     private let anotherHint = NSTextField(labelWithString: "")
     private static let uncheckedKey = "defaultAppsUnchecked"  // first extension of each unchecked row; every row starts checked
@@ -197,6 +197,8 @@ final class GeneralPane: NSObject {
 
         openPanel.state = Launch.opensPanel ? .on : .off
         openPanel.target = self; openPanel.action = #selector(openPanelChanged)
+        projectsCheck.state = MoreBadge.shown ? .on : .off
+        projectsCheck.target = self; projectsCheck.action = #selector(projectsChanged)
 
         clickPopup.addItems(withTitles: DoubleClick.allCases.map(\.title))
         clickPopup.target = self; clickPopup.action = #selector(videoPrefsChanged)
@@ -244,6 +246,8 @@ final class GeneralPane: NSObject {
                 S.row(S.ends([cacheUse], [videosButton, finder, clear]))])),
             // the status line sits under the card; hidden while empty
             .init(title: L("Open with FFWD"), card: S.card(kinds), note: S.inset(status)),
+            .init(title: L("Other Projects"), card: S.card([
+                S.toggle(L("Show the link to my other projects"), projectsCheck, hint: L("A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time."))])),
             .init(title: L("Updates"), card: S.card([S.toggle(L("Check for updates automatically"), autoCheck, hint: upHint)])),
             .init(title: L("Your Settings"), card: S.card([S.row(S.spread([exportButton, importButton], []))]),
                   note: S.note(L("A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it."))),
@@ -269,6 +273,7 @@ final class GeneralPane: NSObject {
     func refresh() {
         guard view.window?.isVisible == true else { return }
         openPanel.state = Launch.opensPanel ? .on : .off
+        projectsCheck.state = MoreBadge.shown ? .on : .off
         syncVideoPrefs()
         refreshID += 1
         let mine = refreshID
@@ -328,6 +333,7 @@ final class GeneralPane: NSObject {
         run(g.types, make: !DefaultApps.status(g).allFFWD)
     }
     @objc private func openPanelChanged() { Launch.opensPanel = openPanel.state == .on }
+    @objc private func projectsChanged() { MoreBadge.shown = projectsCheck.state == .on }
     private func syncVideoPrefs() { anotherHint.stringValue = Self.togetherHint(OpenAnother.choice); autoplayCheck.state = OpenPrefs.autoplay ? .on : .off; resumeCheck.state = OpenPrefs.resume ? .on : .off; nextCheck.state = OpenPrefs.nextInFolder ? .on : .off; anotherPopup.selectItem(at: OpenAnother.allCases.firstIndex(of: OpenAnother.choice) ?? 0); clickPopup.selectItem(at: DoubleClick.choice.rawValue); pinCheck.state = PinPlace.last ? .on : .off; panCheck.state = ZoomPan.twoFingers ? .on : .off; hudPopup.selectItem(at: HUDPlace.allCases.firstIndex(of: HUDPlace.choice) ?? 0) }
     private var webObserver: NSObjectProtocol?
     private let webCheck = NSSwitch(), keepPopup = NSPopUpButton(), limitPopup = NSPopUpButton(), videosButton = NSPopUpButton(), cacheUse = NSTextField(labelWithString: "")

@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "Tệp có nhiều rãnh âm thanh sẽ liệt kê chúng trong Âm thanh › Rãnh âm thanh; %1$@ chuyển sang rãnh kế tiếp. Các chương (MP4, MOV, MKV và mọi thứ FFmpeg đọc được) nằm trong Phát lại › Chương và được đánh dấu trên thanh tua. %2$@ và %3$@ dời âm thanh sớm hơn hoặc muộn hơn so với hình, còn %4$@ và %5$@ làm tương tự cho phụ đề; mỗi giá trị được lưu riêng cho từng tệp. Độ trễ âm thanh không khả dụng với một số ít tệp do AVPlayer phát (HDR, xoay, chú thích nhúng trong MP4/MOV), và chú thích tích hợp không thể bị trễ. %6$@ lưu khung hình đang hiển thị với kích thước gốc của video thành tệp PNG trong Pictures/FFWD.";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "Một tệp chứa cài đặt, phím tắt và thiết lập sẵn của bạn, dùng cho Mac khác hoặc sau khi cài lại. Vị trí trong video, tệp gần đây và Thư viện không nằm trong đó.";
 "A folder opens as a playlist." = "Một thư mục sẽ mở thành danh sách phát.";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "Một biểu tượng nhỏ ở góc cửa sổ trống, mở amplifyinteractions.com. Thỉnh thoảng có thể có trứng Phục sinh, giảm giá, quà miễn phí hoặc điều bất ngờ.";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "Phụ đề riêng của video là các rãnh văn bản của nó; tệp đi kèm là tệp .srt, .vtt hoặc .ass nằm cạnh video hoặc trong thư mục Subs. Phụ đề › Phụ đề kế tiếp sẽ duyệt qua chúng theo thứ tự này.";
 "A-B Loop Off" = "Tắt lặp A-B";
 "A-B loop" = "Lặp A-B";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlay phát tối đa 2×";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay: nút AirPlay trên thanh mở lại video trên màn hình AirPlay ở đúng giây đó. Tệp MP4, MOV và M4V có video H.264 hoặc HEVC được gửi nguyên trạng. Tệp MKV, TS, M2TS và AVI có video H.264 hoặc HEVC được gửi từ máy Mac này trong khi phát, chất lượng hình ảnh không đổi: hãy giữ máy Mac thức và ở cùng mạng với màn hình. Danh sách phát vẫn ở trên màn hình đó, nơi dùng âm lượng của TV, và tốc độ tối đa là 2×.";
 "AirPlay…" = "AirPlay…";
+"Album" = "Album";
+"Album artist" = "Nghệ sĩ album";
 "Already in the playlist" = "Đã có trong danh sách phát";
 "Always Start at the Last Position" = "Luôn bắt đầu từ vị trí cuối cùng";
 "Always Start from the Beginning" = "Luôn bắt đầu từ đầu";
@@ -84,6 +87,7 @@
 "Any language" = "Bất kỳ ngôn ngữ nào";
 "Applying the volume change…" = "Đang áp dụng thay đổi âm lượng…";
 "Arabic" = "Tiếng Ả Rập";
+"Artist" = "Nghệ sĩ";
 "As macOS shows it (Default)" = "Như macOS hiển thị (Mặc định)";
 "As recorded (16-bit)" = "Như đã ghi (16-bit)";
 "Ask Where to Start" = "Hỏi nơi bắt đầu";
@@ -173,6 +177,7 @@
 "Closer" = "Gần hơn";
 "Codec" = "Codec";
 "Colour" = "Màu sắc";
+"Composer" = "Nhà soạn nhạc";
 "Connect this Mac to the TV's network to use AirPlay" = "Kết nối máy Mac này với mạng của TV để dùng AirPlay";
 "Container" = "Vùng chứa";
 "Continue" = "Tiếp tục";
@@ -326,10 +331,10 @@
 "Frame" = "Khung hình";
 "Frame rate" = "Tốc độ khung hình";
 "French" = "Tiếng Pháp";
-"Full license texts: Help › %@" = "Toàn văn giấy phép: Trợ giúp › %@";
 "Full screen" = "Toàn màn hình";
 "Gamma" = "Gamma";
 "General" = "Chung";
+"Genre" = "Thể loại";
 "German" = "Tiếng Đức";
 "Gestures" = "Cử chỉ";
 "Gestures and Controls Off" = "Đã tắt cử chỉ và điều khiển";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "Chuyển sang cửa sổ riêng";
 "Mute" = "Tắt tiếng";
 "Muted" = "Đã tắt tiếng";
+"My other projects at Amplify Interactions" = "Các dự án khác của tôi tại Amplify Interactions";
 "Name" = "Tên";
 "Narrower" = "Hẹp hơn";
 "New Audio Recording" = "Bản ghi âm mới";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "Hiện trong cửa sổ riêng";
 "Show on the Left" = "Hiện ở bên trái";
 "Show on the Right" = "Hiện ở bên phải";
+"Show the link to my other projects" = "Hiển thị liên kết đến các dự án khác của tôi";
 "Show/Hide Subtitles" = "Hiện/Ẩn phụ đề";
 "Show/hide controller" = "Hiện/ẩn điều khiển";
 "Show/hide info" = "Hiện/ẩn thông tin";
@@ -879,6 +886,7 @@
 "System Audio Level" = "Mức âm thanh hệ thống";
 "System colour" = "Màu hệ thống";
 "TV" = "TV";
+"Tags" = "Thẻ";
 "Taking %@ out of the microphone track too…" = "Cũng đang loại %@ khỏi rãnh micrô…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "Mười băng tần từ 31 Hz đến 16 kHz, tăng hoặc giảm 12 dB. Di chuyển một thanh trượt sẽ đổi âm thanh ngay và bật bộ cân bằng âm. Luồng trực tiếp (HLS) phát mà không có nó.";
 "Text colour" = "Màu chữ";
@@ -960,6 +968,7 @@
 "Total length" = "Tổng thời lượng";
 "Total length (click for time left)" = "Tổng thời lượng (nhấp để xem thời gian còn lại)";
 "Total time %@" = "Tổng thời gian %@";
+"Track" = "Bài";
 "Track %d" = "Rãnh %d";
 "Tracks" = "Rãnh";
 "Transport streams" = "Luồng truyền tải";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "Đang chờ quyền dùng micrô…";
 "Waveform Seek Bar" = "Thanh tua dạng sóng";
 "Waveform of the recording" = "Dạng sóng của bản ghi";
-"Waveform seek bar (audio files)" = "Thanh tua dạng sóng (tệp âm thanh)";
 "Web Video Copies" = "Bản sao video web";
 "Web Videos" = "Video web";
 "Web videos" = "Video web";
@@ -1040,6 +1048,7 @@
 "Windows" = "Cửa sổ";
 "Windows Media" = "Windows Media";
 "Working" = "Đang xử lý";
+"Year" = "Năm";
 "Yes" = "Có";
 "You stopped at %@." = "Bạn đã dừng tại %@.";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube và các video web khác (qua yt-dlp) phát trực tuyến ở tốc độ lên đến 2× trong khi FFWD lưu một bản sao ở nền, rồi chuyển sang bản sao đúng thời điểm đó. Video đã lưu sẽ mở ngay lần sau. Không có gì được lưu khi còn trống dưới 3 GB.";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L trượt ra một danh sách các video và âm thanh bạn hay quay lại. Thêm tệp bằng + hoặc bằng cách thả vào, và tìm theo tên. FFWD nhớ nơi bạn đã dừng ở từng tệp.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 đến ⌥9 nhảy đến 10 đến 90 phần trăm của video, và ⌥0 về đầu. Cài đặt › Phím tắt có thể gán chúng cho phím khác.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P giữ trình phát phía trên mọi ứng dụng, ngay tại chỗ. Ghim bao nhiêu cửa sổ tùy thích. ⌥A gửi video đến màn hình AirPlay.";
-"My other app, Docuria: New Year sale, $59 until January 1" = "Ứng dụng khác của tôi, Docuria: giảm giá Năm mới, $59 đến hết ngày 1/1";
-"Tags" = "Thẻ";
-"Artist" = "Nghệ sĩ";
-"Album artist" = "Nghệ sĩ album";
-"Album" = "Album";
-"Track" = "Bài";
-"Year" = "Năm";
-"Genre" = "Thể loại";
-"Composer" = "Nhà soạn nhạc";

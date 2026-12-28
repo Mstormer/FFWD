@@ -602,7 +602,7 @@
  "This Mac can't convert this video fast enough for AirPlay": "Dieser Mac kann dieses Video nicht schnell genug für AirPlay umwandeln",
  "This file has no seek index, so AirPlay can't send it from the web": "Diese Datei hat keinen Suchindex, daher kann AirPlay sie nicht aus dem Web senden",
  "This recording's timing is broken, so AirPlay can't send it yet": "Das Timing dieser Aufnahme ist fehlerhaft, daher kann AirPlay sie noch nicht senden",
- "My other app, Docuria: New Year sale, $59 until January 1": "Meine andere App, Docuria: Neujahrsangebot, 59 $ bis zum 1. Januar",
+ "My other projects at Amplify Interactions": "Meine anderen Projekte bei Amplify Interactions",
  "Tags": "Tags",
  "Artist": "Interpret",
  "Album artist": "Albuminterpret",
@@ -610,5 +610,7 @@
  "Track": "Titelnummer",
  "Year": "Jahr",
  "Genre": "Genre",
- "Composer": "Komponist"
+ "Composer": "Komponist",
+ "Show the link to my other projects": "Link zu meinen anderen Projekten anzeigen",
+ "A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time.": "Ein kleines Symbol in der Ecke eines leeren Fensters, das amplifyinteractions.com öffnet. Ab und zu kann es dort Easter Eggs, Rabatte, Gratisangebote oder Überraschungen geben."
 }

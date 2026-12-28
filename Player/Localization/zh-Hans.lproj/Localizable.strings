@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "含多条音轨的文件会在“音频 › 音轨”中列出；%1$@ 切换到下一个。章节（MP4、MOV、MKV 以及 FFmpeg 能读取的任何格式）位于“播放 › 章节”，并标记在进度条上。%2$@ 和 %3$@ 使声音相对画面提前或延后，%4$@ 和 %5$@ 对字幕执行同样的调整；每项都会按文件分别保存。对于少数由 AVPlayer 播放的文件（HDR、旋转的文件、MP4/MOV 中的内嵌字幕），音频延迟不可用，内置字幕也无法延迟。%6$@ 会将屏幕上的画面以视频原始尺寸存为 PNG，保存在“图片/FFWD”中。";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "一个包含你的设置、快捷键和预设的文件，可用于另一台 Mac 或重新安装之后。视频中的位置、最近使用的文件和资料库不包含在内。";
 "A folder opens as a playlist." = "文件夹会作为播放列表打开。";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "空白窗口角落的小图标，点按可打开 amplifyinteractions.com。时不时可能会有彩蛋、折扣、赠品或惊喜。";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "视频自带的字幕是其文字轨道；其旁边的文件是位于视频旁或 Subs 文件夹中的 .srt、.vtt 或 .ass 文件。“字幕 › 下一个字幕”会按此顺序依次切换。";
 "A-B Loop Off" = "已关闭 A-B 循环";
 "A-B loop" = "A-B 循环";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlay 最高以 2× 播放";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay：点按控制栏上的 AirPlay 按钮，会在 AirPlay 屏幕上从同一秒重新打开视频。包含 H.264 或 HEVC 视频的 MP4、MOV 和 M4V 文件按原样发送。包含 H.264 或 HEVC 视频的 MKV、TS、M2TS 和 AVI 文件由这台 Mac 边播放边发送，画质不变：请让 Mac 保持唤醒，并与屏幕处于同一网络。播放列表会继续在该屏幕上播放，音量由电视控制，速度最高为 2×。";
 "AirPlay…" = "隔空播放…";
+"Album" = "专辑";
+"Album artist" = "专辑艺人";
 "Already in the playlist" = "已在播放列表中";
 "Always Start at the Last Position" = "始终从上次位置开始";
 "Always Start from the Beginning" = "始终从头开始";
@@ -84,6 +87,7 @@
 "Any language" = "任何语言";
 "Applying the volume change…" = "正在应用音量更改…";
 "Arabic" = "阿拉伯语";
+"Artist" = "艺人";
 "As macOS shows it (Default)" = "与 macOS 显示的一致（默认）";
 "As recorded (16-bit)" = "与录音相同（16 位）";
 "Ask Where to Start" = "询问从哪里开始";
@@ -173,6 +177,7 @@
 "Closer" = "更近";
 "Codec" = "编解码器";
 "Colour" = "颜色";
+"Composer" = "作曲者";
 "Connect this Mac to the TV's network to use AirPlay" = "请将此 Mac 连接到电视所在的网络以使用 AirPlay";
 "Container" = "容器";
 "Continue" = "继续";
@@ -326,10 +331,10 @@
 "Frame" = "帧";
 "Frame rate" = "帧率";
 "French" = "法语";
-"Full license texts: Help › %@" = "完整许可文本：帮助 › %@";
 "Full screen" = "全屏幕";
 "Gamma" = "伽马";
 "General" = "通用";
+"Genre" = "类型";
 "German" = "德语";
 "Gestures" = "手势";
 "Gestures and Controls Off" = "手势和控制已关闭";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "移到独立窗口";
 "Mute" = "静音";
 "Muted" = "已静音";
+"My other projects at Amplify Interactions" = "我在 Amplify Interactions 的其他项目";
 "Name" = "名称";
 "Narrower" = "更窄";
 "New Audio Recording" = "新建录音";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "在独立窗口中显示";
 "Show on the Left" = "显示在左侧";
 "Show on the Right" = "显示在右侧";
+"Show the link to my other projects" = "显示我的其他项目链接";
 "Show/Hide Subtitles" = "显示/隐藏字幕";
 "Show/hide controller" = "显示/隐藏控件";
 "Show/hide info" = "显示/隐藏信息";
@@ -879,6 +886,7 @@
 "System Audio Level" = "系统音频音量";
 "System colour" = "系统颜色";
 "TV" = "电视";
+"Tags" = "标签";
 "Taking %@ out of the microphone track too…" = "正在同时从麦克风轨道中去除 %@…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "十段，从 31 Hz 到 16 kHz，上下 12 dB。移动滑块会立即改变声音并打开均衡器。直播流（HLS）播放时不使用它。";
 "Text colour" = "文字颜色";
@@ -960,6 +968,7 @@
 "Total length" = "总时长";
 "Total length (click for time left)" = "总时长（点按可查看剩余时间）";
 "Total time %@" = "总时长 %@";
+"Track" = "曲目";
 "Track %d" = "轨道 %d";
 "Tracks" = "轨道";
 "Transport streams" = "传输流";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "正在等待使用麦克风的权限…";
 "Waveform Seek Bar" = "波形进度条";
 "Waveform of the recording" = "录音的波形";
-"Waveform seek bar (audio files)" = "波形进度条（音频文件）";
 "Web Video Copies" = "网络视频副本";
 "Web Videos" = "网络视频";
 "Web videos" = "网络视频";
@@ -1040,6 +1048,7 @@
 "Windows" = "窗口";
 "Windows Media" = "Windows Media";
 "Working" = "正在处理…";
+"Year" = "年份";
 "Yes" = "是";
 "You stopped at %@." = "你停在了 %@。";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube 和其他网络视频（通过 yt-dlp）最高以 2× 流式播放，同时 FFWD 在后台保存一份副本，然后在同一时刻切换到该副本。已存储的视频下次会立即打开。可用空间不足 3 GB 时不会存储任何内容。";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L 滑出一个你常回来看的视频和音频列表。用 + 或拖放添加文件，并按名称搜索。FFWD 会记住每个文件上次停下的位置。";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 到 ⌥9 跳到视频的 10% 到 90%，⌥0 跳到开头。可以在“设置”的快捷键页面改用其他按键。";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P 让播放器在原处保持在所有 App 之上。想固定多少个窗口都可以。⌥A 将视频发送到 AirPlay 屏幕。";
-"My other app, Docuria: New Year sale, $59 until January 1" = "我的另一款应用，Docuria：新年特惠，1月1日前仅需 $59";
-"Tags" = "标签";
-"Artist" = "艺人";
-"Album artist" = "专辑艺人";
-"Album" = "专辑";
-"Track" = "曲目";
-"Year" = "年份";
-"Genre" = "类型";
-"Composer" = "作曲者";

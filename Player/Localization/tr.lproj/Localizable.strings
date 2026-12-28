@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "Birden çok ses parçası olan bir dosya bunları Ses › Ses Parçası altında listeler; %1$@ bir sonrakine geçer. Bölümler (MP4, MOV, MKV ve FFmpeg'in okuduğu her şey) Oynatma › Bölümler içindedir ve ilerleme çubuğunda işaretlenir. %2$@ ve %3$@ sesi görüntüye göre öne veya geriye alır, %4$@ ve %5$@ aynısını altyazılar için yapar; her biri o dosya için saklanır. Ses gecikmesi, AVPlayer'ın oynattığı birkaç dosya için (HDR, döndürülmüş, MP4/MOV içine gömülü altyazılar) kullanılamaz ve yerleşik altyazılar geciktirilemez. %6$@ ekrandaki kareyi videonun kendi boyutunda PNG olarak Resimler/FFWD içine kaydeder.";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "Ayarlarınızı, kısayollarınızı ve hazır ayarlarınızı içeren bir dosya; başka bir Mac için ya da yeniden kurulumdan sonra. Videolardaki konumlar, son dosyalar ve Kitaplık içinde yoktur.";
 "A folder opens as a playlist." = "Bir klasör çalma listesi olarak açılır.";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "Boş bir pencerenin köşesinde amplifyinteractions.com adresini açan küçük bir simge. Zaman zaman sürpriz yumurtalar, indirimler, hediyeler veya sürprizler içerebilir.";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "Bir videonun kendi altyazıları, onun metin parçalarıdır; yanındaki dosyalar ise yanındaki veya bir Subs klasöründeki .srt, .vtt ya da .ass dosyalarıdır. Altyazılar › Sonraki Altyazılar bunları bu sırayla dolaşır.";
 "A-B Loop Off" = "A-B Döngüsü Kapalı";
 "A-B loop" = "A-B döngüsü";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlay en çok 2× hızda oynatır";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay: çubuktaki AirPlay düğmesi videoyu bir AirPlay ekranında aynı saniyeden yeniden açar. H.264 veya HEVC video içeren MP4, MOV ve M4V dosyaları olduğu gibi gider. H.264 veya HEVC video içeren MKV, TS, M2TS ve AVI dosyaları oynatılırken bu Mac'ten, görüntü kalitesi değişmeden gönderilir: Mac'i uyanık ve ekranla aynı ağda tutun. Oynatma listeleri o ekranda kalır; orada TV'nin ses düzeyi geçerlidir ve hız 2×'e kadar çıkar.";
 "AirPlay…" = "AirPlay…";
+"Album" = "Albüm";
+"Album artist" = "Albüm sanatçısı";
 "Already in the playlist" = "Zaten çalma listesinde";
 "Always Start at the Last Position" = "Her Zaman Son Konumdan Başla";
 "Always Start from the Beginning" = "Her Zaman Baştan Başla";
@@ -84,6 +87,7 @@
 "Any language" = "Herhangi bir dil";
 "Applying the volume change…" = "Ses düzeyi değişikliği uygulanıyor…";
 "Arabic" = "Arapça";
+"Artist" = "Sanatçı";
 "As macOS shows it (Default)" = "macOS'un gösterdiği gibi (Varsayılan)";
 "As recorded (16-bit)" = "Kaydedildiği gibi (16 bit)";
 "Ask Where to Start" = "Nereden Başlayacağını Sor";
@@ -173,6 +177,7 @@
 "Closer" = "Daha Yakın";
 "Codec" = "Codec";
 "Colour" = "Renk";
+"Composer" = "Besteci";
 "Connect this Mac to the TV's network to use AirPlay" = "AirPlay için bu Mac'i TV'nin ağına bağlayın";
 "Container" = "Kapsayıcı";
 "Continue" = "Devam";
@@ -326,10 +331,10 @@
 "Frame" = "Kare";
 "Frame rate" = "Kare hızı";
 "French" = "Fransızca";
-"Full license texts: Help › %@" = "Tam lisans metinleri: Yardım › %@";
 "Full screen" = "Tam ekran";
 "Gamma" = "Gama";
 "General" = "Genel";
+"Genre" = "Tür";
 "German" = "Almanca";
 "Gestures" = "Hareketler";
 "Gestures and Controls Off" = "Hareketler ve Denetimler Kapalı";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "Ayrı Bir Pencereye Taşı";
 "Mute" = "Sesi Kapat";
 "Muted" = "Sessiz";
+"My other projects at Amplify Interactions" = "Amplify Interactions’taki diğer projelerim";
 "Name" = "Ad";
 "Narrower" = "Daha Dar";
 "New Audio Recording" = "Yeni Ses Kaydı";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "Ayrı Bir Pencerede Göster";
 "Show on the Left" = "Solda Göster";
 "Show on the Right" = "Sağda Göster";
+"Show the link to my other projects" = "Diğer projelerimin bağlantısını göster";
 "Show/Hide Subtitles" = "Altyazıları Göster/Gizle";
 "Show/hide controller" = "Denetimleri göster/gizle";
 "Show/hide info" = "Bilgiyi göster/gizle";
@@ -879,6 +886,7 @@
 "System Audio Level" = "Sistem Sesi Seviyesi";
 "System colour" = "Sistem rengi";
 "TV" = "TV";
+"Tags" = "Etiketler";
 "Taking %@ out of the microphone track too…" = "%@ mikrofon parçasından da çıkarılıyor…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "31 Hz ile 16 kHz arasında on bant, 12 dB yukarı veya aşağı. Bir kaydırıcıyı hareket ettirmek sesi hemen değiştirir ve ekolayzırı açar. Canlı akışlar (HLS) onsuz oynatılır.";
 "Text colour" = "Metin rengi";
@@ -960,6 +968,7 @@
 "Total length" = "Toplam uzunluk";
 "Total length (click for time left)" = "Toplam uzunluk (kalan süre için tıklayın)";
 "Total time %@" = "Toplam süre %@";
+"Track" = "Parça";
 "Track %d" = "Parça %d";
 "Tracks" = "Parçalar";
 "Transport streams" = "Aktarım akışları";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "Mikrofonu kullanma izni bekleniyor…";
 "Waveform Seek Bar" = "Dalga Biçimli İlerleme Çubuğu";
 "Waveform of the recording" = "Kaydın dalga biçimi";
-"Waveform seek bar (audio files)" = "Dalga biçimli ilerleme çubuğu (ses dosyaları)";
 "Web Video Copies" = "Web Videosu Kopyaları";
 "Web Videos" = "Web Videoları";
 "Web videos" = "Web videoları";
@@ -1040,6 +1048,7 @@
 "Windows" = "Pencereler";
 "Windows Media" = "Windows Media";
 "Working" = "Çalışıyor";
+"Year" = "Yıl";
 "Yes" = "Evet";
 "You stopped at %@." = "%@ konumunda durdunuz.";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube ve diğer web videoları (yt-dlp ile), FFWD arka planda bir kopya kaydederken en çok 2× hızda akar, sonra aynı anda kopyaya geçer. Kaydedilmiş bir video bir dahaki sefere hemen açılır. 3 GB'tan az boş alan varken hiçbir şey kaydedilmez.";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L, geri döndüğünüz videoların ve seslerin bir listesini kaydırarak getirir. Dosyaları + ile veya bırakarak ekleyin ve ada göre arayın. FFWD her birinde kaldığınız yeri hatırlar.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1 ile ⌥9 videonun yüzde 10 ile 90'ına, ⌥0 başına gider. Ayarlar › Kısayollar'da başka tuşlara atanabilirler.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P oynatıcıyı olduğu yerde her uygulamanın üstünde tutar. İstediğiniz kadar pencere sabitleyin. ⌥A videoyu bir AirPlay ekranına gönderir.";
-"My other app, Docuria: New Year sale, $59 until January 1" = "Diğer uygulamam, Docuria: Yeni Yıl indirimi, 1 Ocak’a kadar $59";
-"Tags" = "Etiketler";
-"Artist" = "Sanatçı";
-"Album artist" = "Albüm sanatçısı";
-"Album" = "Albüm";
-"Track" = "Parça";
-"Year" = "Yıl";
-"Genre" = "Tür";
-"Composer" = "Besteci";

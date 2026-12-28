@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "Файл с несколькими звуковыми дорожками перечисляет их в меню Звук › Звуковая дорожка; %1$@ переключает на следующую. Главы (MP4, MOV, MKV и всё, что читает FFmpeg) находятся в меню Воспроизведение › Главы и отмечены на полосе перемотки. %2$@ и %3$@ сдвигают звук раньше или позже относительно изображения, а %4$@ и %5$@ делают то же для субтитров; значение сохраняется для каждого файла. Задержка звука недоступна для немногих файлов, которые воспроизводит AVPlayer (HDR, повёрнутые, со встроенными субтитрами в MP4/MOV), а встроенные субтитры сдвинуть нельзя. %6$@ сохраняет кадр на экране в исходном размере видео как PNG в папке Изображения/FFWD.";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "Файл с вашими настройками, сочетаниями клавиш и пресетами, для другого Mac или после переустановки. Позиции в видео, недавние файлы и медиатека в него не входят.";
 "A folder opens as a playlist." = "Папка открывается как плейлист.";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "Небольшой значок в углу пустого окна, открывающий amplifyinteractions.com. Время от времени там могут появляться пасхалки, скидки, подарки или сюрпризы.";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "Собственные субтитры видео — это его текстовые дорожки; файлы рядом с ним — это файлы .srt, .vtt или .ass рядом с видео или в папке Subs. Субтитры › Следующие субтитры перебирает их в этом порядке.";
 "A-B Loop Off" = "Цикл A–B выключен";
 "A-B loop" = "Повтор A-B";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlay воспроизводит не быстрее 2×";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay: кнопка AirPlay на панели заново открывает видео на экране AirPlay с той же секунды. Файлы MP4, MOV и M4V с видео H.264 или HEVC передаются как есть. Файлы MKV, TS, M2TS и AVI с видео H.264 или HEVC этот Mac отправляет во время воспроизведения без изменения качества изображения: не давайте Mac заснуть и держите его в одной сети с экраном. Плейлисты остаются на этом экране, где действует громкость телевизора, а скорость — до 2×.";
 "AirPlay…" = "AirPlay…";
+"Album" = "Альбом";
+"Album artist" = "Исполнитель альбома";
 "Already in the playlist" = "Уже в плейлисте";
 "Always Start at the Last Position" = "Всегда начинать с последней позиции";
 "Always Start from the Beginning" = "Всегда начинать сначала";
@@ -84,6 +87,7 @@
 "Any language" = "Любой язык";
 "Applying the volume change…" = "Применение изменения громкости…";
 "Arabic" = "Арабский";
+"Artist" = "Исполнитель";
 "As macOS shows it (Default)" = "Как показывает macOS (по умолчанию)";
 "As recorded (16-bit)" = "Как записано (16 бит)";
 "Ask Where to Start" = "Спрашивать, с какого места начинать";
@@ -173,6 +177,7 @@
 "Closer" = "Ближе";
 "Codec" = "Кодек";
 "Colour" = "Цвет";
+"Composer" = "Композитор";
 "Connect this Mac to the TV's network to use AirPlay" = "Для AirPlay подключите этот Mac к сети телевизора";
 "Container" = "Контейнер";
 "Continue" = "Продолжить";
@@ -326,10 +331,10 @@
 "Frame" = "Кадр";
 "Frame rate" = "Частота кадров";
 "French" = "Французский";
-"Full license texts: Help › %@" = "Полные тексты лицензий: Справка › %@";
 "Full screen" = "Полный экран";
 "Gamma" = "Гамма";
 "General" = "Основные";
+"Genre" = "Жанр";
 "German" = "Немецкий";
 "Gestures" = "Жесты";
 "Gestures and Controls Off" = "Жесты и элементы управления выключены";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "Переместить в отдельное окно";
 "Mute" = "Выключить звук";
 "Muted" = "Звук выключен";
+"My other projects at Amplify Interactions" = "Другие мои проекты в Amplify Interactions";
 "Name" = "Имя";
 "Narrower" = "Уже";
 "New Audio Recording" = "Новая аудиозапись";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "Показывать в отдельном окне";
 "Show on the Left" = "Показывать слева";
 "Show on the Right" = "Показывать справа";
+"Show the link to my other projects" = "Показывать ссылку на другие мои проекты";
 "Show/Hide Subtitles" = "Показать/скрыть субтитры";
 "Show/hide controller" = "Показать/скрыть элементы управления";
 "Show/hide info" = "Показать/скрыть информацию";
@@ -879,6 +886,7 @@
 "System Audio Level" = "Уровень системного звука";
 "System colour" = "Системный цвет";
 "TV" = "ТВ";
+"Tags" = "Теги";
 "Taking %@ out of the microphone track too…" = "Удаление %@ также из дорожки микрофона…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "Десять полос от 31 Гц до 16 кГц, ±12 дБ. Перемещение ползунка сразу меняет звук и включает эквалайзер. Прямые трансляции (HLS) воспроизводятся без него.";
 "Text colour" = "Цвет текста";
@@ -960,6 +968,7 @@
 "Total length" = "Общая длительность";
 "Total length (click for time left)" = "Общая длительность (щёлкните, чтобы увидеть оставшееся время)";
 "Total time %@" = "Общее время %@";
+"Track" = "Трек";
 "Track %d" = "Дорожка %d";
 "Tracks" = "Дорожки";
 "Transport streams" = "Транспортные потоки";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "Ожидание разрешения на использование микрофона…";
 "Waveform Seek Bar" = "Полоса перемотки со звуковой волной";
 "Waveform of the recording" = "Звуковая волна записи";
-"Waveform seek bar (audio files)" = "Полоса перемотки со звуковой волной (аудиофайлы)";
 "Web Video Copies" = "Копии веб-видео";
 "Web Videos" = "Веб-видео";
 "Web videos" = "Веб-видео";
@@ -1040,6 +1048,7 @@
 "Windows" = "Окна";
 "Windows Media" = "Windows Media";
 "Working" = "Выполняется";
+"Year" = "Год";
 "Yes" = "Да";
 "You stopped at %@." = "Вы остановились на %@.";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube и другие веб-видео (через yt-dlp) воспроизводятся на скорости до 2×, пока FFWD в фоновом режиме сохраняет копию, а затем переключаются на неё в тот же момент. Сохранённое видео в следующий раз открывается сразу. Ничего не сохраняется, если свободно меньше 3 ГБ.";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L выдвигает список видео и аудио, к которым вы возвращаетесь. Добавляйте файлы кнопкой + или перетаскиванием и ищите по имени. FFWD запоминает, где вы остановились в каждом из них.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1–⌥9 переходят к 10–90 процентам видео, а ⌥0 — к началу. В «Настройки › Сочетания клавиш» им можно назначить другие клавиши.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P держит плеер поверх всех приложений, прямо там, где он есть. Закрепляйте сколько угодно окон. ⌥A отправляет видео на экран AirPlay.";
-"My other app, Docuria: New Year sale, $59 until January 1" = "Моё другое приложение, Docuria: новогодняя распродажа, $59 до 1 января";
-"Tags" = "Теги";
-"Artist" = "Исполнитель";
-"Album artist" = "Исполнитель альбома";
-"Album" = "Альбом";
-"Track" = "Трек";
-"Year" = "Год";
-"Genre" = "Жанр";
-"Composer" = "Композитор";

@@ -31,6 +31,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD.";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it.";
 "A folder opens as a playlist." = "A folder opens as a playlist.";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time.";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order.";
 "A-B Loop Off" = "A-B Loop Off";
 "A-B loop" = "A-B loop";
@@ -329,7 +330,6 @@
 "Frame" = "Frame";
 "Frame rate" = "Frame rate";
 "French" = "French";
-"Full license texts: Help › %@" = "Full license texts: Help › %@";
 "Full screen" = "Full screen";
 "Gamma" = "Gamma";
 "General" = "General";
@@ -461,7 +461,7 @@
 "Move to a Separate Window" = "Move to a Separate Window";
 "Mute" = "Mute";
 "Muted" = "Muted";
-"My other app, Docuria: New Year sale, $59 until January 1" = "My other app, Docuria: New Year sale, $59 until January 1";
+"My other projects at Amplify Interactions" = "My other projects at Amplify Interactions";
 "Name" = "Name";
 "Narrower" = "Narrower";
 "New Audio Recording" = "New Audio Recording";
@@ -787,6 +787,7 @@
 "Show in a Separate Window" = "Show in a Separate Window";
 "Show on the Left" = "Show on the Left";
 "Show on the Right" = "Show on the Right";
+"Show the link to my other projects" = "Show the link to my other projects";
 "Show/Hide Subtitles" = "Show/Hide Subtitles";
 "Show/hide controller" = "Show/hide controller";
 "Show/hide info" = "Show/hide info";

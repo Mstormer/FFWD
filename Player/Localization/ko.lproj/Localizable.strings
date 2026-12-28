@@ -32,6 +32,7 @@
 "A file with several audio tracks lists them in Audio › Audio Track; %1$@ goes to the next. Chapters (MP4, MOV, MKV and anything FFmpeg reads) are in Playback › Chapters and marked on the seek bar. %2$@ and %3$@ move the sound earlier or later against the picture, and %4$@ and %5$@ do the same for subtitles; each is kept for that file. Audio delay isn't available for the few files AVPlayer plays (HDR, rotated, embedded captions in MP4/MOV), and built-in captions can't be delayed. %6$@ saves the frame on screen at the video's own size as a PNG in Pictures/FFWD." = "오디오 트랙이 여러 개인 파일은 오디오 › 오디오 트랙에 나열되며, %1$@ 키로 다음 트랙으로 넘어갑니다. 챕터(MP4, MOV, MKV 및 FFmpeg가 읽을 수 있는 모든 형식)는 재생 › 챕터에 있고 탐색 막대에 표시됩니다. %2$@ 및 %3$@ 키는 소리를 화면보다 빠르거나 늦게 조정하고, %4$@ 및 %5$@ 키는 자막에 대해 같은 작업을 합니다. 각 값은 파일별로 저장됩니다. 오디오 지연은 AVPlayer가 재생하는 일부 파일(HDR, 회전된 파일, MP4/MOV의 내장 자막)에서는 사용할 수 없으며, 내장 자막은 지연시킬 수 없습니다. %6$@ 키는 화면에 표시된 프레임을 영상 원본 크기의 PNG로 사진/FFWD에 저장합니다.";
 "A file with your settings, shortcuts and presets, for another Mac or after a reinstall. Places in videos, recent files and the Library are not in it." = "설정, 단축키, 프리셋이 담긴 파일로, 다른 Mac이나 재설치 후에 사용합니다. 영상 재생 위치, 최근 파일, 라이브러리는 들어 있지 않습니다.";
 "A folder opens as a playlist." = "폴더는 재생 목록으로 열립니다.";
+"A small icon in the corner of an empty window that opens amplifyinteractions.com. It may include easter eggs, discounts, freebies or surprises from time to time." = "빈 윈도우 모서리에 있는 작은 아이콘으로, amplifyinteractions.com을 엽니다. 가끔 이스터 에그, 할인, 무료 혜택이나 깜짝 선물이 있을 수 있습니다.";
 "A video's own subtitles are its text tracks; files beside it are .srt, .vtt or .ass files next to it or in a Subs folder. Subtitles › Next Subtitles goes through them in this order." = "영상 자체의 자막은 텍스트 트랙이며, 영상 옆의 파일은 같은 폴더나 Subs 폴더에 있는 .srt, .vtt 또는 .ass 파일입니다. 자막 › 다음 자막은 이 순서대로 넘어갑니다.";
 "A-B Loop Off" = "A-B 반복 해제됨";
 "A-B loop" = "A-B 구간 반복";
@@ -66,6 +67,8 @@
 "AirPlay plays at up to 2×" = "AirPlay는 최대 2×로 재생합니다";
 "AirPlay: the AirPlay button on the bar reopens the video on an AirPlay screen at the same second. MP4, MOV and M4V files with H.264 or HEVC video go as they are. MKV, TS, M2TS and AVI files with H.264 or HEVC video are sent from this Mac as they play, picture quality unchanged: keep the Mac awake and on the same network as the screen. Playlists stay on that screen, where the TV's volume applies, and speeds go up to 2×." = "AirPlay: 막대의 AirPlay 버튼을 누르면 AirPlay 화면에서 같은 초부터 비디오를 다시 엽니다. H.264 또는 HEVC 비디오가 든 MP4, MOV, M4V 파일은 그대로 보냅니다. H.264 또는 HEVC 비디오가 든 MKV, TS, M2TS, AVI 파일은 재생하는 동안 이 Mac에서 화질 변화 없이 보냅니다. Mac을 깨어 있는 상태로 두고 화면과 같은 네트워크에 연결해 두세요. 재생목록은 그 화면에서 이어지고, 음량은 TV에서 조절하며, 속도는 2×까지입니다.";
 "AirPlay…" = "AirPlay…";
+"Album" = "앨범";
+"Album artist" = "앨범 아티스트";
 "Already in the playlist" = "이미 재생 목록에 있음";
 "Always Start at the Last Position" = "항상 마지막 위치에서 시작";
 "Always Start from the Beginning" = "항상 처음부터 시작";
@@ -84,6 +87,7 @@
 "Any language" = "모든 언어";
 "Applying the volume change…" = "볼륨 변경 내용을 적용하는 중…";
 "Arabic" = "아랍어";
+"Artist" = "아티스트";
 "As macOS shows it (Default)" = "macOS 표시 방식 (기본값)";
 "As recorded (16-bit)" = "녹음 그대로(16비트)";
 "Ask Where to Start" = "시작 위치 묻기";
@@ -173,6 +177,7 @@
 "Closer" = "가깝게";
 "Codec" = "코덱";
 "Colour" = "색상";
+"Composer" = "작곡가";
 "Connect this Mac to the TV's network to use AirPlay" = "AirPlay를 사용하려면 Mac을 TV의 네트워크에 연결하십시오";
 "Container" = "컨테이너";
 "Continue" = "계속";
@@ -326,10 +331,10 @@
 "Frame" = "프레임";
 "Frame rate" = "프레임 속도";
 "French" = "프랑스어";
-"Full license texts: Help › %@" = "전체 라이선스 텍스트: 도움말 › %@";
 "Full screen" = "전체 화면";
 "Gamma" = "감마";
 "General" = "일반";
+"Genre" = "장르";
 "German" = "독일어";
 "Gestures" = "제스처";
 "Gestures and Controls Off" = "제스처 및 제어 끔";
@@ -457,6 +462,7 @@
 "Move to a Separate Window" = "별도 윈도우로 이동";
 "Mute" = "음소거";
 "Muted" = "음소거됨";
+"My other projects at Amplify Interactions" = "Amplify Interactions의 다른 프로젝트";
 "Name" = "이름";
 "Narrower" = "좁게";
 "New Audio Recording" = "새 오디오 녹음";
@@ -782,6 +788,7 @@
 "Show in a Separate Window" = "별도 윈도우에 표시";
 "Show on the Left" = "왼쪽에 표시";
 "Show on the Right" = "오른쪽에 표시";
+"Show the link to my other projects" = "내 다른 프로젝트 링크 보기";
 "Show/Hide Subtitles" = "자막 보기/가리기";
 "Show/hide controller" = "컨트롤 보기/가리기";
 "Show/hide info" = "정보 보기/가리기";
@@ -879,6 +886,7 @@
 "System Audio Level" = "시스템 오디오 레벨";
 "System colour" = "시스템 색상";
 "TV" = "TV";
+"Tags" = "태그";
 "Taking %@ out of the microphone track too…" = "마이크 트랙에서도 %@ 제거 중…";
 "Ten bands from 31 Hz to 16 kHz, 12 dB up or down. Moving a slider changes the sound at once and turns the equalizer on. Live streams (HLS) play without it." = "31 Hz~16 kHz의 열 개 밴드, 위아래 12 dB. 슬라이더를 움직이면 소리가 즉시 바뀌고 이퀄라이저가 켜집니다. 라이브 스트림(HLS)은 이퀄라이저 없이 재생됩니다.";
 "Text colour" = "텍스트 색상";
@@ -960,6 +968,7 @@
 "Total length" = "전체 길이";
 "Total length (click for time left)" = "전체 길이(클릭하면 남은 시간 표시)";
 "Total time %@" = "전체 시간 %@";
+"Track" = "트랙";
 "Track %d" = "트랙 %d";
 "Tracks" = "트랙";
 "Transport streams" = "트랜스포트 스트림";
@@ -1019,7 +1028,6 @@
 "Waiting for permission to use the microphone…" = "마이크 사용 권한을 기다리는 중…";
 "Waveform Seek Bar" = "파형 탐색 막대";
 "Waveform of the recording" = "녹음의 파형";
-"Waveform seek bar (audio files)" = "파형 탐색 막대(오디오 파일)";
 "Web Video Copies" = "웹 영상 사본";
 "Web Videos" = "웹 영상";
 "Web videos" = "웹 영상";
@@ -1040,6 +1048,7 @@
 "Windows" = "윈도우";
 "Windows Media" = "Windows Media";
 "Working" = "작업 중…";
+"Year" = "연도";
 "Yes" = "예";
 "You stopped at %@." = "%@에서 멈췄습니다.";
 "YouTube and other web videos (through yt-dlp) stream at up to 2× while FFWD saves a copy in the background, then switch to the copy at the same moment. A saved video opens at once next time. Nothing is saved with under 3 GB free." = "YouTube 및 기타 웹 영상(yt-dlp 사용)은 FFWD가 백그라운드에서 사본을 저장하는 동안 최대 2배속으로 스트리밍되다가 같은 시점에서 사본으로 전환됩니다. 저장된 영상은 다음번에 바로 열립니다. 여유 공간이 3 GB 미만이면 아무것도 저장되지 않습니다.";
@@ -1067,12 +1076,3 @@
 "⌘L slides out a list of the videos and audio you come back to. Add files with + or by dropping them and search by name. FFWD remembers where you left off in each one." = "⌘L은 자주 다시 보는 비디오와 오디오 목록을 밀어서 보여 줍니다. +나 끌어다 놓기로 파일을 추가하고 이름으로 검색하세요. FFWD는 각 파일을 어디까지 봤는지 기억합니다.";
 "⌥1 to ⌥9 jump to 10 to 90 percent of the video, and ⌥0 to the start. Settings › Shortcuts can put them on other keys." = "⌥1부터 ⌥9까지는 영상의 10~90퍼센트 위치로, ⌥0은 처음으로 이동합니다. 설정의 단축키에서 다른 키로 바꿀 수 있습니다.";
 "⌥P keeps the player above every app, right where it is. Pin as many windows as you like. ⌥A sends the video to an AirPlay screen." = "⌥P는 플레이어를 그 자리에서 모든 앱 위에 유지합니다. 원하는 만큼 윈도우를 고정하십시오. ⌥A는 영상을 AirPlay 화면으로 보냅니다.";
-"My other app, Docuria: New Year sale, $59 until January 1" = "제가 만든 다른 앱, Docuria: 새해 할인, 1월 1일까지 $59";
-"Tags" = "태그";
-"Artist" = "아티스트";
-"Album artist" = "앨범 아티스트";
-"Album" = "앨범";
-"Track" = "트랙";
-"Year" = "연도";
-"Genre" = "장르";
-"Composer" = "작곡가";
